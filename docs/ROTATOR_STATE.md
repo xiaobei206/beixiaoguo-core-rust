@@ -7,11 +7,11 @@ mode: PATCH
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
-root_attempt_count: 7
+root_attempt_count: 9
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -26,7 +26,7 @@ automation_policy:
     are preserved; the latest prior exact-head CI was green and this candidate's exact-head CI is completed/success.
 
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
 patch_sha: null
 audit_sha: null
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
@@ -176,7 +176,7 @@ source_baselines:
     license_observed: GPL-3.0
     clean_room_status: TEXT_ONLY_AUDIT_PASS_NO_COPY_OBSERVED; NOT_A_LEGAL_CLEAN_ROOM_GUARANTEE
 
-main_head_at_handoff: abcf9d777533b047dcab6808fa1563cea0d95dc5
+main_head_at_handoff: e697e8840143d7ab00ce015751cbcbc5786aa7ba
 post_code_sha_docs_only_commits:
   - 10195103298256dafc78c05db99a2da7f0fbd873
   - 25a2664a5efd5e043c77e5bb919ee7946e482a3f
@@ -305,8 +305,8 @@ findings_summary:
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
-  latest_main_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
-  failure_status: AUDIT_FINDINGS
+  latest_main_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+  failure_status: PATCHED_PENDING_EXACT_HEAD_CI
   root_attempt_count: 7
   strategy_switch_count: 1
   infra_failure_count: 1
@@ -432,3 +432,42 @@ post_fuse_activity:
     The exact current main commit has green CI, but the Rotator state lock remains
     authoritative. This record documents events after the lock; it does not grant
     permission to continue, audit, review, or release.
+
+
+latest_developer_patch:
+  code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+  commits:
+    - f78bfda2d6214c5db990741427133039823c19b5
+    - 77980de7bff075423b4ed4b275425cf6dc948b29
+    - e697e8840143d7ab00ce015751cbcbc5786aa7ba
+  changed_paths:
+    - crates/core-model/src/go_time.rs
+    - crates/core-model/src/config.rs
+    - crates/parity-cli/src/main.rs
+    - fixtures/m1/catalog_page_time_fractions.json
+    - fixtures/m1/catalog_page_time_fractions_expected.json
+  remediation:
+    - GoTime parse/deserialization canonicalizes valid timestamps to Go RFC3339Nano fractional formatting.
+    - Trailing fractional zeroes are removed; zero fractions are omitted; nanosecond precision is bounded to nine digits.
+    - Zero UTC offsets render as Z while non-zero offsets are preserved.
+    - Added real CatalogPage golden fixture coverage for .1200+05:30, all-zero fraction with +00:00, and a non-zero nanosecond fraction.
+    - Added independent SeriesBatchRequestBudget=65 rejection regression assertion.
+  failed_attempts:
+    - sha: f78bfda2d6214c5db990741427133039823c19b5
+      run_id: 47673535850
+      conclusion: failure
+      failed_step: Format
+      root_cause: Rust test string literal was incorrectly escaped and source did not parse.
+      resolution: corrected test input/output assertions to use serde_json::Value without manual quoting.
+    - sha: 77980de7bff075423b4ed4b275425cf6dc948b29
+      run_id: 47673595129
+      conclusion: failure
+      failed_step: Format
+      root_cause: unformatted Rust source in the canonicalizer and unit test.
+      resolution: applied exact rustfmt diff in commit e697e8840143d7ab00ce015751cbcbc5786aa7ba.
+  current_ci:
+    workflow: Rust Fast CI
+    status: pending_run_discovery
+    head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+  next_role: DEVELOPER
+  next_task: Verify exact-head Rust Fast CI on e697e8840143d7ab00ce015751cbcbc5786aa7ba, inspect every job/step and logs. If green, persist the handoff to AUDITOR for independent M1 re-audit; otherwise classify and continue automatic repair.
