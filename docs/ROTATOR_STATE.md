@@ -2,11 +2,11 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: CI_WAIT
-milestone: M2
-work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
-failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+role: DEVELOPER
+mode: BUILD
+milestone: M3
+work_item_id: M3-PROTOCOL-API-PARITY-001
+failure_group_id: M3-PROTOCOL-API-PARITY-001
 root_attempt_count: 22
 strategy_switch_count: 1
 infra_failure_count: 1
@@ -31,32 +31,33 @@ automation_policy:
     disposition. Counters remain root_attempt_count 22, strategy_switch_count 1,
     infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains mandatory before Release.
 
-base_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
-code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
-patch_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+code_sha: null
+patch_sha: null
 audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 previous_audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
-reviewed_sha: null
+reviewed_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 
-reviewer_disposition: PENDING_POST_MERGE_MAIN_CI
+reviewer_disposition: M2_ACCEPTED; M3_DEVELOPER_AUTHORIZED
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer3-ci-wait.md
-  handoff_commit_sha: fefd926ac7c8088cd15b586561191ef938002fb8
-  next_role: REVIEWER
-  next_mode: CI_WAIT
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer3-to-developer.md
+  handoff_commit_sha: 921bd77bd85440fe81bc227019f2408530eeb7e1
+  next_role: DEVELOPER
+  next_mode: BUILD
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47691757865
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47691757865
-  event: pull_request
-  head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  run_id: 47692830541
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47692830541
+  event: push
+  head_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
   status: completed
   conclusion: success
+  note: Exact post-merge main SHA; current main is a docs-only descendant. No CI claimed on docs SHA because workflow_dispatch write is unavailable.
   job_id: 146215639907
   verified_steps:
     - Verify release panic and unsafe policy
@@ -220,7 +221,7 @@ allowed_crates:
 allowed_paths:
   - crates/core-protocol/**
   - crates/parity-cli/**
-  - fixtures/m2/**
+  - fixtures/m3/**
 shared_write_allowlist:
   - Cargo.toml
   - Cargo.lock
@@ -1648,3 +1649,83 @@ latest_reviewer_progress:
     infra_failure_count: 1
     same_root_failure_streak: 0
     last_deep_replan_at_root_attempt_count: 0
+
+
+m2_reviewer_acceptance:
+  status: PASS
+  candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  merged_main_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+  pr_number: 2
+  pr_merged: true
+  auditor_report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
+  reviewer_report_commit_sha: 64c07fdc7688d61194dea31d87d03ae2ac0f3a08
+  candidate_ci_run: 47691757865
+  exact_main_ci_run: 47692830541
+  exact_main_ci_head_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+  exact_main_ci_conclusion: success
+  tests_total: 61
+  tests_failed: 0
+  docs_acceptance_commit_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  docs_only_workflow_dispatch:
+    required_by_policy: true
+    available_action: false
+    note: No GitHub Actions workflow_dispatch write method is exposed by the available connector; no CI is claimed for the docs-only commit.
+  findings:
+    M2_P0: 0
+    M2_P1: 0
+    M2_open_P2: 0
+    AUD-M2-011: VERIFIED_FIXED
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+
+latest_reviewer_progress:
+  completed_role: REVIEWER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  reviewed_candidate_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  merged_main_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+  pr_number: 2
+  pr_state: closed
+  pr_merged: true
+  audit_report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
+  reviewer_report_commit_sha: 64c07fdc7688d61194dea31d87d03ae2ac0f3a08
+  acceptance_doc_commit_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  post_merge_ci:
+    workflow: Rust Fast CI
+    run_id: 47692830541
+    head_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+    status: completed
+    conclusion: success
+    job_id: 146219002353
+    tests_total: 61
+    tests_failed: 0
+  docs_only_dispatch_limitation: no_workflow_dispatch_write_action_available
+  m2_acceptance: PASS
+  next_work_item_id: M3-PROTOCOL-API-PARITY-001
+
+current_work_item:
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  allowed_crates:
+    - core-protocol
+    - parity-cli
+  allowed_paths:
+    - crates/core-protocol/**
+    - crates/parity-cli/**
+    - fixtures/m3/**
+  shared_write_allowlist:
+    - Cargo.toml
+    - Cargo.lock
+    - docs/PARITY_ACCEPTANCE.md
+  required_ci_workflows:
+    - Rust Fast CI
+  next_task: >-
+    Add failing fixture-backed parity tests for M3 Go KEEP catalog/search/detail/person/rank/filter APIs,
+    then implement the offline Fake Server routes and error/pagination behavior. Do not read lvguo-core.
+  previous_milestone_ci_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+  current_m3_code_sha: null
+  current_m3_audit_sha: null
