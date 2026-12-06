@@ -27,8 +27,8 @@ fn parses_id_keyed_series_batch_fixture() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn resolves_trimmed_deduplicated_chunks_and_global_budget()
--> Result<(), Box<dyn std::error::Error>> {
+fn resolves_trimmed_deduplicated_chunks_and_global_budget() -> Result<(), Box<dyn std::error::Error>>
+{
     let protocol = V103CatalogProtocol::default();
     let mut inputs = vec![
         format!(" {SECOND_ID} "),
