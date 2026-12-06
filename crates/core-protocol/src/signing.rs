@@ -62,11 +62,11 @@ impl<B: SignatureBackend> V103Signer<B> {
                 | "/reading/bookapi/search/cue/v1/"
                 | "/reading/bookapi/plan/v1/"
                 | "/reading/bookapi/bookmall/cell/change/v1/"
-                | "/reading/bookapi/discover/tab/v1/"
+                | "/reading/bookapi/bookmall/tab/v1/"
                 | "/reading/user/subscribe/list/v1/"
                 | "/reading/bookapi/new_category/front/v1/"
                 | "/reading/bookapi/new_category/landing/v1/"
-                | "/reading/bookapi/person/profile/v1/",
+                | "/reading/user/profile/get/v1/",
             ) => Some(SigningFamily::Legacy),
             ("POST", "/novel/player/album_detail/v1/")
             | ("POST", "/reading/distribution/category/landpage/v1/") => {
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(
             V103Signer::<NoopBackend>::family_for_request(
                 "POST",
-                "https://api.example.invalid/reading/danmaku/list/v1/?_rticket=2000"
+                "https://api.example.invalid/novel/commentapi/comment/list/12345678/v1/?_rticket=2000"
             ),
             Some(SigningFamily::PlaybackV5)
         );
