@@ -33,7 +33,7 @@ fn cli_verifies_an_explicit_fixture_directory() -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn cli_verifies_default_m2_fixture_directory() -> Result<(), Box<dyn Error>> {
-    let output = cli().arg("verify-m9").output()?;
+    let output = cli().arg("verify-m2").output()?;
     assert!(
         output.status.success(),
         "verify-m2 failed: stdout={} stderr={}",
