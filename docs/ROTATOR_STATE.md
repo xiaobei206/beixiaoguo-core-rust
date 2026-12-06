@@ -11,7 +11,7 @@ root_attempt_count: 36
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress12.md
-  handoff_commit_sha: bf1c610f68164aa981ef256caf7356336882e543
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress13.md
+  handoff_commit_sha: 589297e10fb3a3433b6dac1face3bf408a6bcf24
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1495,7 +1495,7 @@ latest_developer_progress:
     - valid registered DeviceProfile accepted and invokes backend once
   failure_history:
     - root_attempt_count: 22
-      same_root_failure_streak: 1
+      same_root_failure_streak: 0
       strategy_switch_count: 1
       infra_failure_count: 1
       run_id: 47691669631
@@ -1734,7 +1734,7 @@ current_work_item:
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
-  status: PARTIAL_IMPLEMENTATION_CI_PENDING
+  status: PARTIAL_IMPLEMENTATION_CI_GREEN
   role: DEVELOPER
   mode: BUILD
   work_item_id: M3-PROTOCOL-API-PARITY-001
@@ -1916,8 +1916,24 @@ current_m3_developer_progress:
     url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47696961834
     event: pull_request
     head_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
-    status: in_progress
-    conclusion: null
+    status: completed
+    conclusion: success
+    job_id: 146232028679
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17
+      core_protocol: 49
+      parity_cli_unit: 1
+      cli_integration: 7
+      total: 74
+      failed: 0
+    artifacts: none
     previous_failed_attempts:
       - run_id: 47696698200
         head_sha: a094b850be16da3e4cd05fa29b72b5f115cf36eb
@@ -1933,13 +1949,14 @@ current_m3_developer_progress:
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Verify exact-head CI run 47696961834 for 123803d30819c0b015b0d6791517f54f83b5fee0.
-    If green, continue fixture-backed M3 HotSearch (PM-CATALOG-010), album, series detail,
-    category, discovery, new releases, person, rank, series batch, short-filter and short-rank APIs.
-    Do not declare M3 accepted before all KEEP contracts and exact-head CI evidence are complete.
+    Continue DEVELOPER M3 implementation with fixture-backed HotSearch (PM-CATALOG-010),
+    catalog album, series detail, category, discovery/front/landing, new releases, person/works,
+    ranks, series batch, short filters and short rank. Keep all existing KEEP rows and add
+    source-backed Golden/Fake Server/error/boundary/paging tests. Route to AUDITOR only when
+    all M3 work-item contracts and exact-head CI evidence are complete.
   counters:
     root_attempt_count: 36
     strategy_switch_count: 1
     infra_failure_count: 1
-    same_root_failure_streak: 1
+    same_root_failure_streak: 0
     last_deep_replan_at_root_attempt_count: 0
