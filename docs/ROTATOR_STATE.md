@@ -46,7 +46,7 @@ latest_audit_report:
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
   path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress18.md
-  handoff_commit_sha: PENDING_COMMIT_SHA
+  handoff_commit_sha: 95e85f25bac1256a85f22a5a5f95681c812e6979
   next_role: DEVELOPER
   next_mode: BUILD
 
