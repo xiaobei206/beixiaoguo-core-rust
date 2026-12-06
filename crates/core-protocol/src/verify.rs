@@ -284,8 +284,34 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 series-recommendations request route or query mismatch".into());
     }
 
+    let hot_search_body = fs::read(directory.join("hot_search_response.json"))?;
+    let hot_search_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("hot_search_expected.json"),
+    )?)?;
+    let hot_search = protocol.parse_hot_search_response(200, &hot_search_body)?;
+    if serde_json::to_value(hot_search)? != hot_search_expected {
+        return Err("M3 hot-search fixture does not match its Golden response".into());
+    }
+    let hot_search_request =
+        protocol.build_hot_search_request(&profile, 1_796_382_733_456, 128)?;
+    for required in [
+        "/reading/bookapi/plan/v1/?",
+        "from=search_input_page",
+        "query_history_removed=false",
+        "search_middle_page_version=4",
+        "new_search_middle_page=true",
+        "hot_word_exchange=false",
+    ] {
+        if !hot_search_request.url.contains(required) {
+            return Err("M3 hot-search request shape mismatch".into());
+        }
+    }
+    if !hot_search_request.signed {
+        return Err("M3 hot-search request must use the v1.0.3 signing path".into());
+    }
+
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, series-seasons and series-recommendations Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, series-seasons, series-recommendations and hot-search Golden responses, bounded routes and paging."
     );
     Ok(())
 }

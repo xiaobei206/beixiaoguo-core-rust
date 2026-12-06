@@ -14,7 +14,8 @@ pub mod transport;
 pub mod verify;
 
 pub use catalog::{
-    CatalogAlbumSeason, CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
+    CatalogAlbumSeason, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
+    CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
 };
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,

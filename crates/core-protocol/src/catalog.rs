@@ -15,6 +15,7 @@ const DEFAULT_API_ORIGIN: &str = "https://api5-normal-sinfonlinea.fqnovel.com";
 const SEARCH_PATH: &str = "/reading/bookapi/search/tab/v";
 const SUGGESTIONS_PATH: &str = "/reading/bookapi/search/suggest/v1/";
 const CUES_PATH: &str = "/reading/bookapi/search/cue/v1/";
+const HOT_SEARCH_PATH: &str = "/reading/bookapi/plan/v1/";
 const SERIES_SEASONS_PATH: &str = "/reading/bookapi/plan/v1/";
 const SERIES_SEASONS_SHOW_TYPE: i64 = 547;
 const SERIES_SEASONS_CELL_LIMIT: usize = 128;
@@ -69,6 +70,52 @@ pub struct CatalogSeriesRecommendations {
 
 fn is_zero_i64(value: &i64) -> bool {
     *value == 0
+}
+
+/// Bounded result of the v1.0.3 search landing page.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogHotSearch {
+    pub guesses: Vec<CatalogHotItem>,
+    pub boards: Vec<CatalogHotBoard>,
+}
+
+/// A themed hot-search board.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogHotBoard {
+    pub name: String,
+    pub items: Vec<CatalogHotItem>,
+    pub topics: Vec<CatalogHotTopic>,
+}
+
+/// A ranked work in a guess list or hot-search board.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogHotItem {
+    pub position: usize,
+    pub series_id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover_url: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub episode_count: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub content_type: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub search_score: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub heat: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tag: String,
+}
+
+/// A query topic shown within a hot-search board.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogHotTopic {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub query: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub heat: String,
 }
 
 /// Request builder/parser for the pinned v1.0.3 catalog endpoints in this slice.
@@ -559,6 +606,170 @@ impl V103CatalogProtocol {
         Ok(fallback.unwrap_or_default())
     }
 
+
+    /// Builds the v1.0.3 hot-search landing request.
+    pub fn build_hot_search_request(
+        &self,
+        profile: &DeviceProfile,
+        timestamp_ms: u64,
+        request_nonce: u32,
+    ) -> Result<HttpRequest, CoreError> {
+        let mut pairs = self.device_query_pairs(profile)?;
+        pairs.extend([
+            ("user_is_login".to_owned(), "0".to_owned()),
+            ("bookstore_tab".to_owned(), "16".to_owned()),
+            ("bookstore_tab_type".to_owned(), "16".to_owned()),
+            ("scene".to_owned(), "10".to_owned()),
+            ("limit".to_owned(), "0".to_owned()),
+            ("tab_name".to_owned(), "feed".to_owned()),
+            ("from".to_owned(), "search_input_page".to_owned()),
+            ("query_history_removed".to_owned(), "false".to_owned()),
+            ("offset".to_owned(), "0".to_owned()),
+            ("search_middle_page_version".to_owned(), "4".to_owned()),
+            ("search_source".to_owned(), "1".to_owned()),
+            ("new_search_middle_page".to_owned(), "true".to_owned()),
+            ("hot_word_exchange".to_owned(), "false".to_owned()),
+        ]);
+        self.build_get(HOT_SEARCH_PATH, pairs, profile, timestamp_ms, request_nonce)
+    }
+
+    /// Parses the hot-search plan, including JSON-string encoded Lynx cells.
+    /// Every outer, nested and aggregate collection is bounded before mapping.
+    pub fn parse_hot_search_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<CatalogHotSearch, CoreError> {
+        check_response(status_code, body, "catalog.hot_search.parse")?;
+        let root: Value = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.hot_search.decode"))?;
+        let code = wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.hot_search.service_code"));
+        }
+        let outer_cells = array(root.get("data"), "catalog.hot_search.outer_cells")?;
+        if outer_cells.len() > HOT_OUTER_LIMIT {
+            return Err(protocol("catalog.hot_search.outer_cell_limit"));
+        }
+
+        let mut result = CatalogHotSearch::default();
+        let mut aggregate_cells = 0usize;
+        let mut aggregate_rows = 0usize;
+        let mut aggregate_topics = 0usize;
+        let mut aggregate_secondary = 0usize;
+        let mut aggregate_boards = 0usize;
+
+        for outer in outer_cells {
+            let outer = outer
+                .as_object()
+                .ok_or_else(|| protocol("catalog.hot_search.outer_cell"))?;
+            let Some(raw_lynx) = outer.get("lynx_data") else {
+                continue;
+            };
+            if raw_lynx.is_null() {
+                continue;
+            }
+            let lynx_value = match raw_lynx {
+                Value::String(encoded) => serde_json::from_str::<Value>(encoded)
+                    .map_err(|_| protocol("catalog.hot_search.lynx_decode"))?,
+                Value::Array(_) => raw_lynx.clone(),
+                _ => return Err(protocol("catalog.hot_search.lynx_type")),
+            };
+            let cells = lynx_value
+                .as_array()
+                .ok_or_else(|| protocol("catalog.hot_search.lynx_cells"))?;
+            if cells.len() > HOT_CELL_LIMIT {
+                return Err(protocol("catalog.hot_search.cell_limit"));
+            }
+            aggregate_cells = aggregate_cells.saturating_add(cells.len());
+            if aggregate_cells > HOT_AGGREGATE_LIMIT {
+                return Err(protocol("catalog.hot_search.aggregate_cell_limit"));
+            }
+
+            for cell in cells {
+                let cell = cell
+                    .as_object()
+                    .ok_or_else(|| protocol("catalog.hot_search.cell"))?;
+                let rows = array(cell.get("video_data"), "catalog.hot_search.rows")?;
+                if rows.len() > HOT_ROW_LIMIT {
+                    return Err(protocol("catalog.hot_search.row_limit"));
+                }
+                aggregate_rows = aggregate_rows.saturating_add(rows.len());
+                if aggregate_rows > HOT_AGGREGATE_LIMIT {
+                    return Err(protocol("catalog.hot_search.aggregate_row_limit"));
+                }
+                let parsed_rows = parse_hot_items(rows)?;
+                if result.guesses.is_empty() && !parsed_rows.is_empty() {
+                    result.guesses = parsed_rows;
+                }
+
+                let boards = array(cell.get("cell_data"), "catalog.hot_search.boards")?;
+                if boards.len() > HOT_BOARD_LIMIT {
+                    return Err(protocol("catalog.hot_search.board_limit"));
+                }
+                aggregate_boards = aggregate_boards.saturating_add(boards.len());
+                if aggregate_boards > HOT_BOARD_LIMIT {
+                    return Err(protocol("catalog.hot_search.aggregate_board_limit"));
+                }
+                for raw_board in boards {
+                    let board = raw_board
+                        .as_object()
+                        .ok_or_else(|| protocol("catalog.hot_search.board"))?;
+                    let rows = array(board.get("video_data"), "catalog.hot_search.board_rows")?;
+                    if rows.len() > HOT_ROW_LIMIT {
+                        return Err(protocol("catalog.hot_search.row_limit"));
+                    }
+                    aggregate_rows = aggregate_rows.saturating_add(rows.len());
+                    if aggregate_rows > HOT_AGGREGATE_LIMIT {
+                        return Err(protocol("catalog.hot_search.aggregate_row_limit"));
+                    }
+                    let items = parse_hot_items(rows)?;
+
+                    let raw_topics = array(board.get("video_topic"), "catalog.hot_search.topics")?;
+                    if raw_topics.len() > HOT_TOPIC_LIMIT {
+                        return Err(protocol("catalog.hot_search.topic_limit"));
+                    }
+                    aggregate_topics = aggregate_topics.saturating_add(raw_topics.len());
+                    if aggregate_topics > HOT_AGGREGATE_LIMIT {
+                        return Err(protocol("catalog.hot_search.aggregate_topic_limit"));
+                    }
+                    let mut topics = Vec::with_capacity(raw_topics.len());
+                    for raw_topic in raw_topics {
+                        let topic = raw_topic
+                            .as_object()
+                            .ok_or_else(|| protocol("catalog.hot_search.topic"))?;
+                        let secondary = array(
+                            topic.get("secondary_info_list"),
+                            "catalog.hot_search.secondary",
+                        )?;
+                        if secondary.len() > HOT_TOPIC_LIMIT {
+                            return Err(protocol("catalog.hot_search.secondary_limit"));
+                        }
+                        aggregate_secondary = aggregate_secondary.saturating_add(secondary.len());
+                        if aggregate_secondary > HOT_AGGREGATE_LIMIT {
+                            return Err(protocol("catalog.hot_search.aggregate_secondary_limit"));
+                        }
+                        topics.push(parse_hot_topic(topic, secondary)?);
+                    }
+
+                    if items.is_empty() && topics.is_empty() {
+                        continue;
+                    }
+                    let name = board
+                        .get("cell_name")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    if name.len() > HOT_TEXT_LIMIT || has_control_chars(&name) {
+                        return Err(protocol("catalog.hot_search.board_name"));
+                    }
+                    result.boards.push(CatalogHotBoard { name, items, topics });
+                }
+            }
+        }
+        Ok(result)
+    }
+
     fn append_search_video(&self, page: &mut CatalogPage, video: &Value) -> Result<(), CoreError> {
         let object = video
             .as_object()
@@ -970,6 +1181,199 @@ fn parse_recommendation_items(
     Ok(items)
 }
 
+
+const HOT_OUTER_LIMIT: usize = 20;
+const HOT_CELL_LIMIT: usize = 20;
+const HOT_ROW_LIMIT: usize = 20;
+const HOT_BOARD_LIMIT: usize = 20;
+const HOT_TOPIC_LIMIT: usize = 20;
+const HOT_TEXT_LIMIT: usize = 256;
+const HOT_COVER_LIMIT: usize = 2048;
+const HOT_AGGREGATE_LIMIT: usize = 400;
+
+fn parse_hot_items(rows: &[Value]) -> Result<Vec<CatalogHotItem>, CoreError> {
+    if rows.len() > HOT_ROW_LIMIT {
+        return Err(protocol("catalog.hot_search.row_limit"));
+    }
+    let mut result = Vec::with_capacity(rows.len());
+    for row in rows {
+        let row = row
+            .as_object()
+            .ok_or_else(|| protocol("catalog.hot_search.row"))?;
+        let series_id = wire_string(row.get("series_id"))?;
+        if series_id.is_empty() || series_id == "0" {
+            continue;
+        }
+        let title = row
+            .get("title")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        if series_id.len() > 128
+            || has_control_chars(&series_id)
+            || title.is_empty()
+            || title.len() > HOT_TEXT_LIMIT
+            || has_control_chars(&title)
+        {
+            return Err(protocol("catalog.hot_search.row_identity"));
+        }
+        let cover = row
+            .get("cover")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if cover.len() > HOT_COVER_LIMIT || has_control_chars(&cover) {
+            return Err(protocol("catalog.hot_search.cover"));
+        }
+        if !cover.is_empty() {
+            let parsed = parse_absolute_url(&cover)
+                .ok_or_else(|| protocol("catalog.hot_search.cover_url"))?;
+            if parsed.scheme != "http" && parsed.scheme != "https" {
+                return Err(protocol("catalog.hot_search.cover_url"));
+            }
+        }
+        let episode_count = hot_wire_integer(row.get("episode_cnt"))?;
+        let content_type = hot_wire_integer(row.get("content_type"))?;
+        if !(0..=100_000).contains(&episode_count) || !(0..=10_000).contains(&content_type) {
+            return Err(protocol("catalog.hot_search.numeric_bounds"));
+        }
+        let tag = row
+            .get("tag_info")
+            .and_then(Value::as_object)
+            .and_then(|info| info.get("text"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let search_score = row
+            .get("card_tips")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let heat = row
+            .get("rec_text")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        for text in [&tag, &search_score, &heat] {
+            if text.len() > HOT_TEXT_LIMIT || has_control_chars(text) {
+                return Err(protocol("catalog.hot_search.display_text"));
+            }
+        }
+        result.push(CatalogHotItem {
+            position: result.len() + 1,
+            series_id,
+            title,
+            cover_url: cover,
+            episode_count,
+            content_type,
+            search_score,
+            heat,
+            tag,
+        });
+    }
+    Ok(result)
+}
+
+fn parse_hot_topic(
+    topic: &serde_json::Map<String, Value>,
+    secondary: &[Value],
+) -> Result<CatalogHotTopic, CoreError> {
+    let id = wire_string(topic.get("topic_id"))?;
+    let title = topic
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    if id.len() > HOT_TEXT_LIMIT
+        || title.len() > HOT_TEXT_LIMIT
+        || has_control_chars(&id)
+        || has_control_chars(&title)
+    {
+        return Err(protocol("catalog.hot_search.topic_text"));
+    }
+    if id.is_empty() && title.is_empty() {
+        return Ok(CatalogHotTopic::default());
+    }
+    let url = topic.get("url").and_then(Value::as_str).unwrap_or_default();
+    let query = hot_query_parameter(url, "directQueryWord").unwrap_or_default();
+    if query.len() > HOT_TEXT_LIMIT || has_control_chars(&query) {
+        return Err(protocol("catalog.hot_search.topic_query"));
+    }
+    let heat = secondary
+        .first()
+        .and_then(Value::as_object)
+        .and_then(|info| info.get("content"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    if heat.len() > HOT_TEXT_LIMIT || has_control_chars(&heat) {
+        return Err(protocol("catalog.hot_search.topic_heat"));
+    }
+    Ok(CatalogHotTopic { id, title, query, heat })
+}
+
+fn hot_wire_integer(value: Option<&Value>) -> Result<i64, CoreError> {
+    match value {
+        None | Some(Value::Null) => Ok(0),
+        Some(Value::Number(number)) => number
+            .as_i64()
+            .ok_or_else(|| protocol("catalog.hot_search.integer")),
+        Some(Value::String(text)) if text.is_empty() => Ok(0),
+        Some(Value::String(text)) => text
+            .parse::<i64>()
+            .map_err(|_| protocol("catalog.hot_search.integer")),
+        _ => Err(protocol("catalog.hot_search.integer")),
+    }
+}
+
+fn hot_query_parameter(url: &str, key: &str) -> Option<String> {
+    let query = url.split_once('?')?.1;
+    for pair in query.split('&') {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if name == key {
+            return hot_percent_decode(value);
+        }
+    }
+    None
+}
+
+fn hot_percent_decode(value: &str) -> Option<String> {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0usize;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'%' if index + 2 < bytes.len() => {
+                let high = hot_hex_nibble(bytes[index + 1])?;
+                let low = hot_hex_nibble(bytes[index + 2])?;
+                decoded.push((high << 4) | low);
+                index += 3;
+            }
+            b'%' => return None,
+            b'+' => {
+                decoded.push(b' ');
+                index += 1;
+            }
+            byte => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
+fn hot_hex_nibble(value: u8) -> Option<u8> {
+    match value {
+        b'0'..=b'9' => Some(value - b'0'),
+        b'a'..=b'f' => Some(value - b'a' + 10),
+        b'A'..=b'F' => Some(value - b'A' + 10),
+        _ => None,
+    }
+}
+
 fn normalize_filters(filters: &[String]) -> Result<String, CoreError> {
     if filters.len() > FILTER_LIMIT {
         return Err(invalid("catalog.search.filters"));
@@ -1173,6 +1577,11 @@ mod tests {
                     include_bytes!("../../../fixtures/m3/search_cues_response.json").to_vec()
                 }
                 "/reading/bookapi/plan/v1/"
+                    if request.url.contains("from=search_input_page") =>
+                {
+                    include_bytes!("../../../fixtures/m3/hot_search_response.json").to_vec()
+                }
+                "/reading/bookapi/plan/v1/"
                     if request.url.contains("from=select_panel_recommend") =>
                 {
                     include_bytes!("../../../fixtures/m3/series_recommendations_response.json")
@@ -1247,8 +1656,44 @@ mod tests {
                 .len(),
             2
         );
-        assert_eq!(budget.used(), 3);
+        let hot_search = protocol.build_hot_search_request(&profile, 1_796_382_733_456, 128)?;
+        let hot_response = client.execute(&hot_search, &cancel, &budget, RedirectPolicy::Deny)?;
+        let hot = protocol.parse_hot_search_response(hot_response.status, &hot_response.body)?;
+        assert_eq!(hot.guesses.len(), 1);
+        assert_eq!(hot.boards.len(), 1);
+        assert_eq!(hot.boards[0].topics.len(), 1);
+        assert_eq!(budget.used(), 4);
         Ok(())
+    }
+
+    #[test]
+    fn hot_search_rejects_malformed_nested_and_out_of_range_values() {
+        let protocol = V103CatalogProtocol::default();
+        assert!(protocol.parse_hot_search_response(503, b"{}").is_err());
+        assert!(
+            protocol
+                .parse_hot_search_response(
+                    200,
+                    br#"{"code":"0","data":[{"lynx_data":"not-json"}]}"#,
+                )
+                .is_err()
+        );
+        assert!(
+            protocol
+                .parse_hot_search_response(
+                    200,
+                    br#"{"code":"0","data":[{"lynx_data":[{"video_data":[{"series_id":"7300000000000001","title":"bad cover","cover":"javascript:alert(1)"}]}]}]}"#,
+                )
+                .is_err()
+        );
+        assert!(
+            protocol
+                .parse_hot_search_response(
+                    200,
+                    br#"{"code":"0","data":[{"lynx_data":[{"video_data":[{"series_id":"7300000000000001","title":"bad count","episode_cnt":"many"}]}]}]}"#,
+                )
+                .is_err()
+        );
     }
 
     #[test]
