@@ -71,7 +71,9 @@ fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
 /// Invalid percent escapes or malformed query components are not signable.
 pub fn classify_signing_family(method: &str, url: &str) -> Option<SigningFamily> {
     let parsed = parse_signing_url(url)?;
-    let path = parsed.path.as_str();
+    // Go net/url.URL.Path is percent-decoded; keep parsed.path untouched for
+    // signature-target comparison and for the original outgoing URL.
+    let path = decode_url_path(&parsed.path)?;
     let query_pairs = decode_query_pairs(&parsed.query)?;
     if method != "GET" && method != "POST" {
         return None;
@@ -98,14 +100,14 @@ pub fn classify_signing_family(method: &str, url: &str) -> Option<SigningFamily>
         });
     }
 
-    if method == "POST" && is_person_works_path(path) {
+    if method == "POST" && is_person_works_path(&path) {
         return Some(SigningFamily::Legacy);
     }
-    if method == "POST" && is_danmaku_path(path) {
+    if method == "POST" && is_danmaku_path(&path) {
         return Some(SigningFamily::PlaybackV5);
     }
 
-    family_for_path(method, path)
+    family_for_path(method, &path)
 }
 
 impl<B: SignatureBackend> V103Signer<B> {
@@ -244,6 +246,35 @@ pub fn execute_signed<T: RoundTripper, B: SignatureBackend>(
     client.execute(&request, cancel, budget, RedirectPolicy::Deny)
 }
 
+fn decode_url_path(raw: &str) -> Option<String> {
+    fn hex_value(byte: u8) -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            b'A'..=b'F' => Some(byte - b'A' + 10),
+            _ => None,
+        }
+    }
+
+    let bytes = raw.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let high = hex_value(*bytes.get(index + 1)?)?;
+            let low = hex_value(*bytes.get(index + 2)?)?;
+            decoded.push((high << 4) | low);
+            index += 3;
+        } else {
+            // Unlike query decoding, '+' is an ordinary path character.
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+
+    String::from_utf8(decoded).ok()
+}
+
 fn parse_signing_url(value: &str) -> Option<crate::transport::ParsedHttpUrl> {
     // Match the Go signer: exact lowercase HTTPS, absolute authority, no userinfo,
     // opaque form, fragment, whitespace, backslash or malformed authority.
@@ -252,6 +283,9 @@ fn parse_signing_url(value: &str) -> Option<crate::transport::ParsedHttpUrl> {
         return None;
     }
     let parsed = parse_absolute_url(value)?;
+    // Validate escapes once here. Routing decodes the path separately, while
+    // ParsedHttpUrl.path remains the original escaped form for target equality.
+    decode_url_path(&parsed.path)?;
     (parsed.scheme == "https").then_some(parsed)
 }
 
@@ -508,6 +542,67 @@ mod tests {
             query_slash,
             "https://api.example.invalid/reading/bookapi/search/cue/v1/"
         ));
+    }
+
+    #[test]
+    fn percent_escaped_path_matches_go_decoded_route_without_rewriting_target() {
+        let literal = "https://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1796292672&_rticket=1796292672345";
+        let escaped = "https://api.example.invalid/reading/bookapi/search/cue/v%31/?ts=1796292672&_rticket=1796292672345";
+        assert_eq!(
+            classify_signing_family("GET", literal),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            classify_signing_family("GET", escaped),
+            Some(SigningFamily::Legacy)
+        );
+        assert!(same_target(escaped, escaped));
+        assert!(!same_target(escaped, literal));
+
+        // Percent-decoding is exactly one pass; %25 is not decoded recursively.
+        assert_eq!(
+            classify_signing_family(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/search/cue/v%2531/?ts=1796292672&_rticket=1796292672345"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_percent_escapes_in_route_paths() {
+        for url in [
+            "https://api.example.invalid/reading/bookapi/search/cue/v%ZZ/?ts=1796292672&_rticket=1796292672345",
+            "https://api.example.invalid/reading/bookapi/search/cue/v%1/?ts=1796292672&_rticket=1796292672345",
+        ] {
+            assert_eq!(classify_signing_family("GET", url), None, "{url}");
+            assert!(validate_timestamp_query(SigningFamily::Legacy, url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn decoded_path_drives_person_and_danmaku_numeric_route_shapes() {
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/commentapi/user/profile/%31%32%33/v1?ts=1796292672&_rticket=1796292672345"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/commentapi/comment/list/%31%32%33/v1/?aid=42&_rticket=2000"
+            ),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/commentapi/comment/list/%31%2F%32/v1/?aid=42&_rticket=2000"
+            ),
+            None
+        );
     }
 
     #[test]
