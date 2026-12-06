@@ -2,16 +2,16 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 17
+root_attempt_count: 19
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -23,29 +23,30 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. REVIEWER independently verified live main/candidate refs, the exact diff, the AUDITOR
-    report, the Go Core signer/query/resource contracts, and exact-head Rust Fast CI for code SHA
-    3879864e5519ea9315f597d394e347f2d4318d88. Findings AUD-M2-004 and AUD-M2-005 (P1), plus
-    AUD-M2-006 through AUD-M2-008 (P2), are confirmed actionable. Return the same M2 work item to
-    DEVELOPER / PATCH; do not merge or accept M2. Global AUD-M0-002 remains a pre-Release blocker.
+    are preserved; no counter was cleared. DEVELOPER has patched the same M2 work item at exact code
+    SHA 8e3cd3b9474d7be26b474285934c87d8bff256cb, with Rust Fast CI run 47686694065 completed/success
+    on that exact head. Two further engineering CI failures (format, then clippy) were preserved,
+    bringing root_attempt_count to 19; the resolved failure streak is 0. Route the exact candidate
+    to independent AUDITOR / AUDIT; M2 remains unaccepted and unmerged. Global AUD-M0-002 remains
+    a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
-code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
-patch_sha: 3879864e5519ea9315f597d394e347f2d4318d88
-audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
-previous_audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
-reviewed_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+patch_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+audit_sha: null
+previous_audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
+reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_PATCH
+reviewer_disposition: PENDING_INDEPENDENT_AUDIT
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit.md
   report_commit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
   candidate_code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer-return-2.md
-  handoff_commit_sha: abede79411df6dbb8946ed5f8cbaf72259f86797
-  next_role: DEVELOPER
-  next_mode: PATCH
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-4.md
+  handoff_commit_sha: 4c86c9bbdb78ef2a40af654aa7d18c20200c443c
+  next_role: AUDITOR
+  next_mode: AUDIT
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -872,3 +873,16 @@ current_m2_reviewer_evidence:
     infra_failure_count: 1
     same_root_failure_streak: 1
     last_deep_replan_at_root_attempt_count: 0
+
+
+## 2026-12-06 M2 targeted patch #4 — DEVELOPER handoff to AUDITOR
+
+- Authoritative main HEAD remains `261827bf45fe4e018c10a03d35f90d1c5f690f0e`. Candidate branch and PR #2 head were re-read from GitHub as `8e3cd3b9474d7be26b474285934c87d8bff256cb`; PR #2 remains open/draft/unmerged, base SHA exactly matches main.
+- Candidate changes are confined to the M2 allowlist. Candidate-vs-main comparison: 13 commits ahead, 0 behind; changed paths are `crates/core-protocol/src/device.rs`, `crates/core-protocol/src/signing.rs`, `crates/core-protocol/src/transport.rs`, `crates/core-protocol/src/verify.rs`, and `fixtures/m2/signing_vectors.json`. No KEEP row was removed or downgraded.
+- Developer patch addresses reported items AUD-M2-004..008: HTTPS-only signer and signed transport boundaries; shared strict URL parsing and query/path separation; canonical method matching; exactly-one decoded ShortRank key/value pair; 8 MiB request body and 10 redirect hard ceilings. New focused tests and fixture cases are included. These items stay pending independent audit; the implementation is not self-approved.
+- Exact-head Rust Fast CI run 47686694065, https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47686694065, event `pull_request`, head SHA exactly `8e3cd3b9474d7be26b474285934c87d8bff256cb`, completed/success. Required job 146199714723 completed/success; release panic/unsafe policy, Format, Clippy, Build, Test, and cargo-deny dependency license/advisory checks all succeeded. cargo-deny output: advisories, bans, licenses and sources all OK.
+- Exact run logs show core-model 17 passed, core-protocol 31 passed, parity-cli unit 1 passed, CLI integration 5 passed. CLI integration exercised `verify-m1` and `verify-m2`, both default and explicit fixture directories. M2 fixture verifier passed. No live-upstream or physical-device claim is made.
+- Append-only engineering failure ledger: 47686496793 at `2327b32bb249e19fa5be31bbfb9cf6dee01fdfaa` failed Format (rustfmt-only); 47686581134 at `c88a48c531d12c80c2c8bdd067275c045fec0856` passed Format but failed Clippy on a needless borrow. Both causes were fixed by subsequent commits; run 47686694065 on the final candidate passed. Counts are cumulative and preserved: root_attempt_count=19, strategy_switch_count=1, infra_failure_count=1, same_root_failure_streak=0, last_deep_replan_at_root_attempt_count=0.
+- Prior audit report 2a049cac7d214be1eefccf328181e33ec291c358 remains evidence only for code SHA 3879864e5519ea9315f597d394e347f2d4318d88. Active `audit_sha` and `reviewed_sha` are reset to null for the candidate. M2 acceptance stays PENDING; no merge, tag, or release.
+- Global AUD-M0-002 remains a mandatory pre-Release source-rights gate. No lvguo-core source was read in this M2 developer round.
+- Latest handoff is `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-4.md` at commit `4c86c9bbdb78ef2a40af654aa7d18c20200c443c`. Next role: AUDITOR / AUDIT against the exact live candidate SHA, then hand off to REVIEWER only if findings/CI/KEEP checks allow.
