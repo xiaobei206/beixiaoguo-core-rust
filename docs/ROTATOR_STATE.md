@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -23,31 +23,33 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; no counter was cleared. REVIEWER-confirmed AUD-M2-009 was repaired on candidate
-    859536daa0c48899ba9319ff8a72d5cfac17d3ba: PlaybackV5 now requires at least two decoded query components, with one-component
-    rejection and two-component acceptance covered by unit tests and fixtures. Exact-head Rust Fast CI
-    run 47688021135 completed/success; required job 146203895267 passed. root_attempt_count remains 20,
-    strategy_switch_count remains 1, infra_failure_count remains 1, and the successful patch ends the
-    same-root streak at 0. The candidate is handed to AUDITOR; audit_sha and reviewed_sha are null.
-    M2 remains pending and unmerged. Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
+    are preserved; no counter was cleared. AUDITOR independently verified the AUD-M2-009 repair on
+    candidate 859536daa0c48899ba9319ff8a72d5cfac17d3ba: PlaybackV5 requires at least two decoded query
+    components, with one-component rejection and two-component acceptance covered by unit tests and
+    fixtures. Exact-head Rust Fast CI run 47688021135 completed/success; required job 146203895267
+    passed. root_attempt_count remains 20, strategy_switch_count remains 1, infra_failure_count remains
+    1, and same-root streak remains 0. Audit report f9c48270bbab6cd753fc029d3a264f88ddf4e64e is
+    recorded; the candidate is handed to REVIEWER. reviewed_sha remains null. M2 remains pending
+    independent Reviewer decision and unmerged. Global AUD-M0-002 remains a mandatory pre-Release
+    source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 patch_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
-audit_sha: null
+audit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
 previous_audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
 reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_PATCH_AUD-M2-009_OPEN
+reviewer_disposition: AUDIT_PASS_PENDING_REVIEWER
 latest_audit_report:
-  path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4.md
-  report_commit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
-  candidate_code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+  path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md
+  report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
+  candidate_code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-5.md
-  handoff_commit_sha: c1534d0d8d9204e22abc3fa5f761438b7b071406
-  next_role: AUDITOR
-  next_mode: AUDIT
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5-handoff.md
+  handoff_commit_sha: 8f3508cd80cac91d661048b77012c533924b4e7d
+  next_role: REVIEWER
+  next_mode: REVIEW
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -312,20 +314,20 @@ last_handoff:
 findings_summary:
   P0: 0
   P1: 0
-  P2: 2
+  P2: 1
   open:
     - AUD-M0-002
-    - AUD-M2-009
   resolved_on_current_candidate_reviewer_confirmed:
     - AUD-M2-001
     - AUD-M2-002
     - AUD-M2-003
-  auditor_verified_fixed_pending_reviewer:
     - AUD-M2-004
     - AUD-M2-005
     - AUD-M2-006
     - AUD-M2-007
     - AUD-M2-008
+  auditor_verified_fixed_pending_reviewer:
+    - AUD-M2-009
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
@@ -999,3 +1001,91 @@ latest_reviewer_evidence_m2_audit4:
 - Counter ledger preserved: root_attempt_count=20; strategy_switch_count=1; infra_failure_count=1; same_root_failure_streak=0 after successful repair; last_deep_replan_at_root_attempt_count=0. No counters were cleared.
 - `audit_sha=null`, `reviewed_sha=null`; DEVELOPER makes no audit/acceptance claim. AUD-M2-009 awaits independent confirmation. M2 acceptance remains PENDING; no merge, tag or Release. Global AUD-M0-002 remains a mandatory pre-Release rights gate. No lvguo-core source was read.
 - Latest handoff: `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-5.md`, handoff commit `c1534d0d8d9204e22abc3fa5f761438b7b071406`. Next role: AUDITOR / AUDIT on exact candidate `859536daa0c48899ba9319ff8a72d5cfac17d3ba`, then REVIEWER only after a fresh independent report and exact-evidence review.
+
+
+## 2026-12-06 M2 audit #5 — AUDITOR handoff to REVIEWER
+
+- Live main/base SHA: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`.
+- Candidate branch `rotator/m2-go-compat-transport-20261206` and PR #2 head: `859536daa0c48899ba9319ff8a72d5cfac17d3ba`; PR #2 remains open/draft/unmerged and its base matches main.
+- Candidate compare: 14 commits ahead / 0 behind; exactly five changed paths, all within the M2 allowlist.
+- Independent audit report: `audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md`, report commit `f9c48270bbab6cd753fc029d3a264f88ddf4e64e`.
+- AUD-M2-009 is VERIFIED_FIXED: PlaybackV5 now rejects fewer than two decoded query components; one-component rejection and two-component acceptance are covered by unit tests and a fixture consumed by `verify_m2`. P0=0, P1=0, M2-scoped open P2=0.
+- Exact Rust Fast CI run `47688021135` is completed/success on exact head `859536daa0c48899ba9319ff8a72d5cfac17d3ba`; required job `146203895267` passed release panic/unsafe policy, Format, Clippy, Build, Test, and dependency license/advisory checks. Test counts: core-model 17, core-protocol 32, parity-cli unit 1, CLI integration 5. Cargo-deny advisories/bans/licenses/sources all OK.
+- Validation is synthetic fixture/Fake Transport only; no live-upstream or physical-device verification is claimed. AUDITOR changed no production code or tests. No KEEP row was removed/downgraded; no `lvguo-core` source was read.
+- Global AUD-M0-002 remains OPEN as the mandatory pre-Release source-rights gate. No merge, M2 acceptance, Tag, or Release is authorized by this audit handoff.
+- Failure counters preserved without reset: root_attempt_count=20; strategy_switch_count=1; infra_failure_count=1; same_root_failure_streak=0; last_deep_replan_at_root_attempt_count=0.
+- Next role: REVIEWER / REVIEW. Independently re-read the live refs, PR #2, exact candidate diff, audit5 report, exact-head CI run/job/log, and confirm AUD-M2-009 plus prior M2 findings on this exact candidate before deciding M2 progression. Preserve AUD-M0-002 as the pre-Release gate.
+
+current_m2_auditor_evidence:
+  role: AUDITOR
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+  report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md
+  report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
+  exact_diff:
+    commits_ahead: 14
+    commits_behind: 0
+    changed_paths:
+      - crates/core-protocol/src/device.rs
+      - crates/core-protocol/src/signing.rs
+      - crates/core-protocol/src/transport.rs
+      - crates/core-protocol/src/verify.rs
+      - fixtures/m2/signing_vectors.json
+    within_allowed_paths: true
+  go_source_baseline:
+    repository: xiaobei206/beixiaoguo-core
+    code_test_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
+    file: v103_signer.go
+    blob_sha: 5f22aaf1ed21d9200691bb5108ccc801e13e74ac
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47688021135
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47688021135
+    event: pull_request
+    head_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+    status: completed
+    conclusion: success
+    required_job_id: 146203895267
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17
+      core_protocol: 32
+      parity_cli_unit: 1
+      cli_integration: 5
+    cargo_deny:
+      advisories: ok
+      bans: ok
+      licenses: ok
+      sources: ok
+  findings:
+    P0: 0
+    P1: 0
+    M2_scoped_open_P2: 0
+    AUD-M2-009: VERIFIED_FIXED_PENDING_REVIEWER
+    global_pre_release_gate:
+      - AUD-M0-002
+  decision: AUDIT_PASS_PENDING_REVIEWER
+  failure_counters_preserved:
+    root_attempt_count: 20
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
+  next_role: REVIEWER
+  next_mode: REVIEW
+  next_task: >-
+    Independently verify live main, rotator-state, candidate branch and PR #2; re-check
+    the exact 14-commit diff, audit5 report, exact-head Rust Fast CI run/job/log and
+    closure of AUD-M2-009 plus prior M2 findings. If confirmed, decide M2 acceptance
+    and advance to the next milestone without clearing counters. Keep AUD-M0-002
+    open as a mandatory pre-Release source-rights gate; do not merge or release until
+    the independent Reviewer decision and later milestones authorize it.
