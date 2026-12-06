@@ -10,6 +10,7 @@ description = "Beixiaoguo cross-platform Rust Core."
 [workspace]
 members = [
     "crates/core-model",
+    "crates/core-protocol",
     "crates/parity-cli",
 ]
 resolver = "2"
