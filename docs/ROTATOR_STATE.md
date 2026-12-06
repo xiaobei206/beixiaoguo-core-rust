@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: PATCH
+role: REVIEWER
+mode: REVIEW
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
@@ -28,7 +28,7 @@ automation_policy:
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
 patch_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-audit_sha: null
+audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 
 reviewer_disposition: M0_APPROVED_ADVANCE_TO_M1
@@ -266,37 +266,35 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: DEVELOPER
+  completed_role: AUDITOR
   result: >-
-    Remediated AUD-M1-003. GoTime::is_zero now compares the UTC instant while
-    preserving the original RFC3339 offset in serialization. Added equivalent-zero,
-    day-boundary, adjacent-second, fractional-nanosecond, and DeviceProfile validation
-    regressions. Exact candidate CI passed on main 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd.
-    One intermediate exact-head CI failed only at Format; the exact rustfmt diff was
-    applied. Cumulative root_attempt_count is 10; the resolved formatting streak is 0.
-    DEVELOPER did not self-audit. Independent AUDITOR must now inspect the exact candidate.
+    Independently audited exact main candidate 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+    against base e697e8840143d7ab00ce015751cbcbc5786aa7ba. Confirmed AUD-M1-001,
+    AUD-M1-002, and AUD-M1-003 fixed; no open M1 P0/P1/P2 findings. Exact-head
+    Rust Fast CI run 47675166022 completed/success with 17 core-model tests,
+    1 parity-cli unit test, and 3 CLI integration tests passing. Global AUD-M0-002
+    remains open as a pre-Release source-rights gate.
   code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
   patch_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  audit_sha: null
-  documentation_head: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  audit_report_path: null
-  audit_report_commit_sha: null
-  next_role: AUDITOR
-  next_task: Independently audit the exact code_sha and three-commit diff from e697e8840143d7ab00ce015751cbcbc5786aa7ba. Do not modify production code or tests.
+  audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
+  audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit3.md
+  audit_report_commit_sha: 67f947692893b092b3272f60e6a834e43eb63106
+  next_role: REVIEWER
+  next_task: Independently verify audit3 report, exact code_sha/diff, exact-head CI and M1 exit criteria; if approved, update the M1 acceptance ledger and advance to M2.
+
 findings_summary:
   P0: 0
   P1: 0
-  P2: 2
+  P2: 1
   open:
     - AUD-M0-002
-    - AUD-M1-003
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
-  latest_main_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  failure_status: AUDIT_FAILED_RETURN_TO_DEVELOPER_NEW_P2_FINDING
-  root_attempt_count: 9
+  latest_main_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+  failure_status: AUDIT_REMEDIATED_PASS_PENDING_REVIEWER
+  root_attempt_count: 10
   strategy_switch_count: 1
   infra_failure_count: 1
   latest_ci:
@@ -380,19 +378,20 @@ m1_work_item_evidence:
     cli_process_tests: crates/parity-cli/tests/cli.rs; default fixture path, explicit path and unknown command rejection all passed
     pending_independent_checks: exact Go KEEP field-by-field audit, any omitted M1 contract, source/fixture review, all acceptance conditions
   latest_audit:
-    report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit2.md
-    report_commit_sha: 43a61d8f92b6c97937abb6f11a16cb180cf70531
-    audited_code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-    result: FAIL_RETURN_TO_DEVELOPER
+    report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit3.md
+    report_commit_sha: 67f947692893b092b3272f60e6a834e43eb63106
+    audited_code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+    audit_base_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+    result: PASS_PENDING_REVIEWER
     findings:
       AUD-M1-001: P1_FIXED
       AUD-M1-002: P2_FIXED
-      AUD-M1-003: P2_OPEN_GO_TIME_ZERO_INSTANT_OFFSET
-    ci_run_id: 47673693147
-    ci_head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+      AUD-M1-003: P2_FIXED
+    ci_run_id: 47675166022
+    ci_head_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
     ci_conclusion: success
-  m1_acceptance: PENDING_NOT_PASS
-  audit_sha: null
+  m1_acceptance: PASS_PENDING_REVIEWER
+  audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
   reviewer_sha: null
 
 post_fuse_activity:
@@ -471,7 +470,7 @@ latest_developer_patch:
       core_model_unit_tests: 17
       parity_cli_unit_tests: 1
       cli_integration_tests: 3
-  audit_status: PENDING_INDEPENDENT_AUDITOR
-  m1_acceptance: PENDING_NOT_PASS
-  next_role: AUDITOR
-  next_task: Audit exact main SHA 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd, its complete delta from e697e8840143d7ab00ce015751cbcbc5786aa7ba, M1 KEEP coverage, fixtures, and exact-head CI. Preserve all counters and do not advance M2.
+  audit_status: PASS_PENDING_REVIEWER
+  m1_acceptance: PASS_PENDING_REVIEWER
+  next_role: REVIEWER
+  next_task: Independently verify audit3 report, exact candidate diff and CI, then decide whether M1 can advance to M2. Preserve all historical counters and the AUD-M0-002 pre-Release gate.
