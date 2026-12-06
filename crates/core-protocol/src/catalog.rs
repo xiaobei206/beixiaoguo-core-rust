@@ -1920,8 +1920,7 @@ impl V103CatalogProtocol {
             if series_id.is_empty() || series_id == "0" || title.is_empty() {
                 continue;
             }
-            if !valid_catalog_series_id(&series_id) || !(0..=100_000).contains(&episode_count)
-            {
+            if !valid_catalog_series_id(&series_id) || !(0..=100_000).contains(&episode_count) {
                 return Err(protocol("catalog.new_releases.item_identity"));
             }
 
