@@ -714,6 +714,11 @@ impl V103CatalogProtocol {
                     let board = raw_board
                         .as_object()
                         .ok_or_else(|| protocol("catalog.hot_search.board"))?;
+                    let nested_boards =
+                        array(board.get("cell_data"), "catalog.hot_search.nested_boards")?;
+                    if !nested_boards.is_empty() {
+                        return Err(protocol("catalog.hot_search.nested_boards"));
+                    }
                     let rows = array(board.get("video_data"), "catalog.hot_search.board_rows")?;
                     if rows.len() > HOT_ROW_LIMIT {
                         return Err(protocol("catalog.hot_search.row_limit"));
@@ -1618,7 +1623,7 @@ mod tests {
         let profile = fixture_device_profile()?;
         let client = HttpClient::new(Arc::new(FixtureServer), TransportLimits::default())?;
         let cancel = CancellationToken::default();
-        let budget = RequestBudget::new(3);
+        let budget = RequestBudget::new(4);
         let search = protocol.build_search_request(
             &profile,
             &CatalogSearchOptions {
@@ -2037,6 +2042,91 @@ mod tests {
         assert_eq!(parsed.cell_title, "Related works");
         assert_eq!(parsed.items.len(), 2);
         assert_eq!(budget.used(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn hot_search_preflights_nested_collection_limits() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let too_many_rows = (0..21)
+            .map(|index| serde_json::json!({"series_id":index+1,"title":"Work"}))
+            .collect::<Vec<_>>();
+        let too_many_boards = (0..21)
+            .map(|_| serde_json::json!({"video_data":[]})).collect::<Vec<_>>();
+        let too_many_topics = (0..21)
+            .map(|index| serde_json::json!({"topic_id":index+1,"title":"Topic"}))
+            .collect::<Vec<_>>();
+        let too_many_secondary = (0..21)
+            .map(|index| serde_json::json!({"content":format!("heat-{index}")}))
+            .collect::<Vec<_>>();
+        let cases = [
+            serde_json::json!([{"video_data":too_many_rows}]),
+            serde_json::json!([{"cell_data":too_many_boards}]),
+            serde_json::json!([{"cell_data":[{"video_topic":too_many_topics}]}]),
+            serde_json::json!([{"cell_data":[{"video_topic":[{
+                "topic_id":"1","title":"Topic","secondary_info_list":too_many_secondary
+            }]}]}]),
+            serde_json::json!([{"cell_data":[{"cell_data":[{"video_data":[]}]}]}]),
+        ];
+        for lynx in cases {
+            let body = serde_json::json!({
+                "code":"0",
+                "data":[{"lynx_data":serde_json::to_string(&lynx)?}]
+            });
+            assert!(
+                protocol.parse_hot_search_response(200, &serde_json::to_vec(&body)?).is_err()
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn hot_search_accepts_exact_aggregate_row_limit() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let cells = (0..20)
+            .map(|_| {
+                let rows = (0..20)
+                    .map(|index| serde_json::json!({
+                        "series_id":index+1,
+                        "title":"Work"
+                    }))
+                    .collect::<Vec<_>>();
+                serde_json::json!({"video_data":rows})
+            })
+            .collect::<Vec<_>>();
+        let body = serde_json::json!({
+            "code":"0",
+            "data":[{"lynx_data":serde_json::to_string(&cells)?}]
+        });
+        let parsed = protocol.parse_hot_search_response(200, &serde_json::to_vec(&body)?)?;
+        assert_eq!(parsed.guesses.len(), 20);
+        Ok(())
+    }
+
+    #[test]
+    fn hot_search_rejects_aggregate_row_overflow() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let make_outer = |count: usize| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+            let cells = (0..count)
+                .map(|_| {
+                    let rows = (0..20)
+                        .map(|index| serde_json::json!({
+                            "series_id":index+1,
+                            "title":"Work"
+                        }))
+                        .collect::<Vec<_>>();
+                    serde_json::json!({"video_data":rows})
+                })
+                .collect::<Vec<_>>();
+            Ok(serde_json::json!({"lynx_data":serde_json::to_string(&cells)?}))
+        };
+        let body = serde_json::json!({
+            "code":"0",
+            "data":[make_outer(11)?,make_outer(10)?]
+        });
+        assert!(
+            protocol.parse_hot_search_response(200, &serde_json::to_vec(&body)?).is_err()
+        );
         Ok(())
     }
 
