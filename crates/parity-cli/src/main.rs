@@ -6,8 +6,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use core_model::{
-    CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor,
-    DeviceProfile, ErrorCode, RegistrationResult,
+    CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
+    ErrorCode, RegistrationResult,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -124,7 +124,9 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err(io::Error::other("negative resource limit was accepted").into());
     }
 
-    println!("M1 verification passed: JSON fixtures, zero/null/omitempty, defaults and error codes.");
+    println!(
+        "M1 verification passed: JSON fixtures, zero/null/omitempty, defaults and error codes."
+    );
     Ok(())
 }
 

@@ -39,19 +39,16 @@ impl CoreConfig {
     /// Applies zero-value defaults and validates configured limits.
     pub fn resolve(self) -> Result<ResolvedConfig, CoreError> {
         let request_timeout_ms = resolve_non_negative(self.request_timeout_ms, 15_000)?;
-        let max_response_body_bytes =
-            resolve_non_negative(self.max_response_body_bytes, 8 * MIB)?;
+        let max_response_body_bytes = resolve_non_negative(self.max_response_body_bytes, 8 * MIB)?;
         let max_profile_bytes = resolve_non_negative(self.max_profile_bytes, 64 * 1024)?;
-        let max_request_body_bytes =
-            resolve_non_negative(self.max_request_body_bytes, MIB)?;
+        let max_request_body_bytes = resolve_non_negative(self.max_request_body_bytes, MIB)?;
         let max_concurrent_requests = resolve_non_negative(self.max_concurrent_requests, 4)?;
         let request_budget = resolve_non_negative(self.request_budget, 8)?;
         let series_batch_request_budget =
             resolve_non_negative(self.series_batch_request_budget, 10)?;
         let person_works_request_budget =
             resolve_non_negative(self.person_works_request_budget, 10)?;
-        let playback_request_budget =
-            resolve_non_negative(self.playback_request_budget, 43)?;
+        let playback_request_budget = resolve_non_negative(self.playback_request_budget, 43)?;
 
         if max_request_body_bytes > MAX_CONFIGURABLE_REQUEST_BODY_BYTES
             || series_batch_request_budget > 64
@@ -78,7 +75,11 @@ fn resolve_non_negative(value: i64, default: i64) -> Result<u64, CoreError> {
     if value < 0 {
         return Err(invalid_config());
     }
-    Ok(if value == 0 { default as u64 } else { value as u64 })
+    Ok(if value == 0 {
+        default as u64
+    } else {
+        value as u64
+    })
 }
 
 fn invalid_config() -> CoreError {

@@ -2,9 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::serde_helpers::{
-    i32_or_null, i64_or_null, string_or_null, u16_or_null,
-};
+use crate::serde_helpers::{i32_or_null, i64_or_null, string_or_null, u16_or_null};
 use crate::{CoreError, ErrorCode, GoTime};
 
 /// Describes the configured device; it is not a hardware identifier.
@@ -200,9 +198,9 @@ impl DeviceProfile {
                 "device.profile.validate",
             ));
         }
-        self.device.validate().map_err(|_| {
-            CoreError::new(ErrorCode::ProfileInvalid, "device.profile.validate")
-        })?;
+        self.device
+            .validate()
+            .map_err(|_| CoreError::new(ErrorCode::ProfileInvalid, "device.profile.validate"))?;
 
         let identifiers = [
             &self.cdid,
@@ -251,9 +249,7 @@ impl DeviceProfile {
             &self.store_region_src,
         ];
         if guest_fields.iter().any(|value| {
-            value.len() > 4096
-                || value.chars().any(char::is_control)
-                || value.contains(';')
+            value.len() > 4096 || value.chars().any(char::is_control) || value.contains(';')
         }) {
             return Err(CoreError::new(
                 ErrorCode::ProfileInvalid,
@@ -278,9 +274,7 @@ pub struct RegistrationResult {
     pub klink_egdi: String,
 }
 
-fn device_descriptor_or_null<'de, D>(
-    deserializer: D,
-) -> Result<DeviceDescriptor, D::Error>
+fn device_descriptor_or_null<'de, D>(deserializer: D) -> Result<DeviceDescriptor, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
