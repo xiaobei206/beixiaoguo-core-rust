@@ -126,5 +126,11 @@ mod tests {
             ..CoreConfig::default()
         };
         assert!(excessive_playback_budget.resolve().is_err());
+
+        let excessive_series_batch_budget = CoreConfig {
+            series_batch_request_budget: 65,
+            ..CoreConfig::default()
+        };
+        assert!(excessive_series_batch_budget.resolve().is_err());
     }
 }

@@ -84,6 +84,11 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
     )?;
     let _: CatalogPage = check_round_trip(
         directory,
+        "catalog_page_time_fractions.json",
+        "catalog_page_time_fractions_expected.json",
+    )?;
+    let _: CatalogPage = check_round_trip(
+        directory,
         "catalog_page_null.json",
         "catalog_page_null_expected.json",
     )?;

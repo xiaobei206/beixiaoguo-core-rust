@@ -19,13 +19,13 @@ impl GoTime {
     pub fn parse(value: impl Into<String>) -> Result<Self, &'static str> {
         let value = value.into();
         if is_rfc3339(&value) {
-            Ok(Self(value))
+            Ok(Self(canonicalize_rfc3339(&value)))
         } else {
             Err("timestamp must be RFC3339")
         }
     }
 
-    /// Returns the stored RFC3339 representation.
+    /// Returns the canonical Go RFC3339Nano representation.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -58,10 +58,50 @@ impl<'de> Deserialize<'de> for GoTime {
     {
         match Option::<String>::deserialize(deserializer)? {
             None => Ok(Self::default()),
-            Some(value) if is_rfc3339(&value) => Ok(Self(value)),
+            Some(value) if is_rfc3339(&value) => Ok(Self(canonicalize_rfc3339(&value))),
             Some(_) => Err(D::Error::custom("timestamp must be RFC3339")),
         }
     }
+}
+
+/// Canonicalizes a validated timestamp the way Go's time.Time JSON marshaler does.
+/// Go stores nanoseconds (at most nine fractional digits), trims trailing zeroes,
+/// and renders a zero UTC offset with the RFC3339 'Z' marker.
+fn canonicalize_rfc3339(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut zone_start = 19;
+    while zone_start < bytes.len()
+        && !matches!(bytes[zone_start], b'Z' | b'+' | b'-')
+    {
+        zone_start += 1;
+    }
+
+    let local = &value[..zone_start];
+    let zone = &value[zone_start..];
+    let mut canonical = String::with_capacity(value.len());
+
+    if let Some(fraction_start) = local.find('.') {
+        let fraction = &local[fraction_start + 1..];
+        let nanoseconds_length = fraction.len().min(9);
+        let nanoseconds = fraction.get(..nanoseconds_length).unwrap_or_default();
+        let trimmed = nanoseconds.trim_end_matches('0');
+
+        canonical.push_str(&local[..fraction_start]);
+        if !trimmed.is_empty() {
+            canonical.push('.');
+            canonical.push_str(trimmed);
+        }
+    } else {
+        canonical.push_str(local);
+    }
+
+    if zone == "+00:00" || zone == "-00:00" {
+        canonical.push('Z');
+    } else {
+        canonical.push_str(zone);
+    }
+
+    canonical
 }
 
 fn digits(bytes: &[u8], start: usize, length: usize) -> Option<u32> {
@@ -163,6 +203,45 @@ mod tests {
         assert!(parsed.is_ok());
         assert_eq!(GoTime::default().as_str(), GO_ZERO_TIME);
         assert!(GoTime::default().is_zero());
+    }
+
+    #[test]
+    fn serializes_fractional_timestamps_like_go_rfc3339nano() {
+        let cases = [
+            (
+                "2026-12-06T06:00:00.1200+05:30",
+                "2026-12-06T06:00:00.12+05:30",
+            ),
+            (
+                "2026-12-06T06:00:00.000000+00:00",
+                "2026-12-06T06:00:00Z",
+            ),
+            (
+                "2026-12-06T06:00:00.123456789Z",
+                "2026-12-06T06:00:00.123456789Z",
+            ),
+            (
+                "2026-12-06T06:00:00.000000001Z",
+                "2026-12-06T06:00:00.000000001Z",
+            ),
+            (
+                "0001-01-01T00:00:00+00:00",
+                GO_ZERO_TIME,
+            ),
+        ];
+
+        for (input, expected) in cases {
+            let decoded = serde_json::from_str::<GoTime>(&format!("\\"{input}\\""));
+            assert!(decoded.is_ok(), "rejected {input}");
+            if let Ok(timestamp) = decoded {
+                assert_eq!(timestamp.as_str(), expected);
+                let serialized = serde_json::to_string(&timestamp);
+                assert_eq!(serialized.ok(), Some(format!("\\"{expected}\\"")));
+                if expected == GO_ZERO_TIME {
+                    assert!(timestamp.is_zero());
+                }
+            }
+        }
     }
 
     #[test]
