@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -27,7 +27,7 @@ automation_policy:
     has exact-head Rust Fast CI run 47686694065 completed/success. AUDITOR found one additional P2
     Go-parity defect (AUD-M2-009), incrementing root_attempt_count to 20 and same_root_failure_streak
     to 1; strategy_switch_count remains 1 and infra_failure_count remains 1. The report is committed
-    at 911e43c45d3ce921e347513598d2973e04ab26c3. Transfer to REVIEWER / REVIEW; M2 remains unaccepted
+    at 911e43c45d3ce921e347513598d2973e04ab26c3. REVIEWER independently confirmed AUD-M2-009 and returned the same work item to DEVELOPER / PATCH; M2 remains unaccepted
     and unmerged. Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
@@ -35,18 +35,18 @@ code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
 patch_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
 audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
 previous_audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
-reviewed_sha: null
+reviewed_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
 
-reviewer_disposition: AUDIT_FAIL_PENDING_REVIEWER_DECISION
+reviewer_disposition: RETURN_TO_DEVELOPER_PATCH_AUD-M2-009_OPEN
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4.md
   report_commit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
   candidate_code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4-handoff.md
-  handoff_commit_sha: b4a94431822da4a852635b2ecd3ff180adac48bd
-  next_role: REVIEWER
-  next_mode: REVIEW
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer-return-audit4.md
+  handoff_commit_sha: 571fe3f942fcedceffa4021ef46af026a3d96bf9
+  next_role: DEVELOPER
+  next_mode: PATCH
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -899,3 +899,91 @@ current_m2_reviewer_evidence:
 - Counter ledger: root_attempt_count=20; strategy_switch_count=1; infra_failure_count=1; same_root_failure_streak=1; last_deep_replan_at_root_attempt_count=0. These are append-only. No strategy switch threshold is reached.
 - Global AUD-M0-002 remains a mandatory pre-Release source-rights gate. No production code/tests were changed by AUDITOR; no lvguo-core source was read.
 - Latest handoff: `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4-handoff.md`, commit `b4a94431822da4a852635b2ecd3ff180adac48bd`. Next role: REVIEWER / REVIEW. REVIEWER must independently confirm the report and return this same work item to DEVELOPER / PATCH.
+
+
+## 2026-12-06 M2 independent REVIEWER decision — DEVELOPER/PATCH
+
+latest_reviewer_evidence_m2_audit4:
+  decision: RETURN_TO_DEVELOPER_PATCH_AUD-M2-009_OPEN
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  reviewed_main_head: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  state_head_before_decision: ed6c6ee50b75e2901b58dc1150e783f273bf038e
+  candidate_code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+  reviewed_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+  candidate_branch: rotator/m2-go-compat-transport-20261206
+  pull_request: 2
+  pull_request_state: open_draft_not_merged
+  audit_report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4.md
+  audit_report_commit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
+  independent_go_check:
+    repository: xiaobei206/beixiaoguo-core
+    checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
+    file: v103_signer.go
+    rule: splitV103PlaybackQuery rejects raw query component lists shorter than two
+    rust_gap: PlaybackV5 validate_timestamp_query does not enforce pairs.len() >= 2
+  independent_diff:
+    base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+    head_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+    commits_ahead: 13
+    commits_behind: 0
+    changed_paths:
+      - crates/core-protocol/src/device.rs
+      - crates/core-protocol/src/signing.rs
+      - crates/core-protocol/src/transport.rs
+      - crates/core-protocol/src/verify.rs
+      - fixtures/m2/signing_vectors.json
+    conclusion: within_M2_allowlist_no_KEEP_removed_or_downgraded
+  ci_evidence:
+    workflow: Rust Fast CI
+    run_id: 47686694065
+    event: pull_request
+    head_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
+    status: completed
+    conclusion: success
+    required_job_id: 146199714723
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17
+      core_protocol: 31
+      parity_cli_unit: 1
+      cli_integration: 5
+    limitations:
+      - synthetic_fake_transport_only
+      - no_live_upstream_verification
+      - no_physical_device_verification
+  findings:
+    P0: 0
+    P1: 0
+    M2_P2_open:
+      - AUD-M2-009
+    global_pre_release_gate:
+      - AUD-M0-002
+  decision: >-
+    M2 not accepted; do not merge PR #2. Require the PlaybackV5 minimum-two-query-components
+    validation and one-component rejection / two-component acceptance regressions, then exact-head
+    CI and a fresh independent AUDITOR pass.
+  counters_preserved:
+    root_attempt_count: 20
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 0
+  merge_authorized: false
+  release_authorized: false
+  next_role: DEVELOPER
+  next_mode: PATCH
+  next_task: >-
+    In the PlaybackV5 branch of validate_timestamp_query, reject decoded query component lists
+    shorter than two while retaining exactly-one positive _rticket and no-ts behavior. Add focused
+    one-component failure and valid two-component success regressions (and fixture/parity-cli
+    coverage where appropriate), run verify-m1 and verify-m2, obtain exact-candidate Rust Fast CI,
+    and hand off to an independent AUDITOR. Preserve the M2 allowlist and all KEEP rows; do not
+    read lvguo-core.
