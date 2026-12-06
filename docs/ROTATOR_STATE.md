@@ -7,11 +7,11 @@ mode: PATCH
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
-root_attempt_count: 9
+root_attempt_count: 10
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -484,13 +484,14 @@ current_execution:
   milestone: M1
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
-  root_attempt_count: 9
+  root_attempt_count: 10
   strategy_switch_count: 1
   infra_failure_count: 1
-  code_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+  code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
   patch_commits:
     - c1cd34062f7624cf437a65f507a509d1b6e6a12a
     - 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+    - 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
   changed_paths:
     - crates/core-model/src/go_time.rs
     - crates/core-model/src/device.rs
@@ -503,9 +504,16 @@ current_execution:
     run_id: 47675037933
     url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47675037933
     head_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
-    status: queued
+    status: awaiting_run_discovery
     conclusion: null
   audit_sha: null
   m1_acceptance: PENDING_NOT_PASS
+  previous_failed_ci:
+    run_id: 47675037933
+    head_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+    conclusion: failure
+    failed_step: Format
+    root_cause: three exact rustfmt layout differences in GoTime zero-instant logic
+    resolution_commit: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
   next_role: DEVELOPER
-  next_action: Verify exact-head CI run 47675037933. On success, hand off this unchanged candidate to independent AUDITOR. On failure, classify and repair without resetting counters.
+  next_action: Discover and verify the Rust Fast CI run for exact current main 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd. Root attempt count incremented to 10; same-root formatting streak is 1; no counter was reset.
