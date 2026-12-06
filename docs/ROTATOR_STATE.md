@@ -1,18 +1,18 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: IN_PROGRESS
+status: NEEDS_HUMAN
 role: DEVELOPER
 mode: IMPLEMENT
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
-root_attempt_count: 0
-strategy_switch_count: 0
-infra_failure_count: 0
+root_attempt_count: 6
+strategy_switch_count: 1
+infra_failure_count: 1
 
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-code_sha: null
+code_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
 patch_sha: null
 audit_sha: null
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
@@ -252,31 +252,23 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: REVIEWER
+  completed_role: DEVELOPER
   result: >-
-    Independently verified live main HEAD 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-    and rotator-state HEAD e4b65c7bc5334108f7cfa1184ab1cfc61c6131b4. The exact
-    diff from 17c9364f9d90f53e7ecdfcdd99396fd692562c27 is two documentation-only
-    commits touching GO_API_INVENTORY.md and PARITY_MATRIX.md; no KEEP was removed
-    or downgraded. Independently fetched the pinned Go declarations and matched all
-    nine named DTO mappings and PlaybackSelection.DeriveContentKey / PlaybackDerivedKey
-    accessors. AUD-M0-001 is closed. The TECH_REFERENCE high-level text-only source
-    screen found no copied implementation or vectors; this is not a legal guarantee.
-    Rust Fast CI run 47655349891 is completed/success on exact implementation code SHA
-    dab91c5b333481443a3abc4815652ef610ec1872, including policy, format, clippy, build,
-    test and dependency checks. M0 is approved to advance. AUD-M0-002 remains open
-    solely as a mandatory pre-Release source-rights gate; no Release is authorized.
-  code_sha: dab91c5b333481443a3abc4815652ef610ec1872
-  patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-  audit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
-  documentation_head: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-  source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
-  next_role: DEVELOPER
+    M1-CORE-MODEL-GOLDEN-001 reached the six-failure fuse. Latest main HEAD is
+    77efeee2d82c291105fb005a34c2c9f10df4933c. Its exact Rust Fast CI run
+    47661657636 is completed/failure at Format; later gates were skipped. The
+    chronologically corrected six-attempt RCA is audits/M1-CORE-MODEL-GOLDEN-001-RCA-006.md.
+    An intermediate SHA 87daca80fd303472d4f109130d35de4a714dbc94 passed
+    run 47661349298, but subsequent child commits changed the code and current
+    HEAD is not green. No M1 PASS or AUDITOR handoff is authorized.
+  code_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+  patch_sha: null
+  audit_sha: null
+  documentation_head: 77efeee2d82c291105fb005a34c2c9f10df4933c
+  next_role: MAINTAINER_DECISION
   next_task: >-
-    Begin M1-CORE-MODEL-GOLDEN-001 in crates/core-model, crates/parity-cli and fixtures/m1.
-    Implement DTO/config/error serialization compatibility and real synthetic Golden
-    Fixture verification through parity-cli verify-m1; use Cargo.toml, Cargo.lock and
-    docs/PARITY_ACCEPTANCE.md only under the shared write allowlist. Do not read lvguo-core.
+    Maintainer must decide how to resume after the six-attempt fuse. Do not
+    perform a seventh engineering attempt or reset/split the failure group.
 
 findings_summary:
   P0: 0
@@ -284,3 +276,59 @@ findings_summary:
   P2: 1
   open:
     - AUD-M0-002
+
+m1_work_item_evidence:
+  work_item_id: M1-CORE-MODEL-GOLDEN-001
+  failure_group_id: M1-CORE-MODEL-GOLDEN-001
+  latest_main_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+  failure_status: NEEDS_HUMAN
+  root_attempt_count: 6
+  strategy_switch_count: 1
+  infra_failure_count: 1
+  latest_ci:
+    workflow: Rust Fast CI
+    run_id: 47661657636
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47661657636
+    head_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+    status: completed
+    conclusion: failure
+    failed_step: Format
+    job_id: 146120332841
+  green_predecessor:
+    code_sha: 87daca80fd303472d4f109130d35de4a714dbc94
+    run_id: 47661349298
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47661349298
+    conclusion: success
+    superseded_by_failing_child_commits:
+      - 343e6517cb9c217fef838caff6ba99557bb04d2d
+      - 77efeee2d82c291105fb005a34c2c9f10df4933c
+  chronological_failed_runs:
+    - attempt: 1
+      code_sha: 21a559b5312d84a274f79019fc6ef627eff521b6
+      run_id: 47660889452
+      failed_step: Format
+    - attempt: 2
+      code_sha: 952aeb7ecb11c7ed7f889d6bc3a02c18ad17e975
+      run_id: 47661009205
+      failed_step: Format
+    - attempt: 3
+      code_sha: 17a828103384d92adc50b96adb7a4d13724704a9
+      run_id: 47661074191
+      failed_step: Clippy
+    - attempt: 4
+      code_sha: 2391ce05e58fe10d2ca78384ae29979ae2478d99
+      run_id: 47661187090
+      failed_step: Test
+    - attempt: 5
+      code_sha: 343e6517cb9c217fef838caff6ba99557bb04d2d
+      run_id: 47661467637
+      failed_step: Format
+    - attempt: 6
+      code_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+      run_id: 47661657636
+      failed_step: Format
+  rca_path: audits/M1-CORE-MODEL-GOLDEN-001-RCA-006.md
+  rca_blob_sha_pending: true
+  m1_acceptance: PENDING_NOT_PASS
+  audit_sha: null
+  reviewer_sha: null
