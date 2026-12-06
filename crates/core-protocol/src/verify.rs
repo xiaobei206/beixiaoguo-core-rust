@@ -938,7 +938,10 @@ fn verify_m3_series_batch(
         "7100000000000202".to_owned(),
     ];
     let plan = protocol.resolve_series_batch_plan(&inputs, 0)?;
-    if plan.ids != ["7100000000000202", "7100000000000201"]
+    if plan.ids != vec![
+        "7100000000000202".to_owned(),
+        "7100000000000201".to_owned(),
+    ]
         || plan.chunks.len() != 1
         || plan.request_budget != 10
     {

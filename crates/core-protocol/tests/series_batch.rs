@@ -35,7 +35,7 @@ fn resolves_trimmed_deduplicated_chunks_and_global_budget() {
         SECOND_ID.to_owned(),
     ];
     let plan = protocol.resolve_series_batch_plan(&inputs, 0).expect("valid plan");
-    assert_eq!(plan.ids, vec![SECOND_ID, FIRST_ID]);
+    assert_eq!(plan.ids, vec![SECOND_ID.to_owned(), FIRST_ID.to_owned()]);
     assert_eq!(plan.chunks, vec![vec![SECOND_ID.to_owned(), FIRST_ID.to_owned()]]);
     assert_eq!(plan.request_budget, 10);
 

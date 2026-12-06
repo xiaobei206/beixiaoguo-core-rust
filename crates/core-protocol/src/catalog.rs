@@ -3364,7 +3364,9 @@ impl<'de> Visitor<'de> for SeriesBatchPreflightVisitor<'_> {
     {
         while let Some(key) = map.next_key::<String>()? {
             if key == "data" {
-                map.next_value_seed(SeriesBatchDataSeed { state: self.state })?;
+                map.next_value_seed(SeriesBatchDataSeed {
+                    state: &mut *self.state,
+                })?;
             } else {
                 map.next_value_seed(SeriesBatchTreeSeed { depth: 1 })?;
             }
@@ -3439,11 +3441,6 @@ impl<'de> DeserializeSeed<'de> for SeriesBatchTreeSeed {
     where
         D: serde::Deserializer<'de>,
     {
-        if self.depth > SERIES_BATCH_JSON_DEPTH_LIMIT {
-            return Err(<D::Error as serde::de::Error>::custom(
-                "series batch JSON nesting exceeds its limit",
-            ));
-        }
         deserializer.deserialize_any(SeriesBatchTreeVisitor { depth: self.depth })
     }
 }
@@ -3512,6 +3509,11 @@ impl<'de> Visitor<'de> for SeriesBatchTreeVisitor {
     where
         A: SeqAccess<'de>,
     {
+        if self.depth > SERIES_BATCH_JSON_DEPTH_LIMIT {
+            return Err(A::Error::custom(
+                "series batch JSON nesting exceeds its limit",
+            ));
+        }
         let depth = self.depth + 1;
         while sequence
             .next_element_seed(SeriesBatchTreeSeed { depth })?
@@ -3524,6 +3526,11 @@ impl<'de> Visitor<'de> for SeriesBatchTreeVisitor {
     where
         A: MapAccess<'de>,
     {
+        if self.depth > SERIES_BATCH_JSON_DEPTH_LIMIT {
+            return Err(A::Error::custom(
+                "series batch JSON nesting exceeds its limit",
+            ));
+        }
         let depth = self.depth + 1;
         while map.next_key::<IgnoredAny>()?.is_some() {
             map.next_value_seed(SeriesBatchTreeSeed { depth })?;
