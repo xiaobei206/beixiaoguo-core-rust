@@ -4362,5 +4362,6 @@ mod category_tests {
                 )
                 .is_err()
         );
+        Ok(())
     }
 }
