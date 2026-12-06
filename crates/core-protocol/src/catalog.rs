@@ -19,6 +19,8 @@ const SERIES_SEASONS_PATH: &str = "/reading/bookapi/plan/v1/";
 const SERIES_SEASONS_SHOW_TYPE: i64 = 547;
 const SERIES_SEASONS_CELL_LIMIT: usize = 128;
 const SERIES_SEASONS_ROW_LIMIT: usize = 100;
+const SERIES_RECOMMENDATIONS_SHOW_TYPE: i64 = 160;
+const SERIES_RECOMMENDATIONS_ROW_LIMIT: usize = 100;
 const RESPONSE_LIMIT: usize = 8 * 1024 * 1024;
 const COLLECTION_LIMIT: usize = 100;
 const FILTER_LIMIT: usize = 16;
@@ -53,6 +55,16 @@ pub struct CatalogAlbumSeason {
     pub episode_count: i64,
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub status: i64,
+}
+
+/// The selected related-work cell returned on a series detail page.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogSeriesRecommendations {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cell_title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub session_id: String,
+    pub items: Vec<CatalogItem>,
 }
 
 fn is_zero_i64(value: &i64) -> bool {
@@ -412,6 +424,137 @@ impl V103CatalogProtocol {
         Ok(seasons)
     }
 
+    /// Builds the v1.0.3 related-work plan request for a series detail page.
+    pub fn build_series_recommendations_request(
+        &self,
+        profile: &DeviceProfile,
+        series_id: &str,
+        session_id: &str,
+        timestamp_ms: u64,
+        request_nonce: u32,
+    ) -> Result<HttpRequest, CoreError> {
+        if !valid_catalog_series_id(series_id) || !valid_v4_session_uuid(session_id) {
+            return Err(invalid("catalog.series_recommendations.request"));
+        }
+        let mut pairs = self.device_query_pairs(profile)?;
+        pairs.extend([
+            ("book_id".to_owned(), series_id.to_owned()),
+            ("from".to_owned(), "select_panel_recommend".to_owned()),
+            ("scene".to_owned(), "10".to_owned()),
+            ("session_uuid".to_owned(), session_id.to_owned()),
+            ("user_is_login".to_owned(), "0".to_owned()),
+        ]);
+        self.build_get(
+            SERIES_SEASONS_PATH,
+            pairs,
+            profile,
+            timestamp_ms,
+            request_nonce,
+        )
+    }
+
+    /// Prefers show_type=160; anonymous devices fall back to the first non-empty cell.
+    pub fn parse_series_recommendations_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<CatalogSeriesRecommendations, CoreError> {
+        check_response(status_code, body, "catalog.series_recommendations.parse")?;
+        let root: Value = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.series_recommendations.decode"))?;
+        let code = wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.series_recommendations.service_code"));
+        }
+        let top_session = wire_string(root.get("session_id"))?;
+        if top_session.len() > 256 || has_control_chars(&top_session) {
+            return Err(protocol("catalog.series_recommendations.session_id"));
+        }
+        let cells = object_list_limited(
+            root.get("data"),
+            SERIES_SEASONS_CELL_LIMIT,
+            "catalog.series_recommendations.cells",
+        )?;
+
+        // Preflight both possible lists because cell_data may be used when
+        // video_data exists but contains no usable rows.
+        let mut aggregate_rows = 0usize;
+        for cell in &cells {
+            let object = cell
+                .as_object()
+                .ok_or_else(|| protocol("catalog.series_recommendations.cell"))?;
+            for key in ["video_data", "cell_data"] {
+                let rows = object_list_limited(
+                    object.get(key),
+                    SERIES_RECOMMENDATIONS_ROW_LIMIT,
+                    "catalog.series_recommendations.rows",
+                )?;
+                aggregate_rows = aggregate_rows
+                    .checked_add(rows.len())
+                    .ok_or_else(|| protocol("catalog.series_recommendations.total_rows"))?;
+                if aggregate_rows > SERIES_RECOMMENDATIONS_ROW_LIMIT {
+                    return Err(protocol("catalog.series_recommendations.total_rows"));
+                }
+            }
+        }
+
+        let mut fallback = None;
+        for cell in &cells {
+            let object = cell
+                .as_object()
+                .ok_or_else(|| protocol("catalog.series_recommendations.cell"))?;
+            let show_type_text = wire_string(object.get("show_type"))?;
+            let show_type = if show_type_text.is_empty() {
+                0
+            } else {
+                show_type_text
+                    .parse::<i64>()
+                    .map_err(|_| protocol("catalog.series_recommendations.show_type"))?
+            };
+            if show_type < 0 {
+                return Err(protocol("catalog.series_recommendations.show_type"));
+            }
+            let cell_title = strict_optional_text(
+                object.get("cell_name"),
+                "catalog.series_recommendations.cell_title",
+            )?
+            .trim()
+            .to_owned();
+            if cell_title.len() > 512 || has_control_chars(&cell_title) {
+                return Err(protocol("catalog.series_recommendations.cell_title"));
+            }
+            let cell_session = wire_string(object.get("session_id"))?;
+            if cell_session.len() > 256 || has_control_chars(&cell_session) {
+                return Err(protocol("catalog.series_recommendations.session_id"));
+            }
+            let mut items = parse_recommendation_items(
+                object.get("video_data"),
+                "catalog.series_recommendations.video_data",
+            )?;
+            if items.is_empty() {
+                items = parse_recommendation_items(
+                    object.get("cell_data"),
+                    "catalog.series_recommendations.cell_data",
+                )?;
+            }
+            if items.is_empty() {
+                continue;
+            }
+            let candidate = CatalogSeriesRecommendations {
+                cell_title,
+                session_id: if cell_session.is_empty() { top_session.clone() } else { cell_session },
+                items,
+            };
+            if show_type == SERIES_RECOMMENDATIONS_SHOW_TYPE {
+                return Ok(candidate);
+            }
+            if fallback.is_none() {
+                fallback = Some(candidate);
+            }
+        }
+        Ok(fallback.unwrap_or_default())
+    }
+
     fn append_search_video(&self, page: &mut CatalogPage, video: &Value) -> Result<(), CoreError> {
         let object = video
             .as_object()
@@ -761,6 +904,68 @@ fn parse_series_season_row(value: &Value) -> Result<Option<CatalogAlbumSeason>, 
     }))
 }
 
+fn parse_recommendation_items(
+    value: Option<&Value>,
+    op: &str,
+) -> Result<Vec<CatalogItem>, CoreError> {
+    let rows = object_list_limited(value, SERIES_RECOMMENDATIONS_ROW_LIMIT, op)?;
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows {
+        let object = row
+            .as_object()
+            .ok_or_else(|| protocol("catalog.series_recommendations.row"))?;
+        let mut id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
+        if id.is_empty() {
+            id = wire_string(object.get("vid"))?;
+        }
+        let title = preferred_text(
+            object.get("series_title"),
+            object.get("title"),
+            "catalog.series_recommendations.title",
+        )?
+        .trim()
+        .to_owned();
+        if id.is_empty() || title.is_empty() {
+            continue;
+        }
+        if !valid_catalog_series_id(&id) || title.len() > 512 || has_control_chars(&title) {
+            return Err(protocol("catalog.series_recommendations.identity"));
+        }
+        let description = strict_optional_text(
+            object.get("series_intro"),
+            "catalog.series_recommendations.description",
+        )?
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+        if description.len() > 4096 || has_control_chars(&description) {
+            return Err(protocol("catalog.series_recommendations.description"));
+        }
+        let cover_url = preferred_text(
+            object.get("series_cover"),
+            object.get("cover"),
+            "catalog.series_recommendations.cover_url",
+        )?
+        .trim()
+        .to_owned();
+        validate_season_cover_url(&cover_url)?;
+        let episode_count = bounded_wire_int(
+            object.get("episode_cnt"),
+            100_000,
+            "catalog.series_recommendations.episode_count",
+        )?;
+        items.push(CatalogItem {
+            id,
+            title,
+            description,
+            cover_expires_at: cover_expiry(&cover_url).unwrap_or_default(),
+            cover_url,
+            episode_count,
+        });
+    }
+    Ok(items)
+}
+
 fn normalize_filters(filters: &[String]) -> Result<String, CoreError> {
     if filters.len() > FILTER_LIMIT {
         return Err(invalid("catalog.search.filters"));
@@ -962,6 +1167,12 @@ mod tests {
                 }
                 "/reading/bookapi/search/cue/v1/" => {
                     include_bytes!("../../../fixtures/m3/search_cues_response.json").to_vec()
+                }
+                "/reading/bookapi/plan/v1/"
+                    if request.url.contains("from=select_panel_recommend") =>
+                {
+                    include_bytes!("../../../fixtures/m3/series_recommendations_response.json")
+                        .to_vec()
                 }
                 "/reading/bookapi/plan/v1/" => {
                     include_bytes!("../../../fixtures/m3/series_seasons_response.json").to_vec()
@@ -1227,6 +1438,141 @@ mod tests {
         let seasons = protocol.parse_series_seasons_response(response.status, &response.body)?;
         assert_eq!(seasons.len(), 2);
         assert_eq!(seasons[0].series_id, "7100000000000703");
+        assert_eq!(budget.used(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn recommendations_contract() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let profile = fixture_device_profile()?;
+        let request = protocol.build_series_recommendations_request(
+            &profile,
+            "7100000000000701",
+            "9c858901-8a57-4791-81fe-4c455b099bc9",
+            1_796_382_733_456,
+            19,
+        )?;
+        assert_eq!(request.method, "GET");
+        assert!(request.signed);
+        for pair in [
+            "/reading/bookapi/plan/v1/?",
+            "book_id=7100000000000701",
+            "from=select_panel_recommend",
+            "scene=10",
+            "session_uuid=9c858901-8a57-4791-81fe-4c455b099bc9",
+            "user_is_login=0",
+        ] {
+            assert!(request.url.contains(pair), "missing request query {pair}");
+        }
+        assert!(request.url.ends_with("ts=1796382733&_rticket=1796382733456"));
+
+        let parsed = protocol.parse_series_recommendations_response(
+            200,
+            include_bytes!("../../../fixtures/m3/series_recommendations_response.json"),
+        )?;
+        let expected: super::CatalogSeriesRecommendations = serde_json::from_slice(
+            include_bytes!("../../../fixtures/m3/series_recommendations_expected.json"),
+        )?;
+        assert_eq!(parsed, expected);
+        let fallback = protocol.parse_series_recommendations_response(
+            200,
+            br#"{"code":0,"session_id":"top-session","data":[
+                {"show_type":401,"cell_name":"Fallback","video_data":[
+                    {"series_id":"7100000000000705","title":"Fallback work"}
+                ]},
+                {"show_type":402,"cell_name":"Later","video_data":[
+                    {"series_id":"7100000000000706","title":"Later work"}
+                ]}
+            ]}"#,
+        )?;
+        assert_eq!(fallback.cell_title, "Fallback");
+        assert_eq!(fallback.session_id, "top-session");
+        assert_eq!(fallback.items.len(), 1);
+        assert_eq!(fallback.items[0].id, "7100000000000705");
+        Ok(())
+    }
+
+    #[test]
+    fn recommendations_reject_invalid_inputs_and_limits()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let profile = fixture_device_profile()?;
+        assert!(protocol.build_series_recommendations_request(
+            &profile,
+            "bad",
+            "9c858901-8a57-4791-81fe-4c455b099bc9",
+            1_796_382_733_456,
+            19,
+        ).is_err());
+        assert!(protocol.build_series_recommendations_request(
+            &profile,
+            "7100000000000701",
+            "not-a-uuid",
+            1_796_382_733_456,
+            19,
+        ).is_err());
+        for (status, body) in [
+            (502, b"{}".as_slice()),
+            (200, b"not-json".as_slice()),
+            (200, br#"{"code":10001,"data":[]}"#.as_slice()),
+            (200, br#"{"code":0,"data":[{"show_type":"bad"}]}"#.as_slice()),
+            (200, br#"{"code":0,"data":[{"show_type":160,"video_data":[{"series_id":"bad","title":"bad"}]}]}"#.as_slice()),
+            (200, br#"{"code":0,"session_id":"bad\nvalue","data":[]}"#.as_slice()),
+            (200, br#"{"code":0,"data":[{"show_type":160,"video_data":[{"series_id":"7100000000000705","episode_cnt":"many"}]}]}"#.as_slice()),
+        ] {
+            assert!(
+                protocol
+                    .parse_series_recommendations_response(status, body)
+                    .is_err()
+            );
+        }
+        let cells = (0..129)
+            .map(|_| serde_json::json!({}))
+            .collect::<Vec<_>>();
+        let too_many_cells =
+            serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))?;
+        assert!(
+            protocol
+                .parse_series_recommendations_response(200, &too_many_cells)
+                .is_err()
+        );
+        let row = serde_json::json!({"series_id":"7100000000000705","title":"work"});
+        let data = serde_json::json!({
+            "code":0,
+            "data":[
+                {"show_type":401,"video_data":vec![row.clone();51]},
+                {"show_type":160,"video_data":vec![row;50]}
+            ]
+        });
+        let too_many_rows = serde_json::to_vec(&data)?;
+        assert!(
+            protocol
+                .parse_series_recommendations_response(200, &too_many_rows)
+                .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn recommendations_bounded_transport() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let profile = fixture_device_profile()?;
+        let client = HttpClient::new(Arc::new(FixtureServer), TransportLimits::default())?;
+        let cancel = CancellationToken::default();
+        let budget = RequestBudget::new(1);
+        let request = protocol.build_series_recommendations_request(
+            &profile,
+            "7100000000000701",
+            "9c858901-8a57-4791-81fe-4c455b099bc9",
+            1_796_382_733_456,
+            20,
+        )?;
+        let response = client.execute(&request, &cancel, &budget, RedirectPolicy::Deny)?;
+        let parsed =
+            protocol.parse_series_recommendations_response(response.status, &response.body)?;
+        assert_eq!(parsed.cell_title, "Related works");
+        assert_eq!(parsed.items.len(), 2);
         assert_eq!(budget.used(), 1);
         Ok(())
     }
