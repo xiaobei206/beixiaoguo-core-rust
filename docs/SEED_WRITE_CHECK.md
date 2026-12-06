@@ -16,3 +16,11 @@
 
 - Rust 工具链未安装于本执行容器，无法声称本地 `cargo` 命令通过；依靠精确 SHA 的 GitHub Actions 完成构建验证。
 - 写入/读取证明仅验证 GitHub 持久化链路，不是来源权利审计或 M0 退出条件。
+
+## M0 workspace verification update
+
+- Repair commit: `dab91c5b333481443a3abc4815652ef610ec1872` (`fix(seed): add explicit buildable workspace anchor`), parent `bdcc5e1727110f5a93b8fc2979891b08a6a67136`.
+- The anchor is a minimal root package with no business APIs; it exists only so Cargo tooling has a target during M0. Production behavior remains unimplemented until the milestone that unlocks its crate.
+- Exact-SHA Rust Fast CI: [run #47655349891](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47655349891), head SHA exactly `dab91c5b333481443a3abc4815652ef610ec1872`, completed with `success` at 2026-12-06 13:30:38 UTC. Format, Clippy, Build, Test, dependency license/advisory checks all passed.
+- First attempt [run #47655236028](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47655236028) on `bdcc5e1727110f5a93b8fc2979891b08a6a67136` failed at `cargo fmt --all -- --check` because the virtual-only workspace had no targets. This engineering defect was recorded as attempt 1 for the same failure group; it was repaired by adding the explicit non-functional root package.
+- This is automated M0 workspace/policy verification only. It does not prove Go business parity, clean-room approval, live upstream behavior or physical-device acceptance. Independent AUDITOR/REVIEWER review remains pending.
