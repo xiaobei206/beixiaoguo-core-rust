@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 66
-strategy_switch_count: 2
+root_attempt_count: 68
+strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 2
+same_root_failure_streak: 4
 last_deep_replan_at_root_attempt_count: 50
 
 automation_policy:
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: c8cc674cbc4ded30f16655e44d8ad020a4394a0c
-patch_sha: c8cc674cbc4ded30f16655e44d8ad020a4394a0c
+code_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
+patch_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,27 +45,31 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress23.md
-  handoff_commit_sha: 88906f0da50a650301a0a22de81121904ae5dc21
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress24.md
+  handoff_commit_sha: d3a81edf9423c1a376d054e64758175048a3eb50
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47713830340
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47713830340
+  run_id: 47714308517
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47714308517
   event: pull_request
-  head_sha: c8cc674cbc4ded30f16655e44d8ad020a4394a0c
+  head_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
   status: in_progress
   conclusion: null
-  job_id: 146285412258
+  job_id: 146286897017
   pr_number: 3
   pr_state: open
   pr_draft: true
-  verified_steps: []
+  verified_steps:
+    - Set up job
+    - Build dependency action
+    - Checkout
+    - Detect workspace
+    - Install stable Rust toolchain
   note: >-
-    Run is executing against the exact current PR head. Previous attempts failed only at
-    Format; exact formatter hunks from the GitHub run logs were applied in commits
-    1a5f44b47a1063b6253b08d0795f9e7152f51e67 and c8cc674cbc4ded30f16655e44d8ad020a4394a0c.
-    Do not claim M3 acceptance or audit until all KEEP work is implemented and independently reviewed.
+    This exact-head run is validating the formatted structural-refactor candidate. Format,
+    Clippy, Build, Test and license steps have not yet completed. Do not claim M3 acceptance
+    or audit until all M3 KEEP implementation is complete and independently reviewed.
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -2569,3 +2573,84 @@ developer_progress23:
     continue with PM-CATALOG-017 bounded SeriesBatch de-duplication, chunking and fallback
     budgets. If another same-root Format failure occurs, the third consecutive failure
     requires a materially different formatter recovery strategy. Do not self-audit or merge PR #3.
+
+developer_progress24:
+  status: IMPLEMENTED_CANDIDATE_CI_PENDING
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  implemented_this_round:
+    - PM-CATALOG-016_V5_series_detail_POST_request_and_query_order
+    - PM-CATALOG-016_series_video_data_and_episode_models
+    - PM-CATALOG-016_related_novel_subtitle_and_secondary_metadata
+    - PM-CATALOG-016_unknown_disable_playability_semantics
+    - PM-CATALOG-016_synthetic_Golden_fixtures_and_verifier
+    - PM-CATALOG-016_dedicated_integration_test_surface
+    - PM-CATALOG-016_rustfmt_recovery_from_exact_GitHub_CI_diff
+  structural_recovery:
+    - extracted series-detail verifier into verify_m3_series_detail
+    - moved series-detail tests out of catalog.rs into crates/core-protocol/tests/series_detail.rs
+    - applied remaining exact rustfmt hunks reported by CI
+    - local rustfmt installation unavailable; package download host DNS did not resolve; this is not a GitHub authorization failure
+  commit_chain_since_last_green:
+    - 105bdf2c6ba6b4fba3882176a31bbf346c20a149
+    - 3d18c87e32e8aaff32f2f3b2646aec6350ae7d96
+    - 49e63725bd83952b64da296eb54035434efe911e
+    - 1a5f44b47a1063b6253b08d0795f9e7152f51e67
+    - c8cc674cbc4ded30f16655e44d8ad020a4394a0c
+    - c9c1ee2ae6691c3db5d6f329f578a3ac2ea9a607
+    - 21ff6a605fca943ef20767a974afe31ad7e814da
+    - 4e00c389a5b9034a1ea375d6b741849122d86f8e
+    - 5571329fad544f582ac94a4dfca35554f3de2b93
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47714308517
+    head_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
+    status: in_progress
+    conclusion: null
+    job_id: 146286897017
+  recent_failed_attempts:
+    - run_id: 47713830340
+      failed_sha: c8cc674cbc4ded30f16655e44d8ad020a4394a0c
+      failed_step: Format
+      resolution_sha: c9c1ee2ae6691c3db5d6f329f578a3ac2ea9a607
+      root_cause: test_and_verifier_remained_in_the_large_catalog_source_file
+    - run_id: 47714156591
+      failed_sha: c9c1ee2ae6691c3db5d6f329f578a3ac2ea9a607
+      failed_step: Format
+      resolution_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
+      root_cause: remaining_rustfmt_hunks_in_extracted_helper_and_integration_test
+  audit_and_acceptance:
+    pm_catalog_011: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_012: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_013: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_014: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_016: IMPLEMENTED_CANDIDATE_CI_PENDING
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    previous_root_attempt_count: 66
+    root_attempt_count: 68
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 4
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Verify exact-head CI run 47714308517 for SHA 5571329fad544f582ac94a4dfca35554f3de2b93.
+    If green, implement PM-CATALOG-017 SeriesBatch chunking, stable de-duplication and bounded
+    fallback behavior. If it fails, inspect the exact first failed step and change the recovery
+    strategy again if the root cause is still formatting. Do not self-audit or merge PR #3.
