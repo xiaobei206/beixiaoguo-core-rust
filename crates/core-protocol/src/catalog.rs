@@ -1535,7 +1535,7 @@ mod tests {
             (200, br#"{"code":0,"data":[{"show_type":"bad"}]}"#.as_slice()),
             (200, br#"{"code":0,"data":[{"show_type":160,"video_data":[{"series_id":"bad","title":"bad"}]}]}"#.as_slice()),
             (200, br#"{"code":0,"session_id":"bad\nvalue","data":[]}"#.as_slice()),
-            (200, br#"{"code":0,"data":[{"show_type":160,"video_data":[{"series_id":"7100000000000705","episode_cnt":"many"}]}]}"#.as_slice()),
+            (200, br#"{"code":0,"data":[{"show_type":160,"video_data":[{"series_id":"7100000000000705","title":"Work","episode_cnt":"many"}]}]}"#.as_slice()),
         ] {
             assert!(
                 protocol
