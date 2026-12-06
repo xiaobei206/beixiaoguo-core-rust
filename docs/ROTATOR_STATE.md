@@ -23,15 +23,15 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; no counter was cleared. REVIEWER independently checked live main 261827bf45fe4e018c10a03d35f90d1c5f690f0e,
-    live rotator-state, candidate 83b6dedbcf8ebd39bccb372665bf907f6e560b3c, PR #2, the exact five-path
-    M2 diff, audit6 report and exact-head Rust Fast CI run 47690038536. AUD-M2-010 is confirmed fixed.
-    Reviewer report 3975fc6a10f7b5737c4beec9ed3bf0958dc251f9 identifies open P2 AUD-M2-011: V103Signer
-    does not enforce the pinned Go registered-device-ID precondition before backend invocation.
-    Reviewer handoff 480d95910330090e48f13ac0ce070b9af1b77390 is recorded. PR #2 stays open/draft/
-    unmerged; the same M2 item returns to DEVELOPER/PATCH. Counters remain root_attempt_count 21,
-    strategy_switch_count 1, infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains
-    a mandatory pre-Release source-rights gate.
+    are preserved. REVIEWER returned AUD-M2-011 to DEVELOPER after independently reviewing candidate
+    83b6dedbcf8ebd39bccb372665bf907f6e560b3c. DEVELOPER fixed the registered-device-ID precondition
+    against pinned Go Core v103_signer.go (checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541,
+    blob 5f22aaf1ed21d9200691bb5108ccc801e13e74ac), added anonymous/invalid/registered counting-backend
+    regressions, and committed candidate 9c3dece32bb0e1ff4367044a27662a4dc396f1fe. Exact-head Rust Fast CI
+    run 47691757865 completed success (job 146215639907; 61 tests passed, 0 failed). PR #2 remains
+    open/draft/unmerged. Current role is AUDITOR; M2 remains pending independent audit and reviewer
+    disposition. Counters: root_attempt_count 22, strategy_switch_count 1, infra_failure_count 1,
+    same-root streak 0 after successful repair. Global AUD-M0-002 remains mandatory before Release.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
