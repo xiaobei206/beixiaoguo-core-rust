@@ -4730,8 +4730,7 @@ fn find_discover_continuation(
         let Some(object) = cell.as_object() else {
             continue;
         };
-        let Ok(cell_id) =
-            preferred_wire_string(object.get("cell_id_str"), object.get("cell_id"))
+        let Ok(cell_id) = preferred_wire_string(object.get("cell_id_str"), object.get("cell_id"))
         else {
             continue;
         };
