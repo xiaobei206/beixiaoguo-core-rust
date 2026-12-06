@@ -4020,8 +4020,8 @@ mod tests {
 #[cfg(test)]
 mod category_tests {
     use super::{
-        CATEGORY_FILTER_OPTION_LIMIT, CATEGORY_ITEM_LIMIT, CatalogCategoryLandingOptions,
-        V103CatalogProtocol,
+        CATEGORY_FILTER_OPTION_LIMIT, CATEGORY_ITEM_LIMIT, CatalogCategoryLandingCursor,
+        CatalogCategoryLandingOptions, CatalogCategoryLandingRequestOptions, V103CatalogProtocol,
     };
     use std::collections::BTreeMap;
 
