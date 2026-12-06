@@ -189,6 +189,7 @@ pub fn error_code_of(error: &(dyn Error + 'static)) -> ErrorCode {
 #[cfg(test)]
 mod tests {
     use super::{CoreError, ErrorCode, error_code_of};
+    use std::error::Error;
 
     #[test]
     fn source_is_preserved_but_never_formatted() {
