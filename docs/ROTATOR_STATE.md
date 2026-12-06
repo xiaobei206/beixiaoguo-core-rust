@@ -7,11 +7,11 @@ mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 21
+root_attempt_count: 22
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -34,10 +34,10 @@ automation_policy:
     a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
-code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
-patch_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
-audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
-previous_audit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
+code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+patch_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+audit_sha: null
+previous_audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
 reviewed_sha: null
 
 reviewer_disposition: RETURN_TO_DEVELOPER_AUD-M2-011
@@ -52,25 +52,25 @@ latest_handoff:
   next_mode: PATCH
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47690038536
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47690038536
+  run_id: 47691757865
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47691757865
   event: pull_request
-  head_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
-  status: completed
-  conclusion: success
-  job_id: 146210165617
-  verified_steps:
-    - Verify release panic and unsafe policy
-    - Format
-    - Clippy
-    - Build
-    - Test
-    - Dependency license and advisory checks
-  test_counts:
-    core_model: 17
-    core_protocol: 35
-    parity_cli_unit: 1
-    cli_integration: 5
+  head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  status: in_progress
+  conclusion: null
+  job_id: null
+  verified_steps: []
+  test_counts: pending
+  previous_failed_attempt:
+    workflow: Rust Fast CI
+    run_id: 47691669631
+    head_sha: 5c2ebca6ca3a85949aae51bd7f8be1bfe37e58f0
+    status: completed
+    conclusion: failure
+    failed_step: Format
+    cause: rustfmt-only formatting differences in three new regression-test call expressions
+    resolution_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit6.md
   report_commit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
@@ -1456,3 +1456,40 @@ current_m2_reviewer_evidence:
   production_or_test_files_changed_by_reviewer: false
   next_role: DEVELOPER
   next_mode: PATCH
+
+
+latest_developer_progress:
+  role: DEVELOPER
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  branch: rotator/m2-go-compat-transport-20261206
+  pr: 2
+  patch_scope:
+    - crates/core-protocol/src/signing.rs
+  go_contract:
+    source_repository: xiaobei206/beixiaoguo-core
+    source_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
+    source_file: v103_signer.go
+    source_blob_sha: 5f22aaf1ed21d9200691bb5108ccc801e13e74ac
+    behavior: reject empty, outer-whitespace, over-128-byte, or control-containing DeviceID before signing backend
+  tests_added:
+    - valid anonymous DeviceProfile rejected with zero backend calls
+    - invalid DeviceID cases rejected with zero backend calls, including 129-byte multibyte ID
+    - valid registered DeviceProfile accepted and invokes backend once
+  failure_history:
+    - root_attempt_count: 22
+      same_root_failure_streak: 1
+      strategy_switch_count: 1
+      infra_failure_count: 1
+      run_id: 47691669631
+      conclusion: failure
+      cause: Format step; rustfmt reported three formatting-only diffs
+      fixed_by: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  current_ci:
+    workflow: Rust Fast CI
+    run_id: 47691757865
+    head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+    status: in_progress
+  next_action: verify exact-head CI; on success update PR and hand off to AUDITOR; on failure continue automatic repair
