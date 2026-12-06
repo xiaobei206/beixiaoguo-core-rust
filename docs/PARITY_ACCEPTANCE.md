@@ -19,7 +19,7 @@
 
 | Milestone | 矩阵 ID | 命令/Fixture | code_sha | CI Run URL/结论 | AUDITOR | REVIEWER | 限制/未验证 |
 |---|---|---|---|---|---|---|---|
-| M0 | seed/workspace/source baseline | `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo build --workspace --all-targets --locked`; `cargo test --workspace --all-targets --locked`; cargo-deny policy | 等待该 M0 workspace commit SHA 写入 rotator-state | 该精确 SHA 的 Rust Fast CI 待核实 | PENDING | PENDING | M0 不表示业务代码已迁移；Go 源码/测试 checkpoint `b4e4685d1f41246b2d418c68322853c4b88a3541`；无真实线上/真机验收 |
+| M0 | seed/workspace/source baseline | `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo build --workspace --all-targets --locked`; `cargo test --workspace --all-targets --locked`; cargo-deny policy | `dab91c5b333481443a3abc4815652ef610ec1872` | [Rust Fast CI #47655349891](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47655349891) — completed/success, exact head SHA; Format, Clippy, Build, Test, dependency license/advisory steps all success | PENDING | PENDING | First attempt `bdcc5e1` failed only because virtual workspace had no targets; buildable anchor added in `dab91c5`. Local Cargo unavailable. M0 does not claim business migration or real upstream/device acceptance; Go source/test checkpoint `b4e4685d1f41246b2d418c68322853c4b88a3541`. |
 | M1 | core-model | `parity-cli verify-m1` | PENDING | PENDING | PENDING | PENDING | 待实现 |
 | M2 | protocol device/sign | `parity-cli verify-m2` | PENDING | PENDING | PENDING | PENDING | 合成签名向量 |
 | M3 | protocol APIs | `parity-cli verify-m3` | PENDING | PENDING | PENDING | PENDING | 离线 Fake Server |
