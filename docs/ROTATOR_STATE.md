@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: IMPLEMENT
+role: AUDITOR
+mode: AUDIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -23,7 +23,7 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. M2 is still in DEVELOPER mode; the latest candidate must not be treated as accepted until exact-head CI and independent audit pass.
+    are preserved. The exact-head M2 candidate CI is green; independent AUDITOR review remains mandatory before any Reviewer decision or merge.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
@@ -31,7 +31,7 @@ patch_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
 audit_sha: null
 reviewed_sha: null
 
-reviewer_disposition: M2_CANDIDATE_PENDING_CI
+reviewer_disposition: PENDING_INDEPENDENT_AUDIT
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -595,3 +595,15 @@ latest_reviewer_evidence_m1:
 - Four candidate failures were engineering failures, not infrastructure failures. root_attempt_count is now 14 (previous baseline 10 plus 4); strategy_switch_count stays 1; infra_failure_count stays 1; counters are not reset. Failure-root sequence was Format, Format, Clippy, Format, so same_root_failure_streak is 1. No root cause has yet hit the three-consecutive switch threshold; last_deep_replan_at_root_attempt_count remains 0, with deep replanning due at cumulative 50.
 - Current candidate 26f3526cd7f9287f59b61e2e17c8a784c485e307 fixes the last reported rustfmt expression layout. As of checkpoint creation, no Actions run for this SHA had appeared in the latest Actions listing or exact commit workflow lookup; re-query Actions and do not claim a pass until a completed/success run binds exactly to the candidate head.
 - Next role stays DEVELOPER until candidate CI passes. Verify Format, Clippy, Build, Test, dependency-license/advisory and fixture outputs on exact head. If green, update this state and hand off to AUDITOR for independent review. Keep M0 rights blocker AUD-M0-002 open and preserve all KEEP constraints.
+
+
+## 2026-12-06 M2 exact-head CI passed — DEVELOPER handoff to AUDITOR
+- Latest live main HEAD/base: 261827bf45fe4e018c10a03d35f90d1c5f690f0e.
+- Immutable candidate branch: rotator/m2-go-compat-transport-20261206.
+- Candidate code SHA / PR #2 head: 26f3526cd7f9287f59b61e2e17c8a784c485e307. Re-read branch and PR #2 refs; both match. Compare base...candidate: 8 commits ahead, 0 behind, 3 changed paths (crates/core-protocol/src/device.rs, crates/core-protocol/src/signing.rs, crates/core-protocol/src/transport.rs).
+- Exact-head Rust Fast CI run 47683246903 completed/success, URL https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47683246903; event pull_request; run.head_sha exactly matches candidate SHA 26f3526cd7f9287f59b61e2e17c8a784c485e307.
+- Required job 146188903852 passed every required step: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory. Test evidence: core-model 17/17, core-protocol 23/23 (including device activation query escape, V103 signing route mapping, bounded transport adversarial tests, checked-in M2 fixtures), parity-cli unit 1/1 (M1 golden fixture), CLI integration 5/5 (default and explicit M1/M2 fixture directories).
+- Four prior candidate failures remain logged above and in handoffs: 47682821802 Format; 47682921429 Format; 47683044998 Clippy; 47683155478 Format. Counts remain append-only: root_attempt_count=14; strategy_switch_count=1; infra_failure_count=1; same_root_failure_streak=1; last_deep_replan_at_root_attempt_count=0. Green CI does not clear historical attempts.
+- Latest handoff: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit-handoff.md (commit 9fa5faa6bef5b8d5cef01328cf61a0d25e7ac7a6).
+- Current status remains IN_PROGRESS; role is now AUDITOR / mode AUDIT. audit_sha and reviewed_sha stay null. M2 acceptance remains PENDING and docs/PARITY_ACCEPTANCE.md was not changed. No Reviewer approval, merge, release or DONE claim.
+- AUDITOR next task: independently read the live candidate diff and Go compatibility baseline; verify all M2 KEEP rows, HTTP redirect URL parsing/canonicalization, method/header validation, checked deadline, request-budget and in-flight semantics, signing allowlist and both corrected protocol vectors. Confirm exact-head Actions and license constraints independently. AUDITOR must not modify production code/tests; if defects exist, return minimal precise repairs to DEVELOPER. REVIEWER must be a separate role. Global pre-Release AUD-M0-002 remains a blocker.
