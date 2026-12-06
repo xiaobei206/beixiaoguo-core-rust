@@ -23,20 +23,21 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. DEVELOPER delivered candidate 9c3dece32bb0e1ff4367044a27662a4dc396f1fe;
-    independent AUDITOR verified AUD-M2-011 fixed against the pinned Go Core v103_signer.go
-    contract and committed audit report c1950d34a02fd28d64f12311f573557f9b5fbf78. Exact-head
-    Rust Fast CI run 47691757865 completed success (job 146215639907; 61 tests passed, 0 failed).
-    PR #2 remains open/draft/unmerged. Current role is REVIEWER; M2 awaits independent Reviewer
-    disposition. Counters remain root_attempt_count 22, strategy_switch_count 1,
-    infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains mandatory before Release.
+    are preserved. M2 candidate 9c3dece32bb0e1ff4367044a27662a4dc396f1fe passed independent
+    AUDITOR review (report c1950d34a02fd28d64f12311f573557f9b5fbf78), exact candidate CI
+    47691757865, and post-merge exact-main CI 47692830541. PR #2 was merged at
+    09389e7eba680838db6587e457ea9b970df9bbb4; M2 technical acceptance is PASS and recorded in
+    docs/PARITY_ACCEPTANCE.md. Current role is DEVELOPER for M3 work item
+    M3-PROTOCOL-API-PARITY-001. Counters remain root_attempt_count 22, strategy_switch_count 1,
+    infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains a mandatory pre-Release
+    source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
 code_sha: null
 patch_sha: null
-audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
-previous_audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
-reviewed_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+audit_sha: null
+previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
+reviewed_sha: null
 
 reviewer_disposition: M2_ACCEPTED; M3_DEVELOPER_AUTHORIZED
 latest_audit_report:
@@ -1605,13 +1606,15 @@ post_merge_ci_evidence:
   url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47692830541
   event: push
   head_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
-  status: in_progress
-  conclusion: null
+  status: completed
+  conclusion: success
   job_id: 146219002353
   exact_main_head_match: true
-  note: PR #2 merged successfully; M2 acceptance awaits this exact post-merge main run.
+  tests_total: 61
+  tests_failed: 0
+  note: PR #2 merged successfully; M2 technical acceptance is PASS. This exact-main CI is on the merge SHA; later docs-only M2 acceptance commit has no claimed CI.
 
-latest_reviewer_progress:
+previous_reviewer_progress_ci_wait:
   completed_role: REVIEWER
   next_role: REVIEWER
   next_mode: CI_WAIT
