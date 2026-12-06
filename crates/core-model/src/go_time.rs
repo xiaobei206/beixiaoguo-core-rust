@@ -62,9 +62,7 @@ impl GoTime {
         };
 
         let mut zone_start = 19;
-        while zone_start < bytes.len()
-            && !matches!(bytes[zone_start], b'Z' | b'+' | b'-')
-        {
+        while zone_start < bytes.len() && !matches!(bytes[zone_start], b'Z' | b'+' | b'-') {
             zone_start += 1;
         }
         let offset_seconds = match bytes.get(zone_start) {
@@ -76,8 +74,7 @@ impl GoTime {
                 let Some(offset_minute) = digits(bytes, zone_start + 4, 2) else {
                     return false;
                 };
-                let magnitude = i64::from(offset_hour) * 3_600
-                    + i64::from(offset_minute) * 60;
+                let magnitude = i64::from(offset_hour) * 3_600 + i64::from(offset_minute) * 60;
                 if *sign == b'+' { magnitude } else { -magnitude }
             }
             _ => return false,
@@ -167,8 +164,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year_of_era = adjusted_year - era * 400;
     let adjusted_month = month + if month > 2 { -3 } else { 9 };
     let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
-    let day_of_era =
-        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     era * 146_097 + day_of_era - 719_468
 }
 
