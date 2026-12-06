@@ -47,9 +47,7 @@ fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
         ("GET", "/reading/bookapi/video_tab/video_model/v1/")
         | ("POST", "/novel/player/video_model/v1/")
         | ("POST", "/novel/player/multi_video_model/v1/")
-        | ("POST", "/novel/player/multi_video_model/player/v1/") => {
-            Some(SigningFamily::PlaybackV5)
-        }
+        | ("POST", "/novel/player/multi_video_model/player/v1/") => Some(SigningFamily::PlaybackV5),
         ("GET", "/reading/bookapi/search/suggest/v1/") => Some(SigningFamily::MobileSignV3),
         (
             "GET",
@@ -180,7 +178,11 @@ pub fn validate_timestamp_query(family: SigningFamily, url: &str) -> Result<(), 
             if tickets.len() != 1 || pairs.iter().any(|(key, _)| key.as_slice() == b"ts") {
                 return Err(invalid());
             }
-            if tickets.first().and_then(|value| positive_query_integer(value)).is_none() {
+            if tickets
+                .first()
+                .and_then(|value| positive_query_integer(value))
+                .is_none()
+            {
                 return Err(invalid());
             }
         }
@@ -316,11 +318,7 @@ fn query_has_key(query: &[(Vec<u8>, Vec<u8>)], expected: &str) -> bool {
         .any(|(key, _)| key.as_slice() == expected.as_bytes())
 }
 
-fn query_has_pair(
-    query: &[(Vec<u8>, Vec<u8>)],
-    expected_key: &str,
-    expected_value: &str,
-) -> bool {
+fn query_has_pair(query: &[(Vec<u8>, Vec<u8>)], expected_key: &str, expected_value: &str) -> bool {
     query.iter().any(|(key, value)| {
         key.as_slice() == expected_key.as_bytes() && value.as_slice() == expected_value.as_bytes()
     })
@@ -457,10 +455,13 @@ mod tests {
                 "{url}"
             );
         }
-        assert!(validate_timestamp_query(
-            SigningFamily::Legacy,
-            "https://api.example.invalid/a?%74s=1796292672&_rticket=1796292672345"
-        ).is_ok());
+        assert!(
+            validate_timestamp_query(
+                SigningFamily::Legacy,
+                "https://api.example.invalid/a?%74s=1796292672&_rticket=1796292672345"
+            )
+            .is_ok()
+        );
     }
 
     #[test]

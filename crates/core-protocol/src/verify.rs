@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::device::{is_v103_device_rejection, parse_registration_response};
-use crate::signing::{classify_signing_family, SigningFamily, validate_timestamp_query};
+use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
 
 /// Verifies synthetic/de-identified M2 fixtures. No fixture contains live IDs,
