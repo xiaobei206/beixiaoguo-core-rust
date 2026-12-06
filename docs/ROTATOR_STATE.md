@@ -7,11 +7,11 @@ mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 15
+root_attempt_count: 16
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 2
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -28,8 +28,8 @@ automation_policy:
     engineering issue, so the same M2 work item returns to DEVELOPER / PATCH. No M2 acceptance or merge.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
-code_sha: 7688b3ec8860a10ace7a3634bc88ebb70f3a27ed
-patch_sha: 7688b3ec8860a10ace7a3634bc88ebb70f3a27ed
+code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+patch_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 audit_sha: null
 previous_audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
 reviewed_sha: null
@@ -775,3 +775,12 @@ latest_reviewer_evidence_m2:
 - M2 audit findings `AUD-M2-001`, `AUD-M2-002`, and `AUD-M2-003` remain pending independent re-audit; the prior audit report applies only to code SHA `26f3526cd7f9287f59b61e2e17c8a784c485e307`. Global `AUD-M0-002` remains the mandatory pre-Release source-rights gate.
 - Current role stays DEVELOPER/PATCH while exact-head CI is pending. On success, append CI evidence and hand off to AUDITOR; on failure, classify the result and repair without resetting counters.
 
+
+
+## M2 repair CI failure ledger — append-only
+- Rust Fast CI run 47684808453, URL https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47684808453, ran against exact candidate SHA `7688b3ec8860a10ace7a3634bc88ebb70f3a27ed`; completed/failure.
+- Required step `Format` failed on rustfmt-only layout differences in `crates/core-protocol/src/signing.rs` (match arm, ticket Option chain, query_has_pair signature, assertion formatting) and import order in `crates/core-protocol/src/verify.rs`. The release panic/unsafe policy step passed. Clippy, Build, Test, and dependency checks were skipped because Format failed. This is an engineering failure, not infrastructure failure.
+- A focused formatting-only follow-up is now committed to the candidate branch at `3879864e5519ea9315f597d394e347f2d4318d88`; it changes only `crates/core-protocol/src/signing.rs` and `crates/core-protocol/src/verify.rs`. No production behavior or fixtures were changed in the formatting-only commit.
+- Failure counters remain append-only and now reflect this failed engineering attempt: `root_attempt_count=16`, `strategy_switch_count=1`, `infra_failure_count=1`, `same_root_failure_streak=2`. No counter was reset. A third consecutive root-cause failure must trigger a substantive route change per the automation policy.
+- Previous audit evidence remains scoped to `26f3526cd7f9287f59b61e2e17c8a784c485e307`; current audit_sha stays null until independent audit of the repaired candidate.
+- Next step: verify exact-head Rust Fast CI for `3879864e5519ea9315f597d394e347f2d4318d88`. If Format passes, inspect Clippy/Build/Test/license evidence; if another formatting-related failure occurs, switch the formatting workflow/implementation route instead of repeating the same edit method.
