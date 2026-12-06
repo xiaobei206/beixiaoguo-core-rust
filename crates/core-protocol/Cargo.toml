@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Bounded transport, signing and anonymous-device protocol contracts."
 
 [dependencies]
+serde.workspace = true
 core-model = { path = "../core-model" }
 serde_json.workspace = true
 aes.workspace = true
