@@ -7,12 +7,12 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 45
-strategy_switch_count: 1
+root_attempt_count: 53
+strategy_switch_count: 2
 infra_failure_count: 1
 authorization_to_resume: true
 same_root_failure_streak: 0
-last_deep_replan_at_root_attempt_count: 0
+last_deep_replan_at_root_attempt_count: 50
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
-patch_sha: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
+code_sha: f598fd1147c6f940fc4e7289f370936997696968
+patch_sha: f598fd1147c6f940fc4e7289f370936997696968
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress18.md
-  handoff_commit_sha: 95e85f25bac1256a85f22a5a5f95681c812e6979
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress19.md
+  handoff_commit_sha: 760e7b2ae5e735503d310ccbc83cc5f64beed599
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -2168,3 +2168,104 @@ developer_progress18:
     exact request ordering, bounded parsers, tab/filter/category validation, cat1 cursor round-trip
     and binding, synthetic Golden fixtures, negative tests and verify-m3 coverage. Continue remaining
     M3 KEEP rows; do not transition to AUDITOR before the complete M3 scope is covered.
+
+
+developer_progress19:
+  status: PARTIAL_IMPLEMENTATION_CI_PENDING
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: f598fd1147c6f940fc4e7289f370936997696968
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  implemented_this_round:
+    - category_front_signed_get_builder_and_bounded_parser
+    - category_landing_signed_get_builder_and_bounded_parser
+    - category_filter_query_mapping_and_order
+    - typed_category_request_options_and_cursor_state
+    - canonical_cat1_cursor_codec_and_selection_binding
+    - category_front_and_landing_synthetic_golden_fixtures
+    - category_negative_boundary_and_cursor_tests
+    - verify_m3_category_request_and_fixture_coverage
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47708744391
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47708744391
+    event: pull_request
+    head_sha: f598fd1147c6f940fc4e7289f370936997696968
+    status: in_progress
+    conclusion: null
+    job_id: 146269218765
+    completed_steps_at_handoff:
+      - Set up job: success
+      - cargo-deny action bootstrap: in_progress
+    required_remaining_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+  previous_failed_attempts:
+    - run_id: 47707752489
+      failed_sha: 8332ac90140d6f23c68dfc980418488ee6a00b63
+      failed_step: Format
+      resolution_sha: 818163a45ca96cd3d5d083a6c03f373183d1754d
+    - run_id: 47708043048
+      failed_sha: 818163a45ca96cd3d5d083a6c03f373183d1754d
+      failed_step: Format
+      resolution_sha: a4354f9c23bb17324d4db3e676f96a4c3807479a
+    - run_id: 47708073592
+      failed_sha: a7f5ea6117a1b7b2084acb6974205dc7cf224492
+      failed_step: Format
+      resolution_sha: a4354f9c23bb17324d4db3e676f96a4c3807479a
+    - run_id: 47708146585
+      failed_sha: a4354f9c23bb17324d4db3e676f96a4c3807479a
+      failed_step: Clippy
+      resolution_sha: 2f6c0d64a9e24ceafbced2f7283720c9fb018a39
+      cause: missing verifier import for category options
+    - run_id: 47708229406
+      failed_sha: 2f6c0d64a9e24ceafbced2f7283720c9fb018a39
+      failed_step: Clippy
+      resolution_sha: f687394b33c006b61c0738a00bba12c1efd07924
+      cause: category builder too_many_arguments and cursor decoder type_complexity; triggered deep replan at cumulative attempt 50
+    - run_id: 47708443922
+      failed_sha: f687394b33c006b61c0738a00bba12c1efd07924
+      failed_step: Format
+      resolution_sha: 62156caed331045efe93d415050dde8586a61372
+    - run_id: 47708514262
+      failed_sha: 62156caed331045efe93d415050dde8586a61372
+      failed_step: Clippy
+      resolution_sha: f08edf935f0424e19ceaafd103f12e3fbb88601c
+      cause: category test module omitted new typed DTO imports
+    - run_id: 47708618500
+      failed_sha: f08edf935f0424e19ceaafd103f12e3fbb88601c
+      failed_step: Test
+      resolution_sha: f598fd1147c6f940fc4e7289f370936997696968
+      cause: invalid Category Front negative cases were routed through Category Landing parser
+  audit_and_acceptance:
+    pm_catalog_012: IMPLEMENTED_CANDIDATE_CI_PENDING
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    root_attempt_count: 53
+    strategy_switch_count: 2
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Verify completion of Rust Fast CI #47708744391 at exact head
+    f598fd1147c6f940fc4e7289f370936997696968. Fix any remaining engineering defects and
+    continue M3 KEEP API implementation, next starting with PM-CATALOG-011 Discovery.
+    Do not request AUDITOR before all M3 KEEP rows are developer-complete.
