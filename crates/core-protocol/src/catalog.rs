@@ -681,8 +681,8 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
 mod tests {
     use super::V103CatalogProtocol;
     use crate::transport::{
-        CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper,
-        TransportLimits,
+        parse_absolute_url, CancellationToken, HttpClient, HttpResponse, RedirectPolicy,
+        RequestBudget, RoundTripper, TransportLimits,
     };
     use core_model::{CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode};
 
@@ -704,7 +704,9 @@ mod tests {
             _deadline: Instant,
             _limits: TransportLimits,
         ) -> Result<HttpResponse, CoreError> {
-            let path = request.url.split('?').next().unwrap_or_default();
+            let path = parse_absolute_url(&request.url)
+                .map(|parsed| parsed.path)
+                .unwrap_or_default();
             let body = match path {
                 "/reading/bookapi/search/tab/v" => {
                     include_bytes!("../../../fixtures/m3/catalog_search_response.json").to_vec()
