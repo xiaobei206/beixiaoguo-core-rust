@@ -17,6 +17,11 @@
   {
     "family": "playback_v5",
     "url": "https://api.example.invalid/video?_rticket=1796292672345",
+    "valid": false
+  },
+  {
+    "family": "playback_v5",
+    "url": "https://api.example.invalid/video?aid=42&_rticket=1796292672345",
     "valid": true
   },
   {

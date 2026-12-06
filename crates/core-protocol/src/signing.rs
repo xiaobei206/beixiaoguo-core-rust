@@ -179,6 +179,11 @@ pub fn validate_timestamp_query(family: SigningFamily, url: &str) -> Result<(), 
             }
         }
         SigningFamily::PlaybackV5 => {
+            // Match Go splitV103PlaybackQuery: even a single positive _rticket
+            // is invalid unless the query contains at least two components.
+            if pairs.len() < 2 {
+                return Err(invalid());
+            }
             let tickets: Vec<&[u8]> = pairs
                 .iter()
                 .filter(|(key, _)| key.as_slice() == b"_rticket")
@@ -370,6 +375,24 @@ mod tests {
             validate_timestamp_query(
                 SigningFamily::Legacy,
                 "https://api.example.invalid/a?ts=1796292672&_rticket=1796292672345"
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn playback_v5_requires_at_least_two_query_components() {
+        assert!(
+            validate_timestamp_query(
+                SigningFamily::PlaybackV5,
+                "https://api.example.invalid/video?_rticket=2000"
+            )
+            .is_err()
+        );
+        assert!(
+            validate_timestamp_query(
+                SigningFamily::PlaybackV5,
+                "https://api.example.invalid/video?aid=42&_rticket=2000"
             )
             .is_ok()
         );
