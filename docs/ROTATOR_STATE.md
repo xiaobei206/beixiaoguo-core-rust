@@ -7,7 +7,7 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 61
+root_attempt_count: 64
 strategy_switch_count: 2
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
-patch_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+code_sha: 0a1c6685b9052964b9000c343035d1fa1080dfc6
+patch_sha: 0a1c6685b9052964b9000c343035d1fa1080dfc6
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,23 +45,33 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress21.md
-  handoff_commit_sha: 602a77db74b95ee71cb7402e6b31359f78dc31bb
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress22.md
+  handoff_commit_sha: 0c235db785569138b03ce7430cfa84a42af66b8c
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47710801595
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47710801595
+  run_id: 47712580856
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47712580856
   event: pull_request
-  head_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+  head_sha: 0a1c6685b9052964b9000c343035d1fa1080dfc6
   status: completed
   conclusion: success
+  job_id: 146281460231
   pr_number: 3
   pr_state: open
   pr_draft: true
+  verified_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  skipped_step: Report M0 seed state
   note: >-
-    This evidence is exact-head only. If the run is not completed/success, keep the rank
-    slice pending and follow the cumulative failure-switch rules; never infer success.
+    This run completed successfully on the exact candidate branch and PR head SHA. It proves
+    CI for PM-CATALOG-014 only; M3 technical acceptance still requires independent audit
+    after the remaining KEEP implementation is complete.
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -2412,3 +2422,83 @@ developer_progress21:
     If exact-head CI is successful, continue with PM-CATALOG-014 ShortRank. If another
     same-root Format failure occurs, trigger the required automatic strategy switch.
     Keep all M3 KEEP rows; do not self-audit or merge PR #3.
+
+
+developer_progress22:
+  status: IMPLEMENTED_CANDIDATE_CI_GREEN
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: 0a1c6685b9052964b9000c343035d1fa1080dfc6
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  implemented_this_round:
+    - PM-CATALOG-014_short_rank_public_models_and_selector_validation
+    - PM-CATALOG-014_sr1_cursor_encode_decode_and_selection_binding
+    - PM-CATALOG-014_V5_signed_cell_change_request_without_legacy_ts
+    - PM-CATALOG-014_bounded_selector_work_and_actor_response_parsers
+    - PM-CATALOG-014_cross_page_deduplication_global_positions_and_continuation
+    - PM-CATALOG-014_synthetic_work_actor_golden_fixtures
+    - verify_m3_short_rank_routes_cursors_binding_and_actor_work_contracts
+  commit_chain:
+    - e992beba6a58460a844b935cc6fe754c49590d6a
+    - 0932921ab36f23a052bdc05a1e3a35e5313b3bbc
+    - 50dc369452502d401ac0e9a55a4329b2cb78466d
+    - 0a1c6685b9052964b9000c343035d1fa1080dfc6
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47712580856
+    head_sha: 0a1c6685b9052964b9000c343035d1fa1080dfc6
+    status: completed
+    conclusion: success
+    job_id: 146281460231
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+  recent_failed_attempts:
+    - run_id: 47712230772
+      failed_sha: e992beba6a58460a844b935cc6fe754c49590d6a
+      failed_step: Format
+      resolution_sha: 50dc369452502d401ac0e9a55a4329b2cb78466d
+    - run_id: 47712293950
+      failed_sha: 0932921ab36f23a052bdc05a1e3a35e5313b3bbc
+      failed_step: Format
+      resolution_sha: 50dc369452502d401ac0e9a55a4329b2cb78466d
+    - run_id: 47712442384
+      failed_sha: 50dc369452502d401ac0e9a55a4329b2cb78466d
+      failed_step: Clippy
+      cause: E0505_row_ID_borrowed_while_moving_rank_item
+      resolution_sha: 0a1c6685b9052964b9000c343035d1fa1080dfc6
+  audit_and_acceptance:
+    pm_catalog_011: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_012: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_013: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_014: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    previous_root_attempt_count: 61
+    root_attempt_count: 64
+    strategy_switch_count: 2
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Continue in roadmap order with PM-CATALOG-016 series detail and secondary metadata /
+    unknown playability semantics. Preserve PM-CATALOG-017, PM-CATALOG-020 and PM-CATALOG-021
+    and do not self-audit or merge PR #3.
