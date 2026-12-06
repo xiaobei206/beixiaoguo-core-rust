@@ -105,7 +105,7 @@ pub fn classify_signing_family(method: &str, url: &str) -> Option<SigningFamily>
         return Some(SigningFamily::PlaybackV5);
     }
 
-    family_for_path(&method, path)
+    family_for_path(method, path)
 }
 
 impl<B: SignatureBackend> V103Signer<B> {
