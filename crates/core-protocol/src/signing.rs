@@ -278,7 +278,22 @@ fn is_person_works_path(path: &str) -> bool {
 }
 
 fn is_danmaku_path(path: &str) -> bool {
-    path.starts_with("/reading/danmaku/") || path.starts_with("/novel/danmaku/")
+    if path.starts_with("/reading/danmaku/") || path.starts_with("/novel/danmaku/") {
+        return true;
+    }
+
+    // Go Core classifies the V103 comment-list endpoint as PlaybackV5
+    // despite its commentapi path family. Accept only a numeric content ID
+    // and the exact versioned route to avoid broad prefix matches.
+    const PREFIX: &str = "/novel/commentapi/comment/list/";
+    const SUFFIX: &str = "/v1/";
+    let Some(id) = path
+        .strip_prefix(PREFIX)
+        .and_then(|rest| rest.strip_suffix(SUFFIX))
+    else {
+        return false;
+    };
+    !id.is_empty() && id.len() <= 128 && id.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 #[cfg(test)]
@@ -392,6 +407,20 @@ mod tests {
                 "https://api.example.invalid/novel/commentapi/comment/list/12345678/v1/?_rticket=2000"
             ),
             Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "POST",
+                "https://api.example.invalid/novel/commentapi/comment/list/not-a-number/v1/?_rticket=2000"
+            ),
+            None
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "GET",
+                "https://api.example.invalid/novel/commentapi/comment/list/12345678/v1/?_rticket=2000"
+            ),
+            None
         );
         assert_eq!(
             V103Signer::<NoopBackend>::family_for_request(
