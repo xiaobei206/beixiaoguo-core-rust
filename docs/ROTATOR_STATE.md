@@ -2,22 +2,22 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M0
 work_item_id: M0-SEED-BASELINE-001
 failure_group_id: M0-BASELINE-AND-SEED
-root_attempt_count: 2
+root_attempt_count: 3
 strategy_switch_count: 0
 infra_failure_count: 0
 
 base_sha: 5089f6e569fdb4d3732474178408f5597fdb962b
 code_sha: dab91c5b333481443a3abc4815652ef610ec1872
-patch_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
-audit_sha: 47c862bd382b390ec9cc9aacf5273dc4b78df9a0
-reviewed_sha: dab91c5b333481443a3abc4815652ef610ec1872
+patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+audit_sha: null
+reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_P1_CONFIRMED
+reviewer_disposition: PENDING_REAUDIT
 reviewer_evidence:
   main_head_reviewed: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
   code_sha_reviewed: dab91c5b333481443a3abc4815652ef610ec1872
@@ -98,18 +98,20 @@ source_baselines:
     license_observed: GPL-3.0
     clean_room_status: DEVELOPER_DRAFT_REVIEWED_TEXT_ONLY
 
-main_head_at_handoff: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+main_head_at_handoff: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 post_code_sha_docs_only_commits:
   - 10195103298256dafc78c05db99a2da7f0fbd873
   - 25a2664a5efd5e043c77e5bb919ee7946e482a3f
   - 254d2fdc67b8807bb8c2f78e194e10bce489ff1f
   - 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+  - 2b622b1fa368e8ce526aeead8d6b9f3282896313
+  - 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 
 developer_evidence:
-  documentation_patch_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+  documentation_patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
   source_inventory:
     path: docs/GO_API_INVENTORY.md
-    blob_sha: 12e2b62b48069cbd827a885eedb9b97153426539
+    blob_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
     go_code_test_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
     scope: 44 non-test Go implementation files in root package plus bindings/mobile/client.go at the pinned tree
     coverage:
@@ -123,11 +125,14 @@ developer_evidence:
       - source-file manifest and files with no exported declarations
   parity_matrix:
     path: docs/PARITY_MATRIX.md
-    blob_sha: 9e65ad0d2d7f1883a43fe093fba46a7fa1bef96e
+    blob_sha: 4f6c53663be14783db4a6b817b907e7a9d887051
     new_keep_row: PM-PLAYBACK-030
   exact_diff:
-    from_sha: 25a2664a5efd5e043c77e5bb919ee7946e482a3f
-    to_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+    from_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+    to_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+    commits:
+      - 2b622b1fa368e8ce526aeead8d6b9f3282896313
+      - 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
     files:
       - docs/GO_API_INVENTORY.md
       - docs/PARITY_MATRIX.md
@@ -137,8 +142,8 @@ developer_evidence:
     copied_go_tests_or_fixtures: false
     read_lvguo_source_this_round: false
     all_existing_keep_preserved: true
-  ci_note: Rust Fast CI run 47655349891 is completed/success for code_sha dab91c5b333481443a3abc4815652ef610ec1872; docs-only patch does not claim a new CI run on 17c9364f9d90f53e7ecdfcdd99396fd692562c27.
-  audit_status: AUD-M0-001 remains open after independent AUDITOR verification; AUD-M0-002 remains a pre-Release source-rights gate.
+  ci_note: Rust Fast CI run 47655349891 is completed/success for code_sha dab91c5b333481443a3abc4815652ef610ec1872; the 2b622b1 and 3ed165a commits change only docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md, so no CI is claimed on the documentation SHA.
+  audit_status: AUD-M0-001 developer remediation is committed and awaits independent re-audit; AUD-M0-002 remains an open pre-Release source-rights gate.
 
 auditor_evidence:
   report_path: audits/M0-SEED-BASELINE-001-2026-12-06-remediation.md
@@ -158,35 +163,40 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: REVIEWER
+  completed_role: DEVELOPER
   result: >-
-    Independently reviewed the live main diff from 25a2664a5efd5e043c77e5bb919ee7946e482a3f
-    to 17c9364f9d90f53e7ecdfcdd99396fd692562c27. The two commits change only
-    docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md. Re-checked the pinned Go Core source
-    at b4e4685d1f41246b2d418c68322853c4b88a3541 and confirmed the P1 counterexamples:
-    exact JSON tags remain incomplete for DanmakuPage, person-work result/page, classic rank
-    page, short-rank response/page, PlaybackStreamCandidate, PlaybackCandidate and PlaybackStream.
-    Rust Fast CI run 47655349891 is completed/success on code_sha dab91c5b333481443a3abc4815652ef610ec1872;
-    the docs-only patch does not claim CI on the newer documentation SHA. Return the same work item
-    to DEVELOPER for a documentation-only correction. AUD-M0-002 remains an open pre-Release rights gate.
+    Completed the third root attempt as a documentation-only correction. Commit
+    2b622b1fa368e8ce526aeead8d6b9f3282896313 expands grouped fields in
+    docs/GO_API_INVENTORY.md and records the required root-cause analysis; commit
+    3ed165acf4a6e013a5945bf64ca559e91f9c5b3e adds exact JSON field/tag coverage to
+    the corresponding KEEP rows in docs/PARITY_MATRIX.md. The exact diff from
+    17c9364f9d90f53e7ecdfcdd99396fd692562c27 contains only those two allowed docs.
+    Source mappings are pinned to Go Core code/test checkpoint
+    b4e4685d1f41246b2d418c68322853c4b88a3541 and the independently listed source
+    blob SHAs. No production or test code changed; no KEEP row was removed or
+    downgraded. Rust Fast CI run 47655349891 remains completed/success on code_sha
+    dab91c5b333481443a3abc4815652ef610ec1872; no CI run on the docs SHA is claimed.
+    AUD-M0-001 remains open pending independent AUDITOR verification; AUD-M0-002
+    remains a pre-Release source-rights gate.
   code_sha: dab91c5b333481443a3abc4815652ef610ec1872
-  patch_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
-  audit_sha: 47c862bd382b390ec9cc9aacf5273dc4b78df9a0
-  documentation_head: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+  patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+  audit_sha: null
+  documentation_head: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
   source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
-  next_role: DEVELOPER
+  next_role: AUDITOR
   next_task: >-
-    PATCH only docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md for the same M0 work item
-    M0-SEED-BASELINE-001 and failure_group_id M0-BASELINE-AND-SEED. Preserve every KEEP row,
-    all existing API/signature/V103 mappings, and PM-PLAYBACK-030. Explicitly enumerate each
-    field and exact JSON tag independently for every cited type, including omitempty and json:"-":
-    DanmakuPage; CatalogPersonWorksResult; CatalogPersonWorksPage; CatalogRankPage;
-    CatalogShortRankResponse; CatalogShortRankPage; PlaybackStreamCandidate; PlaybackCandidate;
-    and PlaybackStream (whose keyMaterial is unexported and not serialized). Use the pinned source
-    checkpoint and do not infer one type's tags from another. Inspect all fields in the relevant
-    grouped inventory rows for remaining shorthand; keep this documentation-only. Then commit main,
-    update the inventory/matrix blob SHAs and evidence, and hand off to AUDITOR for independent
-    re-audit of the exact docs SHA. Keep AUD-M0-002 as a pre-Release rights gate; do not advance to M1.
+    Independently re-audit M0-SEED-BASELINE-001 against exact documentation SHA
+    3ed165acf4a6e013a5945bf64ca559e91f9c5b3e. Compare each field and exact JSON
+    tag for DanmakuPage, CatalogPersonWorksResult, CatalogPersonWorksPage,
+    CatalogRankPage, CatalogShortRankResponse, CatalogShortRankPage,
+    PlaybackStreamCandidate, PlaybackCandidate and PlaybackStream with the pinned
+    Go source checkpoint and listed blob SHAs. Inspect every field in the relevant
+    grouped inventory rows for remaining shorthand, verify the corresponding KEEP
+    rows and the recorded RCA, and report evidence/findings without editing main.
+    Write the independent report on rotator-state/audits, update audit_sha and
+    findings_summary, then hand off to REVIEWER. Do not advance to M1 unless P0/P1
+    findings are closed and the reviewer independently verifies the exact SHA/CI.
+    Keep AUD-M0-002 open as a pre-Release rights gate; no Release is authorized yet.
 
 findings_summary:
   P0: 0
