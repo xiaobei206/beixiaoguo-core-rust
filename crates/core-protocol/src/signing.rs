@@ -52,11 +52,12 @@ impl<B: SignatureBackend> V103Signer<B> {
             ("GET", "/reading/bookapi/video_tab/video_model/v1/")
             | ("POST", "/novel/player/video_model/v1/")
             | ("POST", "/novel/player/multi_video_model/v1/")
-            | ("POST", "/novel/player/multi_video_model/player/v1/")
-            => Some(SigningFamily::PlaybackV5),
-            ("GET", "/reading/bookapi/search/suggest/v1/")
-            => Some(SigningFamily::MobileSignV3),
-            ("GET",
+            | ("POST", "/novel/player/multi_video_model/player/v1/") => {
+                Some(SigningFamily::PlaybackV5)
+            }
+            ("GET", "/reading/bookapi/search/suggest/v1/") => Some(SigningFamily::MobileSignV3),
+            (
+                "GET",
                 "/reading/bookapi/search/tab/v"
                 | "/reading/bookapi/search/cue/v1/"
                 | "/reading/bookapi/plan/v1/"
@@ -65,11 +66,12 @@ impl<B: SignatureBackend> V103Signer<B> {
                 | "/reading/user/subscribe/list/v1/"
                 | "/reading/bookapi/new_category/front/v1/"
                 | "/reading/bookapi/new_category/landing/v1/"
-                | "/reading/bookapi/person/profile/v1/"
+                | "/reading/bookapi/person/profile/v1/",
             ) => Some(SigningFamily::Legacy),
             ("POST", "/novel/player/album_detail/v1/")
-            | ("POST", "/reading/distribution/category/landpage/v1/")
-            => Some(SigningFamily::Legacy),
+            | ("POST", "/reading/distribution/category/landpage/v1/") => {
+                Some(SigningFamily::Legacy)
+            }
             _ => None,
         }
     }
@@ -234,12 +236,13 @@ fn same_target(original: &str, signed: &str) -> bool {
     target(original).is_some() && target(original) == target(signed)
 }
 
-
 fn split_url_path_query(url: &str) -> Option<(&str, &str)> {
     let (_, remainder) = url.split_once("://")?;
     let path_offset = remainder.find('/')?;
     let path_and_query = &remainder[path_offset..];
-    let (path, query) = path_and_query.split_once('?').unwrap_or((path_and_query, ""));
+    let (path, query) = path_and_query
+        .split_once('?')
+        .unwrap_or((path_and_query, ""));
     if path.is_empty() || path.contains('#') || url.contains('#') {
         return None;
     }
@@ -265,15 +268,17 @@ fn query_has_pair(query: &str, expected_key: &str, expected_value: &str) -> bool
 fn is_person_works_path(path: &str) -> bool {
     const PREFIX: &str = "/novel/commentapi/user/profile/";
     const SUFFIX: &str = "/v1";
-    let Some(id) = path.strip_prefix(PREFIX).and_then(|rest| rest.strip_suffix(SUFFIX)) else {
+    let Some(id) = path
+        .strip_prefix(PREFIX)
+        .and_then(|rest| rest.strip_suffix(SUFFIX))
+    else {
         return false;
     };
     !id.is_empty() && id.len() <= 128 && id.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 fn is_danmaku_path(path: &str) -> bool {
-    path.starts_with("/reading/danmaku/")
-        || path.starts_with("/novel/danmaku/")
+    path.starts_with("/reading/danmaku/") || path.starts_with("/novel/danmaku/")
 }
 
 #[cfg(test)]
@@ -396,5 +401,4 @@ mod tests {
             None
         );
     }
-
 }
