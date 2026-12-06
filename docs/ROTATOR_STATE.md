@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -23,29 +23,29 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. REVIEWER independently checked the exact-head green M2 candidate and the AUDITOR report;
-    the previous query/timestamp/IPv6 findings appear repaired, but the re-audit found two open P1
-    and three open M2 P2 findings. This remains an ordinary repairable engineering issue. Reviewer must
-    independently validate the new report and route the same M2 work item back to DEVELOPER / PATCH.
-    No M2 acceptance or merge.
+    are preserved. REVIEWER independently verified live main/candidate refs, the exact diff, the AUDITOR
+    report, the Go Core signer/query/resource contracts, and exact-head Rust Fast CI for code SHA
+    3879864e5519ea9315f597d394e347f2d4318d88. Findings AUD-M2-004 and AUD-M2-005 (P1), plus
+    AUD-M2-006 through AUD-M2-008 (P2), are confirmed actionable. Return the same M2 work item to
+    DEVELOPER / PATCH; do not merge or accept M2. Global AUD-M0-002 remains a pre-Release blocker.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 patch_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
 previous_audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
-reviewed_sha: null
+reviewed_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 
-reviewer_disposition: PENDING_REVIEW_OF_REAUDIT
+reviewer_disposition: RETURN_TO_DEVELOPER_PATCH
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit.md
   report_commit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
   candidate_code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit-handoff.md
-  handoff_commit_sha: 533b89171d582395d1402224253032bda6fc0fdb
-  next_role: REVIEWER
-  next_mode: REVIEW
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer-return-2.md
+  handoff_commit_sha: abede79411df6dbb8946ed5f8cbaf72259f86797
+  next_role: DEVELOPER
+  next_mode: PATCH
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -282,30 +282,30 @@ auditor_evidence:
 last_handoff:
   completed_role: REVIEWER
   result: >-
-    Independently verified the M1 candidate, the three-commit diff from
-    e697e8840143d7ab00ce015751cbcbc5786aa7ba, AUDITOR report commit
-    67f947692893b092b3272f60e6a834e43eb63106, and exact-head Rust Fast CI
-    run 47675166022 (completed/success; 17 core-model, 1 parity-cli unit,
-    and 3 CLI integration tests). M1 technical acceptance approved.
-    Appended the M1 evidence row to main docs/PARITY_ACCEPTANCE.md in
-    documentation-only commit 9451f130d90d1278451f6631d048fdad9fe1d93f.
-    That documentation commit is covered by paths-ignore and has no push
-    workflow run. The GitHub connector exposes no workflow_dispatch write
-    action; this limitation is recorded and no CI pass is claimed for the
-    documentation commit. The tested code_sha remains the exact green
-    candidate 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd.
-    Global AUD-M0-002 remains an open mandatory pre-Release rights gate.
-  code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  patch_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
-  audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
-  reviewer_acceptance_commit_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
+    Independently verified live main, candidate branch, PR #2, the 10-commit
+    diff, re-audit report commit 2a049cac7d214be1eefccf328181e33ec291c358,
+    pinned Go Core signer/query/resource contracts, and exact-head Rust Fast
+    CI run 47684908062 for candidate SHA 3879864e5519ea9315f597d394e347f2d4318d88.
+    CI completed/success with the required job and all format, clippy, build,
+    test, dependency license/advisory steps green. Confirmed open findings
+    AUD-M2-004 and AUD-M2-005 (P1), AUD-M2-006 through AUD-M2-008 (P2).
+    Returned the same work item to DEVELOPER / PATCH. Candidate remains
+    unmerged and M2 is not accepted; global AUD-M0-002 remains a pre-Release
+    rights gate.
+  code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+  patch_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+  audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
+  reviewed_sha: 3879864e5519ea9315f597d394e347f2d4318d88
   next_role: DEVELOPER
   next_task: >-
-    Begin M2 in core-protocol: implement bounded HTTP transport foundations,
-    device registration/activation/recovery contracts, and signing request
-    semantics from the pinned Go source. Add synthetic signing vectors and
-    Fake Transport tests, extend parity-cli verify-m2 to read real fixtures,
-    preserve M1 KEEP behavior, and do not read lvguo-core source.
+    PATCH the same M2 work item: enforce HTTPS-only signed-request preconditions
+    at signer and transport boundaries; use consistent strict URL parsing for
+    route classification and signature-target comparison; reject non-canonical
+    method case; make decoded ShortRank pair matching require exactly one match;
+    enforce the Go-compatible 8 MiB request body and 10-redirect ceilings.
+    Add focused adversarial tests/fixtures, preserve all KEEP contracts, run
+    parity-cli verify-m1 and verify-m2, obtain exact-candidate green CI, and
+    hand back to an independent AUDITOR. Do not read lvguo-core.
 
 findings_summary:
   P0: 0
@@ -318,7 +318,7 @@ findings_summary:
     - AUD-M2-006
     - AUD-M2-007
     - AUD-M2-008
-  resolved_on_current_candidate_pending_reviewer_confirmation:
+  resolved_on_current_candidate_reviewer_confirmed:
     - AUD-M2-001
     - AUD-M2-002
     - AUD-M2-003
@@ -824,3 +824,51 @@ latest_reviewer_evidence_m2:
 - Global AUD-M0-002 remains the pre-Release source-rights gate. M2 acceptance remains PENDING; no merge or Release authorized.
 - Failure ledger is append-only: root_attempt_count 17; strategy_switch_count 1; infra_failure_count 1; same_root_failure_streak 1; last_deep_replan_at_root_attempt_count 0. No counter was reset. New defects are repairable; no NEEDS_HUMAN.
 - Latest handoff `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit-handoff.md`, commit `533b89171d582395d1402224253032bda6fc0fdb`. Next role REVIEWER / REVIEW: independently verify exact refs, report, diff, and CI; then route to DEVELOPER / PATCH because P1 findings remain.
+
+
+current_m2_reviewer_evidence:
+  reviewer_role: REVIEWER
+  decision: RETURN_TO_DEVELOPER_PATCH
+  reviewed_main_head: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  candidate_code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+  candidate_branch: rotator/m2-go-compat-transport-20261206
+  pull_request: 2
+  pull_request_state: open_draft_not_merged
+  audit_report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit.md
+  audit_report_commit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47684908062
+    head_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+    status: completed
+    conclusion: success
+    required_job_id: 146194139137
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17
+      core_protocol: 25
+      parity_cli_unit: 1
+      cli_integration: 5
+    limitations: synthetic/fake transport validation only; no live-upstream or physical-device claim
+  findings_confirmed_open:
+    P1:
+      - AUD-M2-004
+      - AUD-M2-005
+    P2:
+      - AUD-M2-006
+      - AUD-M2-007
+      - AUD-M2-008
+    global_pre_release_gate:
+      - AUD-M0-002
+  counters_preserved:
+    root_attempt_count: 17
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 0
