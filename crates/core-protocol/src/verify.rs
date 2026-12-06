@@ -843,9 +843,231 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 actor rank request must omit filter_ids and retain session".into());
     }
 
+    verify_m3_person_filter(directory, &protocol, &profile)?;
+
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search, new-releases, category, discovery and classic rank and short-rank Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, album, series detail, seasons, recommendations, public profiles, person works, short-filter panels and pages, hot-search, new-releases, category, discovery and ranking Golden responses with bounded routes and paging."
     );
+    Ok(())
+}
+
+
+fn verify_m3_person_filter(
+    directory: &Path,
+    protocol: &V103CatalogProtocol,
+    profile: &DeviceProfile,
+) -> Result<(), Box<dyn Error>> {
+    let person_id = "7100000000000401";
+    let profile_request =
+        protocol.build_person_profile_request(profile, person_id, 1_796_379_072_345, 501)?;
+    if profile_request.method != "GET"
+        || !profile_request.signed
+        || !profile_request.url.contains("/reading/user/profile/get/v1/?")
+        || !profile_request.url.contains("user_id=7100000000000401")
+        || !profile_request.url.contains("user_is_login=0")
+    {
+        return Err("M3 person-profile request differs from its bounded route contract".into());
+    }
+
+    let profile_response = fs::read(directory.join("person_profile_response.json"))?;
+    let expected_profile: Value =
+        serde_json::from_str(&fs::read_to_string(directory.join("person_profile_expected.json"))?)?;
+    let person = protocol.parse_person_profile_response(200, &profile_response)?;
+    if serde_json::to_value(&person)? != expected_profile {
+        return Err("M3 public-profile response differs from its Golden fixture".into());
+    }
+    for (status, body) in [(503, profile_response.as_slice()), (200, b"not-json".as_slice())] {
+        if protocol.parse_person_profile_response(status, body).is_ok() {
+            return Err("M3 public-profile parser accepted an invalid response".into());
+        }
+    }
+
+    let tabs_request =
+        protocol.build_person_works_tabs_request(profile, person_id, 1_796_379_072_345, 502)?;
+    if tabs_request.method != "POST"
+        || !tabs_request.signed
+        || !tabs_request.url.contains("/novel/commentapi/user/profile/7100000000000401/v1?")
+    {
+        return Err("M3 person-works-tabs request route differs from contract".into());
+    }
+    let tabs_body = tabs_request.body.as_ref().ok_or_else(|| {
+        std::io::Error::other("M3 person-works-tabs request body is missing")
+    })?;
+    let tabs_input: Value = serde_json::from_slice(tabs_body)?;
+    if tabs_input.get("target_user_id").and_then(Value::as_str) != Some(person_id)
+        || tabs_input.get("comment_source").and_then(Value::as_i64) != Some(1506)
+    {
+        return Err("M3 person-works-tabs request body differs from contract".into());
+    }
+    let tabs_response = fs::read(directory.join("person_works_tabs_response.json"))?;
+    let tab = protocol
+        .parse_person_works_tabs_response(200, &tabs_response)?
+        .ok_or_else(|| std::io::Error::other("synthetic person works tab was not discovered"))?;
+    if tab.tab != 10 || tab.sub != 20 {
+        return Err("M3 person-works tab selection differs from expected precedence".into());
+    }
+
+    let works_request = protocol.build_person_works_request(
+        profile,
+        person_id,
+        "opaque-next-cursor",
+        &tab,
+        1_796_379_072_345,
+        503,
+    )?;
+    if works_request.method != "POST" || !works_request.signed {
+        return Err("M3 person-works request should be a signed POST".into());
+    }
+    let works_body = works_request.body.as_ref().ok_or_else(|| {
+        std::io::Error::other("M3 person-works request body is missing")
+    })?;
+    let works_input: Value = serde_json::from_slice(works_body)?;
+    if works_input.get("target_user_id").and_then(Value::as_str) != Some(person_id)
+        || works_input.get("cursor").and_then(Value::as_str) != Some("opaque-next-cursor")
+        || works_input.get("count").and_then(Value::as_i64) != Some(18)
+        || works_input.get("tab_type").and_then(Value::as_i64) != Some(10)
+        || works_input.get("sub_tab_type").and_then(Value::as_i64) != Some(20)
+    {
+        return Err("M3 person-works paging request does not preserve the selected tab/cursor".into());
+    }
+    let works_response = fs::read(directory.join("person_works_response.json"))?;
+    let expected_works: Value =
+        serde_json::from_str(&fs::read_to_string(directory.join("person_works_expected.json"))?)?;
+    let works = protocol.parse_person_works_response(200, &works_response)?;
+    if serde_json::to_value(&works)? != expected_works
+        || works.next_cursor != "next-page-1"
+        || !works.has_more
+    {
+        return Err("M3 person-works response differs from its Golden fixture".into());
+    }
+    let page = V103CatalogProtocol::build_person_works_page(&works, person_id, None, &tab)?;
+    let decoded_person_cursor = V103CatalogProtocol::decode_person_works_cursor(&page.cursor)?
+        .ok_or_else(|| std::io::Error::other("person works continuation cursor was not encoded"))?;
+    if decoded_person_cursor.user_id != person_id
+        || decoded_person_cursor.tab != tab
+        || decoded_person_cursor.next_cursor != "next-page-1"
+    {
+        return Err("M3 person-works cursor lost its user/tab binding".into());
+    }
+    let wrong_user_cursor = crate::catalog::CatalogPersonWorksCursor {
+        user_id: "7100000000000999".to_owned(),
+        ..decoded_person_cursor.clone()
+    };
+    if V103CatalogProtocol::build_person_works_page(
+        &works,
+        person_id,
+        Some(&wrong_user_cursor),
+        &tab,
+    )
+    .is_ok()
+    {
+        return Err("M3 person-works accepted a cursor belonging to another user".into());
+    }
+    if V103CatalogProtocol::decode_person_works_cursor("pw1.not-base64!").is_ok() {
+        return Err("M3 person-works accepted a malformed continuation token".into());
+    }
+
+    let panel_response = fs::read(directory.join("short_filter_panel_response.json"))?;
+    let expected_panel: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("short_filter_panel_expected.json"),
+    )?)?;
+    let panel = protocol.parse_short_filter_response(200, &panel_response)?;
+    if serde_json::to_value(&panel)? != expected_panel {
+        return Err("M3 short-filter selector panel differs from Golden fixture".into());
+    }
+    let mut distribution_protocol = protocol.clone();
+    distribution_protocol.distribution_origin = "https://filter.example.invalid".to_owned();
+    let panel_request = distribution_protocol.build_short_filter_panel_request(
+        profile,
+        "comic_series",
+        1_796_379_072_345,
+        504,
+    )?;
+    if panel_request.method != "POST"
+        || !panel_request.signed
+        || !panel_request.url.starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?")
+    {
+        return Err("M3 short-filter selector request did not use its independent distribution origin".into());
+    }
+    let panel_body = panel_request.body.as_ref().ok_or_else(|| {
+        std::io::Error::other("M3 short-filter panel body is missing")
+    })?;
+    let panel_input: Value = serde_json::from_slice(panel_body)?;
+    if panel_input.get("req_type").and_then(Value::as_str) != Some("only_panel")
+        || panel_input.get("req_scene").and_then(Value::as_str) != Some("comic_series")
+    {
+        return Err("M3 short-filter panel request body differs from contract".into());
+    }
+
+    let mut selections = BTreeMap::new();
+    selections.insert("genre".to_owned(), vec!["comic_series".to_owned()]);
+    selections.insert("online_time".to_owned(), vec!["recent".to_owned()]);
+    let options = crate::catalog::CatalogShortFilterOptions {
+        selections: selections.clone(),
+        cursor: String::new(),
+    };
+    let resolved = V103CatalogProtocol::resolve_short_filter_options(&options)?;
+    let content_request = distribution_protocol.build_short_filter_request(
+        profile,
+        &resolved.selections,
+        0,
+        &[],
+        "",
+        1_796_379_072_345,
+        505,
+    )?;
+    if !content_request.url.starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?") {
+        return Err("M3 short-filter content route did not use distribution origin".into());
+    }
+    let content_body = content_request.body.as_ref().ok_or_else(|| {
+        std::io::Error::other("M3 short-filter content body is missing")
+    })?;
+    let content_input: Value = serde_json::from_slice(content_body)?;
+    let selected = content_input.get("select_items").and_then(Value::as_object)
+        .ok_or_else(|| std::io::Error::other("M3 short-filter select_items is not an object"))?;
+    if content_input.get("req_type").and_then(Value::as_str) != Some("only_content")
+        || content_input.get("req_scene").and_then(Value::as_str) != Some("comic_series")
+        || content_input.get("offset").and_then(Value::as_u64) != Some(0)
+        || content_input.get("limit").and_then(Value::as_u64) != Some(18)
+        || selected.len() != 8
+        || selected.get("online_time").and_then(Value::as_array).and_then(|v| v.first()).and_then(Value::as_str) != Some("recent")
+    {
+        return Err("M3 short-filter request lost its selections, scene or page limit".into());
+    }
+
+    let content_response = fs::read(directory.join("short_filter_response.json"))?;
+    let expected_content: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("short_filter_expected.json"),
+    )?)?;
+    let content = protocol.parse_short_filter_response(200, &content_response)?;
+    if serde_json::to_value(&content)? != expected_content
+        || content.next_offset != 18
+        || content.session_id != "filter-session-1"
+        || !content.has_more
+    {
+        return Err("M3 short-filter content response differs from Golden fixture".into());
+    }
+    let page = V103CatalogProtocol::build_short_filter_page(&content, &resolved)?;
+    let decoded_filter_cursor = V103CatalogProtocol::decode_short_filter_cursor(&page.cursor)?
+        .ok_or_else(|| std::io::Error::other("short-filter cursor was not encoded"))?;
+    if decoded_filter_cursor.offset != 18
+        || decoded_filter_cursor.session != "filter-session-1"
+        || decoded_filter_cursor.seen != vec!["7100000000000403".to_owned()]
+        || decoded_filter_cursor.selections != selections
+    {
+        return Err("M3 short-filter cursor lost paging/session/selection state".into());
+    }
+    let mut mismatched_options = options;
+    mismatched_options.cursor = page.cursor.clone();
+    mismatched_options.selections.insert("genre".to_owned(), vec!["ai_series".to_owned()]);
+    if V103CatalogProtocol::resolve_short_filter_options(&mismatched_options).is_ok() {
+        return Err("M3 short-filter accepted a cursor bound to other selections".into());
+    }
+    if protocol.parse_short_filter_response(503, b"{}").is_ok()
+        || V103CatalogProtocol::decode_short_filter_cursor("sf1.bad!").is_ok()
+    {
+        return Err("M3 short-filter accepted an invalid status or cursor".into());
+    }
     Ok(())
 }
 
