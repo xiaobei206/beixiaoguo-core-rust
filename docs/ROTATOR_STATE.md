@@ -7,7 +7,7 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 36
+root_attempt_count: 39
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
-patch_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
+code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+patch_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress13.md
-  handoff_commit_sha: 589297e10fb3a3433b6dac1face3bf408a6bcf24
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress15.md
+  handoff_commit_sha: 103c9c6fef56339a05d7711847233beee3b5f270
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1730,7 +1730,7 @@ current_work_item:
     Add failing fixture-backed parity tests for M3 Go KEEP catalog/search/detail/person/rank/filter APIs,
     then implement the offline Fake Server routes and error/pagination behavior. Do not read lvguo-core.
   previous_milestone_ci_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
-  current_m3_code_sha: e50b9590ddcbc9d06cb91717f14e1ba1f04e2a2d
+  current_m3_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
@@ -1755,6 +1755,8 @@ current_m3_developer_progress:
     - panic_free_series_seasons_tests
     - series_recommendations_request_and_response
     - bounded_recommendation_aggregate_and_cell_fallback_tests
+    - hot_search_request_and_response
+    - bounded_hot_search_lynx_collections_and_nested_array_tests
   previous_ci_failure:
     workflow: Rust Fast CI
     run_id: 47694098452
@@ -1912,13 +1914,13 @@ current_m3_developer_progress:
     note: Exact candidate head; partial M3 CI only, not milestone acceptance.
   latest_candidate_ci:
     workflow: Rust Fast CI
-    run_id: 47696961834
-    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47696961834
+    run_id: 47697984621
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47697984621
     event: pull_request
-    head_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
+    head_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
     status: completed
     conclusion: success
-    job_id: 146232028679
+    job_id: 146235287870
     verified_steps:
       - Verify release panic and unsafe policy
       - Format
@@ -1928,34 +1930,49 @@ current_m3_developer_progress:
       - Dependency license and advisory checks
     test_counts:
       core_model: 17
-      core_protocol: 49
+      core_protocol: 53
       parity_cli_unit: 1
       cli_integration: 7
-      total: 74
+      total: 78
       failed: 0
     artifacts: none
     previous_failed_attempts:
+      - run_id: 47697796248
+        head_sha: e821bdd99545036e5a438c49e0c35ccc8cb4b204
+        failed_step: Format
+        cause: rustfmt_layout_in_new_hot_search_boundary_tests
+        resolution_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+      - run_id: 47697609102
+        head_sha: 939a53b94d0e1fc43dd7301b0ebc7533a7f0402c
+        failed_step: Test
+        cause: hot_search_nested_lynx_fixture_double_escaping_and_fake_transport_budget_short_by_one
+        resolution_sha: e821bdd99545036e5a438c49e0c35ccc8cb4b204
+      - run_id: 47697388960
+        head_sha: 56057101ad6356faac94bcdb5bf0a07bcf3cd2dc
+        failed_step: Format
+        cause: rustfmt_layout_in_hot_search_parser_and_fake_route
+        resolution_sha: 939a53b94d0e1fc43dd7301b0ebc7533a7f0402c
       - run_id: 47696698200
         head_sha: a094b850be16da3e4cd05fa29b72b5f115cf36eb
         failed_step: Test
-        cause: incomplete synthetic invalid row was skipped before count validation; Golden expected an empty optional description that serializes omitted
+        cause: recommendation_invalid_row_skipped_before_count_validation_and_golden_empty_optional_field_omission
         resolution_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
       - run_id: 47696624489
         head_sha: 583f8bbe1f07e2a5106d5f381c06938debd47f7b
         failed_step: Format
-        cause: one remaining rustfmt assertion layout
+        cause: remaining_rustfmt_assert_layout
         resolution_sha: a094b850be16da3e4cd05fa29b72b5f115cf36eb
   acceptance_status: PARTIAL; FULL_M3_PENDING
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Continue DEVELOPER M3 implementation with fixture-backed HotSearch (PM-CATALOG-010),
-    catalog album, series detail, category, discovery/front/landing, new releases, person/works,
-    ranks, series batch, short filters and short rank. Keep all existing KEEP rows and add
-    source-backed Golden/Fake Server/error/boundary/paging tests. Route to AUDITOR only when
-    all M3 work-item contracts and exact-head CI evidence are complete.
+    Continue DEVELOPER M3 implementation with catalog album and series detail, then
+    discovery/front/landing, category, new releases, person/works, classic ranks, series batch,
+    short filters and short rank. Keep all existing KEEP rows and add source-backed
+    Golden/Fake Server/error/boundary/paging tests. Route to AUDITOR only when every M3
+    work-item contract and exact-head CI evidence is complete.
   counters:
-    root_attempt_count: 36
+    root_attempt_count: 39
     strategy_switch_count: 1
     infra_failure_count: 1
     same_root_failure_streak: 0
