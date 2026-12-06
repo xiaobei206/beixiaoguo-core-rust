@@ -3,7 +3,7 @@
 state_version: 1
 status: IN_PROGRESS
 role: REVIEWER
-mode: REVIEW
+mode: CI_WAIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -31,23 +31,23 @@ automation_policy:
     disposition. Counters remain root_attempt_count 22, strategy_switch_count 1,
     infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains mandatory before Release.
 
-base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+base_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
 code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 patch_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 previous_audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
 reviewed_sha: null
 
-reviewer_disposition: PENDING_REVIEWER_AUDIT7
+reviewer_disposition: PENDING_POST_MERGE_MAIN_CI
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7-handoff.md
-  handoff_commit_sha: 06eeefcaae34ea9e0ea7ba639bcfe487b8de475f
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer3-ci-wait.md
+  handoff_commit_sha: fefd926ac7c8088cd15b586561191ef938002fb8
   next_role: REVIEWER
-  next_mode: REVIEW
+  next_mode: CI_WAIT
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -1596,3 +1596,55 @@ latest_auditor_progress:
     last_deep_replan_at_root_attempt_count: 0
   m2_acceptance: PENDING_INDEPENDENT_REVIEWER
   production_or_test_files_changed_by_auditor: false
+
+
+post_merge_ci_evidence:
+  workflow: Rust Fast CI
+  run_id: 47692830541
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47692830541
+  event: push
+  head_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+  status: in_progress
+  conclusion: null
+  job_id: 146219002353
+  exact_main_head_match: true
+  note: PR #2 merged successfully; M2 acceptance awaits this exact post-merge main run.
+
+latest_reviewer_progress:
+  completed_role: REVIEWER
+  next_role: REVIEWER
+  next_mode: CI_WAIT
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  reviewed_candidate_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  merged_main_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+  pr_number: 2
+  pr_state: closed
+  pr_merged: true
+  audit_report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
+  reviewer_report_commit_sha: b6d2965c4d7c17d56663edd6c79ac25307e61f22
+  handoff_path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer3-ci-wait.md
+  handoff_commit_sha: fefd926ac7c8088cd15b586561191ef938002fb8
+  candidate_ci:
+    workflow: Rust Fast CI
+    run_id: 47691757865
+    head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+    conclusion: success
+    job_id: 146215639907
+    tests_total: 61
+    tests_failed: 0
+  post_merge_ci:
+    workflow: Rust Fast CI
+    run_id: 47692830541
+    head_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
+    status: in_progress
+  m2_acceptance: PENDING_POST_MERGE_MAIN_CI
+  global_release_gate:
+    AUD-M0-002: OPEN
+  counters:
+    root_attempt_count: 22
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
