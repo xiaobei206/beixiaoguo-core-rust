@@ -5256,8 +5256,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<Vec<CatalogRankGroup>, CoreError> {
         check_response(status_code, body, "catalog.rank_groups.parse")?;
-        let envelope: RankGroupsCodeEnvelope = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.rank_groups.decode"))?;
+        let envelope: RankGroupsCodeEnvelope =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.rank_groups.decode"))?;
         let code = wire_string(envelope.code.as_ref())?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.rank_groups.service_code"));
@@ -5539,31 +5539,52 @@ impl<'de> Visitor<'de> for RankTreeVisitor<'_> {
         formatter.write_str("a JSON value within the rank-groups tree limits")
     }
 
-    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
-    fn visit_bool<E>(self, _value: bool) -> Result<Self::Value, E> {
+    fn visit_bool<E>(self, _value: bool) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
-    fn visit_i64<E>(self, _value: i64) -> Result<Self::Value, E> {
+    fn visit_i64<E>(self, _value: i64) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
-    fn visit_u64<E>(self, _value: u64) -> Result<Self::Value, E> {
+    fn visit_u64<E>(self, _value: u64) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
-    fn visit_f64<E>(self, _value: f64) -> Result<Self::Value, E> {
+    fn visit_f64<E>(self, _value: f64) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
-    fn visit_str<E>(self, _value: &str) -> Result<Self::Value, E> {
+    fn visit_str<E>(self, _value: &str) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
-    fn visit_string<E>(self, _value: String) -> Result<Self::Value, E> {
+    fn visit_string<E>(self, _value: String) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
         Ok(())
     }
 
@@ -6327,15 +6348,23 @@ mod rank_tests {
         });
         let oversized_tail_bytes =
             serde_json::to_vec(&many_with_oversized_tail).unwrap_or_default();
-        assert!(protocol
-            .parse_rank_groups_response(200, &oversized_tail_bytes)
-            .is_err());
+        assert!(
+            protocol
+                .parse_rank_groups_response(200, &oversized_tail_bytes)
+                .is_err()
+        );
 
         let raw_group_id = br#"{"code":0,"data":{"rank_with_category_data":{"rank_algo_list":[{"rank_algo":" raw-id ","rank_name":"  Raw Name  "}]}}}"#;
         let raw_groups = protocol
             .parse_rank_groups_response(200, raw_group_id)
             .unwrap_or_default();
-        assert_eq!(raw_groups.first().map(|group| group.id.as_str()), Some(" raw-id "));
-        assert_eq!(raw_groups.first().map(|group| group.name.as_str()), Some("Raw Name"));
+        assert_eq!(
+            raw_groups.first().map(|group| group.id.as_str()),
+            Some(" raw-id ")
+        );
+        assert_eq!(
+            raw_groups.first().map(|group| group.name.as_str()),
+            Some("Raw Name")
+        );
     }
 }
