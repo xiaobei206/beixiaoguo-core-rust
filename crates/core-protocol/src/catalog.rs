@@ -1143,8 +1143,8 @@ mod tests {
     }
 
     #[test]
-    fn series_seasons_rejects_invalid_inputs_and_limits(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn series_seasons_rejects_invalid_inputs_and_limits() -> Result<(), Box<dyn std::error::Error>>
+    {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
         assert!(
