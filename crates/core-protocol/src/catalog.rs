@@ -427,7 +427,14 @@ impl V103CatalogProtocol {
             "series_ids": [],
         }))
         .map_err(|_| protocol("catalog.album.request_body"))?;
-        self.build_post(ALBUM_PATH, pairs, profile, timestamp_ms, request_nonce, body)
+        self.build_post(
+            ALBUM_PATH,
+            pairs,
+            profile,
+            timestamp_ms,
+            request_nonce,
+            body,
+        )
     }
 
     /// Parses album_data as either an object or a JSON-encoded object string.
@@ -478,13 +485,11 @@ impl V103CatalogProtocol {
         let title = strict_optional_text(object.get("album_title"), "catalog.album.title")?
             .trim()
             .to_owned();
-        let description = strict_optional_text(
-            object.get("album_intro"),
-            "catalog.album.description",
-        )?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
+        let description =
+            strict_optional_text(object.get("album_intro"), "catalog.album.description")?
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
         let cover_url = strict_optional_text(object.get("album_cover"), "catalog.album.cover_url")?
             .trim()
             .to_owned();
@@ -495,8 +500,7 @@ impl V103CatalogProtocol {
         {
             return Err(protocol("catalog.album.metadata"));
         }
-        validate_season_cover_url(&cover_url)
-            .map_err(|_| protocol("catalog.album.cover_url"))?;
+        validate_season_cover_url(&cover_url).map_err(|_| protocol("catalog.album.cover_url"))?;
 
         let season_count = bounded_wire_int(
             object.get("season_cnt"),
@@ -507,61 +511,44 @@ impl V103CatalogProtocol {
             None | Some(Value::Null) => object.get("video_list"),
             value => value,
         };
-        let season_rows = object_list_limited(
-            season_rows_value,
-            100,
-            "catalog.album.seasons",
-        )?;
+        let season_rows = object_list_limited(season_rows_value, 100, "catalog.album.seasons")?;
         let mut seasons = Vec::with_capacity(season_rows.len());
         let mut seen = HashSet::with_capacity(season_rows.len());
         for (index, row) in season_rows.iter().enumerate() {
             let row = row
                 .as_object()
                 .ok_or_else(|| protocol("catalog.album.season_row"))?;
-            let series_id = preferred_wire_string(
-                row.get("series_id_str"),
-                row.get("series_id"),
-            )?
-            .trim()
-            .to_owned();
+            let series_id = preferred_wire_string(row.get("series_id_str"), row.get("series_id"))?
+                .trim()
+                .to_owned();
             if series_id.is_empty() {
                 continue;
             }
             if !valid_catalog_series_id(&series_id) {
                 return Err(protocol("catalog.album.season_id"));
             }
-            let season_title = strict_optional_text(
-                row.get("series_title"),
-                "catalog.album.season_title",
-            )?
-            .trim()
-            .to_owned();
-            let season_cover = strict_optional_text(
-                row.get("series_cover"),
-                "catalog.album.season_cover",
-            )?
-            .trim()
-            .to_owned();
+            let season_title =
+                strict_optional_text(row.get("series_title"), "catalog.album.season_title")?
+                    .trim()
+                    .to_owned();
+            let season_cover =
+                strict_optional_text(row.get("series_cover"), "catalog.album.season_cover")?
+                    .trim()
+                    .to_owned();
             if season_title.len() > 512 || has_control_chars(&season_title) {
                 return Err(protocol("catalog.album.season_title"));
             }
             validate_season_cover_url(&season_cover)
                 .map_err(|_| protocol("catalog.album.season_cover"))?;
-            let season_index = bounded_wire_int(
-                row.get("season_index"),
-                1_000,
-                "catalog.album.season_index",
-            )?;
+            let season_index =
+                bounded_wire_int(row.get("season_index"), 1_000, "catalog.album.season_index")?;
             let episode_count = bounded_wire_int(
                 row.get("episode_cnt"),
                 100_000,
                 "catalog.album.episode_count",
             )?;
-            let status = bounded_wire_int(
-                row.get("series_status"),
-                255,
-                "catalog.album.season_status",
-            )?;
+            let status =
+                bounded_wire_int(row.get("series_status"), 255, "catalog.album.season_status")?;
             // Validate every row before de-duplicating, as Go validates each
             // row's metadata before retaining the first occurrence.
             if seen.insert(series_id.clone()) {
@@ -1244,7 +1231,10 @@ impl V103CatalogProtocol {
             ),
             ("x-ss-dp".to_owned(), "8662".to_owned()),
             ("lc".to_owned(), "101".to_owned()),
-            ("Content-Type".to_owned(), "application/json; charset=UTF-8".to_owned()),
+            (
+                "Content-Type".to_owned(),
+                "application/json; charset=UTF-8".to_owned(),
+            ),
             ("x-ss-stub".to_owned(), stub),
         ];
         if !profile.ttreq.is_empty() {
@@ -1904,18 +1894,18 @@ mod tests {
     fn album_request_and_parser_match_go_contract() -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
-        let request = protocol.build_album_request(
-            &profile,
-            "7100000000000801",
-            1_796_382_733_456,
-            21,
-        )?;
+        let request =
+            protocol.build_album_request(&profile, "7100000000000801", 1_796_382_733_456, 21)?;
         assert_eq!(request.method, "POST");
         assert!(request.signed);
         let parsed_url = parse_absolute_url(&request.url)
             .ok_or_else(|| std::io::Error::other("album builder emitted an invalid URL"))?;
         assert_eq!(parsed_url.path, "/novel/player/album_detail/v1/");
-        assert!(request.url.ends_with("ts=1796382733&_rticket=1796382733456"));
+        assert!(
+            request
+                .url
+                .ends_with("ts=1796382733&_rticket=1796382733456")
+        );
         for (name, value) in [
             ("album_id", "7100000000000801"),
             ("aid", "8662"),
@@ -1937,10 +1927,16 @@ mod tests {
                 .find(|(key, _)| key.eq_ignore_ascii_case(name))
                 .map(|(_, value)| value.as_str())
         };
-        assert_eq!(header("Content-Type"), Some("application/json; charset=UTF-8"));
+        assert_eq!(
+            header("Content-Type"),
+            Some("application/json; charset=UTF-8")
+        );
         let stub = header("x-ss-stub").ok_or("x-ss-stub missing")?;
         assert_eq!(stub.len(), 32);
-        assert!(stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase()));
+        assert!(
+            stub.bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
+        );
 
         let parsed = protocol.parse_album_response(
             200,
@@ -1978,7 +1974,10 @@ mod tests {
             "7100000000000801",
         )?;
         assert!(empty.seasons.is_empty());
-        assert_eq!(empty.cover_expires_at.as_str(), core_model::go_time::GO_ZERO_TIME);
+        assert_eq!(
+            empty.cover_expires_at.as_str(),
+            core_model::go_time::GO_ZERO_TIME
+        );
         assert_eq!(
             serde_json::to_value(&empty)?["seasons"],
             serde_json::json!([])
@@ -1987,7 +1986,8 @@ mod tests {
     }
 
     #[test]
-    fn album_rejects_invalid_payloads_and_enforces_go_bounds() -> Result<(), Box<dyn std::error::Error>> {
+    fn album_rejects_invalid_payloads_and_enforces_go_bounds()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let invalid: [(u16, &[u8]); 7] = [
             (502, b"{}"),
@@ -2000,14 +2000,14 @@ mod tests {
         ];
         for (status, body) in invalid {
             assert!(
-                protocol.parse_album_response(status, body, "7100000000000801").is_err(),
+                protocol
+                    .parse_album_response(status, body, "7100000000000801")
+                    .is_err(),
                 "accepted invalid album payload: {}",
                 String::from_utf8_lossy(body)
             );
         }
-        assert!(protocol
-            .parse_album_response(200, b"{}", "bad")
-            .is_err());
+        assert!(protocol.parse_album_response(200, b"{}", "bad").is_err());
         let too_many = (0..101)
             .map(|index| serde_json::json!({"series_id":format!("710000000000{:04}", index+1000)}))
             .collect::<Vec<_>>();
@@ -2015,48 +2015,63 @@ mod tests {
             "code":0,
             "data":{"album_data":{"album_id":"7100000000000801","series_list":too_many}}
         }))?;
-        assert!(protocol
-            .parse_album_response(200, &body, "7100000000000801")
-            .is_err());
+        assert!(
+            protocol
+                .parse_album_response(200, &body, "7100000000000801")
+                .is_err()
+        );
         let too_long = serde_json::json!({
             "code":0,
             "data":{"album_data":{"album_id":"7100000000000801","album_title":"x".repeat(513)}}
         });
-        assert!(protocol
-            .parse_album_response(200, &serde_json::to_vec(&too_long)?, "7100000000000801")
-            .is_err());
+        assert!(
+            protocol
+                .parse_album_response(200, &serde_json::to_vec(&too_long)?, "7100000000000801")
+                .is_err()
+        );
         let mut oversized = vec![b' '; 8 * 1024 * 1024 + 1];
-        assert!(protocol
-            .parse_album_response(200, &oversized, "7100000000000801")
-            .is_err());
+        assert!(
+            protocol
+                .parse_album_response(200, &oversized, "7100000000000801")
+                .is_err()
+        );
         oversized.clear();
-        assert!(protocol
-            .build_album_request(&fixture_device_profile()?, "bad", 1_796_382_733_456, 1)
-            .is_err());
-        assert!(protocol
-            .build_album_request(&fixture_device_profile()?, "7100000000000801", 0, 1)
-            .is_err());
-        assert!(protocol
-            .build_album_request(&fixture_device_profile()?, "7100000000000801", 1_796_382_733_456, i32::MAX as u32 + 1)
-            .is_err());
+        assert!(
+            protocol
+                .build_album_request(&fixture_device_profile()?, "bad", 1_796_382_733_456, 1)
+                .is_err()
+        );
+        assert!(
+            protocol
+                .build_album_request(&fixture_device_profile()?, "7100000000000801", 0, 1)
+                .is_err()
+        );
+        assert!(
+            protocol
+                .build_album_request(
+                    &fixture_device_profile()?,
+                    "7100000000000801",
+                    1_796_382_733_456,
+                    i32::MAX as u32 + 1
+                )
+                .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn album_fixture_round_trips_through_bounded_http_client() -> Result<(), Box<dyn std::error::Error>> {
+    fn album_fixture_round_trips_through_bounded_http_client()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
         let client = HttpClient::new(Arc::new(FixtureServer), TransportLimits::default())?;
         let cancel = CancellationToken::default();
         let budget = RequestBudget::new(1);
-        let request = protocol.build_album_request(
-            &profile,
-            "7100000000000801",
-            1_796_382_733_456,
-            22,
-        )?;
+        let request =
+            protocol.build_album_request(&profile, "7100000000000801", 1_796_382_733_456, 22)?;
         let response = client.execute(&request, &cancel, &budget, RedirectPolicy::Deny)?;
-        let album = protocol.parse_album_response(response.status, &response.body, "7100000000000801")?;
+        let album =
+            protocol.parse_album_response(response.status, &response.body, "7100000000000801")?;
         assert_eq!(album.id, "7100000000000801");
         assert_eq!(album.seasons.len(), 2);
         assert_eq!(budget.used(), 1);

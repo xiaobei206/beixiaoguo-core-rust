@@ -292,21 +292,21 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     if album != album_expected {
         return Err("M3 album fixture does not match its Go-compatible Golden response".into());
     }
-    let album_request = protocol.build_album_request(
-        &profile,
-        "7100000000000801",
-        1_796_382_733_456,
-        129,
-    )?;
+    let album_request =
+        protocol.build_album_request(&profile, "7100000000000801", 1_796_382_733_456, 129)?;
     let album_request_body = album_request
         .body
         .as_deref()
         .ok_or("M3 album request body is missing")?;
     let album_request_json: Value = serde_json::from_slice(album_request_body)?;
     if album_request.method != "POST"
-        || !album_request.url.contains("/novel/player/album_detail/v1/?")
+        || !album_request
+            .url
+            .contains("/novel/player/album_detail/v1/?")
         || !album_request.url.contains("album_id=7100000000000801")
-        || !album_request.url.ends_with("ts=1796382733&_rticket=1796382733456")
+        || !album_request
+            .url
+            .ends_with("ts=1796382733&_rticket=1796382733456")
         || album_request_json["album_id"] != "7100000000000801"
         || album_request_json["biz_param"]["video_platform"] != 3
         || album_request_json["need_video_detail_info"] != true
@@ -319,8 +319,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     {
         return Err("M3 album request shape, body, or signature metadata mismatch".into());
     }
-    let fallback_album_body =
-        fs::read(directory.join("catalog_album_fallback_response.json"))?;
+    let fallback_album_body = fs::read(directory.join("catalog_album_fallback_response.json"))?;
     let fallback_album =
         protocol.parse_album_response(200, &fallback_album_body, "7100000000000801")?;
     if fallback_album.seasons.len() != 1
