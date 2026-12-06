@@ -216,6 +216,7 @@ pub struct DeviceRecoveryGate {
     generation: Mutex<u64>,
 }
 
+/// A non-cloneable retry allowance owned by one logical operation.
 pub struct DeviceRecoveryPermit {
     expected_generation: u64,
     attempted: bool,
