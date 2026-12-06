@@ -2,16 +2,16 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 19
+root_attempt_count: 20
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -23,30 +23,30 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; no counter was cleared. DEVELOPER has patched the same M2 work item at exact code
-    SHA 8e3cd3b9474d7be26b474285934c87d8bff256cb, with Rust Fast CI run 47686694065 completed/success
-    on that exact head. Two further engineering CI failures (format, then clippy) were preserved,
-    bringing root_attempt_count to 19; the resolved failure streak is 0. Route the exact candidate
-    to independent AUDITOR / AUDIT; M2 remains unaccepted and unmerged. Global AUD-M0-002 remains
-    a mandatory pre-Release source-rights gate.
+    are preserved; no counter was cleared. Candidate SHA 8e3cd3b9474d7be26b474285934c87d8bff256cb
+    has exact-head Rust Fast CI run 47686694065 completed/success. AUDITOR found one additional P2
+    Go-parity defect (AUD-M2-009), incrementing root_attempt_count to 20 and same_root_failure_streak
+    to 1; strategy_switch_count remains 1 and infra_failure_count remains 1. The report is committed
+    at 911e43c45d3ce921e347513598d2973e04ab26c3. Transfer to REVIEWER / REVIEW; M2 remains unaccepted
+    and unmerged. Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
 patch_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
-audit_sha: null
+audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
 previous_audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_AUDIT
+reviewer_disposition: AUDIT_FAIL_PENDING_REVIEWER_DECISION
 latest_audit_report:
-  path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit.md
-  report_commit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
-  candidate_code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+  path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4.md
+  report_commit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
+  candidate_code_sha: 8e3cd3b9474d7be26b474285934c87d8bff256cb
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-4.md
-  handoff_commit_sha: 4c86c9bbdb78ef2a40af654aa7d18c20200c443c
-  next_role: AUDITOR
-  next_mode: AUDIT
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4-handoff.md
+  handoff_commit_sha: b4a94431822da4a852635b2ecd3ff180adac48bd
+  next_role: REVIEWER
+  next_mode: REVIEW
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -310,19 +310,21 @@ last_handoff:
 
 findings_summary:
   P0: 0
-  P1: 2
-  P2: 4
+  P1: 0
+  P2: 2
   open:
     - AUD-M0-002
+    - AUD-M2-009
+  resolved_on_current_candidate_reviewer_confirmed:
+    - AUD-M2-001
+    - AUD-M2-002
+    - AUD-M2-003
+  auditor_verified_fixed_pending_reviewer:
     - AUD-M2-004
     - AUD-M2-005
     - AUD-M2-006
     - AUD-M2-007
     - AUD-M2-008
-  resolved_on_current_candidate_reviewer_confirmed:
-    - AUD-M2-001
-    - AUD-M2-002
-    - AUD-M2-003
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
@@ -886,3 +888,14 @@ current_m2_reviewer_evidence:
 - Prior audit report 2a049cac7d214be1eefccf328181e33ec291c358 remains evidence only for code SHA 3879864e5519ea9315f597d394e347f2d4318d88. Active `audit_sha` and `reviewed_sha` are reset to null for the candidate. M2 acceptance stays PENDING; no merge, tag, or release.
 - Global AUD-M0-002 remains a mandatory pre-Release source-rights gate. No lvguo-core source was read in this M2 developer round.
 - Latest handoff is `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-4.md` at commit `4c86c9bbdb78ef2a40af654aa7d18c20200c443c`. Next role: AUDITOR / AUDIT against the exact live candidate SHA, then hand off to REVIEWER only if findings/CI/KEEP checks allow.
+
+
+## 2026-12-06 M2 audit #4 — AUDITOR handoff to REVIEWER
+
+- Audited exact candidate SHA: `8e3cd3b9474d7be26b474285934c87d8bff256cb`; live main/base: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`; PR #2 remains open/draft/unmerged.
+- Independent compare: 13 commits ahead / 0 behind; five changed paths all remain within the active M2 allowlist.
+- Exact Rust Fast CI: run 47686694065, event `pull_request`, head SHA exactly equals candidate, completed/success. Required job 146199714723 passed panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory checks. Logged tests: core-model 17, core-protocol 31, parity-cli unit 1, CLI integration 5; M1/M2 fixture verification executed.
+- Audit report: `audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4.md`, report commit `911e43c45d3ce921e347513598d2973e04ab26c3`. Findings AUD-M2-001..008 appear fixed. New P2 finding AUD-M2-009: Rust PlaybackV5 accepts a lone `_rticket` query pair, whereas pinned Go `splitV103PlaybackQuery` rejects fewer than two components. Reproduction: `POST https://api.example.invalid/novel/player/video_detail/v1/?_rticket=2000`. M2 is not accepted.
+- Counter ledger: root_attempt_count=20; strategy_switch_count=1; infra_failure_count=1; same_root_failure_streak=1; last_deep_replan_at_root_attempt_count=0. These are append-only. No strategy switch threshold is reached.
+- Global AUD-M0-002 remains a mandatory pre-Release source-rights gate. No production code/tests were changed by AUDITOR; no lvguo-core source was read.
+- Latest handoff: `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit4-handoff.md`, commit `b4a94431822da4a852635b2ecd3ff180adac48bd`. Next role: REVIEWER / REVIEW. REVIEWER must independently confirm the report and return this same work item to DEVELOPER / PATCH.
