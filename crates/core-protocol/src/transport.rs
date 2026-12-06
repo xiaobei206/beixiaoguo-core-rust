@@ -170,50 +170,95 @@ impl<T: RoundTripper> HttpClient<T> {
                 "transport.request_body",
             ));
         }
-        budget.consume()?;
 
-        let active = self.active.fetch_add(1, Ordering::AcqRel);
-        if active >= self.limits.max_concurrent_requests {
-            self.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(CoreError::new(
-                ErrorCode::ConcurrencyLimit,
-                "transport.concurrent",
-            ));
-        }
-        let _slot = InFlight(&self.active);
         let deadline = Instant::now() + Duration::from_millis(self.limits.request_timeout_ms);
-        let response = self
-            .transport
-            .round_trip(request, cancel, deadline, self.limits)?;
-        if cancel.is_cancelled() {
-            return Err(CoreError::new(ErrorCode::Canceled, "transport.response"));
-        }
-        if Instant::now() > deadline {
-            return Err(CoreError::new(ErrorCode::Timeout, "transport.response"));
-        }
-        if response.body.len() > self.limits.max_response_body_bytes {
-            return Err(CoreError::new(
-                ErrorCode::ResponseTooLarge,
-                "transport.response",
-            ));
-        }
+        let mut current = request.clone();
+        let mut redirects = 0usize;
 
-        let redirected = !response.final_url.is_empty() && response.final_url != request.url;
-        if redirected {
-            let method = request.method.eq_ignore_ascii_case("GET")
-                || request.method.eq_ignore_ascii_case("HEAD");
-            let permitted = !request.signed
-                && redirect_policy == RedirectPolicy::SameOriginReadOnly
-                && method
-                && same_origin(&request.url, &response.final_url);
-            if !permitted {
+        loop {
+            if cancel.is_cancelled() {
+                return Err(CoreError::new(ErrorCode::Canceled, "transport.execute"));
+            }
+            if Instant::now() >= deadline {
+                return Err(CoreError::new(ErrorCode::Timeout, "transport.deadline"));
+            }
+            budget.consume()?;
+
+            // The active slot covers exactly one in-flight exchange, matching
+            // the Go client's MaxConcurrentRequests behavior.
+            let response = {
+                let active = self.active.fetch_add(1, Ordering::AcqRel);
+                if active >= self.limits.max_concurrent_requests {
+                    self.active.fetch_sub(1, Ordering::AcqRel);
+                    return Err(CoreError::new(
+                        ErrorCode::ConcurrencyLimit,
+                        "transport.concurrent",
+                    ));
+                }
+                let _slot = InFlight(&self.active);
+                self.transport
+                    .round_trip(&current, cancel, deadline, self.limits)?
+            };
+
+            if cancel.is_cancelled() {
+                return Err(CoreError::new(ErrorCode::Canceled, "transport.response"));
+            }
+            if Instant::now() > deadline {
+                return Err(CoreError::new(ErrorCode::Timeout, "transport.response"));
+            }
+            if response.body.len() > self.limits.max_response_body_bytes {
                 return Err(CoreError::new(
-                    ErrorCode::RedirectRejected,
-                    "transport.redirect",
+                    ErrorCode::ResponseTooLarge,
+                    "transport.response",
                 ));
             }
+            if !response.final_url.is_empty() && response.final_url != current.url {
+                return Err(CoreError::new(
+                    ErrorCode::RedirectRejected,
+                    "transport.adapter_followed_redirect",
+                ));
+            }
+
+            if !is_redirect_status(response.status) {
+                return Ok(HttpResponse {
+                    final_url: current.url,
+                    ..response
+                });
+            }
+
+            let method_is_read_only = current.method.eq_ignore_ascii_case("GET")
+                || current.method.eq_ignore_ascii_case("HEAD");
+            if current.signed
+                || !method_is_read_only
+                || redirect_policy != RedirectPolicy::SameOriginReadOnly
+                || redirects >= self.limits.max_redirects
+            {
+                return Err(CoreError::new(
+                    ErrorCode::RedirectRejected,
+                    "transport.redirect_policy",
+                ));
+            }
+
+            let location = response
+                .headers
+                .iter()
+                .find(|(name, _)| name.eq_ignore_ascii_case("location"))
+                .map(|(_, value)| value.as_str())
+                .ok_or_else(|| {
+                    CoreError::new(ErrorCode::RedirectRejected, "transport.redirect_location")
+                })?;
+            let target = resolve_redirect(&current.url, location).ok_or_else(|| {
+                CoreError::new(ErrorCode::RedirectRejected, "transport.redirect_target")
+            })?;
+            if !same_origin(&current.url, &target) {
+                return Err(CoreError::new(
+                    ErrorCode::RedirectRejected,
+                    "transport.cross_origin_redirect",
+                ));
+            }
+            current.url = target;
+            redirects += 1;
         }
-        Ok(response)
     }
 }
 
@@ -225,20 +270,117 @@ impl Drop for InFlight<'_> {
     }
 }
 
-fn same_origin(left: &str, right: &str) -> bool {
-    fn origin(value: &str) -> Option<String> {
-        let (scheme, rest) = value.split_once("://")?;
-        let authority = rest.split(['/', '?', '#']).next()?;
-        if authority.is_empty() || authority.contains('@') {
+fn is_redirect_status(status: u16) -> bool {
+    matches!(status, 301 | 302 | 303 | 307 | 308)
+}
+
+fn url_origin_and_path(value: &str) -> Option<(String, String)> {
+    let (scheme, rest) = value.split_once("://")?;
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty() || authority.contains('@') || authority.bytes().any(|b| b.is_ascii_control()) {
+        return None;
+    }
+    let suffix = &rest[authority_end..];
+    let path = if suffix.is_empty() || suffix.starts_with('?') || suffix.starts_with('#') {
+        format!("/{}", suffix)
+    } else if suffix.starts_with('/') {
+        suffix.to_owned()
+    } else {
+        return None;
+    };
+    Some((format!("{}://{}", scheme.to_ascii_lowercase(), authority), path))
+}
+
+fn canonical_origin(value: &str) -> Option<String> {
+    let (scheme, rest) = value.split_once("://")?;
+    let authority = rest.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+
+    let scheme = scheme.to_ascii_lowercase();
+    let default_port = match scheme.as_str() {
+        "http" => "80",
+        "https" => "443",
+        _ => return None,
+    };
+
+    let (host, port) = if authority.starts_with('[') {
+        let close = authority.find(']')?;
+        let host = &authority[..=close];
+        let remainder = &authority[close + 1..];
+        if remainder.is_empty() {
+            (host, default_port)
+        } else {
+            (host, remainder.strip_prefix(':')?)
+        }
+    } else if let Some((host, port)) = authority.rsplit_once(':') {
+        if host.contains(':') || port.is_empty() {
             return None;
         }
-        Some(format!(
-            "{}://{}",
-            scheme.to_ascii_lowercase(),
-            authority.to_ascii_lowercase()
-        ))
+        (host, port)
+    } else {
+        (authority, default_port)
+    };
+
+    if host.is_empty() || port.bytes().any(|byte| !byte.is_ascii_digit()) {
+        return None;
     }
-    origin(left).is_some() && origin(left) == origin(right)
+    Some(format!("{scheme}://{}:{port}", host.to_ascii_lowercase()))
+}
+
+fn same_origin(left: &str, right: &str) -> bool {
+    canonical_origin(left).is_some() && canonical_origin(left) == canonical_origin(right)
+}
+
+fn resolve_redirect(current: &str, location: &str) -> Option<String> {
+    let location = location.trim();
+    if location.is_empty() || location.bytes().any(|byte| byte.is_ascii_control()) {
+        return None;
+    }
+    let (origin, current_path) = url_origin_and_path(current)?;
+    if location.starts_with("https://") || location.starts_with("http://") {
+        return Some(location.to_owned());
+    }
+    if let Some(network_path) = location.strip_prefix("//") {
+        let scheme = current.split_once("://")?.0;
+        return Some(format!("{scheme}://{network_path}"));
+    }
+    if location.starts_with('#') {
+        return None;
+    }
+    if location.starts_with('/') {
+        return Some(format!("{origin}{location}"));
+    }
+    if location.starts_with('?') {
+        let base = current_path.split('?').next().unwrap_or("/");
+        return Some(format!("{origin}{base}{location}"));
+    }
+
+    let base_path = current_path.split('?').next().unwrap_or("/");
+    let directory = base_path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
+    let combined = format!("{directory}/{location}");
+    let mut segments: Vec<&str> = Vec::new();
+    let (path, query) = combined.split_once('?').unwrap_or((&combined, ""));
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            value => segments.push(value),
+        }
+    }
+    let mut normalized = format!("/{}", segments.join("/"));
+    if path.ends_with('/') && !normalized.ends_with('/') {
+        normalized.push('/');
+    }
+    if !query.is_empty() {
+        normalized.push('?');
+        normalized.push_str(query);
+    }
+    Some(format!("{origin}{normalized}"))
 }
 
 #[cfg(test)]
@@ -350,4 +492,155 @@ mod tests {
             assert_eq!(calls.0.load(Ordering::Acquire), 0);
         }
     }
+
+    struct SequenceFake {
+        responses: std::sync::Mutex<Vec<HttpResponse>>,
+        urls: std::sync::Mutex<Vec<String>>,
+    }
+
+    impl RoundTripper for SequenceFake {
+        fn round_trip(
+            &self,
+            request: &HttpRequest,
+            _cancel: &CancellationToken,
+            _deadline: Instant,
+            _limits: TransportLimits,
+        ) -> Result<HttpResponse, CoreError> {
+            self.urls.lock().map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?
+                .push(request.url.clone());
+            let mut responses = self.responses.lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.responses"))?;
+            if responses.is_empty() {
+                return Err(CoreError::new(ErrorCode::Transport, "test.no_response"));
+            }
+            Ok(responses.remove(0))
+        }
+    }
+
+    fn redirect(location: &str, request_url: &str) -> HttpResponse {
+        HttpResponse {
+            status: 302,
+            final_url: request_url.to_owned(),
+            headers: vec![("Location".to_owned(), location.to_owned())],
+            body: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn follows_only_same_origin_unsigned_read_only_redirects_and_charges_each_exchange()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(SequenceFake {
+            responses: std::sync::Mutex::new(vec![
+                redirect("/next", "https://api.example.invalid/v1"),
+                HttpResponse {
+                    status: 200,
+                    final_url: "https://api.example.invalid/next".to_owned(),
+                    headers: Vec::new(),
+                    body: b"ok".to_vec(),
+                },
+            ]),
+            urls: std::sync::Mutex::new(Vec::new()),
+        });
+        let observed = Arc::clone(&fake);
+        let client = HttpClient::new(fake, TransportLimits::default())?;
+        let cancel = CancellationToken::default();
+        let budget = RequestBudget::new(2);
+        let response = client.execute(
+            &request("GET", false),
+            &cancel,
+            &budget,
+            RedirectPolicy::SameOriginReadOnly,
+        )?;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.final_url, "https://api.example.invalid/next");
+        assert_eq!(budget.used(), 2);
+        assert_eq!(
+            *observed.urls.lock().map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?,
+            vec![
+                "https://api.example.invalid/v1".to_owned(),
+                "https://api.example.invalid/next".to_owned(),
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_cross_origin_signed_and_state_changing_redirects()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for (method, signed, policy, location) in [
+            ("GET", false, RedirectPolicy::SameOriginReadOnly, "https://other.invalid/"),
+            ("GET", true, RedirectPolicy::SameOriginReadOnly, "/next"),
+            ("POST", false, RedirectPolicy::SameOriginReadOnly, "/next"),
+            ("GET", false, RedirectPolicy::Deny, "/next"),
+        ] {
+            let fake = Arc::new(SequenceFake {
+                responses: std::sync::Mutex::new(vec![redirect(location, "https://api.example.invalid/v1")]),
+                urls: std::sync::Mutex::new(Vec::new()),
+            });
+            let client = HttpClient::new(fake, TransportLimits::default())?;
+            let error = client.execute(
+                &request(method, signed),
+                &CancellationToken::default(),
+                &RequestBudget::new(4),
+                policy,
+            );
+            assert!(error.is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn body_size_limits_and_redirect_budget_are_enforced()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let response_fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            HttpResponse {
+                status: 200,
+                final_url: "https://api.example.invalid/v1".to_owned(),
+                headers: Vec::new(),
+                body: vec![0; 5],
+            },
+        ));
+        let mut small_response = TransportLimits::default();
+        small_response.max_response_body_bytes = 4;
+        let client = HttpClient::new(Arc::clone(&response_fake), small_response)?;
+        assert!(client.execute(
+            &request("GET", false),
+            &CancellationToken::default(),
+            &RequestBudget::new(2),
+            RedirectPolicy::Deny,
+        ).is_err());
+
+        let oversized_request = HttpRequest {
+            body: Some(vec![0; 5]),
+            ..request("POST", false)
+        };
+        let mut small_request = TransportLimits::default();
+        small_request.max_request_body_bytes = 4;
+        let client = HttpClient::new(Arc::clone(&response_fake), small_request)?;
+        assert!(client.execute(
+            &oversized_request,
+            &CancellationToken::default(),
+            &RequestBudget::new(2),
+            RedirectPolicy::Deny,
+        ).is_err());
+
+        let fake = Arc::new(SequenceFake {
+            responses: std::sync::Mutex::new(vec![
+                redirect("/next", "https://api.example.invalid/v1"),
+            ]),
+            urls: std::sync::Mutex::new(Vec::new()),
+        });
+        let mut no_redirects = TransportLimits::default();
+        no_redirects.max_redirects = 0;
+        let client = HttpClient::new(fake, no_redirects)?;
+        assert!(client.execute(
+            &request("GET", false),
+            &CancellationToken::default(),
+            &RequestBudget::new(2),
+            RedirectPolicy::SameOriginReadOnly,
+        ).is_err());
+        Ok(())
+    }
+
 }
