@@ -700,9 +700,11 @@ mod tests {
 
         let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
-        assert!(signer
-            .sign(&signing_input(profile), &CancellationToken::default())
-            .is_err());
+        assert!(
+            signer
+                .sign(&signing_input(profile), &CancellationToken::default())
+                .is_err()
+        );
         assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
         Ok(())
     }
@@ -726,9 +728,11 @@ mod tests {
             let mut profile = base.clone();
             profile.device_id = device_id;
             profile.install_id = "synthetic-install-id".to_owned();
-            assert!(signer
-                .sign(&signing_input(profile), &CancellationToken::default())
-                .is_err());
+            assert!(
+                signer
+                    .sign(&signing_input(profile), &CancellationToken::default())
+                    .is_err()
+            );
         }
         assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
         Ok(())
@@ -744,10 +748,7 @@ mod tests {
 
         let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
-        let signature = signer.sign(
-            &signing_input(profile),
-            &CancellationToken::default(),
-        )?;
+        let signature = signer.sign(&signing_input(profile), &CancellationToken::default())?;
         assert!(signature.url.contains("/reading/bookapi/search/cue/v1/"));
         assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 1);
         Ok(())
