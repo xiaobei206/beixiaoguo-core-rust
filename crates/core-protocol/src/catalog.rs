@@ -542,7 +542,11 @@ impl V103CatalogProtocol {
             }
             let candidate = CatalogSeriesRecommendations {
                 cell_title,
-                session_id: if cell_session.is_empty() { top_session.clone() } else { cell_session },
+                session_id: if cell_session.is_empty() {
+                    top_session.clone()
+                } else {
+                    cell_session
+                },
                 items,
             };
             if show_type == SERIES_RECOMMENDATIONS_SHOW_TYPE {
@@ -1463,9 +1467,16 @@ mod tests {
             "session_uuid=9c858901-8a57-4791-81fe-4c455b099bc9",
             "user_is_login=0",
         ] {
-            assert!(request.url.contains(pair), "missing request query {pair}");
+            assert!(
+                request.url.contains(pair),
+                "missing request query {pair}"
+            );
         }
-        assert!(request.url.ends_with("ts=1796382733&_rticket=1796382733456"));
+        assert!(
+            request
+                .url
+                .ends_with("ts=1796382733&_rticket=1796382733456")
+        );
 
         let parsed = protocol.parse_series_recommendations_response(
             200,
@@ -1494,24 +1505,32 @@ mod tests {
     }
 
     #[test]
-    fn recommendations_reject_invalid_inputs_and_limits()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn recommendations_reject_invalid_inputs_and_limits() -> Result<(), Box<dyn std::error::Error>>
+    {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
-        assert!(protocol.build_series_recommendations_request(
-            &profile,
-            "bad",
-            "9c858901-8a57-4791-81fe-4c455b099bc9",
-            1_796_382_733_456,
-            19,
-        ).is_err());
-        assert!(protocol.build_series_recommendations_request(
-            &profile,
-            "7100000000000701",
-            "not-a-uuid",
-            1_796_382_733_456,
-            19,
-        ).is_err());
+        assert!(
+            protocol
+                .build_series_recommendations_request(
+                    &profile,
+                    "bad",
+                    "9c858901-8a57-4791-81fe-4c455b099bc9",
+                    1_796_382_733_456,
+                    19,
+                )
+                .is_err()
+        );
+        assert!(
+            protocol
+                .build_series_recommendations_request(
+                    &profile,
+                    "7100000000000701",
+                    "not-a-uuid",
+                    1_796_382_733_456,
+                    19,
+                )
+                .is_err()
+        );
         for (status, body) in [
             (502, b"{}".as_slice()),
             (200, b"not-json".as_slice()),
@@ -1527,11 +1546,8 @@ mod tests {
                     .is_err()
             );
         }
-        let cells = (0..129)
-            .map(|_| serde_json::json!({}))
-            .collect::<Vec<_>>();
-        let too_many_cells =
-            serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))?;
+        let cells = (0..129).map(|_| serde_json::json!({})).collect::<Vec<_>>();
+        let too_many_cells = serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))?;
         assert!(
             protocol
                 .parse_series_recommendations_response(200, &too_many_cells)

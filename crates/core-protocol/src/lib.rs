@@ -13,7 +13,9 @@ pub mod signing;
 pub mod transport;
 pub mod verify;
 
-pub use catalog::{CatalogAlbumSeason, CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol};
+pub use catalog::{
+    CatalogAlbumSeason, CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
+};
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
     RegistrationEnvelopeEncoder, RegistrationResult, V103DeviceProtocol,

@@ -253,8 +253,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 series-seasons request route or query mismatch".into());
     }
 
-    let recommendations_body =
-        fs::read(directory.join("series_recommendations_response.json"))?;
+    let recommendations_body = fs::read(directory.join("series_recommendations_response.json"))?;
     let recommendations_expected: Value = serde_json::from_str(&fs::read_to_string(
         directory.join("series_recommendations_expected.json"),
     )?)?;
@@ -270,9 +269,15 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         1_796_382_733_456,
         127,
     )?;
-    if !recommendations_request.url.contains("/reading/bookapi/plan/v1/?")
-        || !recommendations_request.url.contains("from=select_panel_recommend")
-        || !recommendations_request.url.contains("book_id=7100000000000701")
+    if !recommendations_request
+        .url
+        .contains("/reading/bookapi/plan/v1/?")
+        || !recommendations_request
+            .url
+            .contains("from=select_panel_recommend")
+        || !recommendations_request
+            .url
+            .contains("book_id=7100000000000701")
         || !recommendations_request.url.contains("user_is_login=0")
         || !recommendations_request.signed
     {
