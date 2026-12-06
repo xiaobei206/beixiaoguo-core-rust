@@ -43,10 +43,10 @@ reviewer_disposition: M2_ACCEPTED; M3_DEVELOPER_AUTHORIZED
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
-  candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress15.md
-  handoff_commit_sha: 103c9c6fef56339a05d7711847233beee3b5f270
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress16.md
+  handoff_commit_sha: 4b6ec78f7da73d40de0a05070fde93074a313ba2
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1741,7 +1741,7 @@ current_m3_developer_progress:
   failure_group_id: M3-PROTOCOL-API-PARITY-001
   base_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   candidate_branch: rotator/m3-catalog-api-parity-20261206
-  candidate_code_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
+  candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
   pull_request: 3
   completed_vertical_slice:
     - catalog_search_request_and_response
@@ -1966,11 +1966,10 @@ current_m3_developer_progress:
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Continue DEVELOPER M3 implementation with catalog album and series detail, then
-    discovery/front/landing, category, new releases, person/works, classic ranks, series batch,
-    short filters and short rank. Keep all existing KEEP rows and add source-backed
-    Golden/Fake Server/error/boundary/paging tests. Route to AUDITOR only when every M3
-    work-item contract and exact-head CI evidence is complete.
+    Continue DEVELOPER / BUILD on M3. Re-fetch pinned Go Core album sources and establish
+    exact request path/method/body plus response DTO/validation before implementing catalog album.
+    If the contract cannot be verified, switch to another uncovered M3 KEEP endpoint with
+    source-backed evidence. Keep M3 PARTIAL and do not send to AUDITOR until every KEEP row is complete.
   counters:
     root_attempt_count: 39
     strategy_switch_count: 1
