@@ -7,7 +7,7 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 75
+root_attempt_count: 78
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
-patch_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+code_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
+patch_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,18 +45,18 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress25.md
-  handoff_commit_sha: 414e57d2c29bed07fd240e1f020a909a1d625d65
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress26.md
+  handoff_commit_sha: 0ae86d20cf0cc2e00bb6e4e0ae2c97c3dfde1b25
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47715994635
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47715994635
+  run_id: 47718726113
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47718726113
   event: pull_request
-  head_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+  head_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
   status: completed
   conclusion: success
-  job_id: 146292242875
+  job_id: 146301063732
   pr_number: 3
   pr_state: open
   pr_draft: true
@@ -69,9 +69,9 @@ current_ci_evidence:
     - Dependency license and advisory checks
   skipped_step: Report M0 seed state
   note: >-
-    Exact-head Rust Fast CI verified PR #3 candidate 77df4a6fbc25cb3c9ee6600262b5579767d840d9.
-    This validates the current M3 protocol candidate; stateful SeriesBatch network orchestration
-    and shared fallback-budget consumption remain a later runtime-layer task.
+    Exact-head Rust Fast CI verified the current candidate df99f1c56594fb4021d68b79d484c1f8ce23e875.
+    Person and short-filter protocol fixtures and verification compile and pass; this is candidate CI
+    only, not a main merge, independent audit, or M3 acceptance result.
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -2771,3 +2771,35 @@ developer_progress25:
     Implement Go-compatible Person and PersonWorks protocol DTOs, V103 request builders,
     response parsers, cursor lifecycle contracts and synthetic fixtures. Then implement
     PM-CATALOG-021 ShortFilterPanel and ShortFilter. Do not self-audit or merge PR #3.
+
+
+developer_progress26:
+  role: DEVELOPER
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  code_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
+  root_attempt_count: 78
+  strategy_switch_count: 4
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  completed_work:
+    - PM-CATALOG-020: public Person profile, works-tab discovery, works request/response, and pw1 cursor contract.
+    - PM-CATALOG-021: short-filter panel/content request/response, independently configurable distribution origin, and sf1 selection-bound paging.
+    - Added synthetic Golden fixtures and invoked verify_m3_person_filter from parity-cli M3 verification.
+  failures_and_fixes:
+    - run_47718387553: rustfmt failed; applied 60 precise rustfmt output blocks, verified Format later passed.
+    - run_47718546297: unresolved person cursor validator name; corrected both references.
+    - run_47718629288: clippy too-many-arguments; grouped short-filter paging state into CatalogShortFilterResolvedOptions.
+  final_ci:
+    run_id: 47718726113
+    job_id: 146301063732
+    head_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
+    conclusion: success
+  audit_sha: null
+  reviewed_sha: null
+  next_work_item: PM-DANMAKU-022
+  next_role: DEVELOPER
+  note: >-
+    Keep all previous counters and evidence. Do not merge PR #3 or self-audit.
+    Continue M3 against pinned Go Core only; AUD-M0-002 remains a mandatory pre-Release gate.
