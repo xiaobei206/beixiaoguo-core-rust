@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
@@ -11,7 +11,7 @@ root_attempt_count: 9
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -266,32 +266,36 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: AUDITOR
+  completed_role: DEVELOPER
   result: >-
-    Independent M1 audit report committed to rotator-state at
-    e819557ca8c20074701d2dadcb0aa9cd7e7a95ad. Candidate abcf9d777533b047dcab6808fa1563cea0d95dc5
-    has exact-head Rust Fast CI run 47671858160 completed/success, with 14 core-model,
-    1 parity-cli and 3 CLI integration tests passing. Audit found P1 AUD-M1-001:
-    GoTime preserves raw fractional timestamp text rather than Go 1.26 RFC3339Nano
-    canonical JSON; and P2 AUD-M1-002: SeriesBatch budget >64 lacks a direct regression
-    test. M1 is not accepted; audit_sha remains null.
-  code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+    Remediated AUD-M1-001 and AUD-M1-002 in main candidate e697e8840143d7ab00ce015751cbcbc5786aa7ba. GoTime now canonicalizes
+    fractional timestamps to Go RFC3339Nano JSON form, preserves non-zero offsets, renders
+    zero offsets as Z, and omits all-zero fractions. Added fractional CatalogPage input/
+    expected Golden fixtures and a direct SeriesBatchRequestBudget=65 rejection assertion.
+    Exact-head Rust Fast CI run 47673693147 completed/success on e697e8840143d7ab00ce015751cbcbc5786aa7ba; all required
+    steps passed. Job log confirms 15 core-model unit tests, 1 parity-cli unit test and
+    3 CLI process tests passed; the CLI tests executed default and explicit-directory
+    verify-m1. Two intermediate candidate SHAs failed Format and were repaired; cumulative
+    root_attempt_count is preserved at 9. M1 remains pending independent audit; no self-audit
+    or M2 work was performed.
+  code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
   patch_sha: null
   audit_sha: null
-  documentation_head: abcf9d777533b047dcab6808fa1563cea0d95dc5
+  documentation_head: e697e8840143d7ab00ce015751cbcbc5786aa7ba
   audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-reaudit.md
   audit_report_commit_sha: e819557ca8c20074701d2dadcb0aa9cd7e7a95ad
-  next_role: DEVELOPER
+  next_role: AUDITOR
   next_task: >-
-    PATCH the current M1 candidate without changing the work_item_id or failure_group_id.
-    Fix GoTime JSON serialization to match pinned Go 1.26 time.Time RFC3339Nano output:
-    trim trailing fractional zeroes, remove an all-zero fractional component, preserve
-    offset semantics, and match Go zero-offset rendering. Add fractional timestamp input/
-    expected fixtures and verify them through parity-cli verify-m1 plus unit tests.
-    Add a direct SeriesBatchRequestBudget >64 regression assertion. Preserve all KEEP,
-    MIT-only and source-boundary rules. Run fmt/clippy/build/test/verify-m1, commit to
-    main, verify exact-main-head Rust Fast CI and actual job logs, then hand back to
-    AUDITOR for an independent re-audit. Do not start M2.
+    Independently re-audit M1-CORE-MODEL-GOLDEN-001 against exact candidate e697e8840143d7ab00ce015751cbcbc5786aa7ba.
+    Verify Go 1.26 RFC3339Nano fractional trimming, all-zero fraction removal and zero-offset
+    rendering; inspect the new fixture through parity-cli and the direct
+    SeriesBatchRequestBudget=65 regression test. Re-check all M1 KEEP mappings, Go source
+    checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541, fixture safety, allowed paths,
+    MIT/source boundaries, exact-head CI run 47673693147 and job logs. Do not modify main
+    production code/tests. If all required checks pass, commit an independent audit report
+    on rotator-state, set audit_sha to e697e8840143d7ab00ce015751cbcbc5786aa7ba, update M1 acceptance evidence and hand
+    off to REVIEWER. If findings remain, document evidence/severity and return to DEVELOPER.
+    Do not start M2 before independent audit and REVIEWER approval.
 
 findings_summary:
   P0: 0
@@ -306,18 +310,18 @@ m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
   latest_main_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  failure_status: PATCHED_PENDING_EXACT_HEAD_CI
-  root_attempt_count: 7
+  failure_status: PATCHED_CI_GREEN_PENDING_INDEPENDENT_AUDIT
+  root_attempt_count: 9
   strategy_switch_count: 1
   infra_failure_count: 1
   latest_ci:
     workflow: Rust Fast CI
-    run_id: 47671858160
-    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47671858160
-    head_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+    run_id: 47673693147
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47673693147
+    head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
     status: completed
     conclusion: success
-    job_id: 146152587786
+    job_id: 146158465635
     verified_steps:
       - Verify release panic and unsafe policy
       - Format
@@ -326,9 +330,12 @@ m1_work_item_evidence:
       - Test
       - Dependency license and advisory checks
     test_log:
-      core_model_unit_tests: 14 passed
+      core_model_unit_tests: 15 passed
       parity_cli_unit_tests: 1 passed
       cli_integration_tests: 3 passed
+      cli_commands:
+        - default parity-cli verify-m1 fixture directory passed
+        - explicit fixture directory verify-m1 passed
       result: all passed
   previous_green_ci:
     workflow: Rust Fast CI
@@ -383,7 +390,7 @@ m1_work_item_evidence:
     device_models: crates/core-model/src/device.rs; device_descriptor/device_profile/registration fixtures; null/default aliases and validation covered
     catalog_models: crates/core-model/src/catalog.rs; catalog item/page/search fixtures; null, missing, empty-list and omitted optional fields covered
     profile: crates/core-model/src/profile.rs; nil-versus-empty snapshot and redacted Debug unit tests covered
-    go_time: crates/core-model/src/go_time.rs; zero-time and RFC3339 calendar/offset unit tests covered
+    go_time: crates/core-model/src/go_time.rs; zero-time, RFC3339 calendar/offset, fractional RFC3339Nano trimming, zero-offset Z rendering and nanosecond unit tests covered; fixtures/m1/catalog_page_time_fractions*.json
     parity_cli: crates/parity-cli/src/main.rs; verifies checked-in M1 fixtures and defaults
     cli_process_tests: crates/parity-cli/tests/cli.rs; default fixture path, explicit path and unknown command rejection all passed
     pending_independent_checks: exact Go KEEP field-by-field audit, any omitted M1 contract, source/fixture review, all acceptance conditions
@@ -470,8 +477,10 @@ latest_developer_patch:
     run_id: 47673693147
     run_url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47673693147
     job_id: 146158465635
-    status: in_progress
-    conclusion: null
+    status: completed
+    conclusion: success
     head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  next_role: DEVELOPER
-  next_task: Verify exact-head Rust Fast CI on e697e8840143d7ab00ce015751cbcbc5786aa7ba, inspect every job/step and logs. If green, persist the handoff to AUDITOR for independent M1 re-audit; otherwise classify and continue automatic repair.
+    verified_steps: [release panic/unsafe, format, clippy, build, test, dependency license/advisory]
+    test_counts: {core_model: 15, parity_cli_unit: 1, cli_integration: 3}
+  next_role: AUDITOR
+  next_task: Independently re-audit exact code_sha e697e8840143d7ab00ce015751cbcbc5786aa7ba; do not modify main production code or tests.
