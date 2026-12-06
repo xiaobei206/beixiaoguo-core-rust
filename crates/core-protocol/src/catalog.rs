@@ -681,8 +681,8 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
 mod tests {
     use super::V103CatalogProtocol;
     use crate::transport::{
-        parse_absolute_url, CancellationToken, HttpClient, HttpResponse, RedirectPolicy,
-        RequestBudget, RoundTripper, TransportLimits,
+        CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper,
+        TransportLimits, parse_absolute_url,
     };
     use core_model::{CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode};
 
