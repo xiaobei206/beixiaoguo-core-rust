@@ -231,12 +231,12 @@ mod tests {
         ];
 
         for (input, expected) in cases {
-            let decoded = serde_json::from_str::<GoTime>(&format!("\\"{input}\\""));
+            let decoded = serde_json::from_value::<GoTime>(serde_json::Value::String(input.to_owned()));
             assert!(decoded.is_ok(), "rejected {input}");
             if let Ok(timestamp) = decoded {
                 assert_eq!(timestamp.as_str(), expected);
-                let serialized = serde_json::to_string(&timestamp);
-                assert_eq!(serialized.ok(), Some(format!("\\"{expected}\\"")));
+                let serialized = serde_json::to_value(&timestamp);
+                assert_eq!(serialized.ok(), Some(serde_json::Value::String(expected.to_owned())));
                 if expected == GO_ZERO_TIME {
                     assert!(timestamp.is_zero());
                 }
