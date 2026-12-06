@@ -2,7 +2,7 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
+role: REVIEWER
 mode: PATCH
 milestone: M0
 work_item_id: M0-SEED-BASELINE-001
@@ -121,7 +121,7 @@ developer_evidence:
     read_lvguo_source_this_round: false
     all_existing_keep_preserved: true
   ci_note: Rust Fast CI run 47655349891 is completed/success for code_sha dab91c5b333481443a3abc4815652ef610ec1872; docs-only patch does not claim a new CI run on 17c9364f9d90f53e7ecdfcdd99396fd692562c27.
-  audit_status: AUD-M0-001 remains open until independent AUDITOR verification; AUD-M0-002 remains a pre-Release source-rights gate.
+  audit_status: AUD-M0-001 remains open after independent AUDITOR verification; AUD-M0-002 remains a pre-Release source-rights gate.
 
 auditor_evidence:
   report_path: audits/M0-SEED-BASELINE-001-2026-12-06-remediation.md
