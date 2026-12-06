@@ -1027,10 +1027,7 @@ fn verify_m3_person_filter(
     let resolved = V103CatalogProtocol::resolve_short_filter_options(&options)?;
     let content_request = distribution_protocol.build_short_filter_request(
         profile,
-        &resolved.selections,
-        0,
-        &[],
-        "",
+        &resolved,
         1_796_379_072_345,
         505,
     )?;

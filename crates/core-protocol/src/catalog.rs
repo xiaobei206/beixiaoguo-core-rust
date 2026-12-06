@@ -9453,14 +9453,14 @@ impl V103CatalogProtocol {
     pub fn build_short_filter_request(
         &self,
         profile: &DeviceProfile,
-        selections: &BTreeMap<String, Vec<String>>,
-        offset: usize,
-        seen: &[String],
-        session: &str,
+        resolved: &CatalogShortFilterResolvedOptions,
         timestamp_ms: u64,
         request_nonce: u32,
     ) -> Result<HttpRequest, CoreError> {
-        let selections = normalize_short_filter_selections(selections)?;
+        let selections = normalize_short_filter_selections(&resolved.selections)?;
+        let offset = resolved.offset;
+        let seen = &resolved.seen;
+        let session = resolved.session.as_str();
         if offset > SHORT_FILTER_OFFSET_LIMIT
             || seen.len() > SHORT_FILTER_SEEN_LIMIT
             || session.len() > SHORT_FILTER_SESSION_LIMIT
