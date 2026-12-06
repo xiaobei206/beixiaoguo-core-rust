@@ -520,9 +520,13 @@ fn v103_user_agent(profile: &DeviceProfile) -> String {
 fn query_escape(value: &str) -> String {
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+        if byte == b' ' {
+            // Go net/url.QueryEscape encodes spaces as '+'.
+            encoded.push('+');
+        } else if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
             encoded.push(byte as char);
         } else {
+            // A literal '+' is reserved and must remain percent-encoded as %2B.
             encoded.push('%');
             encoded.push(
                 char::from_digit(u32::from(byte >> 4), 16)
@@ -1019,7 +1023,7 @@ mod tests {
     fn v103_activation_escapes_query_values_and_requires_exact_http_200()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut registered = profile("7100000000000011", "7200000000000022")?;
-        registered.device.channel = "demo channel".to_owned();
+        registered.device.channel = "demo channel+plus".to_owned();
         let protocol = V103DeviceProtocol::new(
             FakeEnvelopeEncoder,
             "https://register.example.invalid",
@@ -1029,7 +1033,7 @@ mod tests {
         assert_eq!(request.method, "GET");
         assert_eq!(
             request.url,
-            "https://activation.example.invalid/service/2/app_alert_check/?_rticket=1796292672345&aid=8662&app_name=novelread&channel=demo+channel&device_id=7100000000000011&device_platform=android&iid=7200000000000022&os=android&version_code=73932&version_name=7.3.9.32"
+            "https://activation.example.invalid/service/2/app_alert_check/?_rticket=1796292672345&aid=8662&app_name=novelread&channel=demo+channel%2Bplus&device_id=7100000000000011&device_platform=android&iid=7200000000000022&os=android&version_code=73932&version_name=7.3.9.32"
         );
         assert!(request.body.is_none());
         assert!(

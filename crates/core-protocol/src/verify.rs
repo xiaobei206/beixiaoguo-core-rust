@@ -7,7 +7,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::device::{is_v103_device_rejection, parse_registration_response};
-use crate::signing::{SigningFamily, validate_timestamp_query};
+use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
 
 /// Verifies synthetic/de-identified M2 fixtures. No fixture contains live IDs,
@@ -83,6 +83,17 @@ pub fn verify_m2(directory: &Path) -> Result<(), Box<dyn Error>> {
             .ok_or("signing expectation missing")?;
         if validate_timestamp_query(family, url).is_ok() != expected {
             return Err("synthetic signing timestamp vector mismatch".into());
+        }
+        if let Some(method) = row["method"].as_str() {
+            let expected_route = row["route_family"].as_str();
+            let actual_route = classify_signing_family(method, url).map(|actual| match actual {
+                SigningFamily::Legacy => "legacy",
+                SigningFamily::MobileSignV3 => "mobile_sign_v3",
+                SigningFamily::PlaybackV5 => "playback_v5",
+            });
+            if actual_route != expected_route {
+                return Err("synthetic signing route-family vector mismatch".into());
+            }
         }
     }
 

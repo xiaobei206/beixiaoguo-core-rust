@@ -9,6 +9,9 @@ use std::time::{Duration, Instant};
 
 use core_model::{CoreError, ErrorCode};
 
+const MAX_CONFIGURABLE_REQUEST_BODY_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CONFIGURABLE_REDIRECTS: usize = 10;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HttpRequest {
     pub method: String,
@@ -49,7 +52,7 @@ impl Default for TransportLimits {
             max_response_body_bytes: 8 * 1024 * 1024,
             max_request_body_bytes: 1024 * 1024,
             max_concurrent_requests: 4,
-            max_redirects: 10,
+            max_redirects: MAX_CONFIGURABLE_REDIRECTS,
         }
     }
 }
@@ -129,7 +132,9 @@ impl<T: RoundTripper> HttpClient<T> {
         if limits.request_timeout_ms == 0
             || limits.max_response_body_bytes == 0
             || limits.max_request_body_bytes == 0
+            || limits.max_request_body_bytes > MAX_CONFIGURABLE_REQUEST_BODY_BYTES
             || limits.max_concurrent_requests == 0
+            || limits.max_redirects > MAX_CONFIGURABLE_REDIRECTS
         {
             return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.new"));
         }
@@ -154,12 +159,7 @@ impl<T: RoundTripper> HttpClient<T> {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "transport.execute"));
         }
-        if request.url.is_empty() || request.method.is_empty() {
-            return Err(CoreError::new(
-                ErrorCode::InvalidArgument,
-                "transport.execute",
-            ));
-        }
+        validate_request(request)?;
         if request
             .body
             .as_ref()
@@ -171,7 +171,9 @@ impl<T: RoundTripper> HttpClient<T> {
             ));
         }
 
-        let deadline = Instant::now() + Duration::from_millis(self.limits.request_timeout_ms);
+        let deadline = Instant::now()
+            .checked_add(Duration::from_millis(self.limits.request_timeout_ms))
+            .ok_or_else(|| CoreError::new(ErrorCode::Timeout, "transport.deadline"))?;
         let mut current = request.clone();
         let mut redirects = 0usize;
 
@@ -182,8 +184,6 @@ impl<T: RoundTripper> HttpClient<T> {
             if Instant::now() >= deadline {
                 return Err(CoreError::new(ErrorCode::Timeout, "transport.deadline"));
             }
-            budget.consume()?;
-
             // The active slot covers exactly one in-flight exchange, matching
             // the Go client's MaxConcurrentRequests behavior.
             let response = {
@@ -196,6 +196,7 @@ impl<T: RoundTripper> HttpClient<T> {
                     ));
                 }
                 let _slot = InFlight(&self.active);
+                budget.consume()?;
                 self.transport
                     .round_trip(&current, cancel, deadline, self.limits)?
             };
@@ -230,6 +231,7 @@ impl<T: RoundTripper> HttpClient<T> {
                 || current.method.eq_ignore_ascii_case("HEAD");
             if current.signed
                 || !method_is_read_only
+                || current.body.as_ref().is_some_and(|body| !body.is_empty())
                 || redirect_policy != RedirectPolicy::SameOriginReadOnly
                 || redirects >= self.limits.max_redirects
             {
@@ -239,14 +241,7 @@ impl<T: RoundTripper> HttpClient<T> {
                 ));
             }
 
-            let location = response
-                .headers
-                .iter()
-                .find(|(name, _)| name.eq_ignore_ascii_case("location"))
-                .map(|(_, value)| value.as_str())
-                .ok_or_else(|| {
-                    CoreError::new(ErrorCode::RedirectRejected, "transport.redirect_location")
-                })?;
+            let location = redirect_location(&response.headers)?;
             let target = resolve_redirect(&current.url, location).ok_or_else(|| {
                 CoreError::new(ErrorCode::RedirectRejected, "transport.redirect_target")
             })?;
@@ -274,101 +269,241 @@ fn is_redirect_status(status: u16) -> bool {
     matches!(status, 301 | 302 | 303 | 307 | 308)
 }
 
-fn url_origin_and_path(value: &str) -> Option<(String, String)> {
-    let (scheme, rest) = value.split_once("://")?;
-    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let authority = &rest[..authority_end];
-    if authority.is_empty()
-        || authority.contains('@')
-        || authority.bytes().any(|b| b.is_ascii_control())
+fn is_token_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric()
+        || matches!(
+            byte,
+            0x21 | 0x23
+                | 0x24
+                | 0x25
+                | 0x26
+                | 0x27
+                | 0x2A
+                | 0x2B
+                | 0x2D
+                | 0x2E
+                | 0x5E
+                | 0x5F
+                | 0x60
+                | 0x7C
+                | 0x7E
+        )
+}
+
+fn validate_request(request: &HttpRequest) -> Result<(), CoreError> {
+    if request.method.is_empty() || !request.method.bytes().all(is_token_byte) {
+        return Err(CoreError::new(
+            ErrorCode::InvalidArgument,
+            "transport.request_method",
+        ));
+    }
+    let parsed_url = parse_absolute_url(&request.url)
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidArgument, "transport.request_url"))?;
+    if request.signed && parsed_url.scheme != "https" {
+        return Err(CoreError::new(
+            ErrorCode::SignatureInvalid,
+            "transport.signed_https",
+        ));
+    }
+    for (name, value) in &request.headers {
+        if name.is_empty()
+            || !name.bytes().all(is_token_byte)
+            || value
+                .chars()
+                .any(|character| character.is_control() && character != '\t')
+        {
+            return Err(CoreError::new(
+                ErrorCode::InvalidArgument,
+                "transport.request_header",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn redirect_location(headers: &[(String, String)]) -> Result<&str, CoreError> {
+    let mut locations = headers
+        .iter()
+        .filter(|(name, _)| name.eq_ignore_ascii_case("location"));
+    let location = locations
+        .next()
+        .map(|(_, value)| value.as_str())
+        .ok_or_else(|| {
+            CoreError::new(ErrorCode::RedirectRejected, "transport.redirect_location")
+        })?;
+    if location.is_empty() || locations.next().is_some() {
+        return Err(CoreError::new(
+            ErrorCode::RedirectRejected,
+            "transport.redirect_location_ambiguous",
+        ));
+    }
+    Ok(location)
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ParsedHttpUrl {
+    pub(crate) scheme: String,
+    pub(crate) authority: String,
+    host: String,
+    port: Option<u16>,
+    pub(crate) path: String,
+    pub(crate) query: String,
+}
+
+impl ParsedHttpUrl {
+    fn origin(&self) -> String {
+        format!("{}://{}", self.scheme, self.authority)
+    }
+
+    fn effective_port(&self) -> Option<u16> {
+        self.port.or(match self.scheme.as_str() {
+            "http" => Some(80),
+            "https" => Some(443),
+            _ => None,
+        })
+    }
+}
+
+fn parse_port(raw: &str) -> Option<u16> {
+    if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse::<u16>().ok().filter(|port| *port > 0)
+}
+
+pub(crate) fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
+    if value.is_empty()
+        || value.contains('#')
+        || value.contains('\\')
+        || value
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
     {
         return None;
     }
-    let suffix = &rest[authority_end..];
-    let path = if suffix.is_empty() || suffix.starts_with('?') || suffix.starts_with('#') {
-        format!("/{}", suffix)
-    } else if suffix.starts_with('/') {
-        suffix.to_owned()
-    } else {
-        return None;
-    };
-    Some((
-        format!("{}://{}", scheme.to_ascii_lowercase(), authority),
-        path,
-    ))
-}
 
-fn canonical_origin(value: &str) -> Option<String> {
-    let (scheme, rest) = value.split_once("://")?;
-    let authority = rest.split(['/', '?', '#']).next()?;
+    let (raw_scheme, remainder) = value.split_once("://")?;
+    let scheme = raw_scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+
+    let authority_end = remainder.find(['/', '?']).unwrap_or(remainder.len());
+    let authority = &remainder[..authority_end];
     if authority.is_empty() || authority.contains('@') {
         return None;
     }
 
-    let scheme = scheme.to_ascii_lowercase();
-    let default_port = match scheme.as_str() {
-        "http" => "80",
-        "https" => "443",
-        _ => return None,
-    };
-
     let (host, port) = if authority.starts_with('[') {
-        let close = authority.find(']')?;
-        let host = &authority[..=close];
-        let remainder = &authority[close + 1..];
-        if remainder.is_empty() {
-            (host, default_port)
-        } else {
-            (host, remainder.strip_prefix(':')?)
-        }
-    } else if let Some((host, port)) = authority.rsplit_once(':') {
-        if host.contains(':') || port.is_empty() {
+        let closing = authority.find(']')?;
+        let literal = &authority[1..closing];
+        if literal.parse::<std::net::Ipv6Addr>().is_err() {
             return None;
         }
+        let host = authority[..=closing].to_ascii_lowercase();
+        let suffix = &authority[closing + 1..];
+        let port = if suffix.is_empty() {
+            None
+        } else {
+            Some(parse_port(suffix.strip_prefix(':')?)?)
+        };
         (host, port)
     } else {
-        (authority, default_port)
+        if authority.matches(':').count() > 1 {
+            return None;
+        }
+        match authority.rsplit_once(':') {
+            Some((host, port)) => (host.to_ascii_lowercase(), Some(parse_port(port)?)),
+            None => (authority.to_ascii_lowercase(), None),
+        }
     };
 
-    if host.is_empty() || port.bytes().any(|byte| !byte.is_ascii_digit()) {
+    if host.is_empty()
+        || !host.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b'[' | b']' | b':')
+        })
+    {
         return None;
     }
-    Some(format!("{scheme}://{}:{port}", host.to_ascii_lowercase()))
+
+    let remainder_path = &remainder[authority_end..];
+    let (path, query) = if remainder_path.is_empty() {
+        ("/".to_owned(), String::new())
+    } else if let Some(query) = remainder_path.strip_prefix('?') {
+        ("/".to_owned(), query.to_owned())
+    } else {
+        let (path, query) = remainder_path
+            .split_once('?')
+            .unwrap_or((remainder_path, ""));
+        (path.to_owned(), query.to_owned())
+    };
+    if !path.starts_with('/') {
+        return None;
+    }
+
+    Some(ParsedHttpUrl {
+        scheme,
+        authority: authority.to_owned(),
+        host,
+        port,
+        path,
+        query,
+    })
 }
 
 fn same_origin(left: &str, right: &str) -> bool {
-    canonical_origin(left).is_some() && canonical_origin(left) == canonical_origin(right)
+    match (parse_absolute_url(left), parse_absolute_url(right)) {
+        (Some(left), Some(right)) => {
+            left.scheme == right.scheme
+                && left.host == right.host
+                && left.effective_port() == right.effective_port()
+        }
+        _ => false,
+    }
 }
 
 fn resolve_redirect(current: &str, location: &str) -> Option<String> {
-    let location = location.trim();
-    if location.is_empty() || location.bytes().any(|byte| byte.is_ascii_control()) {
+    if location.is_empty()
+        || location.contains('#')
+        || location.contains('\\')
+        || location
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
+    {
         return None;
-    }
-    let (origin, current_path) = url_origin_and_path(current)?;
-    if location.starts_with("https://") || location.starts_with("http://") {
-        return Some(location.to_owned());
-    }
-    if let Some(network_path) = location.strip_prefix("//") {
-        let scheme = current.split_once("://")?.0;
-        return Some(format!("{scheme}://{network_path}"));
-    }
-    if location.starts_with('#') {
-        return None;
-    }
-    if location.starts_with('/') {
-        return Some(format!("{origin}{location}"));
-    }
-    if location.starts_with('?') {
-        let base = current_path.split('?').next().unwrap_or("/");
-        return Some(format!("{origin}{base}{location}"));
     }
 
-    let base_path = current_path.split('?').next().unwrap_or("/");
-    let directory = base_path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
-    let combined = format!("{directory}/{location}");
+    let parsed = parse_absolute_url(current)?;
+    let candidate = if location.contains("://") {
+        location.to_owned()
+    } else if location.starts_with("//") {
+        format!("{}:{}", parsed.scheme, location)
+    } else if location.starts_with('/') {
+        format!("{}{}", parsed.origin(), location)
+    } else if location.starts_with('?') {
+        format!("{}{}{}", parsed.origin(), parsed.path, location)
+    } else {
+        let (relative_path, query) = match location.split_once('?') {
+            Some((path, query)) => (path, Some(query)),
+            None => (location, None),
+        };
+        let directory = parsed
+            .path
+            .rsplit_once('/')
+            .map(|(prefix, _)| format!("{prefix}/"))
+            .unwrap_or_else(|| "/".to_owned());
+        let normalized_path = normalize_path(&format!("{directory}{relative_path}"));
+        let suffix = query.map(|value| format!("?{value}")).unwrap_or_default();
+        format!("{}{}{}", parsed.origin(), normalized_path, suffix)
+    };
+
+    parse_absolute_url(&candidate)?;
+    Some(candidate)
+}
+
+fn normalize_path(path: &str) -> String {
+    let trailing_slash = path.ends_with('/');
     let mut segments: Vec<&str> = Vec::new();
-    let (path, query) = combined.split_once('?').unwrap_or((&combined, ""));
     for segment in path.split('/') {
         match segment {
             "" | "." => {}
@@ -379,14 +514,10 @@ fn resolve_redirect(current: &str, location: &str) -> Option<String> {
         }
     }
     let mut normalized = format!("/{}", segments.join("/"));
-    if path.ends_with('/') && !normalized.ends_with('/') {
+    if trailing_slash && normalized != "/" {
         normalized.push('/');
     }
-    if !query.is_empty() {
-        normalized.push('?');
-        normalized.push_str(query);
-    }
-    Some(format!("{origin}{normalized}"))
+    normalized
 }
 
 #[cfg(test)]
@@ -611,6 +742,98 @@ mod tests {
     }
 
     #[test]
+    fn rejects_signed_http_before_transport_io() -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("http://api.example.invalid/v1"),
+        ));
+        let client = HttpClient::new(Arc::clone(&fake), TransportLimits::default())?;
+        let mut outbound = request("GET", true);
+        outbound.url = "http://api.example.invalid/v1".to_owned();
+        assert!(
+            client
+                .execute(
+                    &outbound,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
+        assert_eq!(fake.0.load(Ordering::Acquire), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn enforces_go_request_body_and_redirect_hard_ceilings()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("https://api.example.invalid/v1"),
+        ));
+        let max_body = MAX_CONFIGURABLE_REQUEST_BODY_BYTES;
+        let at_body_limit = TransportLimits {
+            max_request_body_bytes: max_body,
+            ..TransportLimits::default()
+        };
+        let over_body_limit = TransportLimits {
+            max_request_body_bytes: max_body + 1,
+            ..TransportLimits::default()
+        };
+        let at_redirect_limit = TransportLimits {
+            max_redirects: MAX_CONFIGURABLE_REDIRECTS,
+            ..TransportLimits::default()
+        };
+        let over_redirect_limit = TransportLimits {
+            max_redirects: MAX_CONFIGURABLE_REDIRECTS + 1,
+            ..TransportLimits::default()
+        };
+        assert!(HttpClient::new(Arc::clone(&fake), at_body_limit).is_ok());
+        assert!(HttpClient::new(Arc::clone(&fake), over_body_limit).is_err());
+        assert!(HttpClient::new(Arc::clone(&fake), at_redirect_limit).is_ok());
+        assert!(HttpClient::new(Arc::clone(&fake), over_redirect_limit).is_err());
+
+        let client = HttpClient::new(
+            Arc::clone(&fake),
+            TransportLimits {
+                max_request_body_bytes: max_body,
+                ..TransportLimits::default()
+            },
+        )?;
+        let exact_limit = HttpRequest {
+            body: Some(vec![0; max_body]),
+            ..request("POST", false)
+        };
+        assert!(
+            client
+                .execute(
+                    &exact_limit,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_ok()
+        );
+        assert_eq!(fake.0.load(Ordering::Acquire), 1);
+        let over_limit = HttpRequest {
+            body: Some(vec![0; max_body + 1]),
+            ..request("POST", false)
+        };
+        assert!(
+            client
+                .execute(
+                    &over_limit,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
+        assert_eq!(fake.0.load(Ordering::Acquire), 1);
+        Ok(())
+    }
+
+    #[test]
     fn body_size_limits_and_redirect_budget_are_enforced() -> Result<(), Box<dyn std::error::Error>>
     {
         let response_fake = Arc::new(Fake(
@@ -680,6 +903,130 @@ mod tests {
                 )
                 .is_err()
         );
+        Ok(())
+    }
+    #[test]
+    fn validates_http_urls_and_rejects_ambiguous_redirect_headers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for invalid in [
+            "file:///tmp/secret",
+            "https://user@api.example.invalid/path",
+            "https://api.example.invalid:0/path",
+            "https://api.example.invalid:65536/path",
+            "https://api.example.invalid/path#fragment",
+            "https://api.example.invalid\\path",
+        ] {
+            assert!(parse_absolute_url(invalid).is_none(), "{invalid}");
+        }
+        assert!(parse_absolute_url("https://[2001:db8::1]/path").is_some());
+        assert!(parse_absolute_url("https://[2001:db8::1]:443/path").is_some());
+        for invalid in [
+            "https://[not-ipv6]/path",
+            "https://[2001:db8::zz]/path",
+            "https://[v1.fe80::]/path",
+            "https://[::1]:/path",
+            "https://[::1]extra/path",
+        ] {
+            assert!(parse_absolute_url(invalid).is_none(), "{invalid}");
+        }
+        assert!(parse_absolute_url("https://API.example.invalid:443/path").is_some());
+        assert!(same_origin(
+            "https://api.example.invalid/path",
+            "https://API.example.invalid:443/next",
+        ));
+        assert!(!same_origin(
+            "https://api.example.invalid/path",
+            "http://api.example.invalid/next",
+        ));
+
+        let duplicate = vec![
+            ("Location".to_owned(), "/one".to_owned()),
+            ("location".to_owned(), "/two".to_owned()),
+        ];
+        assert!(redirect_location(&duplicate).is_err());
+        assert!(redirect_location(&[]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_non_empty_body_redirects_and_invalid_location_targets()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(SequenceFake {
+            responses: std::sync::Mutex::new(vec![redirect(
+                "/next",
+                "https://api.example.invalid/v1",
+            )]),
+            urls: std::sync::Mutex::new(Vec::new()),
+        });
+        let client = HttpClient::new(Arc::clone(&fake), TransportLimits::default())?;
+        let outbound = HttpRequest {
+            body: Some(b"must-not-be-replayed".to_vec()),
+            ..request("GET", false)
+        };
+        assert!(
+            client
+                .execute(
+                    &outbound,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::SameOriginReadOnly,
+                )
+                .is_err()
+        );
+        assert_eq!(
+            fake.urls
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?
+                .len(),
+            1
+        );
+
+        for location in [
+            "/next#fragment",
+            "https://user@api.example.invalid/next",
+            "file:///etc/passwd",
+            "https://api.example.invalid:0/next",
+            "/next\\other",
+        ] {
+            assert!(resolve_redirect("https://api.example.invalid/v1", location).is_none());
+        }
+        assert_eq!(
+            resolve_redirect(
+                "https://api.example.invalid/a/b",
+                "../next?cursor=synthetic",
+            )
+            .as_deref(),
+            Some("https://api.example.invalid/next?cursor=synthetic"),
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_request_is_rejected_before_transport_io() -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("https://api.example.invalid/v1"),
+        ));
+        let client = HttpClient::new(Arc::clone(&fake), TransportLimits::default())?;
+        for (method, url) in [
+            ("bad method", "https://api.example.invalid/v1"),
+            ("GET", "file:///tmp/secret"),
+            ("GET", "https://user@api.example.invalid/v1"),
+        ] {
+            let mut outbound = request(method, false);
+            outbound.url = url.to_owned();
+            assert!(
+                client
+                    .execute(
+                        &outbound,
+                        &CancellationToken::default(),
+                        &RequestBudget::new(4),
+                        RedirectPolicy::Deny,
+                    )
+                    .is_err()
+            );
+        }
+        assert_eq!(fake.0.load(Ordering::Acquire), 0);
         Ok(())
     }
 }
