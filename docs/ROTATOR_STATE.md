@@ -467,7 +467,11 @@ latest_developer_patch:
       resolution: applied exact rustfmt diff in commit e697e8840143d7ab00ce015751cbcbc5786aa7ba.
   current_ci:
     workflow: Rust Fast CI
-    status: pending_run_discovery
+    run_id: 47673693147
+    run_url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47673693147
+    job_id: 146158465635
+    status: in_progress
+    conclusion: null
     head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
   next_role: DEVELOPER
   next_task: Verify exact-head Rust Fast CI on e697e8840143d7ab00ce015751cbcbc5786aa7ba, inspect every job/step and logs. If green, persist the handoff to AUDITOR for independent M1 re-audit; otherwise classify and continue automatic repair.
