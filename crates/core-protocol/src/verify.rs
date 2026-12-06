@@ -234,47 +234,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 suggestion/cue request route mismatch".into());
     }
 
-    let series_detail_body = fs::read(directory.join("series_detail_response.json"))?;
-    let series_detail_expected: Value = serde_json::from_slice(&fs::read(
-        directory.join("series_detail_expected.json"),
-    )?)?;
-    let series_detail = protocol.parse_series_detail_response(200, &series_detail_body)?;
-    if serde_json::to_value(&series_detail)? != series_detail_expected {
-        return Err("M3 series-detail fixture does not match its Go-compatible Golden response".into());
-    }
-    let detail_request =
-        protocol.build_series_detail_request(&profile, "7100000000000101", 1_796_382_733_456)?;
-    let detail_request_body = detail_request
-        .body
-        .as_deref()
-        .ok_or("M3 series-detail request body is missing")?;
-    let detail_request_json: Value = serde_json::from_slice(detail_request_body)?;
-    if detail_request.method != "POST"
-        || !detail_request.url.contains("/novel/player/video_detail/v1/?")
-        || !detail_request.url.contains("_rticket=1796382733456")
-        || detail_request.url.contains("ts=")
-        || !detail_request.url.contains("version_code=74332")
-        || detail_request_json["series_id"] != "7100000000000101"
-        || detail_request_json["biz_param"]["caller_scene"] != "single_col"
-        || detail_request_json["biz_param"]["source"] != 4
-        || !detail_request.signed
-        || !detail_request
-            .headers
-            .iter()
-            .any(|(name, value)| name.eq_ignore_ascii_case("x-ss-stub") && value.len() == 32)
-    {
-        return Err("M3 series-detail V5 request route, body or header mismatch".into());
-    }
-    let unknown_playability_body =
-        fs::read(directory.join("series_detail_unknown_playability_response.json"))?;
-    let unknown_playability =
-        protocol.parse_series_detail_response(200, &unknown_playability_body)?;
-    if unknown_playability.episodes.len() != 1
-        || unknown_playability.episodes[0].playable
-        || unknown_playability.episodes[0].playability_known
-    {
-        return Err("M3 omitted disable_play was not kept as unknown playability".into());
-    }
+    verify_m3_series_detail(directory, &protocol, &profile)?;
 
     let seasons_body = fs::read(directory.join("series_seasons_response.json"))?;
     let seasons_expected: Value = serde_json::from_str(&fs::read_to_string(
@@ -899,4 +859,58 @@ mod m3_tests {
         let result = verify_m3(&directory);
         assert!(result.is_ok(), "M3 fixture verification failed: {result:?}");
     }
+}
+
+fn verify_m3_series_detail(
+    directory: &Path,
+    protocol: &V103CatalogProtocol,
+    profile: &DeviceProfile,
+) -> Result<(), Box<dyn Error>> {
+    let response = fs::read(directory.join("series_detail_response.json"))?;
+    let expected: Value =
+        serde_json::from_slice(&fs::read(directory.join("series_detail_expected.json"))?)?;
+    let actual = protocol.parse_series_detail_response(200, &response)?;
+    if serde_json::to_value(actual)? != expected {
+        return Err(
+            "M3 series-detail fixture does not match its Go-compatible Golden response".into(),
+        );
+    }
+
+    let request = protocol.build_series_detail_request(
+        profile,
+        "7100000000000101",
+        1_796_382_733_456,
+    )?;
+    let request_body = request
+        .body
+        .as_deref()
+        .ok_or("M3 series-detail request body is missing")?;
+    let request_json: Value = serde_json::from_slice(request_body)?;
+    if request.method != "POST"
+        || !request.url.contains("/novel/player/video_detail/v1/?")
+        || !request.url.contains("_rticket=1796382733456")
+        || request.url.contains("ts=")
+        || !request.url.contains("version_code=74332")
+        || request_json["series_id"] != "7100000000000101"
+        || request_json["biz_param"]["caller_scene"] != "single_col"
+        || request_json["biz_param"]["source"] != 4
+        || !request.signed
+        || !request
+            .headers
+            .iter()
+            .any(|(name, value)| name.eq_ignore_ascii_case("x-ss-stub") && value.len() == 32)
+    {
+        return Err("M3 series-detail V5 request route, body or header mismatch".into());
+    }
+
+    let unknown_response =
+        fs::read(directory.join("series_detail_unknown_playability_response.json"))?;
+    let unknown = protocol.parse_series_detail_response(200, &unknown_response)?;
+    if unknown.episodes.len() != 1
+        || unknown.episodes[0].playable
+        || unknown.episodes[0].playability_known
+    {
+        return Err("M3 omitted disable_play was not kept as unknown playability".into());
+    }
+    Ok(())
 }
