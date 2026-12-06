@@ -17,6 +17,15 @@ use crate::transport::{HttpRequest, parse_absolute_url};
 
 const DEFAULT_API_ORIGIN: &str = "https://api5-normal-sinfonlinea.fqnovel.com";
 const ALBUM_PATH: &str = "/novel/player/album_detail/v1/";
+const SERIES_DETAIL_PATH: &str = "/novel/player/video_detail/v1/";
+const SERIES_DETAIL_VIDEO_LIMIT: usize = 100;
+const SERIES_DETAIL_EPISODE_LIMIT: usize = 100;
+const SERIES_DETAIL_SUBTITLE_LIMIT: usize = 16;
+const SERIES_DETAIL_SECONDARY_LIMIT: usize = 64;
+const SERIES_DETAIL_NOVEL_SHOW_AT_LIMIT: usize = 64;
+const SERIES_DETAIL_TEXT_LIMIT: usize = 512;
+const SERIES_DETAIL_PLAYBACK_VERSION_CODE: &str = "74332";
+const SERIES_DETAIL_PLAYBACK_VERSION_NAME: &str = "7.4.3.32";
 const SEARCH_PATH: &str = "/reading/bookapi/search/tab/v";
 const SUGGESTIONS_PATH: &str = "/reading/bookapi/search/suggest/v1/";
 const CUES_PATH: &str = "/reading/bookapi/search/cue/v1/";
@@ -259,6 +268,107 @@ pub struct CatalogSeriesRecommendations {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub session_id: String,
     pub items: Vec<CatalogItem>,
+}
+
+/// Public metadata for one series episode. Missing disable_play stays unknown.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogEpisode {
+    pub id: String,
+    pub series_id: String,
+    pub number: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub duration_seconds: i64,
+    pub playable: bool,
+    pub playability_known: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub vertical: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_new: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover_url: String,
+    pub cover_expires_at: GoTime,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub content_type: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub comment_count: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub digg_count: i64,
+}
+
+/// Public metadata for the novel associated with a series; no account or playback secrets.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogNovel {
+    pub book_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub short_title: String,
+    pub status: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub reads: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover_url: String,
+    pub cover_expires_at: GoTime,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub show_at_episode: i64,
+}
+
+/// One labeled secondary metadata row. Unknown future kind values are preserved.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogSecondaryInfo {
+    pub kind: i64,
+    pub text: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub schema: String,
+}
+
+/// Public series metadata and ordered episodes, with CatalogItem fields flattened.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogSeriesDetail {
+    #[serde(flatten)]
+    pub item: CatalogItem,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub status: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub pay_type: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub content_type: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub created_at_unix: i64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_multi_season: bool,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub season_index: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub related_album_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub related_novel_book_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub novel: Option<CatalogNovel>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub right_text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtitles: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secondary_infos: Vec<CatalogSecondaryInfo>,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub platform: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub age_gate: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub heat: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub play_count: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub follow_count: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub digg_count: i64,
+    #[serde(default)]
+    pub episodes: Vec<CatalogEpisode>,
 }
 
 /// One released or upcoming entry in the public release calendar.
@@ -1643,6 +1753,241 @@ impl V103CatalogProtocol {
         })
     }
 
+    /// Builds the V5 video-detail POST. This route carries _rticket only, not legacy ts.
+    pub fn build_series_detail_request(
+        &self,
+        profile: &DeviceProfile,
+        series_id: &str,
+        timestamp_ms: u64,
+    ) -> Result<HttpRequest, CoreError> {
+        if !valid_catalog_series_id(series_id) || timestamp_ms == 0 {
+            return Err(invalid("catalog.series_detail.request"));
+        }
+        profile.validate().map_err(|_| invalid("catalog.series_detail.profile"))?;
+        if !valid_numeric_identity(&profile.device_id)
+            || !valid_numeric_identity(&profile.install_id)
+        {
+            return Err(invalid("catalog.series_detail.registration"));
+        }
+        let (device_kind, pad_flag) = match self.device_type.as_str() {
+            "" | "phone" => ("phone", "0"),
+            "pad" => ("pad", "1"),
+            _ => return Err(invalid("catalog.series_detail.device_type")),
+        };
+        let device = &profile.device;
+        let mut pairs = vec![
+            ("device_platform".to_owned(), "android".to_owned()),
+            ("os".to_owned(), "android".to_owned()),
+            ("ssmix".to_owned(), "a".to_owned()),
+            ("_rticket".to_owned(), timestamp_ms.to_string()),
+            ("cdid".to_owned(), profile.cdid.clone()),
+            ("channel".to_owned(), device.channel.clone()),
+            ("aid".to_owned(), "8662".to_owned()),
+            ("app_name".to_owned(), "novelread".to_owned()),
+            ("version_code".to_owned(), SERIES_DETAIL_PLAYBACK_VERSION_CODE.to_owned()),
+            ("version_name".to_owned(), SERIES_DETAIL_PLAYBACK_VERSION_NAME.to_owned()),
+            ("manifest_version_code".to_owned(), SERIES_DETAIL_PLAYBACK_VERSION_CODE.to_owned()),
+            ("update_version_code".to_owned(), SERIES_DETAIL_PLAYBACK_VERSION_CODE.to_owned()),
+            ("resolution".to_owned(), device.resolution.clone()),
+            ("dpi".to_owned(), device.dpi.to_string()),
+            ("device_type".to_owned(), device.model.clone()),
+            ("device_brand".to_owned(), device.brand.clone()),
+            ("language".to_owned(), "zh".to_owned()),
+            ("os_api".to_owned(), device.os_api.to_string()),
+            ("os_version".to_owned(), device.os_version.clone()),
+            ("ac".to_owned(), "wifi".to_owned()),
+            ("host_abi".to_owned(), "arm64-v8a".to_owned()),
+            ("dragon_device_type".to_owned(), device_kind.to_owned()),
+            ("pv_player".to_owned(), SERIES_DETAIL_PLAYBACK_VERSION_CODE.to_owned()),
+            ("compliance_status".to_owned(), "0".to_owned()),
+            ("need_personal_recommend".to_owned(), "1".to_owned()),
+            ("player_so_load".to_owned(), "1".to_owned()),
+            ("is_android_pad_screen".to_owned(), pad_flag.to_owned()),
+            ("rom_version".to_owned(), device.playback_rom_version()),
+            ("iid".to_owned(), profile.install_id.clone()),
+            ("device_id".to_owned(), profile.device_id.clone()),
+        ];
+        if !profile.klink_egdi.is_empty() {
+            pairs.push(("klink_egdi".to_owned(), profile.klink_egdi.clone()));
+        }
+        let origin = self.api_origin.trim().trim_end_matches('/');
+        let parsed = parse_absolute_url(origin)
+            .ok_or_else(|| invalid("catalog.series_detail.api_origin"))?;
+        if parsed.scheme != "https" || parsed.path != "/" || !parsed.query.is_empty() {
+            return Err(invalid("catalog.series_detail.api_origin"));
+        }
+        let query = pairs.iter()
+            .map(|(key, value)| format!("{}={}", encode_component(key), encode_component(value)))
+            .collect::<Vec<_>>().join("&");
+        let body = serde_json::to_vec(&serde_json::json!({
+            "series_id": series_id,
+            "biz_param": {
+                "caller_scene": "single_col",
+                "detail_page_version": 0,
+                "from_video_id": "",
+                "need_all_video_definition": false,
+                "need_mp4_align": false,
+                "source": 4,
+                "video_id_type": 1
+            }
+        })).map_err(|_| protocol("catalog.series_detail.request_body"))?;
+        let digest = Md5::digest(&body);
+        let stub = digest.iter().map(|byte| format!("{byte:02X}")).collect::<String>();
+        let user_agent = format!(
+            "com.phoenix.read/{SERIES_DETAIL_PLAYBACK_VERSION_CODE} (Linux; U; Android {}; zh_CN; {}; Build/{};tt-ok/3.12.13.20)",
+            device.os_version, device.model, device.build
+        );
+        let mut headers = vec![
+            ("Accept".to_owned(), "application/json; charset=utf-8,application/x-protobuf".to_owned()),
+            ("User-Agent".to_owned(), user_agent),
+            ("x-ss-req-ticket".to_owned(), timestamp_ms.to_string()),
+            ("sdk-version".to_owned(), "2".to_owned()),
+            ("passport-sdk-version".to_owned(), "5051452".to_owned()),
+            ("x-vc-bdturing-sdk-version".to_owned(), "4.0.3.cn".to_owned()),
+            ("x-xs-from-web".to_owned(), "0".to_owned()),
+            ("Content-Type".to_owned(), "application/json; charset=utf-8".to_owned()),
+            ("x-ss-stub".to_owned(), stub),
+        ];
+        if !profile.ttreq.is_empty() {
+            headers.push((
+                "Cookie".to_owned(),
+                format!(
+                    "passport_csrf_token=; passport_csrf_token_default=; store-region={}; store-region-src={}; install_id={}; ttreq={}",
+                    profile.store_region, profile.store_region_src, profile.install_id, profile.ttreq
+                ),
+            ));
+        }
+        if !profile.store_region.is_empty() {
+            headers.push(("x-tt-store-region".to_owned(), profile.store_region.clone()));
+        }
+        if !profile.store_region_src.is_empty() {
+            headers.push(("x-tt-store-region-src".to_owned(), profile.store_region_src.clone()));
+        }
+        Ok(HttpRequest {
+            method: "POST".to_owned(),
+            url: format!("{origin}{SERIES_DETAIL_PATH}?{query}"),
+            headers,
+            body: Some(body),
+            signed: true,
+        })
+    }
+
+    /// Parses the V103 series-detail schema while preserving omitted playability.
+    pub fn parse_series_detail_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<CatalogSeriesDetail, CoreError> {
+        check_response(status_code, body, "catalog.series_detail.parse")?;
+        let root: Value = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.series_detail.decode"))?;
+        let code = wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.series_detail.service_code"));
+        }
+        let data = root.get("data").and_then(Value::as_object)
+            .ok_or_else(|| protocol("catalog.series_detail.data"))?;
+        let video_rows = object_list_limited(
+            data.get("video_data"), SERIES_DETAIL_VIDEO_LIMIT,
+            "catalog.series_detail.video_data",
+        )?;
+        if video_rows.len() != 1 {
+            return Err(protocol("catalog.series_detail.video_data_count"));
+        }
+        let video = video_rows[0].as_object()
+            .ok_or_else(|| protocol("catalog.series_detail.video_data_object"))?;
+        let id = preferred_wire_string(video.get("series_id_str"), video.get("series_id"))?;
+        if !valid_catalog_series_id(&id) {
+            return Err(protocol("catalog.series_detail.series_id"));
+        }
+        let title = strict_optional_text(video.get("series_title"), "catalog.series_detail.title")?
+            .trim().to_owned();
+        let intro = strict_optional_text(video.get("series_intro"), "catalog.series_detail.intro")?
+            .trim().to_owned();
+        let cover = strict_optional_text(video.get("series_cover"), "catalog.series_detail.cover")?
+            .trim().to_owned();
+        if title.is_empty() || title.len() > SERIES_DETAIL_TEXT_LIMIT || intro.len() > 4096
+            || cover.len() > 2048 || has_control_chars(&title) || has_control_chars(&intro)
+            || has_control_chars(&cover)
+        {
+            return Err(protocol("catalog.series_detail.metadata"));
+        }
+        let mut episode_count = series_detail_json_int(
+            video.get("episode_cnt"), "catalog.series_detail.episode_count"
+        )?;
+        if !(0..=100_000).contains(&episode_count) {
+            return Err(protocol("catalog.series_detail.episode_count"));
+        }
+        let status = series_detail_json_int(video.get("series_status"), "catalog.series_detail.status")?;
+        let pay_type = video.get("pay_info").and_then(Value::as_object)
+            .map(|pay| series_detail_json_int(pay.get("pay_type"), "catalog.series_detail.pay_type"))
+            .transpose()?.unwrap_or(0);
+        let content_type = series_detail_json_int(
+            video.get("content_type"), "catalog.series_detail.content_type"
+        )?;
+        let created_at_unix = series_detail_json_int(
+            video.get("create_time"), "catalog.series_detail.create_time"
+        )?;
+        let is_multi_season = bool_value(
+            video.get("is_multi_season"), "catalog.series_detail.is_multi_season"
+        )?;
+        let season_index = series_detail_wire_int(
+            video.get("season_index"), 0, 1000, "catalog.series_detail.season_index"
+        )?;
+        let mut related_album_id = wire_string(video.get("related_album_id"))?;
+        let mut related_novel_book_id = wire_string(video.get("related_novel_book_id"))?;
+        if related_album_id == "0" { related_album_id.clear(); }
+        if related_novel_book_id == "0" { related_novel_book_id.clear(); }
+        if (!related_album_id.is_empty() && !valid_catalog_series_id(&related_album_id))
+            || (!related_novel_book_id.is_empty() && !valid_catalog_series_id(&related_novel_book_id))
+        {
+            return Err(protocol("catalog.series_detail.relationship_id"));
+        }
+        let novel = parse_series_detail_novel(data.get("video_relate_book"))?;
+        let right_text = strict_optional_text(
+            video.get("episode_right_text"), "catalog.series_detail.right_text",
+        )?.trim().to_owned();
+        if right_text.len() > SERIES_DETAIL_TEXT_LIMIT || has_control_chars(&right_text) {
+            return Err(protocol("catalog.series_detail.right_text"));
+        }
+        let subtitles = parse_series_detail_subtitles(video.get("series_sub_title_list"))?;
+        let secondary_infos = parse_series_detail_secondary(video.get("secondary_infos"))?;
+        let platform = series_detail_wire_int(
+            video.get("video_platform"), 0, 255, "catalog.series_detail.platform",
+        )?;
+        let age_gate = video.get("age_gate_info").and_then(Value::as_object)
+            .map(|age| series_detail_wire_int(
+                age.get("age_gate"), 0, 255, "catalog.series_detail.age_gate",
+            ))
+            .transpose()?.unwrap_or(0);
+        let heat = series_detail_nonnegative_wire_int(
+            video.get("hot_score"), "catalog.series_detail.heat",
+        )?;
+        let play_count = series_detail_nonnegative_wire_int(
+            video.get("series_play_cnt"), "catalog.series_detail.play_count",
+        )?;
+        let follow_count = series_detail_nonnegative_wire_int(
+            video.get("followed_cnt"), "catalog.series_detail.follow_count",
+        )?;
+        let digg_count = series_detail_nonnegative_wire_int(
+            video.get("digg_cnt"), "catalog.series_detail.digg_count",
+        )?;
+        let episodes = parse_series_detail_episodes(video.get("video_list"), &id, &intro)?;
+        if episode_count == 0 {
+            episode_count = i64::try_from(episodes.len())
+                .map_err(|_| protocol("catalog.series_detail.episode_count"))?;
+        }
+        Ok(CatalogSeriesDetail {
+            item: CatalogItem {
+                id, title, description: intro, cover_url: cover.clone(),
+                cover_expires_at: cover_expiry(&cover).unwrap_or_default(), episode_count,
+            },
+            status, pay_type, content_type, created_at_unix, is_multi_season, season_index,
+            related_album_id, related_novel_book_id, novel, right_text, subtitles,
+            secondary_infos, platform, age_gate, heat, play_count, follow_count, digg_count, episodes,
+        })
+    }
+
     /// Builds the pinned v1.0.3 detail-page season-row plan request.
     pub fn build_series_seasons_request(
         &self,
@@ -2316,6 +2661,174 @@ impl V103CatalogProtocol {
             signed: true,
         })
     }
+}
+
+fn series_detail_json_int(value: Option<&Value>, op: &str) -> Result<i64, CoreError> {
+    Ok(integer(value).map_err(|_| protocol(op))?.unwrap_or(0))
+}
+fn series_detail_wire_int(value: Option<&Value>, default: i64, maximum: i64, op: &str) -> Result<i64, CoreError> {
+    let text = wire_string(value)?;
+    if text.is_empty() { return Ok(default); }
+    if text.starts_with('-') || !is_decimal(&text) { return Err(protocol(op)); }
+    let parsed = text.parse::<i64>().map_err(|_| protocol(op))?;
+    if parsed > maximum { return Err(protocol(op)); }
+    Ok(parsed)
+}
+fn series_detail_nonnegative_wire_int(value: Option<&Value>, op: &str) -> Result<i64, CoreError> {
+    let text = wire_string(value)?;
+    if text.is_empty() { return Ok(0); }
+    let parsed = text.parse::<i64>().map_err(|_| protocol(op))?;
+    if parsed < 0 { return Err(protocol(op)); }
+    Ok(parsed)
+}
+fn parse_series_detail_subtitles(value: Option<&Value>) -> Result<Vec<String>, CoreError> {
+    let rows = array(value, "catalog.series_detail.subtitles")?;
+    if rows.len() > SERIES_DETAIL_SUBTITLE_LIMIT {
+        return Err(protocol("catalog.series_detail.subtitle_limit"));
+    }
+    let mut result = Vec::with_capacity(rows.len());
+    for row in rows {
+        let text = strict_optional_text(Some(row), "catalog.series_detail.subtitle")?.trim().to_owned();
+        if text.is_empty() { continue; }
+        if text.len() > SERIES_DETAIL_TEXT_LIMIT || has_control_chars(&text) {
+            return Err(protocol("catalog.series_detail.subtitle"));
+        }
+        result.push(text);
+    }
+    Ok(result)
+}
+fn parse_series_detail_secondary(value: Option<&Value>) -> Result<Vec<CatalogSecondaryInfo>, CoreError> {
+    let rows = object_list_limited(value, SERIES_DETAIL_SECONDARY_LIMIT, "catalog.series_detail.secondary_infos")?;
+    let mut result = Vec::with_capacity(rows.len());
+    for row in rows {
+        let object = row.as_object().ok_or_else(|| protocol("catalog.series_detail.secondary_info"))?;
+        let text = strict_optional_text(object.get("content"), "catalog.series_detail.secondary_text")?.trim().to_owned();
+        let schema = strict_optional_text(object.get("schema"), "catalog.series_detail.secondary_schema")?.trim().to_owned();
+        if text.is_empty() { continue; }
+        let raw_kind = wire_string(object.get("data_type"))?;
+        if raw_kind.is_empty() || raw_kind.starts_with('-') || !is_decimal(&raw_kind) {
+            return Err(protocol("catalog.series_detail.secondary_kind"));
+        }
+        let kind = raw_kind.parse::<i64>().map_err(|_| protocol("catalog.series_detail.secondary_kind"))?;
+        if kind > 10_000 || text.len() > SERIES_DETAIL_TEXT_LIMIT || schema.len() > 2048
+            || has_control_chars(&text) || has_control_chars(&schema)
+        {
+            return Err(protocol("catalog.series_detail.secondary_bounds"));
+        }
+        result.push(CatalogSecondaryInfo { kind, text, schema });
+    }
+    Ok(result)
+}
+fn parse_series_detail_novel(value: Option<&Value>) -> Result<Option<CatalogNovel>, CoreError> {
+    let Some(value) = value else { return Ok(None); };
+    if value.is_null() { return Ok(None); }
+    let object = value.as_object().ok_or_else(|| protocol("catalog.series_detail.novel"))?;
+    let show_rows = array(object.get("ShowInEpisodeIndex"), "catalog.series_detail.novel_show_at")?;
+    if show_rows.len() > SERIES_DETAIL_NOVEL_SHOW_AT_LIMIT {
+        return Err(protocol("catalog.series_detail.novel_show_at_limit"));
+    }
+    let show_at_episode = match show_rows.first() {
+        Some(row) => integer(Some(row))?.ok_or_else(|| protocol("catalog.series_detail.novel_show_at"))?,
+        None => 0,
+    };
+    if !(0..=100_000).contains(&show_at_episode) { return Err(protocol("catalog.series_detail.novel_show_at")); }
+    let book = match object.get("book_info") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(book)) => Some(book),
+        _ => return Err(protocol("catalog.series_detail.novel_book_info")),
+    };
+    let Some(book) = book else { return Ok(None); };
+    let book_id = wire_string(book.get("book_id"))?;
+    if book_id.is_empty() || book_id == "0" { return Ok(None); }
+    if !valid_catalog_series_id(&book_id) { return Err(protocol("catalog.series_detail.novel_book_id")); }
+    let title = strict_optional_text(book.get("book_name"), "catalog.series_detail.novel_title")?.trim().to_owned();
+    let short_title = strict_optional_text(book.get("book_short_name"), "catalog.series_detail.novel_short_title")?.trim().to_owned();
+    let raw_status = wire_string(book.get("creation_status"))?;
+    let status = if raw_status.is_empty() { -1 } else {
+        let number = raw_status.parse::<i64>().map_err(|_| protocol("catalog.series_detail.novel_status"))?;
+        if !(0..=255).contains(&number) { return Err(protocol("catalog.series_detail.novel_status")); }
+        number
+    };
+    let reads = series_detail_nonnegative_wire_int(book.get("read_count"), "catalog.series_detail.novel_reads")?;
+    let tags_text = strict_optional_text(book.get("tags"), "catalog.series_detail.novel_tags")?.trim().to_owned();
+    if tags_text.len() > 2048 || has_control_chars(&tags_text) { return Err(protocol("catalog.series_detail.novel_tags")); }
+    let mut tags = Vec::new();
+    if !tags_text.is_empty() {
+        for tag in tags_text.split(',') {
+            let tag = tag.trim();
+            if tag.is_empty() { continue; }
+            if tags.len() >= 64 || tag.len() > 128 || has_control_chars(tag) {
+                return Err(protocol("catalog.series_detail.novel_tag"));
+            }
+            tags.push(tag.to_owned());
+        }
+    }
+    let cover_url = strict_optional_text(book.get("thumb_url"), "catalog.series_detail.novel_cover")?.trim().to_owned();
+    validate_season_cover_url(&cover_url).map_err(|_| protocol("catalog.series_detail.novel_cover"))?;
+    if title.len() > SERIES_DETAIL_TEXT_LIMIT || short_title.len() > SERIES_DETAIL_TEXT_LIMIT
+        || has_control_chars(&title) || has_control_chars(&short_title)
+    {
+        return Err(protocol("catalog.series_detail.novel_metadata"));
+    }
+    Ok(Some(CatalogNovel {
+        book_id, title, short_title, status, tags, reads,
+        cover_expires_at: cover_expiry(&cover_url).unwrap_or_default(),
+        cover_url, show_at_episode,
+    }))
+}
+fn parse_series_detail_episodes(value: Option<&Value>, series_id: &str, series_intro: &str) -> Result<Vec<CatalogEpisode>, CoreError> {
+    let rows = object_list_limited(value, SERIES_DETAIL_EPISODE_LIMIT, "catalog.series_detail.episodes")?;
+    let mut minimum = i64::MAX;
+    for row in &rows {
+        let object = row.as_object().ok_or_else(|| protocol("catalog.series_detail.episode"))?;
+        minimum = minimum.min(series_detail_json_int(object.get("vid_index"), "catalog.series_detail.episode_number")?);
+    }
+    let shift = if !rows.is_empty() && minimum == 0 { 1 } else { 0 };
+    let first_title = rows.first().and_then(|row| row.get("title")).and_then(Value::as_str).unwrap_or_default().trim();
+    let repeated_title = rows.len() > 1 && rows.iter().all(|row| {
+        row.get("title").and_then(Value::as_str).unwrap_or_default().trim() == first_title
+    });
+    let mut result = Vec::with_capacity(rows.len());
+    for row in rows {
+        let object = row.as_object().ok_or_else(|| protocol("catalog.series_detail.episode"))?;
+        let id = wire_string(object.get("vid"))?;
+        if id.is_empty() || id.len() > 64 || has_control_chars(&id) { return Err(protocol("catalog.series_detail.episode_id")); }
+        let mut parent_id = wire_string(object.get("series_id"))?;
+        if parent_id.is_empty() { parent_id = series_id.to_owned(); }
+        if parent_id != series_id { return Err(protocol("catalog.series_detail.episode_series_id")); }
+        let number = series_detail_json_int(object.get("vid_index"), "catalog.series_detail.episode_number")?
+            .checked_add(shift).ok_or_else(|| protocol("catalog.series_detail.episode_number"))?;
+        if number < 1 { return Err(protocol("catalog.series_detail.episode_number")); }
+        let raw_title = strict_optional_text(object.get("title"), "catalog.series_detail.episode_title")?.trim().to_owned();
+        let title = if raw_title.is_empty() || raw_title == series_intro || repeated_title {
+            format!("第{number}集")
+        } else { raw_title };
+        if title.len() > SERIES_DETAIL_TEXT_LIMIT || has_control_chars(&title) { return Err(protocol("catalog.series_detail.episode_title")); }
+        let duration = series_detail_json_int(object.get("duration"), "catalog.series_detail.episode_duration")?;
+        let disable = object.get("disable_play");
+        let known = !matches!(disable, None | Some(Value::Null));
+        let playable = match disable {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(disabled)) => !disabled,
+            _ => return Err(protocol("catalog.series_detail.disable_play")),
+        };
+        let vertical = bool_value(object.get("vertical"), "catalog.series_detail.episode_vertical")?;
+        let is_new = bool_value(object.get("is_newly_update"), "catalog.series_detail.episode_is_new")?;
+        let episode_cover = strict_optional_text(object.get("episode_cover"), "catalog.series_detail.episode_cover")?;
+        let cover = if episode_cover.is_empty() {
+            strict_optional_text(object.get("cover"), "catalog.series_detail.episode_cover")?
+        } else { episode_cover };
+        if cover.len() > 2048 || has_control_chars(&cover) { return Err(protocol("catalog.series_detail.episode_cover")); }
+        let content_type = series_detail_json_int(object.get("content_type"), "catalog.series_detail.episode_content_type")?;
+        let comment_count = series_detail_nonnegative_wire_int(object.get("comment_count"), "catalog.series_detail.episode_comment_count")?;
+        let digg_count = series_detail_nonnegative_wire_int(object.get("digged_count"), "catalog.series_detail.episode_digg_count")?;
+        result.push(CatalogEpisode {
+            id, series_id: parent_id, number, title, duration_seconds: duration, playable,
+            playability_known: known, vertical, is_new, cover_url: cover.clone(),
+            cover_expires_at: cover_expiry(&cover).unwrap_or_default(), content_type, comment_count, digg_count,
+        });
+    }
+    Ok(result)
 }
 
 fn valid_catalog_series_id(value: &str) -> bool {
