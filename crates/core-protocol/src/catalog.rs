@@ -606,7 +606,6 @@ impl V103CatalogProtocol {
         Ok(fallback.unwrap_or_default())
     }
 
-
     /// Builds the v1.0.3 hot-search landing request.
     pub fn build_hot_search_request(
         &self,
@@ -641,8 +640,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<CatalogHotSearch, CoreError> {
         check_response(status_code, body, "catalog.hot_search.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.hot_search.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.hot_search.decode"))?;
         let code = wire_string(root.get("code"))?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.hot_search.service_code"));
@@ -763,7 +762,11 @@ impl V103CatalogProtocol {
                     if name.len() > HOT_TEXT_LIMIT || has_control_chars(&name) {
                         return Err(protocol("catalog.hot_search.board_name"));
                     }
-                    result.boards.push(CatalogHotBoard { name, items, topics });
+                    result.boards.push(CatalogHotBoard {
+                        name,
+                        items,
+                        topics,
+                    });
                 }
             }
         }
@@ -1181,7 +1184,6 @@ fn parse_recommendation_items(
     Ok(items)
 }
 
-
 const HOT_OUTER_LIMIT: usize = 20;
 const HOT_CELL_LIMIT: usize = 20;
 const HOT_ROW_LIMIT: usize = 20;
@@ -1311,7 +1313,12 @@ fn parse_hot_topic(
     if heat.len() > HOT_TEXT_LIMIT || has_control_chars(&heat) {
         return Err(protocol("catalog.hot_search.topic_heat"));
     }
-    Ok(CatalogHotTopic { id, title, query, heat })
+    Ok(CatalogHotTopic {
+        id,
+        title,
+        query,
+        heat,
+    })
 }
 
 fn hot_wire_integer(value: Option<&Value>) -> Result<i64, CoreError> {
@@ -1576,9 +1583,7 @@ mod tests {
                 "/reading/bookapi/search/cue/v1/" => {
                     include_bytes!("../../../fixtures/m3/search_cues_response.json").to_vec()
                 }
-                "/reading/bookapi/plan/v1/"
-                    if request.url.contains("from=search_input_page") =>
-                {
+                "/reading/bookapi/plan/v1/" if request.url.contains("from=search_input_page") => {
                     include_bytes!("../../../fixtures/m3/hot_search_response.json").to_vec()
                 }
                 "/reading/bookapi/plan/v1/"
