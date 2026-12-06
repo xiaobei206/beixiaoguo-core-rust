@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -11,7 +11,7 @@ root_attempt_count: 22
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -40,27 +40,43 @@ audit_sha: null
 previous_audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
 reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_AUD-M2-011
+reviewer_disposition: PENDING_AUDITOR_AUD-M2-011_REMEDIATION
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit6.md
   report_commit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
   candidate_code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer2-to-developer.md
-  handoff_commit_sha: 480d95910330090e48f13ac0ce070b9af1b77390
-  next_role: DEVELOPER
-  next_mode: PATCH
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-9-to-auditor.md
+  handoff_commit_sha: fb1fc6113288eae43e69d06b7a687f9d985b10e6
+  next_role: AUDITOR
+  next_mode: AUDIT
+
 current_ci_evidence:
   workflow: Rust Fast CI
   run_id: 47691757865
   url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47691757865
   event: pull_request
   head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
-  status: in_progress
-  conclusion: null
-  job_id: null
-  verified_steps: []
-  test_counts: pending
+  status: completed
+  conclusion: success
+  job_id: 146215639907
+  verified_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  test_counts:
+    core_model: 17
+    core_protocol: 38
+    parity_cli_unit: 1
+    cli_integration: 5
+  verified_fixture_commands:
+    - default verify-m1 fixture directory
+    - default verify-m2 fixture directory
+    - explicit verify-m1 fixture directory
+    - explicit verify-m2 fixture directory
   previous_failed_attempt:
     workflow: Rust Fast CI
     run_id: 47691669631
@@ -68,7 +84,7 @@ current_ci_evidence:
     status: completed
     conclusion: failure
     failed_step: Format
-    cause: rustfmt-only formatting differences in three new regression-test call expressions
+    cause: rustfmt-only formatting differences in three new regression-test expressions
     resolution_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 
 current_m2_auditor_evidence:
@@ -1493,3 +1509,56 @@ latest_developer_progress:
     head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
     status: in_progress
   next_action: verify exact-head CI; on success update PR and hand off to AUDITOR; on failure continue automatic repair
+
+
+latest_developer_progress:
+  completed_role: DEVELOPER
+  next_role: AUDITOR
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  patch_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+  branch: rotator/m2-go-compat-transport-20261206
+  pr_number: 2
+  pr_state: open
+  pr_draft: true
+  pr_merged: false
+  scope:
+    - crates/core-protocol/src/signing.rs
+  go_contract:
+    repository: xiaobei206/beixiaoguo-core
+    checkpoint_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
+    file: v103_signer.go
+    blob_sha: 5f22aaf1ed21d9200691bb5108ccc801e13e74ac
+    behavior: reject empty, outer-whitespace, over-128-byte, or control-containing DeviceID before backend invocation
+  regression_tests:
+    - signer_rejects_valid_anonymous_profile_before_backend_invocation
+    - signer_rejects_invalid_registered_device_ids_before_backend_invocation
+    - signer_accepts_valid_registered_profile_and_invokes_backend
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47691757865
+    job_id: 146215639907
+    head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+    conclusion: success
+    tests_total: 61
+    tests_failed: 0
+  resolved_format_failure:
+    run_id: 47691669631
+    failed_sha: 5c2ebca6ca3a85949aae51bd7f8be1bfe37e58f0
+    fix_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+    root_attempt_incremented: true
+  counters:
+    root_attempt_count: 22
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    previous_same_root_failure_streak_before_green_ci: 1
+  audit_status: PENDING_INDEPENDENT_AUDITOR
+  m2_acceptance: PENDING
+  release_gate:
+    AUD-M0-002: OPEN
+  handoff_path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-9-to-auditor.md
+  handoff_commit_sha: fb1fc6113288eae43e69d06b7a687f9d985b10e6
