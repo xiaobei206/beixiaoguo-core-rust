@@ -2,12 +2,14 @@
 //! This first M3 vertical slice implements search, suggestions and search cues.
 
 use std::collections::{BTreeMap, HashSet};
+use std::fmt;
 
 use md5::{Digest, Md5};
 
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime,
 };
+use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -5254,19 +5256,21 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<Vec<CatalogRankGroup>, CoreError> {
         check_response(status_code, body, "catalog.rank_groups.parse")?;
+        let envelope: RankGroupsCodeEnvelope = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.rank_groups.decode"))?;
+        let code = wire_string(envelope.code.as_ref())?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.rank_groups.service_code"));
+        }
+        preflight_rank_groups_tree(body)?;
         let root: Value =
             serde_json::from_slice(body).map_err(|_| protocol("catalog.rank_groups.decode"))?;
         if !root.is_object() {
             return Err(protocol("catalog.rank_groups.envelope"));
         }
-        let code = wire_string(root.get("code"))?;
-        if !code.is_empty() && code != "0" {
-            return Err(protocol("catalog.rank_groups.service_code"));
-        }
         let mut groups = Vec::with_capacity(8);
         let mut seen = HashSet::new();
-        let mut nodes = 0usize;
-        collect_rank_groups(&root, 0, &mut nodes, &mut seen, &mut groups)?;
+        collect_rank_groups(&root, 0, &mut seen, &mut groups)?;
         Ok(groups)
     }
 
@@ -5374,7 +5378,6 @@ impl V103CatalogProtocol {
             let cover_url =
                 strict_optional_text(object.get("thumb_url"), "catalog.rank_rows.cover")?;
             let rank_score = wire_string(object.get("rank_score"))?;
-            let id = id.trim().to_owned();
             if id.is_empty() || title.is_empty() {
                 continue;
             }
@@ -5434,18 +5437,11 @@ impl V103CatalogProtocol {
 fn collect_rank_groups(
     node: &Value,
     depth: usize,
-    nodes: &mut usize,
     seen: &mut HashSet<String>,
     groups: &mut Vec<CatalogRankGroup>,
 ) -> Result<(), CoreError> {
     if depth > 12 {
         return Err(protocol("catalog.rank_groups.depth"));
-    }
-    *nodes = nodes
-        .checked_add(1)
-        .ok_or_else(|| protocol("catalog.rank_groups.nodes"))?;
-    if *nodes > 512 {
-        return Err(protocol("catalog.rank_groups.nodes"));
     }
     if groups.len() >= RANK_GROUP_LIMIT {
         return Ok(());
@@ -5458,7 +5454,7 @@ fn collect_rank_groups(
                         let Some(row) = row.as_object() else {
                             continue;
                         };
-                        let id = rank_any_string(row.get("rank_algo")).trim().to_owned();
+                        let id = rank_any_string(row.get("rank_algo"));
                         let name = rank_any_string(row.get("rank_name")).trim().to_owned();
                         if id.is_empty()
                             || name.is_empty()
@@ -5478,16 +5474,143 @@ fn collect_rank_groups(
                 }
             }
             for child in object.values() {
-                collect_rank_groups(child, depth + 1, nodes, seen, groups)?;
+                collect_rank_groups(child, depth + 1, seen, groups)?;
             }
         }
         Value::Array(rows) => {
             for child in rows {
-                collect_rank_groups(child, depth + 1, nodes, seen, groups)?;
+                collect_rank_groups(child, depth + 1, seen, groups)?;
             }
         }
         _ => {}
     }
+    Ok(())
+}
+
+#[derive(Deserialize)]
+struct RankGroupsCodeEnvelope {
+    #[serde(default)]
+    code: Option<Value>,
+}
+
+struct RankTreeBudget {
+    nodes: usize,
+}
+
+struct RankTreeSeed<'a> {
+    depth: usize,
+    budget: &'a mut RankTreeBudget,
+}
+
+impl<'de> DeserializeSeed<'de> for RankTreeSeed<'_> {
+    type Value = ();
+
+    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        if self.depth > 12 {
+            return Err(<D::Error as serde::de::Error>::custom(
+                "rank-groups response nesting exceeds its limit",
+            ));
+        }
+        self.budget.nodes += 1;
+        if self.budget.nodes > 512 {
+            return Err(<D::Error as serde::de::Error>::custom(
+                "rank-groups response exceeds its node limit",
+            ));
+        }
+        deserializer.deserialize_any(RankTreeVisitor {
+            depth: self.depth,
+            budget: self.budget,
+        })
+    }
+}
+
+struct RankTreeVisitor<'a> {
+    depth: usize,
+    budget: &'a mut RankTreeBudget,
+}
+
+impl<'de> Visitor<'de> for RankTreeVisitor<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a JSON value within the rank-groups tree limits")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, _value: bool) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_i64<E>(self, _value: i64) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_u64<E>(self, _value: u64) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_f64<E>(self, _value: f64) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_str<E>(self, _value: &str) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_string<E>(self, _value: String) -> Result<Self::Value, E> {
+        Ok(())
+    }
+
+    fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+    where
+        A: SeqAccess<'de>,
+    {
+        let depth = self.depth + 1;
+        let budget = self.budget;
+        while sequence
+            .next_element_seed(RankTreeSeed {
+                depth,
+                budget: &mut *budget,
+            })?
+            .is_some()
+        {}
+        Ok(())
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let depth = self.depth + 1;
+        let budget = self.budget;
+        while map.next_key::<IgnoredAny>()?.is_some() {
+            map.next_value_seed(RankTreeSeed {
+                depth,
+                budget: &mut *budget,
+            })?;
+        }
+        Ok(())
+    }
+}
+
+fn preflight_rank_groups_tree(body: &[u8]) -> Result<(), CoreError> {
+    let mut deserializer = serde_json::Deserializer::from_slice(body);
+    let mut budget = RankTreeBudget { nodes: 0 };
+    RankTreeSeed {
+        depth: 0,
+        budget: &mut budget,
+    }
+    .deserialize(&mut deserializer)
+    .map_err(|_| protocol("catalog.rank_groups.tree"))?;
+    deserializer
+        .end()
+        .map_err(|_| protocol("catalog.rank_groups.trailing_data"))?;
     Ok(())
 }
 
@@ -6038,12 +6161,11 @@ mod rank_tests {
         ))?;
         assert_eq!(serde_json::to_value(&last)?, expected_last);
         assert_eq!(last.next_offset, 0);
-        assert!(
-            !serde_json::to_value(last)?
-                .as_object()
-                .unwrap()
-                .contains_key("next_offset")
-        );
+        let serialized_last = serde_json::to_value(&last)?;
+        let last_object = serialized_last
+            .as_object()
+            .ok_or("serialized rank page should be a JSON object")?;
+        assert!(!last_object.contains_key("next_offset"));
 
         let empty = protocol.parse_rank_rows_response(
             200,
@@ -6186,5 +6308,34 @@ mod rank_tests {
             .parse_rank_groups_response(200, &serde_json::to_vec(&many).unwrap_or_default())
             .unwrap_or_default();
         assert_eq!(groups.len(), RANK_GROUP_LIMIT);
+
+        // The Go contract preflights the entire JSON token tree before
+        // collecting groups, so a large tail still fails after the result cap.
+        let many_with_oversized_tail = serde_json::json!({
+            "code": 0,
+            "data": {
+                "rank_with_category_data": {
+                    "rank_algo_list": (0..RANK_GROUP_LIMIT)
+                        .map(|index| serde_json::json!({
+                            "rank_algo": format!("early_{index}"),
+                            "rank_name": format!("Early {index}")
+                        }))
+                        .collect::<Vec<_>>()
+                },
+                "padding": (0..600).map(|_| serde_json::json!(null)).collect::<Vec<_>>()
+            }
+        });
+        let oversized_tail_bytes =
+            serde_json::to_vec(&many_with_oversized_tail).unwrap_or_default();
+        assert!(protocol
+            .parse_rank_groups_response(200, &oversized_tail_bytes)
+            .is_err());
+
+        let raw_group_id = br#"{"code":0,"data":{"rank_with_category_data":{"rank_algo_list":[{"rank_algo":" raw-id ","rank_name":"  Raw Name  "}]}}}"#;
+        let raw_groups = protocol
+            .parse_rank_groups_response(200, raw_group_id)
+            .unwrap_or_default();
+        assert_eq!(raw_groups.first().map(|group| group.id.as_str()), Some(" raw-id "));
+        assert_eq!(raw_groups.first().map(|group| group.name.as_str()), Some("Raw Name"));
     }
 }
