@@ -1,3 +1,12 @@
+[package]
+name = "beixiaoguo-core-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+publish = false
+description = "Beixiaoguo cross-platform Rust Core; implementation begins at M1."
+
 [workspace]
 members = []
 resolver = "2"
@@ -18,6 +27,9 @@ expect_used = "deny"
 panic = "deny"
 todo = "deny"
 unimplemented = "deny"
+
+[lints]
+workspace = true
 
 [profile.release]
 panic = "unwind"
