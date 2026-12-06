@@ -576,7 +576,10 @@ mod tests {
             "https://api.example.invalid/reading/bookapi/search/cue/v%1/?ts=1796292672&_rticket=1796292672345",
         ] {
             assert_eq!(classify_signing_family("GET", url), None, "{url}");
-            assert!(validate_timestamp_query(SigningFamily::Legacy, url).is_err(), "{url}");
+            assert!(
+                validate_timestamp_query(SigningFamily::Legacy, url).is_err(),
+                "{url}"
+            );
         }
     }
 
