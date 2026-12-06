@@ -2,12 +2,12 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
+role: DEVELOPER
 mode: PATCH
 milestone: M0
 work_item_id: M0-SEED-BASELINE-001
 failure_group_id: M0-BASELINE-AND-SEED
-root_attempt_count: 1
+root_attempt_count: 2
 strategy_switch_count: 0
 infra_failure_count: 0
 
@@ -19,9 +19,26 @@ reviewed_sha: dab91c5b333481443a3abc4815652ef610ec1872
 
 reviewer_disposition: RETURN_TO_DEVELOPER_P1_CONFIRMED
 reviewer_evidence:
-  main_head_reviewed: 25a2664a5efd5e043c77e5bb919ee7946e482a3f
+  main_head_reviewed: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
   code_sha_reviewed: dab91c5b333481443a3abc4815652ef610ec1872
-  audit_report_commit: 2710155ffbb7762f8bb9dcc70dc659d3d762b445
+  audit_report_commit: 47c862bd382b390ec9cc9aacf5273dc4b78df9a0
+  independent_diff:
+    base_sha: 25a2664a5efd5e043c77e5bb919ee7946e482a3f
+    head_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+    commits: 2
+    changed_files:
+      - docs/GO_API_INVENTORY.md
+      - docs/PARITY_MATRIX.md
+    conclusion: documentation_only
+  independent_source_spot_checks:
+    go_source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
+    blobs:
+      danmaku.go: 754db1369a845a2f4294e4e55a0e1b4624ef9db1
+      catalog_person.go: 0d5ded522cf837cdec78c108cc6f761aa7cfed08
+      catalog_rank.go: 1d9cc55d6ff1fe18b0ff0a21c68251379913e35b
+      catalog_short_rank.go: 73aac665e1bae5defc942599f56b4b5133ca7ed1
+      playback.go: 2125500ebe5ee60bd1fbfe813149bcefd169a7e3
+    conclusion: AUD-M0-001_confirmed_open
   exact_sha_ci:
     workflow: Rust Fast CI
     run_id: 47655349891
@@ -141,26 +158,35 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: AUDITOR
+  completed_role: REVIEWER
   result: >-
-    Independently rechecked the pinned Go Core source inventory and the exact docs-only remediation.
-    Exported API/type names, mobile facade and V103 request/parser coverage, and the derived-key ownership
-    gap are now explicitly mapped, including PM-PLAYBACK-030. AUD-M0-001 remains P1/open because exact
-    JSON-tag mappings are still incomplete for DanmakuPage.Items; person/rank and short-rank pagination
-    fields; and PlaybackStreamCandidate, PlaybackCandidate and PlaybackStream fields. AUD-M0-002 remains
-    an open pre-Release rights gate. No main production or test files were changed by the Auditor.
+    Independently reviewed the live main diff from 25a2664a5efd5e043c77e5bb919ee7946e482a3f
+    to 17c9364f9d90f53e7ecdfcdd99396fd692562c27. The two commits change only
+    docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md. Re-checked the pinned Go Core source
+    at b4e4685d1f41246b2d418c68322853c4b88a3541 and confirmed the P1 counterexamples:
+    exact JSON tags remain incomplete for DanmakuPage, person-work result/page, classic rank
+    page, short-rank response/page, PlaybackStreamCandidate, PlaybackCandidate and PlaybackStream.
+    Rust Fast CI run 47655349891 is completed/success on code_sha dab91c5b333481443a3abc4815652ef610ec1872;
+    the docs-only patch does not claim CI on the newer documentation SHA. Return the same work item
+    to DEVELOPER for a documentation-only correction. AUD-M0-002 remains an open pre-Release rights gate.
   code_sha: dab91c5b333481443a3abc4815652ef610ec1872
   patch_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
   audit_sha: 47c862bd382b390ec9cc9aacf5273dc4b78df9a0
   documentation_head: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
   source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
-  next_role: REVIEWER
+  next_role: DEVELOPER
   next_task: >-
-    Independently verify audits/M0-SEED-BASELINE-001-2026-12-06-remediation.md, its report commit,
-    the exact main refs/diff and the applicable CI on code_sha. If AUD-M0-001 is confirmed, return the
-    same M0 work item/failure group to DEVELOPER for a documentation-only update that explicitly records
-    each public field's exact JSON key, omitempty and json:"-" behavior in each distinct type. Preserve
-    all KEEP rows and counters; do not advance to M1. Keep AUD-M0-002 as a pre-Release rights gate.
+    PATCH only docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md for the same M0 work item
+    M0-SEED-BASELINE-001 and failure_group_id M0-BASELINE-AND-SEED. Preserve every KEEP row,
+    all existing API/signature/V103 mappings, and PM-PLAYBACK-030. Explicitly enumerate each
+    field and exact JSON tag independently for every cited type, including omitempty and json:"-":
+    DanmakuPage; CatalogPersonWorksResult; CatalogPersonWorksPage; CatalogRankPage;
+    CatalogShortRankResponse; CatalogShortRankPage; PlaybackStreamCandidate; PlaybackCandidate;
+    and PlaybackStream (whose keyMaterial is unexported and not serialized). Use the pinned source
+    checkpoint and do not infer one type's tags from another. Inspect all fields in the relevant
+    grouped inventory rows for remaining shorthand; keep this documentation-only. Then commit main,
+    update the inventory/matrix blob SHAs and evidence, and hand off to AUDITOR for independent
+    re-audit of the exact docs SHA. Keep AUD-M0-002 as a pre-Release rights gate; do not advance to M1.
 
 findings_summary:
   P0: 0
