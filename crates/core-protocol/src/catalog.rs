@@ -1171,11 +1171,11 @@ impl V103CatalogProtocol {
         let mut items = Vec::with_capacity(checked.items.len());
         for mut item in checked.items {
             let id = if item.series_id.is_empty() {
-                item.actor_id.as_str()
+                item.actor_id.clone()
             } else {
-                item.series_id.as_str()
+                item.series_id.clone()
             };
-            if !seen_set.insert(id.to_owned()) {
+            if !seen_set.insert(id.clone()) {
                 continue;
             }
             item.position = options
@@ -1185,7 +1185,7 @@ impl V103CatalogProtocol {
                 .saturating_add(1);
             items.push(item);
             if !id.is_empty() {
-                next_seen.push(id.to_owned());
+                next_seen.push(id);
             }
         }
         let mut cursor = String::new();
