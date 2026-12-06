@@ -7,7 +7,7 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 39
+root_attempt_count: 42
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,20 +33,20 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
-patch_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+code_sha: ae566879b0b219559be77d7112a451db539f1bcf
+patch_sha: ae566879b0b219559be77d7112a451db539f1bcf
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
 
-reviewer_disposition: M2_ACCEPTED; M3_DEVELOPER_AUTHORIZED
+reviewer_disposition: M2_ACCEPTED; M3_DEVELOPER_CONTINUES
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress16.md
-  handoff_commit_sha: 4b6ec78f7da73d40de0a05070fde93074a313ba2
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress17.md
+  handoff_commit_sha: 080d2a1f45bf9666f11c0ec43439667c87ffd660
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1727,10 +1727,11 @@ current_work_item:
   required_ci_workflows:
     - Rust Fast CI
   next_task: >-
-    Add failing fixture-backed parity tests for M3 Go KEEP catalog/search/detail/person/rank/filter APIs,
-    then implement the offline Fake Server routes and error/pagination behavior. Do not read lvguo-core.
+    Continue the source-backed DEVELOPER/BUILD work with New Releases / public release calendar.
+    Implement the pinned Go request/parser contract, synthetic fixtures, bounds, and date-bound opaque cursor.
+    Preserve every M3 KEEP and do not read lvguo-core. Do not request AUDITOR until all M3 KEEP rows are complete.
   previous_milestone_ci_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
-  current_m3_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+  current_m3_code_sha: ae566879b0b219559be77d7112a451db539f1bcf
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
@@ -1741,7 +1742,7 @@ current_m3_developer_progress:
   failure_group_id: M3-PROTOCOL-API-PARITY-001
   base_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   candidate_branch: rotator/m3-catalog-api-parity-20261206
-  candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+  candidate_code_sha: ae566879b0b219559be77d7112a451db539f1bcf
   pull_request: 3
   completed_vertical_slice:
     - catalog_search_request_and_response
@@ -1914,13 +1915,13 @@ current_m3_developer_progress:
     note: Exact candidate head; partial M3 CI only, not milestone acceptance.
   latest_candidate_ci:
     workflow: Rust Fast CI
-    run_id: 47697984621
-    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47697984621
+    run_id: 47700388425
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47700388425
     event: pull_request
-    head_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+    head_sha: ae566879b0b219559be77d7112a451db539f1bcf
     status: completed
     conclusion: success
-    job_id: 146235287870
+    job_id: 146242855797
     verified_steps:
       - Verify release panic and unsafe policy
       - Format
@@ -1930,13 +1931,28 @@ current_m3_developer_progress:
       - Dependency license and advisory checks
     test_counts:
       core_model: 17
-      core_protocol: 53
+      core_protocol: 57
       parity_cli_unit: 1
       cli_integration: 7
-      total: 78
+      total: 82
       failed: 0
     artifacts: none
     previous_failed_attempts:
+      - run_id: 47700249291
+        head_sha: f1ee76a979b4c0e16a1fe00ee2ba34953addd97e
+        failed_step: Test
+        cause: test_expected_install_id_query_key_instead_of_go_iid
+        resolution_sha: ae566879b0b219559be77d7112a451db539f1bcf
+      - run_id: 47700140826
+        head_sha: 6738eaf7c96e7b50be938fca68471f6aef624b75
+        failed_step: Test
+        cause: album_id_query_assertion_ignored_go_body_contract
+        resolution_sha: f1ee76a979b4c0e16a1fe00ee2ba34953addd97e
+      - run_id: 47699978186
+        head_sha: 065222d0b796ecf6760132fd32d857c1be42353d
+        failed_step: Format
+        cause: rustfmt_layout_differences_in_album_protocol_slice
+        resolution_sha: 6738eaf7c96e7b50be938fca68471f6aef624b75
       - run_id: 47697796248
         head_sha: e821bdd99545036e5a438c49e0c35ccc8cb4b204
         failed_step: Format
@@ -1966,13 +1982,103 @@ current_m3_developer_progress:
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Continue DEVELOPER / BUILD on M3. Re-fetch pinned Go Core album sources and establish
-    exact request path/method/body plus response DTO/validation before implementing catalog album.
-    If the contract cannot be verified, switch to another uncovered M3 KEEP endpoint with
-    source-backed evidence. Keep M3 PARTIAL and do not send to AUDITOR until every KEEP row is complete.
+    Continue DEVELOPER / BUILD on M3 with the New Releases / public release-calendar endpoint.
+    Implement the pinned Go request/parser contract, synthetic fixtures, bounds, and date-bound opaque
+    cursor. Continue the remaining discovery/category/rank/detail/batch/person/short-filter KEEP work.
+    Keep M3 PARTIAL and do not send to AUDITOR until every KEEP row is complete.
   counters:
-    root_attempt_count: 39
+    root_attempt_count: 42
     strategy_switch_count: 1
     infra_failure_count: 1
     same_root_failure_streak: 0
     last_deep_replan_at_root_attempt_count: 0
+
+developer_progress17:
+  status: PARTIAL_IMPLEMENTATION_CI_GREEN
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: ae566879b0b219559be77d7112a451db539f1bcf
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  pr_body_updated: true
+  implemented_this_round:
+    - catalog_album_detail_post
+    - go_exact_album_json_body_and_query_order
+    - uppercase_md5_x_ss_stub
+    - object_or_encoded_album_data_parser
+    - series_list_to_video_list_null_absent_fallback
+    - album_and_season_validation_limits
+    - ordered_first_occurrence_season_deduplication
+    - GoTime_zero_and_cover_x_expires_semantics
+    - album_golden_fixtures
+    - bounded_fake_http_transport_regression
+    - verify_m3_album_golden_and_request
+    - Legacy_signing_family_route_test
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47700388425
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47700388425
+    head_sha: ae566879b0b219559be77d7112a451db539f1bcf
+    status: completed
+    conclusion: success
+    job_id: 146242855797
+    verified_steps:
+      - release_policy
+      - format
+      - clippy
+      - build
+      - test
+      - dependency_license_and_advisory
+    tests:
+      core_model: 17
+      core_protocol: 57
+      parity_cli_unit: 1
+      cli_integration: 7
+      total: 82
+      failed: 0
+  resolved_engineering_failures_this_round:
+    - run_id: 47699978186
+      failed_sha: 065222d0b796ecf6760132fd32d857c1be42353d
+      failed_step: Format
+      root_cause: rustfmt_layout_differences_in_album_slice
+      resolved_by: 6738eaf7c96e7b50be938fca68471f6aef624b75
+    - run_id: 47700140826
+      failed_sha: 6738eaf7c96e7b50be938fca68471f6aef624b75
+      failed_step: Test
+      root_cause: two_assertions_wrongly_expected_album_id_in_query_instead_of_POST_body
+      resolved_by: f1ee76a979b4c0e16a1fe00ee2ba34953addd97e
+    - run_id: 47700249291
+      failed_sha: f1ee76a979b4c0e16a1fe00ee2ba34953addd97e
+      failed_step: Test
+      root_cause: test_expected_install_id_instead_of_Go_iid_query_key
+      resolved_by: ae566879b0b219559be77d7112a451db539f1bcf
+  audit_and_acceptance:
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    previous_root_attempt_count: 39
+    root_attempt_count: 42
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Implement the Go New Releases / public release-calendar slice. Pinned sources:
+    catalog_new_releases.go blob 0475867765925f067d0239978b9a90830d958267,
+    catalog_extras_v103.go blob 4262ab9e0e4059ac2d72fbb1319b1baa892f6038,
+    catalog_new_releases_test.go blob 8650d804edf44de6a75c9652679b7d1a0aa5fe72.
+    Match GET /reading/user/subscribe/list/v1/, ordered query parameters, string-or-number values,
+    bounded dates/items/categories, online/upcoming extraction, cover expiry and the date-bound nr1 cursor.
+    Use synthetic fixtures and keep every uncovered M3 KEEP open for continued work.
