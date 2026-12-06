@@ -27,7 +27,7 @@ jobs:
           cargo fmt --all
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add crates/core-protocol crates/parity-cli
+          git add Cargo.toml Cargo.lock crates/core-protocol crates/parity-cli
           if ! git diff --cached --quiet; then
             git commit -m "style(m2): apply rustfmt"
             git push origin HEAD:main
