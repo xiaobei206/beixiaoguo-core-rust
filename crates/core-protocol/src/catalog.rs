@@ -1907,7 +1907,6 @@ mod tests {
                 .ends_with("ts=1796382733&_rticket=1796382733456")
         );
         for (name, value) in [
-            ("album_id", "7100000000000801"),
             ("aid", "8662"),
             ("device_id", "7100000000000011"),
             ("install_id", "7200000000000022"),

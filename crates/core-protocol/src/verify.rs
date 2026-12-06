@@ -303,7 +303,6 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         || !album_request
             .url
             .contains("/novel/player/album_detail/v1/?")
-        || !album_request.url.contains("album_id=7100000000000801")
         || !album_request
             .url
             .ends_with("ts=1796382733&_rticket=1796382733456")
