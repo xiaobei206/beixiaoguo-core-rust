@@ -15,6 +15,10 @@ const DEFAULT_API_ORIGIN: &str = "https://api5-normal-sinfonlinea.fqnovel.com";
 const SEARCH_PATH: &str = "/reading/bookapi/search/tab/v";
 const SUGGESTIONS_PATH: &str = "/reading/bookapi/search/suggest/v1/";
 const CUES_PATH: &str = "/reading/bookapi/search/cue/v1/";
+const SERIES_SEASONS_PATH: &str = "/reading/bookapi/plan/v1/";
+const SERIES_SEASONS_SHOW_TYPE: i64 = 547;
+const SERIES_SEASONS_CELL_LIMIT: usize = 128;
+const SERIES_SEASONS_ROW_LIMIT: usize = 100;
 const RESPONSE_LIMIT: usize = 8 * 1024 * 1024;
 const COLLECTION_LIMIT: usize = 100;
 const FILTER_LIMIT: usize = 16;
@@ -33,6 +37,22 @@ pub struct CatalogSuggestion {
     pub keyword: String,
     #[serde(default, skip_serializing_if = "is_zero_i64")]
     pub kind: i64,
+}
+
+/// One season row in a public album or series-season response.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogAlbumSeason {
+    pub series_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub index: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover_url: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub episode_count: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub status: i64,
 }
 
 fn is_zero_i64(value: &i64) -> bool {
@@ -308,6 +328,90 @@ impl V103CatalogProtocol {
             .collect()
     }
 
+    /// Builds the pinned v1.0.3 detail-page season-row plan request.
+    pub fn build_series_seasons_request(
+        &self,
+        profile: &DeviceProfile,
+        series_id: &str,
+        session_id: &str,
+        timestamp_ms: u64,
+        request_nonce: u32,
+    ) -> Result<HttpRequest, CoreError> {
+        if !valid_catalog_series_id(series_id) || !valid_v4_session_uuid(session_id) {
+            return Err(invalid("catalog.series_seasons.request"));
+        }
+        let mut pairs = self.device_query_pairs(profile)?;
+        pairs.extend([
+            ("book_id".to_owned(), series_id.to_owned()),
+            ("from".to_owned(), "single_col_same_ip_series".to_owned()),
+            ("scene".to_owned(), "10".to_owned()),
+            ("session_uuid".to_owned(), session_id.to_owned()),
+            ("user_is_login".to_owned(), "0".to_owned()),
+            ("filter_ids".to_owned(), series_id.to_owned()),
+        ]);
+        self.build_get(
+            SERIES_SEASONS_PATH,
+            pairs,
+            profile,
+            timestamp_ms,
+            request_nonce,
+        )
+    }
+
+    /// Parses only show_type=547 cells and preserves the upstream season ordering.
+    pub fn parse_series_seasons_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<Vec<CatalogAlbumSeason>, CoreError> {
+        check_response(status_code, body, "catalog.series_seasons.parse")?;
+        let root: Value = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.series_seasons.decode"))?;
+        let code = wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.series_seasons.service_code"));
+        }
+        let cells = object_list_limited(
+            root.get("data"),
+            SERIES_SEASONS_CELL_LIMIT,
+            "catalog.series_seasons.cells",
+        )?;
+        let mut seasons = Vec::new();
+        let mut total_rows = 0usize;
+        for cell in cells {
+            let object = cell
+                .as_object()
+                .ok_or_else(|| protocol("catalog.series_seasons.cell"))?;
+            let show_type_text = wire_string(object.get("show_type"))?;
+            let show_type = show_type_text
+                .parse::<i64>()
+                .map_err(|_| protocol("catalog.series_seasons.show_type"))?;
+            if show_type < 0 {
+                return Err(protocol("catalog.series_seasons.show_type"));
+            }
+            if show_type != SERIES_SEASONS_SHOW_TYPE {
+                continue;
+            }
+            let rows = object_list_limited(
+                object.get("video_data"),
+                SERIES_SEASONS_ROW_LIMIT,
+                "catalog.series_seasons.rows",
+            )?;
+            total_rows = total_rows
+                .checked_add(rows.len())
+                .ok_or_else(|| protocol("catalog.series_seasons.total_rows"))?;
+            if total_rows > SERIES_SEASONS_ROW_LIMIT {
+                return Err(protocol("catalog.series_seasons.total_rows"));
+            }
+            for row in rows {
+                if let Some(season) = parse_series_season_row(row)? {
+                    seasons.push(season);
+                }
+            }
+        }
+        Ok(seasons)
+    }
+
     fn append_search_video(&self, page: &mut CatalogPage, video: &Value) -> Result<(), CoreError> {
         let object = video
             .as_object()
@@ -515,6 +619,151 @@ impl V103CatalogProtocol {
     }
 }
 
+fn valid_catalog_series_id(value: &str) -> bool {
+    (4..=25).contains(&value.len()) && value.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn valid_v4_session_uuid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 36
+        || [8, 13, 18, 23].iter().any(|index| bytes[*index] != b'-')
+        || bytes.get(14) != Some(&b'4')
+        || !matches!(bytes.get(19), Some(b'8' | b'9' | b'a' | b'b' | b'A' | b'B'))
+    {
+        return false;
+    }
+    bytes
+        .iter()
+        .enumerate()
+        .all(|(index, byte)| [8, 13, 18, 23].contains(&index) || byte.is_ascii_hexdigit())
+}
+
+fn object_list_limited<'a>(
+    value: Option<&'a Value>,
+    limit: usize,
+    op: &str,
+) -> Result<Vec<&'a Value>, CoreError> {
+    match value {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Object(_)) => Ok(vec![value.ok_or_else(|| protocol(op))?]),
+        Some(Value::Array(rows)) if rows.len() <= limit => {
+            if rows.iter().any(|row| !row.is_object()) {
+                return Err(protocol(op));
+            }
+            Ok(rows.iter().collect())
+        }
+        Some(Value::Array(_)) => Err(protocol(op)),
+        _ => Err(protocol(op)),
+    }
+}
+
+fn strict_optional_text(value: Option<&Value>, op: &str) -> Result<String, CoreError> {
+    match value {
+        None | Some(Value::Null) => Ok(String::new()),
+        Some(Value::String(text)) => Ok(text.clone()),
+        _ => Err(protocol(op)),
+    }
+}
+
+fn preferred_text(
+    primary: Option<&Value>,
+    secondary: Option<&Value>,
+    op: &str,
+) -> Result<String, CoreError> {
+    let first = strict_optional_text(primary, op)?;
+    if !first.is_empty() {
+        return Ok(first);
+    }
+    strict_optional_text(secondary, op)
+}
+
+fn validate_season_cover_url(value: &str) -> Result<(), CoreError> {
+    if value.is_empty() {
+        return Ok(());
+    }
+    if value.len() > 2048 || has_control_chars(value) {
+        return Err(protocol("catalog.series_seasons.cover_url"));
+    }
+    let parsed = parse_absolute_url(value)
+        .ok_or_else(|| protocol("catalog.series_seasons.cover_url"))?;
+    if parsed.scheme != "http" && parsed.scheme != "https" {
+        return Err(protocol("catalog.series_seasons.cover_url"));
+    }
+    Ok(())
+}
+
+fn bounded_wire_int(value: Option<&Value>, maximum: i64, op: &str) -> Result<i64, CoreError> {
+    let text = wire_string(value)?;
+    if text.is_empty() {
+        return Ok(0);
+    }
+    if !is_decimal(&text) {
+        return Err(protocol(op));
+    }
+    let parsed = text.parse::<i64>().map_err(|_| protocol(op))?;
+    if parsed > maximum {
+        return Err(protocol(op));
+    }
+    Ok(parsed)
+}
+
+fn parse_series_season_row(value: &Value) -> Result<Option<CatalogAlbumSeason>, CoreError> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| protocol("catalog.series_seasons.row"))?;
+    let series_id = preferred_wire_string(
+        object.get("series_id_str"),
+        object.get("series_id"),
+    )?;
+    if series_id.is_empty() {
+        return Ok(None);
+    }
+    if !valid_catalog_series_id(&series_id) {
+        return Err(protocol("catalog.series_seasons.series_id"));
+    }
+    let title = preferred_text(
+        object.get("title"),
+        object.get("series_title"),
+        "catalog.series_seasons.title",
+    )?
+    .trim()
+    .to_owned();
+    if title.len() > 512 || has_control_chars(&title) {
+        return Err(protocol("catalog.series_seasons.title"));
+    }
+    let cover_url = preferred_text(
+        object.get("cover"),
+        object.get("series_cover"),
+        "catalog.series_seasons.cover_url",
+    )?
+    .trim()
+    .to_owned();
+    validate_season_cover_url(&cover_url)?;
+    let episode_count = bounded_wire_int(
+        object.get("episode_cnt"),
+        100_000,
+        "catalog.series_seasons.episode_count",
+    )?;
+    let index = bounded_wire_int(
+        object.get("season_index"),
+        1_000,
+        "catalog.series_seasons.index",
+    )?;
+    let status = bounded_wire_int(
+        object.get("series_status"),
+        255,
+        "catalog.series_seasons.status",
+    )?;
+    Ok(Some(CatalogAlbumSeason {
+        series_id,
+        title,
+        index,
+        cover_url,
+        episode_count,
+        status,
+    }))
+}
+
 fn normalize_filters(filters: &[String]) -> Result<String, CoreError> {
     if filters.len() > FILTER_LIMIT {
         return Err(invalid("catalog.search.filters"));
@@ -717,6 +966,9 @@ mod tests {
                 "/reading/bookapi/search/cue/v1/" => {
                     include_bytes!("../../../fixtures/m3/search_cues_response.json").to_vec()
                 }
+                "/reading/bookapi/plan/v1/" => {
+                    include_bytes!("../../../fixtures/m3/series_seasons_response.json").to_vec()
+                }
                 _ => {
                     return Err(CoreError::new(
                         ErrorCode::ProtocolUnavailable,
@@ -845,6 +1097,118 @@ mod tests {
                 .parse_search_cues_response(200, &oversized)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn series_seasons_request_and_parser_match_go_contract() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let profile = fixture_device_profile()?;
+        let request = protocol.build_series_seasons_request(
+            &profile,
+            "7100000000000701",
+            "9c858901-8a57-4791-81fe-4c455b099bc9",
+            1_796_382_733_456,
+            17,
+        )?;
+        assert_eq!(request.method, "GET");
+        assert!(request.signed);
+        let parsed_url = parse_absolute_url(&request.url).expect("valid request URL");
+        assert_eq!(parsed_url.path, "/reading/bookapi/plan/v1/");
+        for pair in [
+            "book_id=7100000000000701",
+            "from=single_col_same_ip_series",
+            "scene=10",
+            "session_uuid=9c858901-8a57-4791-81fe-4c455b099bc9",
+            "user_is_login=0",
+            "filter_ids=7100000000000701",
+        ] {
+            assert!(request.url.contains(pair), "missing {pair} in {}", request.url);
+        }
+        assert!(request.url.ends_with("ts=1796382733&_rticket=1796382733456"));
+
+        let body = include_bytes!("../../../fixtures/m3/series_seasons_response.json");
+        let parsed = protocol.parse_series_seasons_response(200, body)?;
+        let expected: Vec<super::CatalogAlbumSeason> = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m3/series_seasons_expected.json"
+        ))?;
+        assert_eq!(parsed, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn series_seasons_rejects_invalid_inputs_and_limits() {
+        let protocol = V103CatalogProtocol::default();
+        let profile = fixture_device_profile().expect("profile fixture");
+        assert!(
+            protocol
+                .build_series_seasons_request(
+                    &profile,
+                    "bad",
+                    "9c858901-8a57-4791-81fe-4c455b099bc9",
+                    1_796_382_733_456,
+                    17,
+                )
+                .is_err()
+        );
+        assert!(
+            protocol
+                .build_series_seasons_request(
+                    &profile,
+                    "7100000000000701",
+                    "not-a-uuid",
+                    1_796_382_733_456,
+                    17,
+                )
+                .is_err()
+        );
+        let invalid_responses: [(u16, &[u8]); 7] = [
+            (502, b"{}"),
+            (200, b"not-json"),
+            (200, br#"{"code":10001,"data":[]}"#),
+            (200, br#"{"code":0,"data":[{"show_type":"bad"}]}"#),
+            (200, br#"{"code":0,"data":[{"show_type":547,"video_data":[{"series_id":"bad"}]}]}"#),
+            (200, br#"{"code":0,"data":[{"show_type":547,"video_data":[{"series_id":"7100000000000701","episode_cnt":"many"}]}]}"#),
+            (200, br#"{"code":0,"data":[{"show_type":547,"video_data":[{"series_id":"7100000000000701","cover":"javascript:alert(1)"}]}]}"#),
+        ];
+        for (status, body) in invalid_responses {
+            assert!(protocol.parse_series_seasons_response(status, body).is_err());
+        }
+        let cells = (0..129)
+            .map(|_| serde_json::json!({"show_type":401}))
+            .collect::<Vec<_>>();
+        let too_many_cells = serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))
+            .expect("serialize oversized cells");
+        assert!(protocol.parse_series_seasons_response(200, &too_many_cells).is_err());
+        let rows = (0..101)
+            .map(|_| serde_json::json!({"series_id":"7100000000000701","title":"Season"}))
+            .collect::<Vec<_>>();
+        let too_many_rows = serde_json::to_vec(&serde_json::json!({
+            "code":0,"data":[{"show_type":547,"video_data":rows}]
+        }))
+        .expect("serialize oversized rows");
+        assert!(protocol.parse_series_seasons_response(200, &too_many_rows).is_err());
+    }
+
+    #[test]
+    fn series_seasons_fixture_round_trips_through_bounded_http_client() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let profile = fixture_device_profile()?;
+        let client = HttpClient::new(Arc::new(FixtureServer), TransportLimits::default())?;
+        let cancel = CancellationToken::default();
+        let budget = RequestBudget::new(1);
+        let request = protocol.build_series_seasons_request(
+            &profile,
+            "7100000000000701",
+            "9c858901-8a57-4791-81fe-4c455b099bc9",
+            1_796_382_733_456,
+            18,
+        )?;
+        let response = client.execute(&request, &cancel, &budget, RedirectPolicy::Deny)?;
+        let seasons = protocol.parse_series_seasons_response(response.status, &response.body)?;
+        assert_eq!(seasons.len(), 2);
+        assert_eq!(seasons[0].series_id, "7100000000000703");
+        assert_eq!(budget.used(), 1);
+        Ok(())
     }
 
     #[test]

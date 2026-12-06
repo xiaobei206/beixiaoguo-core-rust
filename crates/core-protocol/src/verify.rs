@@ -229,8 +229,32 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 suggestion/cue request route mismatch".into());
     }
 
+    let seasons_body = fs::read(directory.join("series_seasons_response.json"))?;
+    let seasons_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("series_seasons_expected.json"),
+    )?)?;
+    let seasons = protocol.parse_series_seasons_response(200, &seasons_body)?;
+    if serde_json::to_value(seasons)? != seasons_expected {
+        return Err("M3 series-seasons fixture does not match its golden response".into());
+    }
+    let seasons_request = protocol.build_series_seasons_request(
+        &profile,
+        "7100000000000701",
+        "9c858901-8a57-4791-81fe-4c455b099bc9",
+        1_796_382_733_456,
+        126,
+    )?;
+    if !seasons_request.url.contains("/reading/bookapi/plan/v1/?")
+        || !seasons_request.url.contains("book_id=7100000000000701")
+        || !seasons_request.url.contains("filter_ids=7100000000000701")
+        || !seasons_request.url.contains("user_is_login=0")
+        || !seasons_request.signed
+    {
+        return Err("M3 series-seasons request route or query mismatch".into());
+    }
+
     println!(
-        "M3 verification passed: synthetic search, suggestions and cues Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues and series-seasons Golden responses, bounded routes and paging."
     );
     Ok(())
 }
