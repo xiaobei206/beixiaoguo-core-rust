@@ -27,16 +27,15 @@ fn parses_id_keyed_series_batch_fixture() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[test]
-fn resolves_trimmed_deduplicated_chunks_and_global_budget() {
+fn resolves_trimmed_deduplicated_chunks_and_global_budget()
+-> Result<(), Box<dyn std::error::Error>> {
     let protocol = V103CatalogProtocol::default();
     let mut inputs = vec![
         format!(" {SECOND_ID} "),
         FIRST_ID.to_owned(),
         SECOND_ID.to_owned(),
     ];
-    let plan = protocol
-        .resolve_series_batch_plan(&inputs, 0)
-        .expect("valid plan");
+    let plan = protocol.resolve_series_batch_plan(&inputs, 0)?;
     assert_eq!(plan.ids, vec![SECOND_ID.to_owned(), FIRST_ID.to_owned()]);
     assert_eq!(
         plan.chunks,
@@ -47,17 +46,17 @@ fn resolves_trimmed_deduplicated_chunks_and_global_budget() {
     inputs = (0..20)
         .map(|index| format!("71000000000003{index:02}"))
         .collect();
-    let plan = protocol
-        .resolve_series_batch_plan(&inputs, 64)
-        .expect("two bounded chunks");
+    let plan = protocol.resolve_series_batch_plan(&inputs, 64)?;
     assert_eq!(plan.chunks.len(), 2);
     assert_eq!(plan.chunks[0].len(), 10);
     assert_eq!(plan.chunks[1].len(), 10);
     assert_eq!(plan.request_budget, 64);
+    Ok(())
 }
 
 #[test]
-fn rejects_invalid_inputs_and_budgets_before_request_building() {
+fn rejects_invalid_inputs_and_budgets_before_request_building()
+-> Result<(), Box<dyn std::error::Error>> {
     let protocol = V103CatalogProtocol::default();
     for (ids, budget) in [
         (vec![" bad ".to_owned()], 0),
@@ -73,13 +72,9 @@ fn rejects_invalid_inputs_and_budgets_before_request_building() {
     ] {
         assert!(protocol.resolve_series_batch_plan(&ids, budget).is_err());
     }
-    assert!(
-        protocol
-            .resolve_series_batch_plan(&[], 0)
-            .unwrap()
-            .ids
-            .is_empty()
-    );
+    let empty = protocol.resolve_series_batch_plan(&[], 0)?;
+    assert!(empty.ids.is_empty());
+    Ok(())
 }
 
 #[test]
