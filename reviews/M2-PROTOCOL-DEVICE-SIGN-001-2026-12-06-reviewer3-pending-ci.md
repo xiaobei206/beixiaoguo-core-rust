@@ -11,7 +11,7 @@
 
 ## Independent check of AUD-M2-011
 
-Pinned Go Core checkpoint: `b4e4685d1f41246ea23429d25418d7b3a0ae93537` (the project state pins the same checkpoint as `b4e4685d1f41246b2d418c68322853c4b88a3541`; authoritative full SHA used for this review is `b4e4685d1f41246b2d418c68322853c4b88a3541`). Go `V103Signer.Sign` in `v103_signer.go` performs HTTPS URL validation followed by a registered DeviceID precondition before routing/backend signing: non-empty, equals `strings.TrimSpace`, at most 128 bytes, and no Unicode control runes (`unicode.IsControl` via `hasControlChars`).
+Pinned Go Core checkpoint: `b4e4685d1f41246b2d418c68322853c4b88a3541` (the project state pins the same checkpoint as `b4e4685d1f41246b2d418c68322853c4b88a3541`; authoritative full SHA used for this review is `b4e4685d1f41246b2d418c68322853c4b88a3541`). Go `V103Signer.Sign` in `v103_signer.go` performs HTTPS URL validation followed by a registered DeviceID precondition before routing/backend signing: non-empty, equals `strings.TrimSpace`, at most 128 bytes, and no Unicode control runes (`unicode.IsControl` via `hasControlChars`).
 
 At candidate `9c3dece32bb0e1ff4367044a27662a4dc396f1fe`, Rust `V103Signer::sign` applies:
 - empty rejection;
