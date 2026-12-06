@@ -10,6 +10,7 @@
   {
     "series_id": "7100000000000702",
     "title": "Season One",
+    "index": 1,
     "cover_url": "https://media.invalid/season-one.jpg",
     "episode_count": 10
   }
