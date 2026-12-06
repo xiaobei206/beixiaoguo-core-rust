@@ -57,6 +57,18 @@ fn cli_verifies_an_explicit_m2_fixture_directory() -> Result<(), Box<dyn Error>>
 }
 
 #[test]
+fn cli_verifies_default_m3_fixture_directory() -> Result<(), Box<dyn Error>> {
+    let output = cli().arg("verify-m3").output()?;
+    assert!(
+        output.status.success(),
+        "verify-m3 failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+#[test]
 fn cli_rejects_unknown_commands() -> Result<(), Box<dyn Error>> {
     let output = cli().arg("unknown-command").output()?;
     assert!(!output.status.success());
