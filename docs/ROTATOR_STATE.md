@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 28
+root_attempt_count: 30
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
-patch_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
+code_sha: 6b2d1385749951d0f230fd3d1a7ac31b468b83ec
+patch_sha: 6b2d1385749951d0f230fd3d1a7ac31b468b83ec
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress7.md
-  handoff_commit_sha: b1a5672f35782d24b5ae9f521eda37965d864914
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress8.md
+  handoff_commit_sha: 6f1a613e3d241a966db943d138e5f24a472ff6f3
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1730,18 +1730,18 @@ current_work_item:
     Add failing fixture-backed parity tests for M3 Go KEEP catalog/search/detail/person/rank/filter APIs,
     then implement the offline Fake Server routes and error/pagination behavior. Do not read lvguo-core.
   previous_milestone_ci_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
-  current_m3_code_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
+  current_m3_code_sha: 6b2d1385749951d0f230fd3d1a7ac31b468b83ec
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
-  status: PARTIAL_IMPLEMENTATION_CI_GREEN
+  status: PARTIAL_IMPLEMENTATION_CI_PENDING
   role: DEVELOPER
   mode: BUILD
   work_item_id: M3-PROTOCOL-API-PARITY-001
   failure_group_id: M3-PROTOCOL-API-PARITY-001
   base_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   candidate_branch: rotator/m3-catalog-api-parity-20261206
-  candidate_code_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
+  candidate_code_sha: 6b2d1385749951d0f230fd3d1a7ac31b468b83ec
   pull_request: 3
   completed_vertical_slice:
     - catalog_search_request_and_response
@@ -1818,16 +1818,54 @@ current_m3_developer_progress:
     failed_step: Clippy
     cause: unresolved_import_fixture_device_profile_associated_function
     resolution_sha: 46ac5284c10e8ad110af794d687fe2cbe44bf8c8
+  previous_ci_success:
+    workflow: Rust Fast CI
+    run_id: 47695472861
+    head_sha: c322ef24b286199e0d202e175ea07ee0b8acba09
+    status: completed
+    conclusion: success
+    steps:
+      release_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_and_advisory: success
+  seventh_ci_failure:
+    workflow: Rust Fast CI
+    run_id: 47695301868
+    head_sha: 7a78b8cddd68696bf4f09b5249577dfdf06d951e
+    status: completed
+    conclusion: failure
+    failed_step: Format
+    cause: rustfmt_wrapping_for_search_input_boundary_and_malformed_response_tests
+    resolution_sha: c322ef24b286199e0d202e175ea07ee0b8acba09
+  eighth_ci_failure:
+    workflow: Rust Fast CI
+    run_id: 47695726900
+    head_sha: 4dbbb63ba076d465c86f21013a042a3ba58bdea0
+    status: completed
+    conclusion: failure
+    failed_step: Format
+    cause: rustfmt_wrapping_in_series_seasons_protocol_and_tests
+    resolution_sha: 6b2d1385749951d0f230fd3d1a7ac31b468b83ec
+  current_ci:
+    workflow: Rust Fast CI
+    run_id: 47695826851
+    head_sha: 6b2d1385749951d0f230fd3d1a7ac31b468b83ec
+    status: in_progress
+    conclusion: null
   acceptance_status: PARTIAL; FULL_M3_PENDING
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Verify exact-SHA CI 47694245270, repair compiler/Clippy/test findings, then continue remaining
-    M3 Go KEEP catalog APIs including detail, category, discovery, hot search, new releases,
-    person, rank, recommendations, seasons, series batch, short filters and short rank.
+    Verify exact-SHA CI 47695826851, repair any compiler/Clippy/test findings, then continue remaining
+    M3 Go KEEP APIs. Search, suggestions, cues and series-seasons have partial fixture-backed slices;
+    catalog album, series detail, category, discovery, hot search, new releases, person, rank,
+    recommendations, series batch, short filters and short rank remain incomplete.
   counters:
-    root_attempt_count: 28
+    root_attempt_count: 30
     strategy_switch_count: 1
     infra_failure_count: 1
-    same_root_failure_streak: 0
+    same_root_failure_streak: 1
     last_deep_replan_at_root_attempt_count: 0
