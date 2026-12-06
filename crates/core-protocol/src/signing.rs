@@ -42,76 +42,82 @@ pub struct V103Signer<B: SignatureBackend> {
     backend: B,
 }
 
+fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
+    match (method, path) {
+        ("GET", "/reading/bookapi/video_tab/video_model/v1/")
+        | ("POST", "/novel/player/video_model/v1/")
+        | ("POST", "/novel/player/multi_video_model/v1/")
+        | ("POST", "/novel/player/multi_video_model/player/v1/") => {
+            Some(SigningFamily::PlaybackV5)
+        }
+        ("GET", "/reading/bookapi/search/suggest/v1/") => Some(SigningFamily::MobileSignV3),
+        (
+            "GET",
+            "/reading/bookapi/search/tab/v"
+            | "/reading/bookapi/search/cue/v1/"
+            | "/reading/bookapi/plan/v1/"
+            | "/reading/bookapi/bookmall/cell/change/v1/"
+            | "/reading/bookapi/bookmall/tab/v1/"
+            | "/reading/user/subscribe/list/v1/"
+            | "/reading/bookapi/new_category/front/v1/"
+            | "/reading/bookapi/new_category/landing/v1/"
+            | "/reading/user/profile/get/v1/",
+        ) => Some(SigningFamily::Legacy),
+        ("POST", "/novel/player/album_detail/v1/")
+        | ("POST", "/reading/distribution/category/landpage/v1/") => Some(SigningFamily::Legacy),
+        _ => None,
+    }
+}
+
+/// Classifies a V103 request using decoded Go QueryUnescape semantics.
+/// Invalid percent escapes or malformed query components are not signable.
+pub fn classify_signing_family(method: &str, url: &str) -> Option<SigningFamily> {
+    let (path, query) = split_url_path_query(url)?;
+    let query_pairs = decode_query_pairs(query)?;
+    let method = method.to_ascii_uppercase();
+
+    if method == "POST"
+        && (path == "/novel/player/video_detail/v1/"
+            || path == "/novel/player/multi_video_detail/player/v1")
+    {
+        return Some(if query_has_key(&query_pairs, "ts") {
+            SigningFamily::Legacy
+        } else {
+            SigningFamily::PlaybackV5
+        });
+    }
+
+    if method == "GET" && path == "/reading/bookapi/bookmall/cell/change/v1/" {
+        let short_rank = query_has_pair(&query_pairs, "cell_id", "7470092475068071998")
+            && !query_has_key(&query_pairs, "ts");
+        return Some(if short_rank {
+            SigningFamily::PlaybackV5
+        } else {
+            SigningFamily::Legacy
+        });
+    }
+
+    if method == "POST" && is_person_works_path(path) {
+        return Some(SigningFamily::Legacy);
+    }
+    if method == "POST" && is_danmaku_path(path) {
+        return Some(SigningFamily::PlaybackV5);
+    }
+
+    family_for_path(&method, path)
+}
+
 impl<B: SignatureBackend> V103Signer<B> {
     pub fn new(backend: B) -> Self {
         Self { backend }
     }
 
     pub fn family_for(method: &str, path: &str) -> Option<SigningFamily> {
-        match (method, path) {
-            ("GET", "/reading/bookapi/video_tab/video_model/v1/")
-            | ("POST", "/novel/player/video_model/v1/")
-            | ("POST", "/novel/player/multi_video_model/v1/")
-            | ("POST", "/novel/player/multi_video_model/player/v1/") => {
-                Some(SigningFamily::PlaybackV5)
-            }
-            ("GET", "/reading/bookapi/search/suggest/v1/") => Some(SigningFamily::MobileSignV3),
-            (
-                "GET",
-                "/reading/bookapi/search/tab/v"
-                | "/reading/bookapi/search/cue/v1/"
-                | "/reading/bookapi/plan/v1/"
-                | "/reading/bookapi/bookmall/cell/change/v1/"
-                | "/reading/bookapi/bookmall/tab/v1/"
-                | "/reading/user/subscribe/list/v1/"
-                | "/reading/bookapi/new_category/front/v1/"
-                | "/reading/bookapi/new_category/landing/v1/"
-                | "/reading/user/profile/get/v1/",
-            ) => Some(SigningFamily::Legacy),
-            ("POST", "/novel/player/album_detail/v1/")
-            | ("POST", "/reading/distribution/category/landpage/v1/") => {
-                Some(SigningFamily::Legacy)
-            }
-            _ => None,
-        }
+        family_for_path(method, path)
     }
 
-    /// Resolves the Go Core's endpoint-scoped signing family from the complete
-    /// method and URL. Shared POST routes select Legacy or Playback V5 based
-    /// on whether the caller supplied a ts candidate.
     pub fn family_for_request(method: &str, url: &str) -> Option<SigningFamily> {
-        let (path, query) = split_url_path_query(url)?;
-        let method = method.to_ascii_uppercase();
-
-        if method == "POST"
-            && (path == "/novel/player/video_detail/v1/"
-                || path == "/novel/player/multi_video_detail/player/v1")
-        {
-            return Some(if query_has_key(query, "ts") {
-                SigningFamily::Legacy
-            } else {
-                SigningFamily::PlaybackV5
-            });
-        }
-
-        if method == "GET" && path == "/reading/bookapi/bookmall/cell/change/v1/" {
-            let short_rank = query_has_pair(query, "cell_id", "7470092475068071998")
-                && !query_has_key(query, "ts");
-            return Some(if short_rank {
-                SigningFamily::PlaybackV5
-            } else {
-                SigningFamily::Legacy
-            });
-        }
-
-        if method == "POST" && is_person_works_path(path) {
-            return Some(SigningFamily::Legacy);
-        }
-        if method == "POST" && is_danmaku_path(path) {
-            return Some(SigningFamily::PlaybackV5);
-        }
-
-        Self::family_for(&method, path)
+        classify_signing_family(method, url)
     }
     pub fn sign(
         &self,
@@ -134,44 +140,47 @@ impl<B: SignatureBackend> V103Signer<B> {
 /// Legacy and SignV3 requests end in ts then _rticket; PlaybackV5 has one
 /// positive _rticket and forbids ts. Query parameter order is not rewritten.
 pub fn validate_timestamp_query(family: SigningFamily, url: &str) -> Result<(), CoreError> {
-    let query = url.split_once('?').map(|(_, query)| query).unwrap_or("");
-    let pairs: Vec<(&str, &str)> = query
-        .split('&')
-        .filter_map(|part| part.split_once('='))
-        .collect();
     let invalid = || CoreError::new(ErrorCode::SignatureInvalid, "signer.timestamp");
+    let query = url.split_once('?').map(|(_, query)| query).unwrap_or("");
+    let pairs = decode_query_pairs(query).ok_or_else(invalid)?;
+
     match family {
         SigningFamily::Legacy | SigningFamily::MobileSignV3 => {
-            if pairs.len() < 2
-                || pairs[pairs.len() - 2].0 != "ts"
-                || pairs[pairs.len() - 1].0 != "_rticket"
+            if pairs.len() < 2 {
+                return Err(invalid());
+            }
+            let timestamp_index = pairs.len() - 2;
+            let Some((timestamp_key, timestamp_value)) = pairs.get(timestamp_index) else {
+                return Err(invalid());
+            };
+            let Some((ticket_key, ticket_value)) = pairs.get(timestamp_index + 1) else {
+                return Err(invalid());
+            };
+            if timestamp_key.as_slice() != b"ts" || ticket_key.as_slice() != b"_rticket" {
+                return Err(invalid());
+            }
+            if pairs[..timestamp_index]
+                .iter()
+                .any(|(key, _)| key.as_slice() == b"ts" || key.as_slice() == b"_rticket")
             {
                 return Err(invalid());
             }
-            let ts = pairs[pairs.len() - 2]
-                .1
-                .parse::<u64>()
-                .ok()
-                .filter(|n| *n > 0);
-            let ticket = pairs[pairs.len() - 1]
-                .1
-                .parse::<u64>()
-                .ok()
-                .filter(|n| *n > 0);
-            if ts.is_none() || ticket.is_none() || ticket.unwrap_or(0) / 1000 != ts.unwrap_or(1) {
+            let timestamp = positive_query_integer(timestamp_value);
+            let ticket = positive_query_integer(ticket_value);
+            if !matches!((timestamp, ticket), (Some(ts), Some(rt)) if rt / 1000 == ts) {
                 return Err(invalid());
             }
         }
         SigningFamily::PlaybackV5 => {
-            let mut tickets = pairs.iter().filter(|(key, _)| *key == "_rticket");
-            let ticket = tickets
-                .next()
-                .and_then(|(_, value)| value.parse::<u64>().ok());
-            if ticket.is_none()
-                || ticket == Some(0)
-                || tickets.next().is_some()
-                || pairs.iter().any(|(key, _)| *key == "ts")
-            {
+            let tickets: Vec<&[u8]> = pairs
+                .iter()
+                .filter(|(key, _)| key.as_slice() == b"_rticket")
+                .map(|(_, value)| value.as_slice())
+                .collect();
+            if tickets.len() != 1 || pairs.iter().any(|(key, _)| key.as_slice() == b"ts") {
+                return Err(invalid());
+            }
+            if tickets.first().and_then(|value| positive_query_integer(value)).is_none() {
                 return Err(invalid());
             }
         }
@@ -249,19 +258,71 @@ fn split_url_path_query(url: &str) -> Option<(&str, &str)> {
     Some((path, query))
 }
 
-fn query_has_key(query: &str, expected: &str) -> bool {
-    query.split('&').any(|part| {
-        let (key, _) = part.split_once('=').unwrap_or((part, ""));
-        key == expected
-    })
+fn decode_query_component(raw: &str) -> Option<Vec<u8>> {
+    fn hex_value(byte: u8) -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            b'A'..=b'F' => Some(byte - b'A' + 10),
+            _ => None,
+        }
+    }
+
+    let bytes = raw.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                decoded.push(b' ');
+                index += 1;
+            }
+            b'%' => {
+                let high = hex_value(*bytes.get(index + 1)?)?;
+                let low = hex_value(*bytes.get(index + 2)?)?;
+                decoded.push((high << 4) | low);
+                index += 3;
+            }
+            byte => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    Some(decoded)
 }
 
-fn query_has_pair(query: &str, expected_key: &str, expected_value: &str) -> bool {
-    query.split('&').any(|part| {
-        let Some((key, value)) = part.split_once('=') else {
-            return false;
-        };
-        key == expected_key && value == expected_value
+fn decode_query_pairs(query: &str) -> Option<Vec<(Vec<u8>, Vec<u8>)>> {
+    if query.is_empty() {
+        return Some(Vec::new());
+    }
+    query
+        .split('&')
+        .map(|part| {
+            let (key, value) = part.split_once('=')?;
+            Some((decode_query_component(key)?, decode_query_component(value)?))
+        })
+        .collect()
+}
+
+fn positive_query_integer(value: &[u8]) -> Option<i64> {
+    let value = std::str::from_utf8(value).ok()?.parse::<i64>().ok()?;
+    (value > 0).then_some(value)
+}
+
+fn query_has_key(query: &[(Vec<u8>, Vec<u8>)], expected: &str) -> bool {
+    query
+        .iter()
+        .any(|(key, _)| key.as_slice() == expected.as_bytes())
+}
+
+fn query_has_pair(
+    query: &[(Vec<u8>, Vec<u8>)],
+    expected_key: &str,
+    expected_value: &str,
+) -> bool {
+    query.iter().any(|(key, value)| {
+        key.as_slice() == expected_key.as_bytes() && value.as_slice() == expected_value.as_bytes()
     })
 }
 
@@ -348,6 +409,58 @@ mod tests {
                 headers: Vec::new(),
             })
         }
+    }
+
+    #[test]
+    fn decodes_go_query_escape_semantics_for_signing_routes() {
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/player/video_detail/v1/?%74s=1&_rticket=1000"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            classify_signing_family(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?%63ell_id=7470092475068071998&_rticket=2000"
+            ),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            classify_signing_family(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=%37%34%37%30%30%39%32%34%37%35%30%36%38%30%37%31%39%39%38&_rticket=2000"
+            ),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/player/video_detail/v1/?%74s%ZZ=1&_rticket=1000"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_or_malformed_decoded_legacy_timestamp_fields() {
+        for url in [
+            "https://api.example.invalid/a?ts=2&ts=1796292672&_rticket=1796292672345",
+            "https://api.example.invalid/a?ts=2&%74s=1796292672&_rticket=1796292672345",
+            "https://api.example.invalid/a?ts=1796292672&_rticket=1796292672345&_rticket=1796292672345",
+            "https://api.example.invalid/a?ts=1796292672&malformed&_rticket=1796292672345",
+            "https://api.example.invalid/a?%ZZ=1796292672&_rticket=1796292672345",
+        ] {
+            assert!(
+                validate_timestamp_query(SigningFamily::Legacy, url).is_err(),
+                "{url}"
+            );
+        }
+        assert!(validate_timestamp_query(
+            SigningFamily::Legacy,
+            "https://api.example.invalid/a?%74s=1796292672&_rticket=1796292672345"
+        ).is_ok());
     }
 
     #[test]

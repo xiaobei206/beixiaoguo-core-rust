@@ -388,6 +388,10 @@ fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
 
     let (host, port) = if authority.starts_with('[') {
         let closing = authority.find(']')?;
+        let literal = &authority[1..closing];
+        if literal.parse::<std::net::Ipv6Addr>().is_err() {
+            return None;
+        }
         let host = authority[..=closing].to_ascii_lowercase();
         let suffix = &authority[closing + 1..];
         let port = if suffix.is_empty() {
@@ -805,6 +809,17 @@ mod tests {
             "https://api.example.invalid:65536/path",
             "https://api.example.invalid/path#fragment",
             "https://api.example.invalid\\path",
+        ] {
+            assert!(parse_absolute_url(invalid).is_none(), "{invalid}");
+        }
+        assert!(parse_absolute_url("https://[2001:db8::1]/path").is_some());
+        assert!(parse_absolute_url("https://[2001:db8::1]:443/path").is_some());
+        for invalid in [
+            "https://[not-ipv6]/path",
+            "https://[2001:db8::zz]/path",
+            "https://[v1.fe80::]/path",
+            "https://[::1]:/path",
+            "https://[::1]extra/path",
         ] {
             assert!(parse_absolute_url(invalid).is_none(), "{invalid}");
         }
