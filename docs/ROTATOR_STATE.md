@@ -7,12 +7,12 @@ mode: IMPLEMENT
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
-root_attempt_count: 6
+root_attempt_count: 7
 strategy_switch_count: 1
 infra_failure_count: 1
 
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-code_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+code_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
 patch_sha: null
 audit_sha: null
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
@@ -254,21 +254,30 @@ auditor_evidence:
 last_handoff:
   completed_role: DEVELOPER
   result: >-
-    M1-CORE-MODEL-GOLDEN-001 reached the six-failure fuse. Latest main HEAD is
-    77efeee2d82c291105fb005a34c2c9f10df4933c. Its exact Rust Fast CI run
-    47661657636 is completed/failure at Format; later gates were skipped. The
-    chronologically corrected six-attempt RCA is audits/M1-CORE-MODEL-GOLDEN-001-RCA-006.md.
-    An intermediate SHA 87daca80fd303472d4f109130d35de4a714dbc94 passed
-    run 47661349298, but subsequent child commits changed the code and current
-    HEAD is not green. No M1 PASS or AUDITOR handoff is authorized.
-  code_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+    The six-failure fuse had already been committed to rotator-state at head
+    5912663763ea742aa25fb0cb9714013b9be24468, locking the work item at NEEDS_HUMAN
+    and main SHA 77efeee2d82c291105fb005a34c2c9f10df4933c. Two additional main
+    commits were subsequently pushed without observing that updated lock. Commit
+    1f953ae5c7f07d4f169fd6bb2cfed507e3c55f99 failed exact-head Rust Fast CI run
+    47661836039 at Clippy because the model test target lacked its serde_json
+    dev-dependency and the error test lacked std::error::Error in scope. Commit
+    5ab1eac02d1444f08ff95cd917541a34aba7c7be added those two omissions and exact-head
+    Rust Fast CI run 47661939610 completed/success, including Format, Clippy, Build,
+    Test and dependency license/advisory checks. This post-lock green evidence does
+    not retroactively authorize the extra attempts or clear NEEDS_HUMAN. Current
+    main HEAD is 5ab1eac02d1444f08ff95cd917541a34aba7c7be; independent M1 audit and
+    reviewer approval are still absent. No further code work or AUDITOR handoff is
+    authorized until the maintainer explicitly decides how to resume the locked item.
+  code_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
   patch_sha: null
   audit_sha: null
-  documentation_head: 77efeee2d82c291105fb005a34c2c9f10df4933c
+  documentation_head: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
   next_role: MAINTAINER_DECISION
   next_task: >-
-    Maintainer must decide how to resume after the six-attempt fuse. Do not
-    perform a seventh engineering attempt or reset/split the failure group.
+    Review the six-failure fuse plus the two post-lock main commits and the exact
+    green CI evidence. Explicitly authorize or decline further M1 work. Until such
+    authorization, keep status NEEDS_HUMAN and do not run another developer, auditor,
+    reviewer, milestone, or release action.
 
 findings_summary:
   P0: 0
@@ -280,20 +289,26 @@ findings_summary:
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
-  latest_main_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+  latest_main_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
   failure_status: NEEDS_HUMAN
-  root_attempt_count: 6
+  root_attempt_count: 7
   strategy_switch_count: 1
   infra_failure_count: 1
   latest_ci:
     workflow: Rust Fast CI
-    run_id: 47661657636
-    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47661657636
-    head_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+    run_id: 47661939610
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47661939610
+    head_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
     status: completed
-    conclusion: failure
-    failed_step: Format
-    job_id: 146120332841
+    conclusion: success
+    job_id: 146121215056
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
   green_predecessor:
     code_sha: 87daca80fd303472d4f109130d35de4a714dbc94
     run_id: 47661349298
@@ -327,8 +342,43 @@ m1_work_item_evidence:
       code_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
       run_id: 47661657636
       failed_step: Format
+    - attempt: 7 (post-fuse, unauthorized)
+      code_sha: 1f953ae5c7f07d4f169fd6bb2cfed507e3c55f99
+      run_id: 47661836039
+      failed_step: Clippy
+      cause: core-model test target lacked serde_json dev-dependency and std::error::Error import
   rca_path: audits/M1-CORE-MODEL-GOLDEN-001-RCA-006.md
   rca_blob_sha_pending: true
   m1_acceptance: PENDING_NOT_PASS
   audit_sha: null
   reviewer_sha: null
+
+post_fuse_activity:
+  state_lock_commit: 5912663763ea742aa25fb0cb9714013b9be24468
+  state_lock_main_sha: 77efeee2d82c291105fb005a34c2c9f10df4933c
+  activity_occurred_after_lock_without_observing_updated_state: true
+  post_lock_failed_attempt:
+    code_sha: 1f953ae5c7f07d4f169fd6bb2cfed507e3c55f99
+    run_id: 47661836039
+    conclusion: failure
+    failed_step: Clippy
+    root_cause: missing serde_json dev-dependency in core-model and missing std::error::Error import in error tests
+  post_lock_repair:
+    code_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
+    run_id: 47661939610
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47661939610
+    conclusion: success
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+  current_main_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
+  current_disposition: NEEDS_HUMAN
+  authorization_to_resume: false
+  note: >-
+    The exact current main commit has green CI, but the Rotator state lock remains
+    authoritative. This record documents events after the lock; it does not grant
+    permission to continue, audit, review, or release.

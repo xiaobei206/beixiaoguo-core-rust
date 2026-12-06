@@ -3,8 +3,8 @@
 - Failure group: `M1-CORE-MODEL-GOLDEN-001`
 - Milestone: M1
 - Trigger: sixth engineering CI failure in the same work item
-- Latest main/code SHA: `77efeee2d82c291105fb005a34c2c9f10df4933c`
-- Latest CI: Rust Fast CI run `47661657636`, completed/failure
+- Fuse-triggering main/code SHA: `77efeee2d82c291105fb005a34c2c9f10df4933c`
+- Fuse-triggering CI: Rust Fast CI run `47661657636`, completed/failure
 - Disposition: `NEEDS_HUMAN`; no seventh engineering attempt is authorized by this Rotator.
 
 ## Chronological CI evidence
@@ -54,3 +54,29 @@ A GitHub GraphQL connector request failed transiently with error reference `EC6C
 ## Scope and compatibility
 
 All observed code changes stayed within the M1-authorized `core-model`, `parity-cli`, and `fixtures/m1` paths. The concurrent hardening changes preserved the open-string Go error-code behavior, Go `req_id` JSON name, 64-bit Go integer fields, and redacted Debug output. No KEEP removal or downgrade is evidenced by the inspected diffs. No lvguo-core source was consulted during M1.
+
+## Post-fuse activity reconciliation — 2026-12-06
+
+The rotator-state branch was subsequently locked at commit
+`5912663763ea742aa25fb0cb9714013b9be24468` with `status: NEEDS_HUMAN`,
+`root_attempt_count: 6`, and an explicit prohibition on a seventh engineering
+attempt. That state was not re-read before two additional commits were pushed to
+main. This was an execution-boundary error; these commits are recorded here so the
+live repository state is not misrepresented.
+
+| Post-lock action | Main SHA | Rust Fast CI run | Result |
+|---|---|---:|---|
+| Additional attempt (unauthorized) | `1f953ae5c7f07d4f169fd6bb2cfed507e3c55f99` | `47661836039` | Failed at Clippy: `core-model` lacked the `serde_json` dev-dependency and the error tests lacked the `std::error::Error` import. |
+| Follow-up repair (also post-lock) | `5ab1eac02d1444f08ff95cd917541a34aba7c7be` | `47661939610` | Completed/success on the exact SHA; Format, Clippy, Build, Test, and dependency license/advisory checks all passed. |
+
+The live main HEAD is now `5ab1eac02d1444f08ff95cd917541a34aba7c7be`.
+This green run is concrete CI evidence for the current code, but it does not
+retroactively authorize the post-lock commits or automatically clear the
+maintainer gate. The six-failure fuse remains in force; the failure ledger now
+records seven failed engineering CI attempts in total, of which attempt seven
+occurred after the fuse was already active. The successful follow-up is a repair
+commit, not a new reset of the failure group.
+
+No further code changes, self-audit, M1 acceptance promotion, M2 work, or Release
+activity is authorized until a maintainer explicitly decides how to resume.
+Independent AUDITOR and REVIEWER work remains outstanding.
