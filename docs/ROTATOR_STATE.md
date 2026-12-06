@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 27
+root_attempt_count: 28
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 2
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 4bc71358eb0c49997c4f12aff1211f15573c0cd1
-patch_sha: 4bc71358eb0c49997c4f12aff1211f15573c0cd1
+code_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
+patch_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress5.md
-  handoff_commit_sha: 6719fb51de0e55c90f34a18e5cb733715d07d62f
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress6.md
+  handoff_commit_sha: 8c3e84ab99cd3477e39d22882abf45fc4eefd8e4
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1730,7 +1730,7 @@ current_work_item:
     Add failing fixture-backed parity tests for M3 Go KEEP catalog/search/detail/person/rank/filter APIs,
     then implement the offline Fake Server routes and error/pagination behavior. Do not read lvguo-core.
   previous_milestone_ci_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
-  current_m3_code_sha: 4bc71358eb0c49997c4f12aff1211f15573c0cd1
+  current_m3_code_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
@@ -1741,7 +1741,7 @@ current_m3_developer_progress:
   failure_group_id: M3-PROTOCOL-API-PARITY-001
   base_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   candidate_branch: rotator/m3-catalog-api-parity-20261206
-  candidate_code_sha: 4bc71358eb0c49997c4f12aff1211f15573c0cd1
+  candidate_code_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
   pull_request: 3
   completed_vertical_slice:
     - catalog_search_request_and_response
@@ -1787,10 +1787,19 @@ current_m3_developer_progress:
     failed_step: Format
     cause: rustfmt_import_order_for_parse_absolute_url
     resolution_sha: 4bc71358eb0c49997c4f12aff1211f15573c0cd1
-  current_ci:
+  sixth_ci_failure:
     workflow: Rust Fast CI
     run_id: 47694795641
     head_sha: 4bc71358eb0c49997c4f12aff1211f15573c0cd1
+    status: completed
+    conclusion: failure
+    failed_step: Clippy
+    cause: match_string_against_str_route_patterns
+    resolution_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
+  current_ci:
+    workflow: Rust Fast CI
+    run_id: 47694929105
+    head_sha: ea0ba8cf95e0b8e4cfe8a33e1d5ea60551cf02f5
     status: in_progress
     conclusion: null
   second_ci_failure:
@@ -1810,8 +1819,8 @@ current_m3_developer_progress:
     M3 Go KEEP catalog APIs including detail, category, discovery, hot search, new releases,
     person, rank, recommendations, seasons, series batch, short filters and short rank.
   counters:
-    root_attempt_count: 27
+    root_attempt_count: 28
     strategy_switch_count: 1
     infra_failure_count: 1
-    same_root_failure_streak: 1
+    same_root_failure_streak: 2
     last_deep_replan_at_root_attempt_count: 0
