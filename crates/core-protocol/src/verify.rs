@@ -714,7 +714,6 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 empty rank page omitted or included the wrong JSON fields".into());
     }
 
-
     let short_rank_work_body = fs::read(directory.join("short_rank_work_response.json"))?;
     let short_rank_work_expected: Value = serde_json::from_str(&fs::read_to_string(
         directory.join("short_rank_work_expected.json"),
@@ -731,52 +730,81 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     let resolved = V103CatalogProtocol::resolve_short_rank_options(&rank_options)?;
     let request = protocol.build_short_rank_request(&profile, &resolved, 1_796_379_072_345)?;
     let request_order = [
-        "cell_id=7470092475068071998", "tab_type=26", "selected_items=human",
-        "sub_selected_items=human_hot_play", "offset=0", "limit=0",
-        "client_req_type=2", "client_template=2",
-        "unlimited_selector_change_type=1", "user_is_login=0",
+        "cell_id=7470092475068071998",
+        "tab_type=26",
+        "selected_items=human",
+        "sub_selected_items=human_hot_play",
+        "offset=0",
+        "limit=0",
+        "client_req_type=2",
+        "client_template=2",
+        "unlimited_selector_change_type=1",
+        "user_is_login=0",
     ];
-    let request_positions = request_order.iter().map(|part| request.url.find(part)).collect::<Vec<_>>();
+    let request_positions = request_order
+        .iter()
+        .map(|part| request.url.find(part))
+        .collect::<Vec<_>>();
     if !request.signed
-        || !request.url.contains("/reading/bookapi/bookmall/cell/change/v1/?")
+        || !request
+            .url
+            .contains("/reading/bookapi/bookmall/cell/change/v1/?")
         || request.url.contains("&ts=")
         || request_positions.iter().any(Option::is_none)
         || !request_positions.windows(2).all(|pair| pair[0] < pair[1])
         || !request.url.contains("_rticket=1796379072345")
-        || !request.headers.iter().any(|(name, value)| name.eq_ignore_ascii_case("x-ss-req-ticket") && value == "1796379072345")
+        || !request.headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("x-ss-req-ticket") && value == "1796379072345"
+        })
     {
         return Err("M3 short-rank V5 request contract mismatch".into());
     }
     let page = V103CatalogProtocol::build_short_rank_page(&short_rank_work, &resolved)?;
-    if page.content != "human" || page.board != "human_hot_play" || page.items.len() != 2
-        || page.items[0].position != 1 || page.items[1].position != 2 || page.cursor.is_empty()
+    if page.content != "human"
+        || page.board != "human_hot_play"
+        || page.items.len() != 2
+        || page.items[0].position != 1
+        || page.items[1].position != 2
+        || page.cursor.is_empty()
     {
         return Err("M3 short-rank selection or page cursor mismatch".into());
     }
     let decoded = V103CatalogProtocol::decode_short_rank_cursor(&page.cursor)?
         .ok_or("M3 short-rank cursor did not decode")?;
-    if decoded.offset != 10 || decoded.content != "human" || decoded.board != "human_hot_play"
+    if decoded.offset != 10
+        || decoded.content != "human"
+        || decoded.board != "human_hot_play"
         || decoded.seen != vec!["7100000000000101".to_owned(), "7100000000000102".to_owned()]
         || decoded.session != "synthetic-rank-session-a"
     {
         return Err("M3 short-rank cursor lost selection/session/seen state".into());
     }
     let resumed = V103CatalogProtocol::resolve_short_rank_options(&CatalogShortRankOptions {
-        cursor: page.cursor.clone(), ..CatalogShortRankOptions::default()
+        cursor: page.cursor.clone(),
+        ..CatalogShortRankOptions::default()
     })?;
     let next_request = protocol.build_short_rank_request(&profile, &resumed, 1_796_379_072_345)?;
     if !next_request.url.contains("offset=10")
-        || !next_request.url.contains("unlimited_selector_change_type=2")
-        || !next_request.url.contains("filter_ids=7100000000000101%2C7100000000000102")
-        || !next_request.url.contains("session_id=synthetic-rank-session-a")
+        || !next_request
+            .url
+            .contains("unlimited_selector_change_type=2")
+        || !next_request
+            .url
+            .contains("filter_ids=7100000000000101%2C7100000000000102")
+        || !next_request
+            .url
+            .contains("session_id=synthetic-rank-session-a")
         || next_request.url.contains("&ts=")
     {
         return Err("M3 short-rank next-page request mismatch".into());
     }
     if V103CatalogProtocol::resolve_short_rank_options(&CatalogShortRankOptions {
-        content: "all".to_owned(), cursor: page.cursor.clone(),
+        content: "all".to_owned(),
+        cursor: page.cursor.clone(),
         ..CatalogShortRankOptions::default()
-    }).is_ok() {
+    })
+    .is_ok()
+    {
         return Err("M3 short-rank cursor accepted a mismatched selector".into());
     }
 
@@ -788,18 +816,25 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     if serde_json::to_value(&actor_page)? != actor_expected {
         return Err("M3 short-rank actor fixture differs from its Golden response".into());
     }
-    let actor_resolved = V103CatalogProtocol::resolve_short_rank_options(&CatalogShortRankOptions {
-        content: "ranklist_celebrity".to_owned(),
-        ..CatalogShortRankOptions::default()
-    })?;
-    let actor_request = protocol.build_short_rank_request(&profile, &CatalogShortRankResolvedOptions {
-        offset: 10,
-        seen: vec!["7100000000001401".to_owned()],
-        session: "actor-session".to_owned(),
-        ..actor_resolved
-    }, 1_796_379_072_345)?;
+    let actor_resolved =
+        V103CatalogProtocol::resolve_short_rank_options(&CatalogShortRankOptions {
+            content: "ranklist_celebrity".to_owned(),
+            ..CatalogShortRankOptions::default()
+        })?;
+    let actor_request = protocol.build_short_rank_request(
+        &profile,
+        &CatalogShortRankResolvedOptions {
+            offset: 10,
+            seen: vec!["7100000000001401".to_owned()],
+            session: "actor-session".to_owned(),
+            ..actor_resolved
+        },
+        1_796_379_072_345,
+    )?;
     if actor_request.url.contains("filter_ids=")
-        || !actor_request.url.contains("selected_items=ranklist_celebrity")
+        || !actor_request
+            .url
+            .contains("selected_items=ranklist_celebrity")
         || !actor_request.url.contains("session_id=actor-session")
     {
         return Err("M3 actor rank request must omit filter_ids and retain session".into());

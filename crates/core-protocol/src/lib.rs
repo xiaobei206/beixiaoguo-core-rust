@@ -20,12 +20,12 @@ pub use catalog::{
     CatalogCategoryLandingRequestOptions, CatalogDiscoverChange, CatalogDiscoverChannel,
     CatalogDiscoverContinuation, CatalogDiscoverOptions, CatalogDiscoverResolvedOptions,
     CatalogDiscoverTab, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
-    CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage, CatalogRankGroup,
-    CatalogRankItem, CatalogRankPage, CatalogRankRowsOptions, CatalogRankBoard,
-    CatalogRankChange, CatalogRankContent, CatalogShortRankCursor, CatalogShortRankItem,
-    CatalogShortRankOptions, CatalogShortRankPage, CatalogShortRankResolvedOptions,
-    CatalogShortRankResponse, CatalogSeriesRecommendations,
-    CatalogSuggestion, V103CatalogProtocol,
+    CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage, CatalogRankBoard,
+    CatalogRankChange, CatalogRankContent, CatalogRankGroup, CatalogRankItem, CatalogRankPage,
+    CatalogRankRowsOptions, CatalogSeriesRecommendations, CatalogShortRankCursor,
+    CatalogShortRankItem, CatalogShortRankOptions, CatalogShortRankPage,
+    CatalogShortRankResolvedOptions, CatalogShortRankResponse, CatalogSuggestion,
+    V103CatalogProtocol,
 };
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
