@@ -3,8 +3,8 @@
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 
 use crate::transport::{
-    parse_absolute_url, CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy,
-    RequestBudget, RoundTripper,
+    CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy, RequestBudget,
+    RoundTripper, parse_absolute_url,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -129,7 +129,10 @@ impl<B: SignatureBackend> V103Signer<B> {
             return Err(CoreError::new(ErrorCode::Canceled, "signer.sign"));
         }
         if parse_signing_url(&input.url).is_none() {
-            return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.https_url"));
+            return Err(CoreError::new(
+                ErrorCode::SignatureInvalid,
+                "signer.https_url",
+            ));
         }
         let routed_family = Self::family_for_request(&input.method, &input.url)
             .ok_or_else(|| CoreError::new(ErrorCode::SignatureInvalid, "signer.route"))?;
@@ -488,8 +491,14 @@ mod tests {
     fn short_rank_requires_exactly_one_decoded_cell_id_pair() {
         let one = "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&_rticket=2000";
         let duplicate = "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&%63ell_id=7470092475068071998&_rticket=2000";
-        assert_eq!(classify_signing_family("GET", one), Some(SigningFamily::PlaybackV5));
-        assert_eq!(classify_signing_family("GET", duplicate), Some(SigningFamily::Legacy));
+        assert_eq!(
+            classify_signing_family("GET", one),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            classify_signing_family("GET", duplicate),
+            Some(SigningFamily::Legacy)
+        );
     }
 
     struct CountingBackend(std::sync::Arc<std::sync::atomic::AtomicUsize>);

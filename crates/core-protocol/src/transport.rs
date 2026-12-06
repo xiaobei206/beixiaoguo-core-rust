@@ -297,9 +297,8 @@ fn validate_request(request: &HttpRequest) -> Result<(), CoreError> {
             "transport.request_method",
         ));
     }
-    let parsed_url = parse_absolute_url(&request.url).ok_or_else(|| {
-        CoreError::new(ErrorCode::InvalidArgument, "transport.request_url")
-    })?;
+    let parsed_url = parse_absolute_url(&request.url)
+        .ok_or_else(|| CoreError::new(ErrorCode::InvalidArgument, "transport.request_url"))?;
     if request.signed && parsed_url.scheme != "https" {
         return Err(CoreError::new(
             ErrorCode::SignatureInvalid,
@@ -751,14 +750,16 @@ mod tests {
         let client = HttpClient::new(Arc::clone(&fake), TransportLimits::default())?;
         let mut outbound = request("GET", true);
         outbound.url = "http://api.example.invalid/v1".to_owned();
-        assert!(client
-            .execute(
-                &outbound,
-                &CancellationToken::default(),
-                &RequestBudget::new(2),
-                RedirectPolicy::Deny,
-            )
-            .is_err());
+        assert!(
+            client
+                .execute(
+                    &outbound,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
         assert_eq!(fake.0.load(Ordering::Acquire), 0);
         Ok(())
     }
@@ -803,27 +804,31 @@ mod tests {
             body: Some(vec![0; max_body]),
             ..request("POST", false)
         };
-        assert!(client
-            .execute(
-                &exact_limit,
-                &CancellationToken::default(),
-                &RequestBudget::new(2),
-                RedirectPolicy::Deny,
-            )
-            .is_ok());
+        assert!(
+            client
+                .execute(
+                    &exact_limit,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_ok()
+        );
         assert_eq!(fake.0.load(Ordering::Acquire), 1);
         let over_limit = HttpRequest {
             body: Some(vec![0; max_body + 1]),
             ..request("POST", false)
         };
-        assert!(client
-            .execute(
-                &over_limit,
-                &CancellationToken::default(),
-                &RequestBudget::new(2),
-                RedirectPolicy::Deny,
-            )
-            .is_err());
+        assert!(
+            client
+                .execute(
+                    &over_limit,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
         assert_eq!(fake.0.load(Ordering::Acquire), 1);
         Ok(())
     }
