@@ -15,8 +15,8 @@ pub mod verify;
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
     RegistrationEnvelopeEncoder, RegistrationResult, V103DeviceProtocol,
-    V103RegistrationEnvelopeEncoder, is_v103_device_rejection,
-    parse_registration_response, replace_profile_transactionally,
+    V103RegistrationEnvelopeEncoder, is_v103_device_rejection, parse_registration_response,
+    replace_profile_transactionally,
 };
 pub use signing::{Signature, SignatureBackend, SigningFamily, SigningInput, V103Signer};
 pub use transport::{
