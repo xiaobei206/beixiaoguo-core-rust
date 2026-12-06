@@ -616,4 +616,112 @@ mod tests {
         assert_eq!(gate.generation()?, 0);
         Ok(())
     }
+
+    struct FakeEnvelopeEncoder;
+
+    impl RegistrationEnvelopeEncoder for FakeEnvelopeEncoder {
+        fn encode_registration(&self, _profile: &DeviceProfile) -> Result<Vec<u8>, CoreError> {
+            Ok(b"synthetic-registration-envelope".to_vec())
+        }
+
+        fn encode_heartbeat(
+            &self,
+            _profile: &DeviceProfile,
+            generated_at_unix_ms: i64,
+        ) -> Result<Vec<u8>, CoreError> {
+            Ok(format!("synthetic-heartbeat-{generated_at_unix_ms}").into_bytes())
+        }
+
+        fn x_ss_stub(&self, _body: &[u8]) -> Result<String, CoreError> {
+            Ok("0123456789ABCDEF0123456789ABCDEF".to_owned())
+        }
+    }
+
+    #[test]
+    fn v103_registration_uses_pinned_origin_headers_and_injected_wire_encoder()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let candidate = profile("", "")?;
+        let protocol = V103DeviceProtocol::new_default(FakeEnvelopeEncoder);
+        let request = protocol.build_registration_request(&candidate)?;
+        assert_eq!(request.method, "POST");
+        assert_eq!(
+            request.url,
+            "https://log5-applog-lq.fqnovel.com/service/2/device_register/?req_id=synthetic-request-id&tt_data=a"
+        );
+        assert_eq!(
+            request.body,
+            Some(b"synthetic-registration-envelope".to_vec())
+        );
+        let headers = request.headers.into_iter().collect::<std::collections::BTreeMap<_, _>>();
+        assert_eq!(headers.get("x-ss-dp").map(String::as_str), Some("8662"));
+        assert_eq!(headers.get("sdk-version").map(String::as_str), Some("2"));
+        assert_eq!(
+            headers.get("passport-sdk-version").map(String::as_str),
+            Some("5051452")
+        );
+        assert_eq!(
+            headers.get("x-vc-bdturing-sdk-version").map(String::as_str),
+            Some("4.0.3.cn")
+        );
+        assert_eq!(
+            headers.get("x-ss-stub").map(String::as_str),
+            Some("0123456789ABCDEF0123456789ABCDEF")
+        );
+        assert!(headers.get("user-agent").is_some_and(|ua| ua.contains("com.phoenix.read/73932")));
+        Ok(())
+    }
+
+    #[test]
+    fn v103_heartbeat_requires_existing_identity_and_reuses_registration_route()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let registered = profile("7100000000000011", "7200000000000022")?;
+        let candidate = profile("", "")?;
+        let protocol = V103DeviceProtocol::new_default(FakeEnvelopeEncoder);
+        let request = protocol.build_heartbeat_request(&registered, 1_796_292_672_345)?;
+        assert_eq!(request.method, "POST");
+        assert_eq!(
+            request.url,
+            "https://log5-applog-lq.fqnovel.com/service/2/device_register/?req_id=synthetic-request-id&tt_data=a"
+        );
+        assert_eq!(
+            request.body,
+            Some(b"synthetic-heartbeat-1796292672345".to_vec())
+        );
+        assert!(protocol.build_heartbeat_request(&candidate, 1_796_292_672_345).is_err());
+        assert!(protocol.build_heartbeat_request(&registered, 0).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn v103_activation_escapes_query_values_and_requires_exact_http_200()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut registered = profile("7100000000000011", "7200000000000022")?;
+        registered.device.channel = "demo channel".to_owned();
+        let protocol = V103DeviceProtocol::new(
+            FakeEnvelopeEncoder,
+            "https://register.example.invalid",
+            "https://activation.example.invalid",
+        );
+        let request = protocol.build_activation_request(&registered, 1_796_292_672_345)?;
+        assert_eq!(request.method, "GET");
+        assert_eq!(
+            request.url,
+            "https://activation.example.invalid/service/2/app_alert_check/?aid=8662&app_name=novelread&channel=demo%20channel&device_id=7100000000000011&device_platform=android&iid=7200000000000022&os=android&version_code=73932&version_name=7.3.9.32&_rticket=1796292672345"
+        );
+        assert!(request.body.is_none());
+        assert!(protocol.validate_activation_response(&HttpResponse {
+            status: 200,
+            final_url: request.url.clone(),
+            headers: Vec::new(),
+            body: Vec::new(),
+        }).is_ok());
+        assert!(protocol.validate_activation_response(&HttpResponse {
+            status: 201,
+            final_url: request.url,
+            headers: Vec::new(),
+            body: Vec::new(),
+        }).is_err());
+        Ok(())
+    }
+
 }
