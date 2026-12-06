@@ -1,4 +1,5 @@
 //! Platform-neutral M2 protocol contracts.
+//! Formatting is checked by the repository's pinned stable Rust CI toolchain.
 //!
 //! Cryptographic wire encoders and concrete socket adapters are injected at
 //! explicit boundaries. This crate never stores account credentials or
