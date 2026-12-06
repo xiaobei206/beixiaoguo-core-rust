@@ -156,6 +156,33 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 cues fixture does not match its golden response".into());
     }
 
+    let fallback_body = fs::read(directory.join("search_suggestions_fallback_response.json"))?;
+    let fallback_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("search_suggestions_fallback_expected.json"),
+    )?)?;
+    let fallback = protocol.parse_search_suggestions_response(200, &fallback_body)?;
+    if serde_json::to_value(fallback)? != fallback_expected {
+        return Err("M3 plain search-suggestion fallback did not match its Golden fixture".into());
+    }
+
+    let numeric_id_body = fs::read(directory.join("catalog_search_numeric_id_response.json"))?;
+    let numeric_id_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("catalog_search_numeric_id_expected.json"),
+    )?)?;
+    let numeric_id_page = protocol.parse_search_response(200, &numeric_id_body)?;
+    if serde_json::to_value(numeric_id_page)? != numeric_id_expected {
+        return Err("M3 numeric search ID fixture did not match its Golden response".into());
+    }
+
+    let service_error = fs::read(directory.join("search_service_error_response.json"))?;
+    if protocol.parse_search_response(200, &service_error).is_ok() {
+        return Err("M3 search service error fixture was accepted".into());
+    }
+    let malformed_cues = fs::read(directory.join("search_cues_malformed_response.json"))?;
+    if protocol.parse_search_cues_response(200, &malformed_cues).is_ok() {
+        return Err("M3 malformed search-cue fixture was accepted".into());
+    }
+
     let options = CatalogSearchOptions {
         query: " 合成搜索 ".to_owned(),
         cursor: "20".to_owned(),
