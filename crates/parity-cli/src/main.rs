@@ -5,6 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use core_protocol::verify::verify_m2;
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
@@ -137,12 +138,15 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let default_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
+    let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
+    let m2_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
 
     match arguments.as_slice() {
-        [command] if command == "verify-m1" => verify_m1(&default_directory),
+        [command] if command == "verify-m1" => verify_m1(&m1_directory),
         [command, directory] if command == "verify-m1" => verify_m1(Path::new(directory)),
-        _ => Err(io::Error::other("usage: parity-cli verify-m1 [fixture-directory]").into()),
+        [command] if command == "verify-m2" => verify_m2(&m2_directory),
+        [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
+        _ => Err(io::Error::other("usage: parity-cli verify-m1|verify-m2 [fixture-directory]").into()),
     }
 }
 
