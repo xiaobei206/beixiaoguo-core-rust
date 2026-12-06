@@ -1110,7 +1110,8 @@ mod tests {
         )?;
         assert_eq!(request.method, "GET");
         assert!(request.signed);
-        let parsed_url = parse_absolute_url(&request.url).expect("valid request URL");
+        let parsed_url = parse_absolute_url(&request.url)
+            .ok_or_else(|| std::io::Error::other("request builder emitted an invalid URL"))?;
         assert_eq!(parsed_url.path, "/reading/bookapi/plan/v1/");
         for pair in [
             "book_id=7100000000000701",
@@ -1142,9 +1143,10 @@ mod tests {
     }
 
     #[test]
-    fn series_seasons_rejects_invalid_inputs_and_limits() {
+    fn series_seasons_rejects_invalid_inputs_and_limits(
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
-        let profile = fixture_device_profile().expect("profile fixture");
+        let profile = fixture_device_profile()?;
         assert!(
             protocol
                 .build_series_seasons_request(
@@ -1186,8 +1188,7 @@ mod tests {
         let cells = (0..129)
             .map(|_| serde_json::json!({"show_type":401}))
             .collect::<Vec<_>>();
-        let too_many_cells = serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))
-            .expect("serialize oversized cells");
+        let too_many_cells = serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))?;
         assert!(
             protocol
                 .parse_series_seasons_response(200, &too_many_cells)
@@ -1198,13 +1199,13 @@ mod tests {
             .collect::<Vec<_>>();
         let too_many_rows = serde_json::to_vec(&serde_json::json!({
             "code":0,"data":[{"show_type":547,"video_data":rows}]
-        }))
-        .expect("serialize oversized rows");
+        }))?;
         assert!(
             protocol
                 .parse_series_seasons_response(200, &too_many_rows)
                 .is_err()
         );
+        Ok(())
     }
 
     #[test]
