@@ -9279,7 +9279,7 @@ impl V103CatalogProtocol {
     pub fn encode_person_works_cursor(
         cursor: &CatalogPersonWorksCursor,
     ) -> Result<String, CoreError> {
-        validate_person_works_cursor(cursor, false)?;
+        valid_person_works_cursor(cursor, false)?;
         let wire = PersonWorksCursorWire {
             version: cursor.version,
             user_id: cursor.user_id.clone(),
@@ -9318,7 +9318,7 @@ impl V103CatalogProtocol {
             next_cursor: wire.next_cursor,
             tab: wire.tab,
         };
-        validate_person_works_cursor(&cursor, true)?;
+        valid_person_works_cursor(&cursor, true)?;
         Ok(Some(cursor))
     }
 
