@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::catalog::V103CatalogProtocol;
+use crate::catalog::{CatalogAlbum, V103CatalogProtocol};
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
@@ -284,6 +284,51 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 series-recommendations request route or query mismatch".into());
     }
 
+    let album_body = fs::read(directory.join("catalog_album_response.json"))?;
+    let album_expected: CatalogAlbum = serde_json::from_str(&fs::read_to_string(
+        directory.join("catalog_album_expected.json"),
+    )?)?;
+    let album = protocol.parse_album_response(200, &album_body, "7100000000000801")?;
+    if album != album_expected {
+        return Err("M3 album fixture does not match its Go-compatible Golden response".into());
+    }
+    let album_request = protocol.build_album_request(
+        &profile,
+        "7100000000000801",
+        1_796_382_733_456,
+        129,
+    )?;
+    let album_request_body = album_request
+        .body
+        .as_deref()
+        .ok_or("M3 album request body is missing")?;
+    let album_request_json: Value = serde_json::from_slice(album_request_body)?;
+    if album_request.method != "POST"
+        || !album_request.url.contains("/novel/player/album_detail/v1/?")
+        || !album_request.url.contains("album_id=7100000000000801")
+        || !album_request.url.ends_with("ts=1796382733&_rticket=1796382733456")
+        || album_request_json["album_id"] != "7100000000000801"
+        || album_request_json["biz_param"]["video_platform"] != 3
+        || album_request_json["need_video_detail_info"] != true
+        || album_request_json["series_ids"] != serde_json::json!([])
+        || !album_request.signed
+        || !album_request
+            .headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("x-ss-stub"))
+    {
+        return Err("M3 album request shape, body, or signature metadata mismatch".into());
+    }
+    let fallback_album_body =
+        fs::read(directory.join("catalog_album_fallback_response.json"))?;
+    let fallback_album =
+        protocol.parse_album_response(200, &fallback_album_body, "7100000000000801")?;
+    if fallback_album.seasons.len() != 1
+        || fallback_album.seasons[0].series_id != "7100000000000804"
+    {
+        return Err("M3 album video_list fallback fixture mismatch".into());
+    }
+
     let hot_search_body = fs::read(directory.join("hot_search_response.json"))?;
     let hot_search_expected: Value = serde_json::from_str(&fs::read_to_string(
         directory.join("hot_search_expected.json"),
@@ -310,7 +355,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
 
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, series-seasons, series-recommendations and hot-search Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations and hot-search Golden responses, bounded routes and paging."
     );
     Ok(())
 }
