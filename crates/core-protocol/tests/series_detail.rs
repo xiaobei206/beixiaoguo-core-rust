@@ -22,8 +22,7 @@ fn parses_series_detail_golden_and_preserves_future_secondary_kinds()
 }
 
 #[test]
-fn missing_disable_play_is_not_assumed_playable()
--> Result<(), Box<dyn std::error::Error>> {
+fn missing_disable_play_is_not_assumed_playable() -> Result<(), Box<dyn std::error::Error>> {
     let protocol = V103CatalogProtocol::default();
     let response =
         include_bytes!("../../../fixtures/m3/series_detail_unknown_playability_response.json");
@@ -41,8 +40,16 @@ fn rejects_invalid_disable_play_and_secondary_kind() {
     let invalid_playability = br#"{"code":0,"data":{"video_data":{"series_id_str":"7100000000000101","series_title":"Fixture","video_list":[{"vid":"7200000000000101","vid_index":1,"disable_play":"false"}]}}}"#;
     let invalid_kind = br#"{"code":0,"data":{"video_data":{"series_id_str":"7100000000000101","series_title":"Fixture","secondary_infos":[{"content":"bad","data_type":10001}]}}}"#;
 
-    assert!(protocol.parse_series_detail_response(200, invalid_playability).is_err());
-    assert!(protocol.parse_series_detail_response(200, invalid_kind).is_err());
+    assert!(
+        protocol
+            .parse_series_detail_response(200, invalid_playability)
+            .is_err()
+    );
+    assert!(
+        protocol
+            .parse_series_detail_response(200, invalid_kind)
+            .is_err()
+    );
 }
 
 #[test]
@@ -67,9 +74,10 @@ fn builds_series_detail_with_playback_v5_query_and_headers()
     assert_eq!(decoded["series_id"], "7100000000000101");
     assert_eq!(decoded["biz_param"]["video_id_type"], 1);
     assert!(
-        request.headers.iter().any(|(name, value)| {
-            name.eq_ignore_ascii_case("x-ss-stub") && value.len() == 32
-        })
+        request
+            .headers
+            .iter()
+            .any(|(name, value)| { name.eq_ignore_ascii_case("x-ss-stub") && value.len() == 32 })
     );
     Ok(())
 }
