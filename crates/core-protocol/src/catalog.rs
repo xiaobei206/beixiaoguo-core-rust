@@ -46,6 +46,121 @@ const RANK_ITEM_LIMIT: usize = 100;
 const RANK_OFFSET_LIMIT: i64 = 100_000;
 const RANK_DEFAULT_CELL_ID: &str = "7224069876808155173";
 
+const SHORT_RANK_PATH: &str = "/reading/bookapi/bookmall/cell/change/v1/";
+const SHORT_RANK_CELL_ID: &str = "7470092475068071998";
+const SHORT_RANK_ACTORS: &str = "ranklist_celebrity";
+const SHORT_RANK_OFFSET_LIMIT: usize = 100_000;
+const SHORT_RANK_SEEN_LIMIT: usize = 100;
+const SHORT_RANK_SESSION_LIMIT: usize = 256;
+const SHORT_RANK_CURSOR_LIMIT: usize = 4096;
+const SHORT_RANK_ITEM_LIMIT: usize = 20;
+const SHORT_RANK_SELECTOR_LIMIT: usize = 20;
+const SHORT_RANK_TEXT_LIMIT: usize = 256;
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CatalogShortRankOptions { pub content: String, pub board: String, pub cursor: String }
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRankContent {
+    pub id: String, pub name: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub selected: bool,
+    pub boards: Vec<CatalogRankBoard>,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRankBoard {
+    pub id: String, pub name: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub selected: bool,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRankChange {
+    pub kind: i64,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub places: i64,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogShortRankItem {
+    pub position: usize,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub rank: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub series_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover_url: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub episode_count: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub score: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub promoted: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub actor_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub user_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub actor: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub avatar_url: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub intro: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<CatalogRankChange>,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogShortRankResponse {
+    #[serde(default)]
+    pub contents: Vec<CatalogRankContent>,
+    #[serde(default)]
+    pub items: Vec<CatalogShortRankItem>,
+    #[serde(skip)]
+    pub next_offset: usize,
+    pub has_more: bool,
+    #[serde(skip)]
+    pub session_id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogShortRankPage {
+    pub contents: Vec<CatalogRankContent>,
+    pub content: String,
+    pub board: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub version: String,
+    pub items: Vec<CatalogShortRankItem>,
+    pub has_more: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cursor: String,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CatalogShortRankCursor {
+    pub version: u8, pub offset: usize, pub seen: Vec<String>, pub session: String,
+    pub content: String, pub board: String,
+}
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CatalogShortRankResolvedOptions {
+    pub content: String, pub board: String, pub offset: usize, pub seen: Vec<String>, pub session: String,
+}
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+struct ShortRankCursorWire {
+    #[serde(rename = "v")]
+    version: u8,
+    #[serde(rename = "o")]
+    offset: usize,
+    #[serde(rename = "s", default, skip_serializing_if = "Vec::is_empty")]
+    seen: Vec<String>,
+    #[serde(rename = "x", default, skip_serializing_if = "String::is_empty")]
+    session: String,
+    #[serde(rename = "c")]
+    content: String,
+    #[serde(rename = "b", default, skip_serializing_if = "String::is_empty")]
+    board: String,
+}
+
 const DISCOVER_TAB_PATH: &str = "/reading/bookapi/bookmall/tab/v1/";
 const DISCOVER_CELL_CHANGE_PATH: &str = "/reading/bookapi/bookmall/cell/change/v1/";
 const DISCOVER_CURSOR_LIMIT: usize = 4096;
@@ -462,6 +577,316 @@ impl Default for V103CatalogProtocol {
 }
 
 impl V103CatalogProtocol {
+
+    pub fn resolve_short_rank_options(options: &CatalogShortRankOptions) -> Result<CatalogShortRankResolvedOptions, CoreError> {
+        let mut content = options.content.trim().to_owned();
+        let mut board = options.board.trim().to_owned();
+        let mut offset = 0; let mut seen = Vec::new(); let mut session = String::new();
+        if let Some(cursor) = Self::decode_short_rank_cursor(&options.cursor)? {
+            if (!content.is_empty() && content != cursor.content) || (!board.is_empty() && board != cursor.board) {
+                return Err(invalid("catalog.short_rank.cursor_binding"));
+            }
+            content = cursor.content; board = cursor.board; offset = cursor.offset;
+            seen = cursor.seen; session = cursor.session;
+        }
+        if content.is_empty() { content = "all".to_owned(); }
+        if !valid_short_rank_selector(&content) || (!board.is_empty() && !valid_short_rank_selector(&board)) {
+            return Err(invalid("catalog.short_rank.selector"));
+        }
+        Ok(CatalogShortRankResolvedOptions { content, board, offset, seen, session })
+    }
+
+    pub fn encode_short_rank_cursor(cursor: &CatalogShortRankCursor) -> Result<String, CoreError> {
+        validate_short_rank_cursor(cursor, false)?;
+        let wire = ShortRankCursorWire {
+            version: cursor.version, offset: cursor.offset, seen: cursor.seen.clone(),
+            session: cursor.session.clone(), content: cursor.content.clone(), board: cursor.board.clone(),
+        };
+        let payload = serde_json::to_vec(&wire).map_err(|_| protocol("catalog.short_rank.cursor_encode"))?;
+        let token = format!("sr1.{}", encode_url_safe_base64(&payload));
+        if token.len() > SHORT_RANK_CURSOR_LIMIT { return Err(invalid("catalog.short_rank.cursor_size")); }
+        Ok(token)
+    }
+
+    pub fn decode_short_rank_cursor(token: &str) -> Result<Option<CatalogShortRankCursor>, CoreError> {
+        if token.is_empty() { return Ok(None); }
+        if token.len() > SHORT_RANK_CURSOR_LIMIT { return Err(invalid("catalog.short_rank.cursor")); }
+        let encoded = token.strip_prefix("sr1.").ok_or_else(|| invalid("catalog.short_rank.cursor"))?;
+        let payload = decode_url_safe_base64(encoded)
+            .filter(|bytes| encode_url_safe_base64(bytes) == encoded)
+            .ok_or_else(|| invalid("catalog.short_rank.cursor"))?;
+        let wire: ShortRankCursorWire = serde_json::from_slice(&payload).map_err(|_| invalid("catalog.short_rank.cursor"))?;
+        let cursor = CatalogShortRankCursor {
+            version: wire.version, offset: wire.offset, seen: wire.seen,
+            session: wire.session, content: wire.content, board: wire.board,
+        };
+        validate_short_rank_cursor(&cursor, true)?;
+        Ok(Some(cursor))
+    }
+
+    pub fn build_short_rank_request(
+        &self, profile: &DeviceProfile, options: &CatalogShortRankResolvedOptions, timestamp_ms: u64,
+    ) -> Result<HttpRequest, CoreError> {
+        if timestamp_ms == 0 || !valid_short_rank_selector(&options.content)
+            || (!options.board.is_empty() && !valid_short_rank_selector(&options.board))
+            || options.offset > SHORT_RANK_OFFSET_LIMIT || options.seen.len() > SHORT_RANK_SEEN_LIMIT
+            || options.session.len() > SHORT_RANK_SESSION_LIMIT || has_control_chars(&options.session)
+            || (options.offset > 0 && options.session.is_empty())
+        { return Err(invalid("catalog.short_rank.request")); }
+        profile.validate().map_err(|_| invalid("catalog.short_rank.profile"))?;
+        if profile.device_id.is_empty() || profile.install_id.is_empty() {
+            return Err(invalid("catalog.short_rank.profile_registration"));
+        }
+        for id in &options.seen {
+            if !short_rank_digits(id) { return Err(invalid("catalog.short_rank.seen_id")); }
+        }
+        let kind = match self.device_type.as_str() {
+            "" | "phone" => ("phone", "0"), "pad" => ("pad", "1"),
+            _ => return Err(invalid("catalog.device_type")),
+        };
+        let d = &profile.device;
+        let mut pairs = vec![
+            ("device_platform".to_owned(), "android".to_owned()),
+            ("os".to_owned(), "android".to_owned()), ("ssmix".to_owned(), "a".to_owned()),
+            ("_rticket".to_owned(), timestamp_ms.to_string()), ("cdid".to_owned(), profile.cdid.clone()),
+            ("channel".to_owned(), d.channel.clone()), ("aid".to_owned(), "8662".to_owned()),
+            ("app_name".to_owned(), "novelread".to_owned()), ("version_code".to_owned(), "73932".to_owned()),
+            ("version_name".to_owned(), "7.3.9.32".to_owned()), ("manifest_version_code".to_owned(), "73932".to_owned()),
+            ("update_version_code".to_owned(), "73932".to_owned()), ("resolution".to_owned(), d.resolution.clone()),
+            ("dpi".to_owned(), d.dpi.to_string()), ("device_type".to_owned(), d.model.clone()),
+            ("device_brand".to_owned(), d.brand.clone()), ("language".to_owned(), "zh".to_owned()),
+            ("os_api".to_owned(), d.os_api.to_string()), ("os_version".to_owned(), d.os_version.clone()),
+            ("ac".to_owned(), "wifi".to_owned()), ("host_abi".to_owned(), "arm64-v8a".to_owned()),
+            ("dragon_device_type".to_owned(), kind.0.to_owned()), ("pv_player".to_owned(), "73932".to_owned()),
+            ("compliance_status".to_owned(), "0".to_owned()), ("need_personal_recommend".to_owned(), "1".to_owned()),
+            ("player_so_load".to_owned(), "1".to_owned()), ("is_android_pad_screen".to_owned(), kind.1.to_owned()),
+            ("rom_version".to_owned(), d.playback_rom_version()), ("iid".to_owned(), profile.install_id.clone()),
+            ("device_id".to_owned(), profile.device_id.clone()),
+        ];
+        if !profile.klink_egdi.is_empty() { pairs.push(("klink_egdi".to_owned(), profile.klink_egdi.clone())); }
+        pairs.extend([
+            ("cell_id".to_owned(), SHORT_RANK_CELL_ID.to_owned()), ("tab_type".to_owned(), "26".to_owned()),
+            ("selected_items".to_owned(), options.content.clone()),
+        ]);
+        if !options.board.is_empty() { pairs.push(("sub_selected_items".to_owned(), options.board.clone())); }
+        pairs.extend([
+            ("offset".to_owned(), options.offset.to_string()), ("limit".to_owned(), "0".to_owned()),
+            ("client_req_type".to_owned(), "2".to_owned()), ("client_template".to_owned(), "2".to_owned()),
+            ("unlimited_selector_change_type".to_owned(), if options.offset > 0 { "2" } else { "1" }.to_owned()),
+        ]);
+        if !options.seen.is_empty() && options.content != SHORT_RANK_ACTORS {
+            pairs.push(("filter_ids".to_owned(), options.seen.join(",")));
+        }
+        if !options.session.is_empty() { pairs.push(("session_id".to_owned(), options.session.clone())); }
+        pairs.push(("user_is_login".to_owned(), "0".to_owned()));
+        let origin = self.api_origin.trim().trim_end_matches('/');
+        let parsed = parse_absolute_url(origin).ok_or_else(|| invalid("catalog.api_origin"))?;
+        if parsed.scheme != "https" || parsed.path != "/" || !parsed.query.is_empty() {
+            return Err(invalid("catalog.api_origin"));
+        }
+        let query = pairs.iter().map(|(key, value)| format!("{}={}", encode_component(key), encode_component(value)))
+            .collect::<Vec<_>>().join("&");
+        let url = format!("{origin}{SHORT_RANK_PATH}?{query}");
+        let user_agent = format!("com.phoenix.read/73932 (Linux; U; Android {}; zh_CN; {}; Build/{};tt-ok/3.12.13.20)",
+            d.os_version, d.model, d.build);
+        let mut headers = vec![
+            ("Accept".to_owned(), "application/json; charset=utf-8,application/x-protobuf".to_owned()),
+            ("User-Agent".to_owned(), user_agent), ("x-ss-req-ticket".to_owned(), timestamp_ms.to_string()),
+            ("sdk-version".to_owned(), "2".to_owned()), ("passport-sdk-version".to_owned(), "5051452".to_owned()),
+            ("x-vc-bdturing-sdk-version".to_owned(), "4.0.3.cn".to_owned()), ("x-xs-from-web".to_owned(), "0".to_owned()),
+        ];
+        if !profile.store_region.is_empty() { headers.push(("x-tt-store-region".to_owned(), profile.store_region.clone())); }
+        if !profile.store_region_src.is_empty() { headers.push(("x-tt-store-region-src".to_owned(), profile.store_region_src.clone())); }
+        if !profile.ttreq.is_empty() {
+            headers.push(("Cookie".to_owned(), format!(
+                "passport_csrf_token=; passport_csrf_token_default=; store-region={}; store-region-src={}; install_id={}; ttreq={}",
+                profile.store_region, profile.store_region_src, profile.install_id, profile.ttreq
+            )));
+        }
+        Ok(HttpRequest { method: "GET".to_owned(), url, headers, body: None, signed: true })
+    }
+
+    pub fn parse_short_rank_response(&self, status_code: u16, body: &[u8]) -> Result<CatalogShortRankResponse, CoreError> {
+        check_response(status_code, body, "catalog.short_rank.parse")?;
+        let root: Value = serde_json::from_slice(body).map_err(|_| protocol("catalog.short_rank.decode"))?;
+        if !root.is_object() { return Err(protocol("catalog.short_rank.envelope")); }
+        let code = short_rank_wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" { return Err(protocol("catalog.short_rank.service_code")); }
+        let data = match root.get("data") {
+            None | Some(Value::Null) => None, Some(Value::Object(value)) => Some(value),
+            _ => return Err(protocol("catalog.short_rank.data")),
+        };
+        let offset_value = short_rank_wire_integer(data.and_then(|v| v.get("next_offset")), "catalog.short_rank.next_offset")?;
+        if !(0..=SHORT_RANK_OFFSET_LIMIT as i64).contains(&offset_value) { return Err(protocol("catalog.short_rank.next_offset")); }
+        let has_more = short_rank_bool(data.and_then(|v| v.get("has_more")), "catalog.short_rank.has_more")?;
+        let session_id = short_rank_wire_string(data.and_then(|v| v.get("session_id")))?;
+        let version = short_rank_wire_string(data.and_then(|v| v.get("rank_version")))?;
+        let cell_view = match data.and_then(|v| v.get("cell_view")) {
+            None | Some(Value::Null) => None, Some(Value::Object(value)) => Some(value),
+            _ => return Err(protocol("catalog.short_rank.cell_view")),
+        };
+        let selector = match cell_view.and_then(|v| v.get("cell_selector")) {
+            None | Some(Value::Null) => None, Some(Value::Object(value)) => Some(value),
+            _ => return Err(protocol("catalog.short_rank.cell_selector")),
+        };
+        let outer = match selector.and_then(|v| v.get("outer_row")) {
+            None | Some(Value::Null) => None, Some(Value::Object(value)) => Some(value),
+            _ => return Err(protocol("catalog.short_rank.selector_outer")),
+        };
+        let raw_selectors = short_rank_array(outer.and_then(|v| v.get("items")), SHORT_RANK_SELECTOR_LIMIT, "catalog.short_rank.selectors")?;
+        let mut contents = Vec::with_capacity(raw_selectors.len()); let mut nested_count = 0usize;
+        for raw in raw_selectors {
+            let object = raw.as_object().ok_or_else(|| protocol("catalog.short_rank.selector"))?;
+            let sub = match object.get("sub_cell_selector") {
+                None | Some(Value::Null) => None, Some(Value::Object(value)) => Some(value),
+                _ => return Err(protocol("catalog.short_rank.sub_selector")),
+            };
+            let sub_outer = match sub.and_then(|v| v.get("outer_row")) {
+                None | Some(Value::Null) => None, Some(Value::Object(value)) => Some(value),
+                _ => return Err(protocol("catalog.short_rank.sub_selector_outer")),
+            };
+            let raw_boards = short_rank_array(sub_outer.and_then(|v| v.get("items")), SHORT_RANK_SELECTOR_LIMIT, "catalog.short_rank.boards")?;
+            nested_count = nested_count.saturating_add(raw_boards.len());
+            if nested_count > SHORT_RANK_SELECTOR_LIMIT { return Err(protocol("catalog.short_rank.board_limit")); }
+            let id = short_rank_wire_string(object.get("selector_item_id"))?;
+            if id.is_empty() { continue; }
+            let name = short_rank_optional_text(object.get("show_name"), "catalog.short_rank.selector_name")?;
+            let selected = short_rank_bool(object.get("is_selected"), "catalog.short_rank.selector_selected")?;
+            let mut boards = Vec::with_capacity(raw_boards.len());
+            for raw_board in raw_boards {
+                let board = raw_board.as_object().ok_or_else(|| protocol("catalog.short_rank.board"))?;
+                let board_id = short_rank_wire_string(board.get("selector_item_id"))?;
+                if board_id.is_empty() { continue; }
+                boards.push(CatalogRankBoard {
+                    id: board_id, name: short_rank_optional_text(board.get("show_name"), "catalog.short_rank.board_name")?,
+                    selected: short_rank_bool(board.get("is_selected"), "catalog.short_rank.board_selected")?,
+                });
+            }
+            contents.push(CatalogRankContent { id, name, selected, boards });
+        }
+        let raw_cells = short_rank_array(cell_view.and_then(|v| v.get("cell_data")), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.cells")?;
+        let mut raw_count=0usize; let mut raw_details=0usize;
+        for raw_cell in &raw_cells {
+            let cell = raw_cell.as_object().ok_or_else(|| protocol("catalog.short_rank.cell"))?;
+            let videos = short_rank_array(cell.get("video_data"), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.video_rows")?;
+            let actors = short_rank_array(cell.get("ugc_user_data"), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.actor_rows")?;
+            raw_count=raw_count.saturating_add(videos.len()).saturating_add(actors.len());
+            if raw_count>SHORT_RANK_ITEM_LIMIT { return Err(protocol("catalog.short_rank.item_limit")); }
+            for raw_actor in actors {
+                let actor=raw_actor.as_object().ok_or_else(|| protocol("catalog.short_rank.actor"))?;
+                let details=short_rank_array(actor.get("sub_title_list"), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.actor_details")?;
+                raw_details=raw_details.saturating_add(details.len());
+                if raw_details>SHORT_RANK_ITEM_LIMIT { return Err(protocol("catalog.short_rank.detail_limit")); }
+            }
+        }
+        let mut items=Vec::with_capacity(raw_count);
+        for raw_cell in raw_cells {
+            let cell=raw_cell.as_object().ok_or_else(|| protocol("catalog.short_rank.cell"))?;
+            let videos=short_rank_array(cell.get("video_data"), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.video_rows")?;
+            let actors=short_rank_array(cell.get("ugc_user_data"), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.actor_rows")?;
+            for raw_video in videos {
+                let video=raw_video.as_object().ok_or_else(|| protocol("catalog.short_rank.video"))?;
+                let series_id=short_rank_wire_string(video.get("series_id"))?;
+                let title=short_rank_optional_text(video.get("title"), "catalog.short_rank.title")?.trim().to_owned();
+                if series_id.is_empty() || title.is_empty() { continue; }
+                let episode_count=short_rank_wire_integer(video.get("episode_cnt"), "catalog.short_rank.episode_count")?;
+                if !(0..=100_000).contains(&episode_count) { return Err(protocol("catalog.short_rank.episode_count")); }
+                let score=short_rank_optional_nested_text(video.get("rec_text_item"), "RecommendText", "catalog.short_rank.score")?;
+                items.push(CatalogShortRankItem {
+                    position:items.len()+1, rank:parse_short_rank_recommendation(video.get("recommend_info"))?,
+                    series_id, title, cover_url:short_rank_optional_text(video.get("cover"), "catalog.short_rank.cover")?,
+                    episode_count, promoted:score=="平台推荐", score, ..CatalogShortRankItem::default()
+                });
+            }
+            for raw_actor in actors {
+                let actor=raw_actor.as_object().ok_or_else(|| protocol("catalog.short_rank.actor"))?;
+                let user_info=match actor.get("user_info") {
+                    None|Some(Value::Null)=>None, Some(Value::Object(value))=>Some(value),
+                    _=>return Err(protocol("catalog.short_rank.actor_user_info")),
+                };
+                let base=match user_info.and_then(|v|v.get("base_info")) {
+                    None|Some(Value::Null)=>None, Some(Value::Object(value))=>Some(value),
+                    _=>return Err(protocol("catalog.short_rank.actor_base_info")),
+                };
+                let mut actor_id=short_rank_wire_string(base.and_then(|v|v.get("actor_id_str")))?;
+                let user_id=short_rank_wire_string(base.and_then(|v|v.get("user_id")))?;
+                if actor_id.is_empty(){actor_id=user_id.clone();}
+                let name=short_rank_optional_text(base.and_then(|v|v.get("user_name")), "catalog.short_rank.actor_name")?.trim().to_owned();
+                if actor_id.is_empty()||name.is_empty(){continue;}
+                let mut details=Vec::new();
+                for raw_detail in short_rank_array(actor.get("sub_title_list"), SHORT_RANK_ITEM_LIMIT, "catalog.short_rank.actor_details")? {
+                    let detail=raw_detail.as_object().ok_or_else(|| protocol("catalog.short_rank.detail"))?;
+                    let text=short_rank_optional_text(detail.get("content"), "catalog.short_rank.detail_text")?;
+                    if !text.is_empty(){details.push(text);}
+                }
+                let change=match actor.get("rank_change_data") {
+                    None|Some(Value::Null)=>None,
+                    Some(Value::Object(value))=>Some(CatalogRankChange {
+                        kind:short_rank_wire_integer(value.get("rank_change_type"), "catalog.short_rank.change_kind")?,
+                        places:short_rank_wire_integer(value.get("ChangeNum"), "catalog.short_rank.change_places")?,
+                    }),
+                    _=>return Err(protocol("catalog.short_rank.change")),
+                };
+                items.push(CatalogShortRankItem {
+                    position:items.len()+1,
+                    score:short_rank_optional_nested_text(actor.get("rec_text_item"), "RecommendText", "catalog.short_rank.actor_score")?,
+                    actor_id,user_id,actor:name,
+                    avatar_url:short_rank_optional_text(base.and_then(|v|v.get("user_avatar")), "catalog.short_rank.actor_avatar")?,
+                    intro:short_rank_optional_text(actor.get("intro"), "catalog.short_rank.actor_intro")?,
+                    details,change,..CatalogShortRankItem::default()
+                });
+            }
+        }
+        let mut response=CatalogShortRankResponse {
+            contents,items,next_offset:offset_value as usize,has_more,session_id,version,
+        };
+        validate_short_rank_response(&mut response)?;
+        Ok(response)
+    }
+
+    pub fn build_short_rank_page(
+        response:&CatalogShortRankResponse, options:&CatalogShortRankResolvedOptions,
+    )->Result<CatalogShortRankPage,CoreError>{
+        let mut checked=response.clone(); validate_short_rank_response(&mut checked)?;
+        if options.offset>SHORT_RANK_OFFSET_LIMIT||options.seen.len()>SHORT_RANK_SEEN_LIMIT {
+            return Err(invalid("catalog.short_rank.page_options"));
+        }
+        let mut content=String::new();let mut board=String::new();
+        for entry in &checked.contents {
+            if entry.selected {
+                content=entry.id.clone();
+                if let Some(selected)=entry.boards.iter().find(|v|v.selected){board=selected.id.clone();}
+                break;
+            }
+        }
+        if content.is_empty(){content=options.content.clone();}
+        if board.is_empty(){board=options.board.clone();}
+        let mut seen_set=HashSet::with_capacity(options.seen.len().saturating_add(checked.items.len()));
+        for id in &options.seen {
+            if !short_rank_digits(id)||!seen_set.insert(id.clone()){return Err(invalid("catalog.short_rank.seen_id"));}
+        }
+        let mut next_seen=options.seen.clone();let mut items=Vec::with_capacity(checked.items.len());
+        for mut item in checked.items {
+            let id=if item.series_id.is_empty(){item.actor_id.as_str()}else{item.series_id.as_str()};
+            if !seen_set.insert(id.to_owned()){continue;}
+            item.position=options.seen.len().saturating_add(items.len()).saturating_add(1);
+            items.push(item);if !id.is_empty(){next_seen.push(id.to_owned());}
+        }
+        let mut cursor=String::new();
+        if checked.has_more {
+            if checked.next_offset<=options.offset||items.is_empty()||next_seen.is_empty()
+                ||next_seen.len()>SHORT_RANK_SEEN_LIMIT||checked.session_id.is_empty()
+            {return Err(protocol("catalog.short_rank.continuation"));}
+            cursor=Self::encode_short_rank_cursor(&CatalogShortRankCursor {
+                version:1,offset:checked.next_offset,seen:next_seen,session:checked.session_id,
+                content:content.clone(),board:board.clone(),
+            })?;
+        }
+        Ok(CatalogShortRankPage {
+            contents:checked.contents,content,board,version:checked.version,items,has_more:checked.has_more,cursor,
+        })
+    }
+
     /// Builds the ordered search GET. Time and request nonce are injected for deterministic tests.
     pub fn build_search_request(
         &self,
@@ -5432,6 +5857,83 @@ impl V103CatalogProtocol {
             next_offset,
         })
     }
+}
+
+
+fn is_false(v:&bool)->bool{!*v}
+fn valid_short_rank_selector(v:&str)->bool{
+ (1..=128).contains(&v.len())&&v.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')
+}
+fn short_rank_digits(v:&str)->bool{!v.is_empty()&&v.len()<=25&&v.bytes().all(|b|b.is_ascii_digit())}
+fn short_rank_wire_string(v:Option<&Value>)->Result<String,CoreError>{
+ match v{None|Some(Value::Null)=>Ok(String::new()),Some(Value::String(s))=>Ok(s.trim().to_owned()),Some(Value::Number(n))=>Ok(n.to_string()),_=>Err(protocol("catalog.short_rank.wire_string"))}
+}
+fn short_rank_wire_integer(v:Option<&Value>,op:&str)->Result<i64,CoreError>{
+ let s=short_rank_wire_string(v)?;if s.is_empty(){return Ok(0);}s.parse::<i64>().map_err(|_|protocol(op))
+}
+fn short_rank_optional_text(v:Option<&Value>,op:&str)->Result<String,CoreError>{
+ match v{None|Some(Value::Null)=>Ok(String::new()),Some(Value::String(s))=>Ok(s.clone()),_=>Err(protocol(op))}
+}
+fn short_rank_bool(v:Option<&Value>,op:&str)->Result<bool,CoreError>{
+ match v{None|Some(Value::Null)=>Ok(false),Some(Value::Bool(b))=>Ok(*b),_=>Err(protocol(op))}
+}
+fn short_rank_optional_nested_text(v:Option<&Value>,key:&str,op:&str)->Result<String,CoreError>{
+ let o=match v{None|Some(Value::Null)=>None,Some(Value::Object(o))=>Some(o),_=>return Err(protocol(op))};
+ short_rank_optional_text(o.and_then(|v|v.get(key)),op)
+}
+fn short_rank_array<'a>(v:Option<&'a Value>,limit:usize,op:&str)->Result<Vec<&'a Value>,CoreError>{
+ match v{None|Some(Value::Null)=>Ok(Vec::new()),Some(Value::Array(a)) if a.len()<=limit=>Ok(a.iter().collect()),_=>Err(protocol(op))}
+}
+fn parse_short_rank_recommendation(v:Option<&Value>)->Result<i64,CoreError>{
+ let Some(v)=v else{return Ok(0);};if v.is_null(){return Ok(0);}
+ let parsed;let o=if let Some(encoded)=v.as_str(){
+  parsed=serde_json::from_str::<Value>(encoded).map_err(|_|protocol("catalog.short_rank.recommendation"))?;
+  parsed.as_object()
+ }else{v.as_object()};
+ let Some(o)=o else{return Err(protocol("catalog.short_rank.recommendation"));};
+ short_rank_wire_integer(o.get("rank"),"catalog.short_rank.rank")
+}
+fn validate_short_rank_cursor(c:&CatalogShortRankCursor,continuation:bool)->Result<(),CoreError>{
+ if c.version!=1||c.offset>SHORT_RANK_OFFSET_LIMIT||(continuation&&c.offset==0)
+ ||!valid_short_rank_selector(&c.content)||(!c.board.is_empty()&&!valid_short_rank_selector(&c.board))
+ ||c.seen.len()>SHORT_RANK_SEEN_LIMIT||c.session.len()>SHORT_RANK_SESSION_LIMIT
+ ||has_control_chars(&c.session)||(continuation&&(c.seen.is_empty()||c.session.is_empty()))
+ {return Err(invalid("catalog.short_rank.cursor"));}
+ let mut seen=HashSet::with_capacity(c.seen.len());
+ for id in &c.seen{if !short_rank_digits(id)||!seen.insert(id){return Err(invalid("catalog.short_rank.cursor_seen"));}}
+ Ok(())
+}
+fn validate_short_rank_url(v:&str)->Result<(),CoreError>{
+ if v.is_empty(){return Ok(());}let p=parse_absolute_url(v).ok_or_else(||protocol("catalog.short_rank.url"))?;
+ if p.authority.is_empty()||(p.scheme!="https"&&p.scheme!="http"){return Err(protocol("catalog.short_rank.url"));}Ok(())
+}
+fn validate_short_rank_response(r:&mut CatalogShortRankResponse)->Result<(),CoreError>{
+ if r.contents.len()>SHORT_RANK_SELECTOR_LIMIT||r.items.len()>SHORT_RANK_ITEM_LIMIT
+ ||r.next_offset>SHORT_RANK_OFFSET_LIMIT||r.session_id.len()>SHORT_RANK_SESSION_LIMIT
+ ||has_control_chars(&r.session_id)||r.version.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(&r.version)
+ {return Err(protocol("catalog.short_rank.bounds"));}
+ for c in &r.contents{
+  if !valid_short_rank_selector(&c.id)||c.name.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(&c.name)||c.boards.len()>SHORT_RANK_SELECTOR_LIMIT
+  {return Err(protocol("catalog.short_rank.content"));}
+  for b in &c.boards{if !valid_short_rank_selector(&b.id)||b.name.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(&b.name){return Err(protocol("catalog.short_rank.board"));}}
+ }
+ for (i,item) in r.items.iter().enumerate(){
+  if item.position!=i+1||item.score.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(&item.score)
+  ||item.title.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(&item.title)||item.actor.len()>SHORT_RANK_TEXT_LIMIT
+  ||has_control_chars(&item.actor)||item.intro.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(&item.intro)||item.details.len()>SHORT_RANK_ITEM_LIMIT
+  {return Err(protocol("catalog.short_rank.item"));}
+  if !item.series_id.is_empty(){
+   if !short_rank_digits(&item.series_id)||item.title.trim().is_empty(){return Err(protocol("catalog.short_rank.work_item"));}
+   validate_short_rank_url(&item.cover_url)?;
+  }else{
+   if !short_rank_digits(&item.actor_id)||(!item.user_id.is_empty()&&!short_rank_digits(&item.user_id))||item.actor.trim().is_empty()
+   {return Err(protocol("catalog.short_rank.actor_item"));}
+   validate_short_rank_url(&item.avatar_url)?;
+  }
+  for d in &item.details{if d.len()>SHORT_RANK_TEXT_LIMIT||has_control_chars(d){return Err(protocol("catalog.short_rank.detail"));}}
+  if let Some(change)=&item.change{if !(0..=3).contains(&change.kind)||!(0..=10_000).contains(&change.places){return Err(protocol("catalog.short_rank.change_bounds"));}}
+ }
+ Ok(())
 }
 
 fn collect_rank_groups(

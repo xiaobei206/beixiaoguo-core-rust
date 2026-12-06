@@ -21,7 +21,10 @@ pub use catalog::{
     CatalogDiscoverContinuation, CatalogDiscoverOptions, CatalogDiscoverResolvedOptions,
     CatalogDiscoverTab, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
     CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage, CatalogRankGroup,
-    CatalogRankItem, CatalogRankPage, CatalogRankRowsOptions, CatalogSeriesRecommendations,
+    CatalogRankItem, CatalogRankPage, CatalogRankRowsOptions, CatalogRankBoard,
+    CatalogRankChange, CatalogRankContent, CatalogShortRankCursor, CatalogShortRankItem,
+    CatalogShortRankOptions, CatalogShortRankPage, CatalogShortRankResolvedOptions,
+    CatalogShortRankResponse, CatalogSeriesRecommendations,
     CatalogSuggestion, V103CatalogProtocol,
 };
 pub use device::{
