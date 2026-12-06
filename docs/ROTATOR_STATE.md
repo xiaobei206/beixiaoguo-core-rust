@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M0
 work_item_id: M0-SEED-BASELINE-001
 failure_group_id: M0-BASELINE-AND-SEED
@@ -12,26 +12,39 @@ strategy_switch_count: 0
 infra_failure_count: 0
 
 base_sha: 5089f6e569fdb4d3732474178408f5597fdb962b
-code_sha: bdcc5e1727110f5a93b8fc2979891b08a6a67136
-patch_sha: bdcc5e1727110f5a93b8fc2979891b08a6a67136
+code_sha: dab91c5b333481443a3abc4815652ef610ec1872
+patch_sha: dab91c5b333481443a3abc4815652ef610ec1872
 audit_sha: null
 reviewed_sha: null
 
+ci_evidence:
+  required:
+    - workflow: Rust Fast CI
+      run_id: 47655349891
+      url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47655349891
+      head_sha: dab91c5b333481443a3abc4815652ef610ec1872
+      status: completed
+      conclusion: success
+      verified_steps:
+        - Format
+        - Clippy
+        - Build
+        - Test
+        - Dependency license and advisory checks
+  previous_failure:
+    workflow: Rust Fast CI
+    run_id: 47655236028
+    head_sha: bdcc5e1727110f5a93b8fc2979891b08a6a67136
+    conclusion: failure
+    root_attempt_count: 1
+    cause: cargo fmt reported no targets in the empty virtual workspace
+    resolution_sha: dab91c5b333481443a3abc4815652ef610ec1872
+
 allowed_crates:
-  - M0 workspace bootstrap only
+  - read-only audit; do not edit main production code or tests
 allowed_paths:
-  - Cargo.toml
-  - Cargo.lock
-  - deny.toml
-  - src/lib.rs
-  - docs/PARITY_MATRIX.md
-  - docs/TECH_REFERENCE.md
-  - docs/PARITY_ACCEPTANCE.md
-  - docs/SEED_WRITE_CHECK.md
-shared_write_allowlist:
-  - Cargo.toml
-  - Cargo.lock
-  - docs/PARITY_ACCEPTANCE.md
+  - audits/M0-SEED-BASELINE-001.md
+shared_write_allowlist: []
 
 required_ci_workflows:
   - Rust Fast CI
@@ -48,21 +61,18 @@ source_baselines:
     license_observed: GPL-3.0
     clean_room_status: DEVELOPER_DRAFT
 
-last_attempt:
-  sha: bdcc5e1727110f5a93b8fc2979891b08a6a67136
-  result: FAILURE
-  workflow: Rust Fast CI
-  run_id: 47655236028
-  failure_class: ENGINEERING
-  failure_detail: cargo fmt --all -- --check exited 1: Failed to find targets because the virtual Cargo workspace contained no package targets.
-  action: add a non-functional, explicitly documented workspace anchor package and rerun all M0 CI on a new exact SHA
+main_head_at_handoff: 25a2664a5efd5e043c77e5bb919ee7946e482a3f
+post_code_sha_docs_only_commits:
+  - 10195103298256dafc78c05db99a2da7f0fbd873
+  - 25a2664a5efd5e043c77e5bb919ee7946e482a3f
 
 last_handoff:
-  completed_role: INITIALIZER
-  result: rotator-state exists and state was read back; DEVELOPER is repairing first M0 CI failure
-  main_head_at_handoff: bdcc5e1727110f5a93b8fc2979891b08a6a67136
-  next_role: DEVELOPER
-  next_task: establish buildable workspace anchor without claiming business behavior, then recheck exact SHA CI
+  completed_role: DEVELOPER
+  result: M0 baseline matrix and clean-room abstraction drafted; buildable root workspace anchor committed; exact-SHA Rust Fast CI passed
+  code_sha: dab91c5b333481443a3abc4815652ef610ec1872
+  documentation_head: 25a2664a5efd5e043c77e5bb919ee7946e482a3f
+  next_role: AUDITOR
+  next_task: independently audit exact code_sha and Go API matrix coverage, clean-room boundary, MIT-only/license policy, Cargo lint/profile/lock setup, and precise CI evidence; publish findings only to this branch and then hand to REVIEWER
 
 findings_summary:
   P0: 0
