@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 68
+root_attempt_count: 75
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 4
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 50
 
 automation_policy:
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
-patch_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
+code_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+patch_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,31 +45,33 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress24.md
-  handoff_commit_sha: d3a81edf9423c1a376d054e64758175048a3eb50
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress25.md
+  handoff_commit_sha: 414e57d2c29bed07fd240e1f020a909a1d625d65
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47714308517
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47714308517
+  run_id: 47715994635
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47715994635
   event: pull_request
-  head_sha: 5571329fad544f582ac94a4dfca35554f3de2b93
-  status: in_progress
-  conclusion: null
-  job_id: 146286897017
+  head_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+  status: completed
+  conclusion: success
+  job_id: 146292242875
   pr_number: 3
   pr_state: open
   pr_draft: true
   verified_steps:
-    - Set up job
-    - Build dependency action
-    - Checkout
-    - Detect workspace
-    - Install stable Rust toolchain
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  skipped_step: Report M0 seed state
   note: >-
-    This exact-head run is validating the formatted structural-refactor candidate. Format,
-    Clippy, Build, Test and license steps have not yet completed. Do not claim M3 acceptance
-    or audit until all M3 KEEP implementation is complete and independently reviewed.
+    Exact-head Rust Fast CI verified PR #3 candidate 77df4a6fbc25cb3c9ee6600262b5579767d840d9.
+    This validates the current M3 protocol candidate; stateful SeriesBatch network orchestration
+    and shared fallback-budget consumption remain a later runtime-layer task.
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -2654,3 +2656,118 @@ developer_progress24:
     If green, implement PM-CATALOG-017 SeriesBatch chunking, stable de-duplication and bounded
     fallback behavior. If it fails, inspect the exact first failed step and change the recovery
     strategy again if the root cause is still formatting. Do not self-audit or merge PR #3.
+
+
+
+developer_progress25:
+  status: PROTOCOL_CANDIDATE_CI_GREEN_RUNTIME_FOLLOW_UP_PENDING
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  go_compatibility_pin: xiaobei206/beixiaoguo-core@b4e4685d1f41246b2d418c68322853c4b88a3541
+  completed_this_round:
+    - PM-CATALOG-016_V5_series_detail_request_and_parser
+    - PM-CATALOG-016_episode_novel_secondary_metadata_and_unknown_playability
+    - PM-CATALOG-016_synthetic_golden_fixtures_and_integration_tests
+    - PM-CATALOG-017_V5_multi_video_detail_request_builder
+    - PM-CATALOG-017_bounded_batch_response_preflight_and_parser
+    - PM-CATALOG-017_input_trim_first_seen_dedup_unique_and_chunk_limits
+    - PM-CATALOG-017_sparse_result_ordering_and_identity_validation
+    - PM-CATALOG-017_shared_non_cloneable_operation_request_budget_tracker
+    - PM-CATALOG-017_synthetic_fixture_and_boundary_tests
+    - PM-CATALOG-018_series_seasons_candidate_fixture_and_verifier
+    - PM-CATALOG-019_series_recommendations_candidate_fixture_and_verifier
+  PM017_protocol_contract:
+    request_path: /novel/player/multi_video_detail/player/v1
+    input_limit: 40
+    unique_id_limit: 20
+    ids_per_chunk: 10
+    response_unique_rows_limit: 10
+    json_container_depth_limit: 64
+    default_request_budget: 10
+    max_request_budget: 64
+    shared_budget: >-
+      CatalogSeriesBatchRequestBudget is non-cloneable and exposes explicit consumption per
+      network exchange. The stateful Core must pass the same tracker through device preflight,
+      chunks, host fallback and legacy fallback; protocol transport orchestration is not complete.
+  commit_chain_since_progress24:
+    - d7c7c723da0748cb89bbb1142a5d47fb5a22fd92
+    - 900a125bc845f33b2430994d7952f3364bad9845
+    - ba53eb0f6f4d68bab0a2330dba8c1f7097b06e5a
+    - 6de6bbd5031c7f86a1aafd9b26f250ee064bb93d
+    - 3655f5071ad50a12e74f1ca5239a6be5aacd984c
+    - 523b77750bfa3f5a75b4687b910fbcd0ecaa34f0
+    - 4fa16aa033f35274d237cd8d64c70908aaea5428
+    - 8f00c4362c83ca9be3d8e7d3ee8fab010cbc534c
+    - 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47715994635
+    head_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+    status: completed
+    conclusion: success
+    job_id: 146292242875
+  failure_history_since_progress24:
+    root_attempts_added: 7
+    failed_runs:
+      - run_id: 47715231647
+        failed_sha: d7c7c723da0748cb89bbb1142a5d47fb5a22fd92
+        failed_step: Format
+      - run_id: 47715301729
+        failed_sha: 900a125bc845f33b2430994d7952f3364bad9845
+        failed_step: Format_or_source_parse
+      - run_id: 47715366989
+        failed_sha: ba53eb0f6f4d68bab0a2330dba8c1f7097b06e5a
+        failed_step: Format
+      - run_id: 47715409023
+        failed_sha: 6de6bbd5031c7f86a1aafd9b26f250ee064bb93d
+        failed_step: Format
+      - run_id: 47715473549
+        failed_sha: 3655f5071ad50a12e74f1ca5239a6be5aacd984c
+        failed_step: Clippy
+      - run_id: 47715647454
+        failed_sha: 523b77750bfa3f5a75b4687b910fbcd0ecaa34f0
+        failed_step: Format
+      - run_id: 47715873999
+        failed_sha: 8f00c4362c83ca9be3d8e7d3ee8fab010cbc534c
+        failed_step: Format
+    successful_recovery_runs:
+      - run_id: 47715726599
+        head_sha: 4fa16aa033f35274d237cd8d64c70908aaea5428
+        conclusion: success
+      - run_id: 47715994635
+        head_sha: 77df4a6fbc25cb3c9ee6600262b5579767d840d9
+        conclusion: success
+  audit_and_acceptance:
+    pm_catalog_016: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_017: PROTOCOL_IMPLEMENTED_CANDIDATE_CI_GREEN_STATEFUL_RUNTIME_EXECUTION_PENDING
+    pm_catalog_018: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_019: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    reviewed_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    previous_root_attempt_count: 68
+    root_attempt_count: 75
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: PM-CATALOG-020
+  next_task: >-
+    Implement Go-compatible Person and PersonWorks protocol DTOs, V103 request builders,
+    response parsers, cursor lifecycle contracts and synthetic fixtures. Then implement
+    PM-CATALOG-021 ShortFilterPanel and ShortFilter. Do not self-audit or merge PR #3.
