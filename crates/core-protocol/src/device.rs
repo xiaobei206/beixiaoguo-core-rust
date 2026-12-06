@@ -1,7 +1,7 @@
 //! Anonymous device registration parsing and transactional persistence.
 
 use aes::Aes128;
-use cbc::cipher::{block_padding::Pkcs7, BlockEncryptMut, KeyIvInit};
+use cbc::cipher::{BlockEncryptMut, KeyIvInit, block_padding::Pkcs7};
 use flate2::{Compression, GzBuilder};
 use md5::{Digest, Md5};
 use serde::Serialize;
@@ -174,7 +174,10 @@ impl V103RegistrationEnvelopeEncoder {
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
         let issued_at = generated_at_unix_ms.checked_sub(200).ok_or_else(|| {
-            CoreError::new(ErrorCode::DeviceRegistration, "device.registration.timestamp")
+            CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.registration.timestamp",
+            )
         })?;
         if generated_at_unix_ms <= 0 {
             return Err(CoreError::new(
@@ -252,10 +255,10 @@ impl V103RegistrationEnvelopeEncoder {
             CoreError::new(ErrorCode::DeviceRegistration, "device.registration.gzip")
         })?;
 
-        let prefix = decode_hex(
-            "3176c9b6d71579d7e82179c9e7cbde787b54d541bad3b15f2e8fed92293fa25a",
-        )
-        .ok_or_else(|| CoreError::new(ErrorCode::DeviceRegistration, "device.registration.key"))?;
+        let prefix = decode_hex("3176c9b6d71579d7e82179c9e7cbde787b54d541bad3b15f2e8fed92293fa25a")
+            .ok_or_else(|| {
+                CoreError::new(ErrorCode::DeviceRegistration, "device.registration.key")
+            })?;
         let constant = decode_hex(
             "4dd4c2e6b83162090e52b3c7a6733ba41cb2462b829ab58a196b39db57177524f49baf7f08e8d68d26a72e37c1a95a2f1f05a51892aef2949732b62a38aadd58",
         )
@@ -275,18 +278,12 @@ impl V103RegistrationEnvelopeEncoder {
 
         let encryptor = Aes128CbcEncryptor::new_from_slices(&key_iv[..16], &key_iv[16..32])
             .map_err(|_| {
-                CoreError::new(
-                    ErrorCode::DeviceRegistration,
-                    "device.registration.cipher",
-                )
+                CoreError::new(ErrorCode::DeviceRegistration, "device.registration.cipher")
             })?;
         let encrypted = encryptor
             .encrypt_padded_mut::<Pkcs7>(&mut plaintext, plaintext_len)
             .map_err(|_| {
-                CoreError::new(
-                    ErrorCode::DeviceRegistration,
-                    "device.registration.padding",
-                )
+                CoreError::new(ErrorCode::DeviceRegistration, "device.registration.padding")
             })?;
 
         let mut output = Vec::with_capacity(6 + prefix.len() + encrypted.len());
@@ -301,11 +298,15 @@ fn decode_hex(value: &str) -> Option<Vec<u8>> {
     if value.len() % 2 != 0 {
         return None;
     }
-    value.as_bytes().chunks_exact(2).map(|pair| {
-        let high = hex_nibble(pair[0])?;
-        let low = hex_nibble(pair[1])?;
-        Some((high << 4) | low)
-    }).collect()
+    value
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| {
+            let high = hex_nibble(pair[0])?;
+            let low = hex_nibble(pair[1])?;
+            Some((high << 4) | low)
+        })
+        .collect()
 }
 
 fn hex_nibble(value: u8) -> Option<u8> {
@@ -413,7 +414,9 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
                 "device.register",
             ));
         }
-        let body = self.encoder.encode_registration(profile, generated_at_unix_ms)?;
+        let body = self
+            .encoder
+            .encode_registration(profile, generated_at_unix_ms)?;
         let headers = self.registration_headers(profile, &body)?;
         Ok(HttpRequest {
             method: "POST".to_owned(),
@@ -1061,13 +1064,17 @@ mod tests {
         let second = encoder.encode_registration(&candidate, 1_796_292_672_345)?;
         assert_eq!(first, second);
         assert!(first.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
-        assert_eq!(&first[6..38], &decode_hex(
-            "3176c9b6d71579d7e82179c9e7cbde787b54d541bad3b15f2e8fed92293fa25a"
-        ).ok_or("invalid embedded prefix")?[..]);
+        assert_eq!(
+            &first[6..38],
+            &decode_hex("3176c9b6d71579d7e82179c9e7cbde787b54d541bad3b15f2e8fed92293fa25a")
+                .ok_or("invalid embedded prefix")?[..]
+        );
         let stub = encoder.x_ss_stub(&first)?;
         assert_eq!(stub.len(), 32);
-        assert!(stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase()));
+        assert!(
+            stub.bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
+        );
         Ok(())
     }
-
 }
