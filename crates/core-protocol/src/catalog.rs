@@ -3510,7 +3510,7 @@ impl<'de> Visitor<'de> for SeriesBatchTreeVisitor {
         A: SeqAccess<'de>,
     {
         if self.depth > SERIES_BATCH_JSON_DEPTH_LIMIT {
-            return Err(A::Error::custom(
+            return Err(<A::Error as serde::de::Error>::custom(
                 "series batch JSON nesting exceeds its limit",
             ));
         }
@@ -3527,7 +3527,7 @@ impl<'de> Visitor<'de> for SeriesBatchTreeVisitor {
         A: MapAccess<'de>,
     {
         if self.depth > SERIES_BATCH_JSON_DEPTH_LIMIT {
-            return Err(A::Error::custom(
+            return Err(<A::Error as serde::de::Error>::custom(
                 "series batch JSON nesting exceeds its limit",
             ));
         }
