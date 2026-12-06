@@ -2,16 +2,16 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 16
+root_attempt_count: 17
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -24,17 +24,28 @@ automation_policy:
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
     are preserved. REVIEWER independently checked the exact-head green M2 candidate and the AUDITOR report;
-    the candidate is rejected for two open P1 and one open M2 P2 finding. This is an ordinary repairable
-    engineering issue, so the same M2 work item returns to DEVELOPER / PATCH. No M2 acceptance or merge.
+    the previous query/timestamp/IPv6 findings appear repaired, but the re-audit found two open P1
+    and three open M2 P2 findings. This remains an ordinary repairable engineering issue. Reviewer must
+    independently validate the new report and route the same M2 work item back to DEVELOPER / PATCH.
+    No M2 acceptance or merge.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
 patch_sha: 3879864e5519ea9315f597d394e347f2d4318d88
-audit_sha: null
+audit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
 previous_audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
 reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_FINDINGS_OPEN
+reviewer_disposition: PENDING_REVIEW_OF_REAUDIT
+latest_audit_report:
+  path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit.md
+  report_commit_sha: 2a049cac7d214be1eefccf328181e33ec291c358
+  candidate_code_sha: 3879864e5519ea9315f597d394e347f2d4318d88
+latest_handoff:
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit-handoff.md
+  handoff_commit_sha: 533b89171d582395d1402224253032bda6fc0fdb
+  next_role: REVIEWER
+  next_mode: REVIEW
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -299,9 +310,15 @@ last_handoff:
 findings_summary:
   P0: 0
   P1: 2
-  P2: 2
+  P2: 4
   open:
     - AUD-M0-002
+    - AUD-M2-004
+    - AUD-M2-005
+    - AUD-M2-006
+    - AUD-M2-007
+    - AUD-M2-008
+  resolved_on_current_candidate_pending_reviewer_confirmation:
     - AUD-M2-001
     - AUD-M2-002
     - AUD-M2-003
@@ -798,3 +815,12 @@ latest_reviewer_evidence_m2:
 - The previous audit report commit `99f78536a863694a3f549fb979d3ac17d2b3ed9e` applies only to the old code SHA `26f3526cd7f9287f59b61e2e17c8a784c485e307`; it is retained as history, not reused as approval for this new candidate. Current `audit_sha: null`, `reviewed_sha: null`, M2 acceptance remains PENDING.
 - Global `AUD-M0-002` remains an open mandatory pre-Release source-rights gate. No Release is authorized.
 - Next role: **AUDITOR / AUDIT**. Independently inspect the live diff and exact candidate at `3879864e5519ea9315f597d394e347f2d4318d88`; compare query decoding/duplicates and route-family behavior to the pinned Go Core source baseline; verify IPv6 parsing, fixtures, all M2 KEEP rows, source/license constraints and the exact-head CI/log. Do not modify production code or tests and do not read lvguo-core. If any finding remains, return precise repairs to DEVELOPER; if audit passes, write the report to `rotator-state` and hand to REVIEWER. Do not merge or mark M2 accepted in this handoff.
+
+
+## 2026-12-06 M2 independent re-audit — AUDITOR handoff to REVIEWER
+- Latest live main/base SHA: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`; candidate branch and PR #2 head verified as `3879864e5519ea9315f597d394e347f2d4318d88`. PR remains open/draft and unmerged.
+- Exact-head Rust Fast CI run 47684908062 completed/success on candidate SHA `3879864e5519ea9315f597d394e347f2d4318d88`, job 146194139137 success; 17 core-model, 25 core-protocol, 1 parity-cli unit and 5 CLI integration tests passed.
+- Independent report `audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit.md`, report commit `2a049cac7d214be1eefccf328181e33ec291c358`. Findings AUD-M2-001/002/003 appear fixed on this SHA. New findings open: AUD-M2-004 P1 (HTTP signing/cleartext transport), AUD-M2-005 P1 (query slash confused as route path), AUD-M2-006 P2 (method case normalization), AUD-M2-007 P2 (duplicate ShortRank pair), AUD-M2-008 P2 (request-body/redirect ceiling mismatch).
+- Global AUD-M0-002 remains the pre-Release source-rights gate. M2 acceptance remains PENDING; no merge or Release authorized.
+- Failure ledger is append-only: root_attempt_count 17; strategy_switch_count 1; infra_failure_count 1; same_root_failure_streak 1; last_deep_replan_at_root_attempt_count 0. No counter was reset. New defects are repairable; no NEEDS_HUMAN.
+- Latest handoff `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reaudit-handoff.md`, commit `533b89171d582395d1402224253032bda6fc0fdb`. Next role REVIEWER / REVIEW: independently verify exact refs, report, diff, and CI; then route to DEVELOPER / PATCH because P1 findings remain.
