@@ -235,6 +235,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
 
     verify_m3_series_detail(directory, &protocol, &profile)?;
+    verify_m3_series_batch(directory, &protocol, &profile)?;
 
     let seasons_body = fs::read(directory.join("series_seasons_response.json"))?;
     let seasons_expected: Value = serde_json::from_str(&fs::read_to_string(
@@ -908,6 +909,74 @@ fn verify_m3_series_detail(
         || unknown.episodes[0].playability_known
     {
         return Err("M3 omitted disable_play was not kept as unknown playability".into());
+    }
+    Ok(())
+}
+fn verify_m3_series_batch(
+    directory: &Path,
+    protocol: &V103CatalogProtocol,
+    profile: &DeviceProfile,
+) -> Result<(), Box<dyn Error>> {
+    let body = fs::read(directory.join("series_batch_response.json"))?;
+    let rows = protocol.parse_series_batch_response(200, &body)?;
+    if rows.len() != 2
+        || rows
+            .get("7100000000000201")
+            .map(|detail| detail.item.title.as_str())
+            != Some("Batch Lantern")
+        || rows
+            .get("7100000000000202")
+            .map(|detail| detail.item.title.as_str())
+            != Some("Batch Harbor")
+    {
+        return Err("M3 series-batch fixture rows or identities mismatch".into());
+    }
+
+    let inputs = vec![
+        " 7100000000000202 ".to_owned(),
+        "7100000000000201".to_owned(),
+        "7100000000000202".to_owned(),
+    ];
+    let plan = protocol.resolve_series_batch_plan(&inputs, 0)?;
+    if plan.ids != ["7100000000000202", "7100000000000201"]
+        || plan.chunks.len() != 1
+        || plan.request_budget != 10
+    {
+        return Err("M3 series-batch deduplication, order or budget mismatch".into());
+    }
+    let ordered = plan.ordered_results(&rows)?;
+    if ordered.len() != 2 || ordered[0].item.id != "7100000000000202" {
+        return Err("M3 series-batch sparse result ordering mismatch".into());
+    }
+
+    let request = protocol.build_series_batch_request(
+        profile,
+        &plan.chunks[0],
+        1_796_382_733_456,
+    )?;
+    let request_body = request
+        .body
+        .as_deref()
+        .ok_or("M3 series-batch request body is missing")?;
+    let request_json: Value = serde_json::from_slice(request_body)?;
+    if request.method != "POST"
+        || !request
+            .url
+            .contains("/novel/player/multi_video_detail/player/v1?")
+        || !request.url.contains("_rticket=1796382733456")
+        || request.url.contains("ts=")
+        || !request.url.contains("version_code=74332")
+        || request_json["series_id"] != "7100000000000202,7100000000000201"
+        || request_json["dr_scene"] != "player"
+        || request_json["biz_param"]["source"] != 7
+        || request_json["biz_param"]["use_os_player"] != false
+        || !request.signed
+        || !request
+            .headers
+            .iter()
+            .any(|(name, value)| name.eq_ignore_ascii_case("x-ss-stub") && value.len() == 32)
+    {
+        return Err("M3 series-batch V5 request contract mismatch".into());
     }
     Ok(())
 }

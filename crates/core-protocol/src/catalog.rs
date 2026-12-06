@@ -26,6 +26,14 @@ const SERIES_DETAIL_NOVEL_SHOW_AT_LIMIT: usize = 64;
 const SERIES_DETAIL_TEXT_LIMIT: usize = 512;
 const SERIES_DETAIL_PLAYBACK_VERSION_CODE: &str = "74332";
 const SERIES_DETAIL_PLAYBACK_VERSION_NAME: &str = "7.4.3.32";
+const SERIES_BATCH_PATH: &str = "/novel/player/multi_video_detail/player/v1";
+const SERIES_BATCH_CHUNK_LIMIT: usize = 10;
+const SERIES_BATCH_UNIQUE_LIMIT: usize = 20;
+const SERIES_BATCH_INPUT_LIMIT: usize = 40;
+const SERIES_BATCH_DEFAULT_REQUEST_BUDGET: usize = 10;
+const SERIES_BATCH_MAX_REQUEST_BUDGET: usize = 64;
+const SERIES_BATCH_RESPONSE_LIMIT: usize = 10;
+const SERIES_BATCH_JSON_DEPTH_LIMIT: usize = 64;
 const SEARCH_PATH: &str = "/reading/bookapi/search/tab/v";
 const SUGGESTIONS_PATH: &str = "/reading/bookapi/search/suggest/v1/";
 const CUES_PATH: &str = "/reading/bookapi/search/cue/v1/";
@@ -369,6 +377,57 @@ pub struct CatalogSeriesDetail {
     pub digg_count: i64,
     #[serde(default)]
     pub episodes: Vec<CatalogEpisode>,
+}
+
+/// A bounded execution plan for the V103 multi-series detail operation.
+/// The request budget is shared by the operation's device preflight, chunks,
+/// host fallback and legacy fallback when consumed by the stateful Core layer.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogSeriesBatchPlan {
+    pub ids: Vec<String>,
+    pub chunks: Vec<Vec<String>>,
+    pub request_budget: usize,
+}
+
+impl CatalogSeriesBatchPlan {
+    /// Reorders sparse batch rows to the caller's first-seen ID order.
+    /// Missing rows are omitted; extra or identity-mismatched rows are rejected.
+    pub fn ordered_results(
+        &self,
+        rows: &BTreeMap<String, CatalogSeriesDetail>,
+    ) -> Result<Vec<CatalogSeriesDetail>, CoreError> {
+        if self.ids.len() > SERIES_BATCH_UNIQUE_LIMIT
+            || !(1..=SERIES_BATCH_MAX_REQUEST_BUDGET).contains(&self.request_budget)
+        {
+            return Err(protocol("catalog.series_batch.plan"));
+        }
+        let mut seen = HashSet::with_capacity(self.ids.len());
+        for id in &self.ids {
+            if !valid_catalog_series_id(id) || !seen.insert(id.as_str()) {
+                return Err(protocol("catalog.series_batch.plan_ids"));
+            }
+        }
+        let expected_chunks = self
+            .ids
+            .chunks(SERIES_BATCH_CHUNK_LIMIT)
+            .map(|chunk| chunk.to_vec())
+            .collect::<Vec<_>>();
+        if self.chunks != expected_chunks {
+            return Err(protocol("catalog.series_batch.plan_chunks"));
+        }
+        for (id, detail) in rows {
+            if !seen.contains(id.as_str()) || detail.item.id != *id {
+                return Err(protocol("catalog.series_batch.unrequested_row"));
+            }
+        }
+        let mut ordered = Vec::with_capacity(rows.len());
+        for id in &self.ids {
+            if let Some(detail) = rows.get(id) {
+                ordered.push(detail.clone());
+            }
+        }
+        Ok(ordered)
+    }
 }
 
 /// One released or upcoming entry in the public release calendar.
@@ -2090,6 +2149,160 @@ impl V103CatalogProtocol {
         })
     }
 
+    /// Normalizes a caller's SeriesBatch inputs before any network operation.
+    /// Input is capped before trimming/deduplication; first-seen order is stable.
+    /// A zero request budget selects the Go Core default of ten exchanges.
+    pub fn resolve_series_batch_plan(
+        &self,
+        input_ids: &[String],
+        request_budget: i64,
+    ) -> Result<CatalogSeriesBatchPlan, CoreError> {
+        if input_ids.len() > SERIES_BATCH_INPUT_LIMIT {
+            return Err(invalid("catalog.series_batch.input_limit"));
+        }
+        let budget = match request_budget {
+            0 => SERIES_BATCH_DEFAULT_REQUEST_BUDGET,
+            1..=64 => request_budget as usize,
+            _ => return Err(invalid("catalog.series_batch.request_budget")),
+        };
+        let mut ids = Vec::with_capacity(input_ids.len().min(SERIES_BATCH_UNIQUE_LIMIT));
+        let mut seen = HashSet::with_capacity(input_ids.len());
+        for raw in input_ids {
+            let id = raw.trim();
+            if !valid_catalog_series_id(id) {
+                return Err(invalid("catalog.series_batch.id"));
+            }
+            if seen.insert(id.to_owned()) {
+                ids.push(id.to_owned());
+                if ids.len() > SERIES_BATCH_UNIQUE_LIMIT {
+                    return Err(invalid("catalog.series_batch.unique_limit"));
+                }
+            }
+        }
+        let chunks = ids
+            .chunks(SERIES_BATCH_CHUNK_LIMIT)
+            .map(|chunk| chunk.to_vec())
+            .collect();
+        Ok(CatalogSeriesBatchPlan {
+            ids,
+            chunks,
+            request_budget: budget,
+        })
+    }
+
+    /// Builds the V5 multi_video_detail request for one chunk of at most ten
+    /// distinct IDs. The query/device identity contract is shared with detail.
+    pub fn build_series_batch_request(
+        &self,
+        profile: &DeviceProfile,
+        series_ids: &[String],
+        timestamp_ms: u64,
+    ) -> Result<HttpRequest, CoreError> {
+        if series_ids.is_empty() || series_ids.len() > SERIES_BATCH_CHUNK_LIMIT {
+            return Err(invalid("catalog.series_batch.chunk_size"));
+        }
+        let mut seen = HashSet::with_capacity(series_ids.len());
+        for id in series_ids {
+            if !valid_catalog_series_id(id) || !seen.insert(id.as_str()) {
+                return Err(invalid("catalog.series_batch.chunk_ids"));
+            }
+        }
+        let first = series_ids
+            .first()
+            .ok_or_else(|| invalid("catalog.series_batch.chunk_size"))?;
+        let mut request = self.build_series_detail_request(profile, first, timestamp_ms)?;
+        let path_start = request
+            .url
+            .find(SERIES_DETAIL_PATH)
+            .ok_or_else(|| protocol("catalog.series_batch.request_path"))?;
+        let suffix_start = path_start + SERIES_DETAIL_PATH.len();
+        request.url = format!(
+            "{}{}{}",
+            &request.url[..path_start],
+            SERIES_BATCH_PATH,
+            &request.url[suffix_start..]
+        );
+        let body = serde_json::to_vec(&serde_json::json!({
+            "series_id": series_ids.join(","),
+            "dr_scene": "player",
+            "biz_param": {
+                "detail_page_version": 0,
+                "need_all_video_definition": false,
+                "need_mp4_align": false,
+                "source": 7,
+                "use_os_player": false,
+                "use_server_dns": false
+            }
+        }))
+        .map_err(|_| protocol("catalog.series_batch.request_body"))?;
+        let digest = Md5::digest(&body);
+        let stub = digest
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect::<String>();
+        let stub_header = request
+            .headers
+            .iter_mut()
+            .find(|(name, _)| name.eq_ignore_ascii_case("x-ss-stub"))
+            .ok_or_else(|| protocol("catalog.series_batch.stub_header"))?;
+        stub_header.1 = stub;
+        request.body = Some(body);
+        Ok(request)
+    }
+
+    /// Parses the ID-keyed V103 multi_video_detail envelope. Duplicate data
+    /// objects merge like Go encoding/json; a later data:null clears prior rows.
+    pub fn parse_series_batch_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<BTreeMap<String, CatalogSeriesDetail>, CoreError> {
+        check_response(status_code, body, "catalog.series_batch.parse")?;
+        preflight_series_batch_response(body)?;
+        let envelope: SeriesBatchEnvelope = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.series_batch.decode"))?;
+        let code = wire_string(envelope.code.as_ref())?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.series_batch.service_code"));
+        }
+        if envelope.data.len() > SERIES_BATCH_RESPONSE_LIMIT {
+            return Err(protocol("catalog.series_batch.response_limit"));
+        }
+        let mut result = BTreeMap::new();
+        for (key, row) in envelope.data {
+            if !valid_catalog_series_id(&key) {
+                return Err(protocol("catalog.series_batch.response_key"));
+            }
+            let object = row
+                .as_object()
+                .ok_or_else(|| protocol("catalog.series_batch.row"))?;
+            let mut row_data = serde_json::Map::new();
+            row_data.insert(
+                "video_data".to_owned(),
+                object.get("video_data").cloned().unwrap_or(Value::Null),
+            );
+            row_data.insert(
+                "video_relate_book".to_owned(),
+                object
+                    .get("video_relate_book")
+                    .cloned()
+                    .unwrap_or(Value::Null),
+            );
+            let wrapped = serde_json::json!({
+                "code": 0,
+                "data": Value::Object(row_data)
+            });
+            let encoded = serde_json::to_vec(&wrapped)
+                .map_err(|_| protocol("catalog.series_batch.row_encode"))?;
+            let detail = self.parse_series_detail_response(status_code, &encoded)?;
+            if detail.item.id != key {
+                return Err(protocol("catalog.series_batch.identity_mismatch"));
+            }
+            result.insert(key, detail);
+        }
+        Ok(result)
+    }
+
     /// Builds the pinned v1.0.3 detail-page season-row plan request.
     pub fn build_series_seasons_request(
         &self,
@@ -3112,6 +3325,276 @@ fn parse_series_detail_episodes(
         });
     }
     Ok(result)
+}
+
+struct SeriesBatchPreflightState {
+    ids: HashSet<String>,
+    over_limit: bool,
+}
+
+struct SeriesBatchPreflightSeed<'a> {
+    state: &'a mut SeriesBatchPreflightState,
+}
+
+impl<'de> DeserializeSeed<'de> for SeriesBatchPreflightSeed<'_> {
+    type Value = ();
+
+    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_map(SeriesBatchPreflightVisitor { state: self.state })
+    }
+}
+
+struct SeriesBatchPreflightVisitor<'a> {
+    state: &'a mut SeriesBatchPreflightState,
+}
+
+impl<'de> Visitor<'de> for SeriesBatchPreflightVisitor<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a series batch response object")
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        while let Some(key) = map.next_key::<String>()? {
+            if key == "data" {
+                map.next_value_seed(SeriesBatchDataSeed { state: self.state })?;
+            } else {
+                map.next_value_seed(SeriesBatchTreeSeed { depth: 1 })?;
+            }
+        }
+        Ok(())
+    }
+}
+
+struct SeriesBatchDataSeed<'a> {
+    state: &'a mut SeriesBatchPreflightState,
+}
+
+impl<'de> DeserializeSeed<'de> for SeriesBatchDataSeed<'_> {
+    type Value = ();
+
+    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(SeriesBatchDataVisitor { state: self.state })
+    }
+}
+
+struct SeriesBatchDataVisitor<'a> {
+    state: &'a mut SeriesBatchPreflightState,
+}
+
+impl<'de> Visitor<'de> for SeriesBatchDataVisitor<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a null or object-valued series batch data field")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        self.state.ids.clear();
+        self.state.over_limit = false;
+        Ok(())
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        while let Some(id) = map.next_key::<String>()? {
+            if !self.state.ids.contains(&id) {
+                if self.state.ids.len() == SERIES_BATCH_RESPONSE_LIMIT {
+                    self.state.over_limit = true;
+                } else {
+                    self.state.ids.insert(id);
+                }
+            }
+            map.next_value_seed(SeriesBatchTreeSeed { depth: 1 })?;
+        }
+        Ok(())
+    }
+}
+
+struct SeriesBatchTreeSeed {
+    /// Current value depth; a row object starts at depth one, matching Go's
+    /// preflight skip routine. The envelope and data map are not nested values.
+    depth: usize,
+}
+
+impl<'de> DeserializeSeed<'de> for SeriesBatchTreeSeed {
+    type Value = ();
+
+    fn deserialize<D>(self, deserializer: D) -> Result<Self::Value, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        if self.depth > SERIES_BATCH_JSON_DEPTH_LIMIT {
+            return Err(<D::Error as serde::de::Error>::custom(
+                "series batch JSON nesting exceeds its limit",
+            ));
+        }
+        deserializer.deserialize_any(SeriesBatchTreeVisitor { depth: self.depth })
+    }
+}
+
+struct SeriesBatchTreeVisitor {
+    depth: usize,
+}
+
+impl<'de> Visitor<'de> for SeriesBatchTreeVisitor {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a JSON value within the series batch depth limit")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, _value: bool) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_i64<E>(self, _value: i64) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_u64<E>(self, _value: u64) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_f64<E>(self, _value: f64) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_str<E>(self, _value: &str) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_string<E>(self, _value: String) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        Ok(())
+    }
+
+    fn visit_seq<A>(self, mut sequence: A) -> Result<Self::Value, A::Error>
+    where
+        A: SeqAccess<'de>,
+    {
+        let depth = self.depth + 1;
+        while sequence
+            .next_element_seed(SeriesBatchTreeSeed { depth })?
+            .is_some()
+        {}
+        Ok(())
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let depth = self.depth + 1;
+        while map.next_key::<IgnoredAny>()?.is_some() {
+            map.next_value_seed(SeriesBatchTreeSeed { depth })?;
+        }
+        Ok(())
+    }
+}
+
+fn preflight_series_batch_response(body: &[u8]) -> Result<(), CoreError> {
+    let mut deserializer = serde_json::Deserializer::from_slice(body);
+    let mut state = SeriesBatchPreflightState {
+        ids: HashSet::with_capacity(SERIES_BATCH_RESPONSE_LIMIT),
+        over_limit: false,
+    };
+    SeriesBatchPreflightSeed { state: &mut state }
+        .deserialize(&mut deserializer)
+        .map_err(|_| protocol("catalog.series_batch.preflight"))?;
+    deserializer
+        .end()
+        .map_err(|_| protocol("catalog.series_batch.trailing_data"))?;
+    if state.over_limit {
+        return Err(protocol("catalog.series_batch.response_limit"));
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct SeriesBatchEnvelope {
+    code: Option<Value>,
+    data: BTreeMap<String, Value>,
+}
+
+impl<'de> Deserialize<'de> for SeriesBatchEnvelope {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct EnvelopeVisitor;
+
+        impl<'de> Visitor<'de> for EnvelopeVisitor {
+            type Value = SeriesBatchEnvelope;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a series batch response envelope")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut envelope = SeriesBatchEnvelope::default();
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "code" => {
+                            envelope.code = map.next_value::<Option<Value>>()?;
+                        }
+                        "data" => match map.next_value::<Option<BTreeMap<String, Value>>>()? {
+                            Some(rows) => envelope.data.extend(rows),
+                            None => envelope.data.clear(),
+                        },
+                        _ => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(envelope)
+            }
+        }
+
+        deserializer.deserialize_map(EnvelopeVisitor)
+    }
 }
 
 fn valid_catalog_series_id(value: &str) -> bool {
