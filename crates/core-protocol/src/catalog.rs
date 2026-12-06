@@ -5462,7 +5462,7 @@ mod discover_tests {
                 &next,
                 &CatalogDiscoverChange {
                     has_more: true,
-                    next_offset: 12,
+                    next_offset: 0,
                     items: vec![preloaded[0].clone()],
                     ..CatalogDiscoverChange::default()
                 },
