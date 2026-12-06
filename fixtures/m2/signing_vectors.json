@@ -1,0 +1,27 @@
+[
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/search?ts=1796292672&_rticket=1796292672345",
+    "valid": true
+  },
+  {
+    "family": "mobile_sign_v3",
+    "url": "https://api.example.invalid/suggest?query=test&ts=1796292672&_rticket=1796292672345",
+    "valid": true
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/search?ts=1796292672&_rticket=1000",
+    "valid": false
+  },
+  {
+    "family": "playback_v5",
+    "url": "https://api.example.invalid/video?_rticket=1796292672345",
+    "valid": true
+  },
+  {
+    "family": "playback_v5",
+    "url": "https://api.example.invalid/video?ts=1796292672&_rticket=1796292672345",
+    "valid": false
+  }
+]
