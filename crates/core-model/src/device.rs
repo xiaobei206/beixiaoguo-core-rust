@@ -125,7 +125,7 @@ pub struct DeviceProfile {
     pub clientudid: String,
     #[serde(default, deserialize_with = "string_or_null")]
     pub oaid: String,
-    #[serde(default, deserialize_with = "string_or_null")]
+    #[serde(rename = "req_id", default, deserialize_with = "string_or_null")]
     pub request_id: String,
     #[serde(
         default,
