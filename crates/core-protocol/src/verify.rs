@@ -292,8 +292,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     if serde_json::to_value(hot_search)? != hot_search_expected {
         return Err("M3 hot-search fixture does not match its Golden response".into());
     }
-    let hot_search_request =
-        protocol.build_hot_search_request(&profile, 1_796_382_733_456, 128)?;
+    let hot_search_request = protocol.build_hot_search_request(&profile, 1_796_382_733_456, 128)?;
     for required in [
         "/reading/bookapi/plan/v1/?",
         "from=search_input_page",
