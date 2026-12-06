@@ -70,9 +70,7 @@ impl<'de> Deserialize<'de> for GoTime {
 fn canonicalize_rfc3339(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut zone_start = 19;
-    while zone_start < bytes.len()
-        && !matches!(bytes[zone_start], b'Z' | b'+' | b'-')
-    {
+    while zone_start < bytes.len() && !matches!(bytes[zone_start], b'Z' | b'+' | b'-') {
         zone_start += 1;
     }
 
@@ -212,10 +210,7 @@ mod tests {
                 "2026-12-06T06:00:00.1200+05:30",
                 "2026-12-06T06:00:00.12+05:30",
             ),
-            (
-                "2026-12-06T06:00:00.000000+00:00",
-                "2026-12-06T06:00:00Z",
-            ),
+            ("2026-12-06T06:00:00.000000+00:00", "2026-12-06T06:00:00Z"),
             (
                 "2026-12-06T06:00:00.123456789Z",
                 "2026-12-06T06:00:00.123456789Z",
@@ -224,19 +219,20 @@ mod tests {
                 "2026-12-06T06:00:00.000000001Z",
                 "2026-12-06T06:00:00.000000001Z",
             ),
-            (
-                "0001-01-01T00:00:00+00:00",
-                GO_ZERO_TIME,
-            ),
+            ("0001-01-01T00:00:00+00:00", GO_ZERO_TIME),
         ];
 
         for (input, expected) in cases {
-            let decoded = serde_json::from_value::<GoTime>(serde_json::Value::String(input.to_owned()));
+            let decoded =
+                serde_json::from_value::<GoTime>(serde_json::Value::String(input.to_owned()));
             assert!(decoded.is_ok(), "rejected {input}");
             if let Ok(timestamp) = decoded {
                 assert_eq!(timestamp.as_str(), expected);
                 let serialized = serde_json::to_value(&timestamp);
-                assert_eq!(serialized.ok(), Some(serde_json::Value::String(expected.to_owned())));
+                assert_eq!(
+                    serialized.ok(),
+                    Some(serde_json::Value::String(expected.to_owned()))
+                );
                 if expected == GO_ZERO_TIME {
                     assert!(timestamp.is_zero());
                 }
