@@ -788,7 +788,8 @@ mod tests {
     }
 
     #[test]
-    fn search_request_validation_rejects_invalid_cursor_page_and_filter() -> Result<(), Box<dyn std::error::Error>> {
+    fn search_request_validation_rejects_invalid_cursor_page_and_filter()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
         let mut options = CatalogSearchOptions {
@@ -797,15 +798,27 @@ mod tests {
             page_size: 20,
             filters: None,
         };
-        assert!(protocol.build_search_request(&profile, &options, 1_796_292_672_000, 1).is_err());
+        assert!(
+            protocol
+                .build_search_request(&profile, &options, 1_796_292_672_000, 1)
+                .is_err()
+        );
 
         options.cursor.clear();
         options.page_size = 51;
-        assert!(protocol.build_search_request(&profile, &options, 1_796_292_672_000, 1).is_err());
+        assert!(
+            protocol
+                .build_search_request(&profile, &options, 1_796_292_672_000, 1)
+                .is_err()
+        );
 
         options.page_size = 20;
         options.filters = Some(vec!["unrecognized_filter".to_owned()]);
-        assert!(protocol.build_search_request(&profile, &options, 1_796_292_672_000, 1).is_err());
+        assert!(
+            protocol
+                .build_search_request(&profile, &options, 1_796_292_672_000, 1)
+                .is_err()
+        );
         Ok(())
     }
 
@@ -813,13 +826,25 @@ mod tests {
     fn response_parsers_reject_http_errors_and_oversized_bodies() {
         let protocol = V103CatalogProtocol::default();
         assert!(protocol.parse_search_response(503, b"{}").is_err());
-        assert!(protocol.parse_search_suggestions_response(503, b"{}").is_err());
+        assert!(
+            protocol
+                .parse_search_suggestions_response(503, b"{}")
+                .is_err()
+        );
         assert!(protocol.parse_search_cues_response(503, b"{}").is_err());
 
         let oversized = vec![b' '; 8 * 1024 * 1024 + 1];
         assert!(protocol.parse_search_response(200, &oversized).is_err());
-        assert!(protocol.parse_search_suggestions_response(200, &oversized).is_err());
-        assert!(protocol.parse_search_cues_response(200, &oversized).is_err());
+        assert!(
+            protocol
+                .parse_search_suggestions_response(200, &oversized)
+                .is_err()
+        );
+        assert!(
+            protocol
+                .parse_search_cues_response(200, &oversized)
+                .is_err()
+        );
     }
 
     #[test]

@@ -179,7 +179,10 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 search service error fixture was accepted".into());
     }
     let malformed_cues = fs::read(directory.join("search_cues_malformed_response.json"))?;
-    if protocol.parse_search_cues_response(200, &malformed_cues).is_ok() {
+    if protocol
+        .parse_search_cues_response(200, &malformed_cues)
+        .is_ok()
+    {
         return Err("M3 malformed search-cue fixture was accepted".into());
     }
 
