@@ -555,3 +555,14 @@ latest_reviewer_evidence_m1:
       or downgraded by this discrepancy.
   next_role: DEVELOPER
   next_work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+
+
+## 2026-12-06 M2 DEVELOPER continuity checkpoint
+
+- Latest observed main HEAD: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`.
+- Handoff: `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06.md` (created in rotator-state branch; commit `c3eeddc690d8b4928e04813298a9c4794a2a834f`).
+- PR #1 head at checkpoint: `498998106d8d5ac44b4c2c1d4151dfd4060efcce`; base SHA: `d1049c69da49581f3e202304117b0884788c4a0c`; state: `open`; draft: `true`.
+- M2 remains IN_PROGRESS; role remains DEVELOPER. No self-audit, no merge, no M2 acceptance, no release declaration.
+- Known outstanding exact Go parity cases: activation query spaces must serialize as `+` (literal plus as `%2B`); `POST /novel/commentapi/comment/list/12345678/v1/` must map to PlaybackV5.
+- Root-cause counters preserved unchanged from the existing remote ledger; do not clear them. Reconcile each failed workflow/run against the automation policy before incrementing counters.
+- Next: fix both protocol mismatches in production code, prove exact-head CI and M1/M2 parity CLI, then hand off to AUDITOR.
