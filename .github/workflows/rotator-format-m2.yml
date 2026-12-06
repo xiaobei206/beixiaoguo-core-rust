@@ -21,8 +21,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format and commit Rust sources
+      - name: Resolve workspace lockfile and format Rust sources
         run: |
+          cargo generate-lockfile
           cargo fmt --all
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
