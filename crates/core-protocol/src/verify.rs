@@ -851,7 +851,6 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 fn verify_m3_person_filter(
     directory: &Path,
     protocol: &V103CatalogProtocol,
@@ -862,7 +861,9 @@ fn verify_m3_person_filter(
         protocol.build_person_profile_request(profile, person_id, 1_796_379_072_345, 501)?;
     if profile_request.method != "GET"
         || !profile_request.signed
-        || !profile_request.url.contains("/reading/user/profile/get/v1/?")
+        || !profile_request
+            .url
+            .contains("/reading/user/profile/get/v1/?")
         || !profile_request.url.contains("user_id=7100000000000401")
         || !profile_request.url.contains("user_is_login=0")
     {
@@ -870,13 +871,17 @@ fn verify_m3_person_filter(
     }
 
     let profile_response = fs::read(directory.join("person_profile_response.json"))?;
-    let expected_profile: Value =
-        serde_json::from_str(&fs::read_to_string(directory.join("person_profile_expected.json"))?)?;
+    let expected_profile: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("person_profile_expected.json"),
+    )?)?;
     let person = protocol.parse_person_profile_response(200, &profile_response)?;
     if serde_json::to_value(&person)? != expected_profile {
         return Err("M3 public-profile response differs from its Golden fixture".into());
     }
-    for (status, body) in [(503, profile_response.as_slice()), (200, b"not-json".as_slice())] {
+    for (status, body) in [
+        (503, profile_response.as_slice()),
+        (200, b"not-json".as_slice()),
+    ] {
         if protocol.parse_person_profile_response(status, body).is_ok() {
             return Err("M3 public-profile parser accepted an invalid response".into());
         }
@@ -886,13 +891,16 @@ fn verify_m3_person_filter(
         protocol.build_person_works_tabs_request(profile, person_id, 1_796_379_072_345, 502)?;
     if tabs_request.method != "POST"
         || !tabs_request.signed
-        || !tabs_request.url.contains("/novel/commentapi/user/profile/7100000000000401/v1?")
+        || !tabs_request
+            .url
+            .contains("/novel/commentapi/user/profile/7100000000000401/v1?")
     {
         return Err("M3 person-works-tabs request route differs from contract".into());
     }
-    let tabs_body = tabs_request.body.as_ref().ok_or_else(|| {
-        std::io::Error::other("M3 person-works-tabs request body is missing")
-    })?;
+    let tabs_body = tabs_request
+        .body
+        .as_ref()
+        .ok_or_else(|| std::io::Error::other("M3 person-works-tabs request body is missing"))?;
     let tabs_input: Value = serde_json::from_slice(tabs_body)?;
     if tabs_input.get("target_user_id").and_then(Value::as_str) != Some(person_id)
         || tabs_input.get("comment_source").and_then(Value::as_i64) != Some(1506)
@@ -918,9 +926,10 @@ fn verify_m3_person_filter(
     if works_request.method != "POST" || !works_request.signed {
         return Err("M3 person-works request should be a signed POST".into());
     }
-    let works_body = works_request.body.as_ref().ok_or_else(|| {
-        std::io::Error::other("M3 person-works request body is missing")
-    })?;
+    let works_body = works_request
+        .body
+        .as_ref()
+        .ok_or_else(|| std::io::Error::other("M3 person-works request body is missing"))?;
     let works_input: Value = serde_json::from_slice(works_body)?;
     if works_input.get("target_user_id").and_then(Value::as_str) != Some(person_id)
         || works_input.get("cursor").and_then(Value::as_str) != Some("opaque-next-cursor")
@@ -928,11 +937,14 @@ fn verify_m3_person_filter(
         || works_input.get("tab_type").and_then(Value::as_i64) != Some(10)
         || works_input.get("sub_tab_type").and_then(Value::as_i64) != Some(20)
     {
-        return Err("M3 person-works paging request does not preserve the selected tab/cursor".into());
+        return Err(
+            "M3 person-works paging request does not preserve the selected tab/cursor".into(),
+        );
     }
     let works_response = fs::read(directory.join("person_works_response.json"))?;
-    let expected_works: Value =
-        serde_json::from_str(&fs::read_to_string(directory.join("person_works_expected.json"))?)?;
+    let expected_works: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("person_works_expected.json"),
+    )?)?;
     let works = protocol.parse_person_works_response(200, &works_response)?;
     if serde_json::to_value(&works)? != expected_works
         || works.next_cursor != "next-page-1"
@@ -985,13 +997,19 @@ fn verify_m3_person_filter(
     )?;
     if panel_request.method != "POST"
         || !panel_request.signed
-        || !panel_request.url.starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?")
+        || !panel_request
+            .url
+            .starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?")
     {
-        return Err("M3 short-filter selector request did not use its independent distribution origin".into());
+        return Err(
+            "M3 short-filter selector request did not use its independent distribution origin"
+                .into(),
+        );
     }
-    let panel_body = panel_request.body.as_ref().ok_or_else(|| {
-        std::io::Error::other("M3 short-filter panel body is missing")
-    })?;
+    let panel_body = panel_request
+        .body
+        .as_ref()
+        .ok_or_else(|| std::io::Error::other("M3 short-filter panel body is missing"))?;
     let panel_input: Value = serde_json::from_slice(panel_body)?;
     if panel_input.get("req_type").and_then(Value::as_str) != Some("only_panel")
         || panel_input.get("req_scene").and_then(Value::as_str) != Some("comic_series")
@@ -1016,21 +1034,32 @@ fn verify_m3_person_filter(
         1_796_379_072_345,
         505,
     )?;
-    if !content_request.url.starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?") {
+    if !content_request
+        .url
+        .starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?")
+    {
         return Err("M3 short-filter content route did not use distribution origin".into());
     }
-    let content_body = content_request.body.as_ref().ok_or_else(|| {
-        std::io::Error::other("M3 short-filter content body is missing")
-    })?;
+    let content_body = content_request
+        .body
+        .as_ref()
+        .ok_or_else(|| std::io::Error::other("M3 short-filter content body is missing"))?;
     let content_input: Value = serde_json::from_slice(content_body)?;
-    let selected = content_input.get("select_items").and_then(Value::as_object)
+    let selected = content_input
+        .get("select_items")
+        .and_then(Value::as_object)
         .ok_or_else(|| std::io::Error::other("M3 short-filter select_items is not an object"))?;
     if content_input.get("req_type").and_then(Value::as_str) != Some("only_content")
         || content_input.get("req_scene").and_then(Value::as_str) != Some("comic_series")
         || content_input.get("offset").and_then(Value::as_u64) != Some(0)
         || content_input.get("limit").and_then(Value::as_u64) != Some(18)
         || selected.len() != 8
-        || selected.get("online_time").and_then(Value::as_array).and_then(|v| v.first()).and_then(Value::as_str) != Some("recent")
+        || selected
+            .get("online_time")
+            .and_then(Value::as_array)
+            .and_then(|v| v.first())
+            .and_then(Value::as_str)
+            != Some("recent")
     {
         return Err("M3 short-filter request lost its selections, scene or page limit".into());
     }
@@ -1059,7 +1088,9 @@ fn verify_m3_person_filter(
     }
     let mut mismatched_options = options;
     mismatched_options.cursor = page.cursor.clone();
-    mismatched_options.selections.insert("genre".to_owned(), vec!["ai_series".to_owned()]);
+    mismatched_options
+        .selections
+        .insert("genre".to_owned(), vec!["ai_series".to_owned()]);
     if V103CatalogProtocol::resolve_short_filter_options(&mismatched_options).is_ok() {
         return Err("M3 short-filter accepted a cursor bound to other selections".into());
     }

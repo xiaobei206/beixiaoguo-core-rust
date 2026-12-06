@@ -8671,7 +8671,6 @@ mod rank_tests {
     }
 }
 
-
 // M3 public-profile and short-filter contracts. These adapters deliberately
 // operate on synthetic/de-identified wire data; they do not perform network I/O.
 const PERSON_PROFILE_PATH: &str = "/reading/user/profile/get/v1/";
@@ -8868,7 +8867,13 @@ impl V103CatalogProtocol {
             ("user_id".to_owned(), user_id.to_owned()),
             ("user_is_login".to_owned(), "0".to_owned()),
         ]);
-        self.build_get(PERSON_PROFILE_PATH, pairs, profile, timestamp_ms, request_nonce)
+        self.build_get(
+            PERSON_PROFILE_PATH,
+            pairs,
+            profile,
+            timestamp_ms,
+            request_nonce,
+        )
     }
 
     /// Converts a profile response into the player-independent public DTO.
@@ -8896,19 +8901,35 @@ impl V103CatalogProtocol {
             .and_then(Value::as_object)
             .ok_or_else(|| protocol("catalog.person.profile.user"))?;
         let base = optional_object(user.get("base_info"), "catalog.person.profile.base_info")?;
-        let relation = optional_object(user.get("user_relation"), "catalog.person.profile.relation")?;
+        let relation =
+            optional_object(user.get("user_relation"), "catalog.person.profile.relation")?;
         let user_tag = optional_object(user.get("user_tag"), "catalog.person.profile.tags")?;
-        let user_expand = optional_object(user.get("user_expand"), "catalog.person.profile.labels")?;
+        let user_expand =
+            optional_object(user.get("user_expand"), "catalog.person.profile.labels")?;
         let id = wire_string(user.get("user_id"))?;
-        let name = strict_optional_text(base.and_then(|v| v.get("user_name")), "catalog.person.profile.name")?
-            .trim()
-            .to_owned();
-        let description = strict_optional_text(base.and_then(|v| v.get("description")), "catalog.person.profile.description")?;
-        let avatar_url = strict_optional_text(base.and_then(|v| v.get("user_avatar")), "catalog.person.profile.avatar")?;
-        if id.len() > PERSON_ID_LIMIT || name.len() > PERSON_TEXT_LIMIT ||
-            description.len() > 4096 || avatar_url.len() > 2048 ||
-            has_control_chars(&id) || has_control_chars(&name) ||
-            has_control_chars(&description) || has_control_chars(&avatar_url) {
+        let name = strict_optional_text(
+            base.and_then(|v| v.get("user_name")),
+            "catalog.person.profile.name",
+        )?
+        .trim()
+        .to_owned();
+        let description = strict_optional_text(
+            base.and_then(|v| v.get("description")),
+            "catalog.person.profile.description",
+        )?;
+        let avatar_url = strict_optional_text(
+            base.and_then(|v| v.get("user_avatar")),
+            "catalog.person.profile.avatar",
+        )?;
+        if id.len() > PERSON_ID_LIMIT
+            || name.len() > PERSON_TEXT_LIMIT
+            || description.len() > 4096
+            || avatar_url.len() > 2048
+            || has_control_chars(&id)
+            || has_control_chars(&name)
+            || has_control_chars(&description)
+            || has_control_chars(&avatar_url)
+        {
             return Err(protocol("catalog.person.profile.fields"));
         }
         let tags = parse_person_text_rows(
@@ -8962,7 +8983,14 @@ impl V103CatalogProtocol {
         }))
         .map_err(|_| protocol("catalog.person_works.tabs.body"))?;
         let path = format!("{PERSON_WORKS_PATH_PREFIX}{user_id}{PERSON_WORKS_PATH_SUFFIX}");
-        self.build_post(&path, self.device_query_pairs(profile)?, profile, timestamp_ms, request_nonce, body)
+        self.build_post(
+            &path,
+            self.device_query_pairs(profile)?,
+            profile,
+            timestamp_ms,
+            request_nonce,
+            body,
+        )
     }
 
     /// Returns None when no usable short-drama sub-tab is advertised.
@@ -8981,7 +9009,9 @@ impl V103CatalogProtocol {
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.person_works.tabs.service_code"));
         }
-        let data = root.get("data").and_then(Value::as_object)
+        let data = root
+            .get("data")
+            .and_then(Value::as_object)
             .ok_or_else(|| protocol("catalog.person_works.tabs.data"))?;
         let mut parents = bounded_object_array(
             data.get("tabs"),
@@ -8991,7 +9021,8 @@ impl V103CatalogProtocol {
         if parents.is_empty() {
             if let Some(value) = data.get("hightlight") {
                 if !value.is_null() {
-                    let object = value.as_object()
+                    let object = value
+                        .as_object()
                         .ok_or_else(|| protocol("catalog.person_works.tabs.highlight"))?;
                     parents.push(Value::Object(object.clone()));
                 }
@@ -9000,7 +9031,8 @@ impl V103CatalogProtocol {
         let mut total_subtabs = 0usize;
         let mut decoded_subtabs: Vec<Vec<Value>> = Vec::with_capacity(parents.len());
         for parent in &parents {
-            let parent_obj = parent.as_object()
+            let parent_obj = parent
+                .as_object()
                 .ok_or_else(|| protocol("catalog.person_works.tabs.parent"))?;
             let children = bounded_object_array(
                 parent_obj.get("sub_tabs"),
@@ -9016,38 +9048,65 @@ impl V103CatalogProtocol {
 
         // Prefer a child labelled 剧作 under any parent with a numeric tab id.
         for (index, parent) in parents.iter().enumerate() {
-            let object = parent.as_object().ok_or_else(|| protocol("catalog.person_works.tabs.parent"))?;
-            let Ok(parent_id) = person_tab_number(object.get("tab_type")) else { continue; };
+            let object = parent
+                .as_object()
+                .ok_or_else(|| protocol("catalog.person_works.tabs.parent"))?;
+            let Ok(parent_id) = person_tab_number(object.get("tab_type")) else {
+                continue;
+            };
             for child in &decoded_subtabs[index] {
-                let child_obj = child.as_object().ok_or_else(|| protocol("catalog.person_works.tabs.child"))?;
-                let name = strict_optional_text(child_obj.get("name"), "catalog.person_works.tabs.child_name")?;
+                let child_obj = child
+                    .as_object()
+                    .ok_or_else(|| protocol("catalog.person_works.tabs.child"))?;
+                let name = strict_optional_text(
+                    child_obj.get("name"),
+                    "catalog.person_works.tabs.child_name",
+                )?;
                 if name == "剧作" {
                     if let Ok(sub) = person_tab_number(child_obj.get("tab_type")) {
-                        return Ok(Some(CatalogPersonWorksTab { tab: parent_id, sub }));
+                        return Ok(Some(CatalogPersonWorksTab {
+                            tab: parent_id,
+                            sub,
+                        }));
                     }
                 }
             }
         }
         // Older payloads label the parent tab as 剧作 and expose its children.
         for (index, parent) in parents.iter().enumerate() {
-            let object = parent.as_object().ok_or_else(|| protocol("catalog.person_works.tabs.parent"))?;
+            let object = parent
+                .as_object()
+                .ok_or_else(|| protocol("catalog.person_works.tabs.parent"))?;
             let name = strict_optional_text(object.get("name"), "catalog.person_works.tabs.name")?;
             if name != "剧作" || decoded_subtabs[index].is_empty() {
                 continue;
             }
-            let Ok(parent_id) = person_tab_number(object.get("tab_type")) else { continue; };
+            let Ok(parent_id) = person_tab_number(object.get("tab_type")) else {
+                continue;
+            };
             let children = &decoded_subtabs[index];
             let mut selected = &children[0];
             for child in children {
-                let child_obj = child.as_object().ok_or_else(|| protocol("catalog.person_works.tabs.child"))?;
-                if strict_optional_text(child_obj.get("name"), "catalog.person_works.tabs.child_name")? == "全部" {
+                let child_obj = child
+                    .as_object()
+                    .ok_or_else(|| protocol("catalog.person_works.tabs.child"))?;
+                if strict_optional_text(
+                    child_obj.get("name"),
+                    "catalog.person_works.tabs.child_name",
+                )? == "全部"
+                {
                     selected = child;
                     break;
                 }
             }
-            let selected_obj = selected.as_object().ok_or_else(|| protocol("catalog.person_works.tabs.selected"))?;
+            let selected_obj = selected
+                .as_object()
+                .ok_or_else(|| protocol("catalog.person_works.tabs.selected"))?;
             if let Ok(sub) = person_tab_number(selected_obj.get("tab_type")) {
-                return Ok(Some(CatalogPersonWorksTab { tab: parent_id, sub }));
+                return Ok(Some(CatalogPersonWorksTab {
+                    tab: parent_id,
+                    sub,
+                }));
             }
         }
         Ok(None)
@@ -9068,7 +9127,8 @@ impl V103CatalogProtocol {
             || cursor.len() > PERSON_NEXT_CURSOR_LIMIT
             || has_control_chars(cursor)
             || !valid_person_works_tab(tab)
-            || timestamp_ms == 0 {
+            || timestamp_ms == 0
+        {
             return Err(invalid("catalog.person_works.request"));
         }
         let body = serde_json::to_vec(&serde_json::json!({
@@ -9085,7 +9145,14 @@ impl V103CatalogProtocol {
         }))
         .map_err(|_| protocol("catalog.person_works.body"))?;
         let path = format!("{PERSON_WORKS_PATH_PREFIX}{user_id}{PERSON_WORKS_PATH_SUFFIX}");
-        self.build_post(&path, self.device_query_pairs(profile)?, profile, timestamp_ms, request_nonce, body)
+        self.build_post(
+            &path,
+            self.device_query_pairs(profile)?,
+            profile,
+            timestamp_ms,
+            request_nonce,
+            body,
+        )
     }
 
     /// Parses one profile works page; the runtime owns cursor lifecycle.
@@ -9095,8 +9162,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<CatalogPersonWorksResult, CoreError> {
         check_response(status_code, body, "catalog.person_works.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.person_works.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.person_works.decode"))?;
         if !root.is_object() {
             return Err(protocol("catalog.person_works.envelope"));
         }
@@ -9104,41 +9171,92 @@ impl V103CatalogProtocol {
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.person_works.service_code"));
         }
-        let data = root.get("data").and_then(Value::as_object)
+        let data = root
+            .get("data")
+            .and_then(Value::as_object)
             .ok_or_else(|| protocol("catalog.person_works.data"))?;
-        let rows = bounded_object_array(data.get("data_list"), PERSON_ITEMS_LIMIT, "catalog.person_works.rows")?;
+        let rows = bounded_object_array(
+            data.get("data_list"),
+            PERSON_ITEMS_LIMIT,
+            "catalog.person_works.rows",
+        )?;
         let info = optional_object(data.get("common_list_info"), "catalog.person_works.paging")?;
-        let next_cursor = strict_optional_text(info.and_then(|v| v.get("cursor")), "catalog.person_works.cursor")?;
-        let has_more = bool_value(info.and_then(|v| v.get("has_more")), "catalog.person_works.has_more")?;
+        let next_cursor = strict_optional_text(
+            info.and_then(|v| v.get("cursor")),
+            "catalog.person_works.cursor",
+        )?;
+        let has_more = bool_value(
+            info.and_then(|v| v.get("has_more")),
+            "catalog.person_works.has_more",
+        )?;
         if next_cursor.len() > PERSON_NEXT_CURSOR_LIMIT || has_control_chars(&next_cursor) {
             return Err(protocol("catalog.person_works.cursor"));
         }
         let mut items = Vec::with_capacity(rows.len());
         for row in rows {
-            let row_obj = row.as_object().ok_or_else(|| protocol("catalog.person_works.row"))?;
-            let Some(video_value) = row_obj.get("video").filter(|v| !v.is_null()) else { continue; };
-            let video = video_value.as_object().ok_or_else(|| protocol("catalog.person_works.video"))?;
+            let row_obj = row
+                .as_object()
+                .ok_or_else(|| protocol("catalog.person_works.row"))?;
+            let Some(video_value) = row_obj.get("video").filter(|v| !v.is_null()) else {
+                continue;
+            };
+            let video = video_value
+                .as_object()
+                .ok_or_else(|| protocol("catalog.person_works.video"))?;
             let id = wire_string(video.get("video_id"))?;
             let common = optional_object(video.get("common"), "catalog.person_works.common")?;
             let stat = optional_object(video.get("stat"), "catalog.person_works.stat")?;
             let expand = optional_object(video.get("expand"), "catalog.person_works.expand")?;
-            let title = strict_optional_text(common.and_then(|v| v.get("title")), "catalog.person_works.title")?
-                .trim().to_owned();
+            let title = strict_optional_text(
+                common.and_then(|v| v.get("title")),
+                "catalog.person_works.title",
+            )?
+            .trim()
+            .to_owned();
             if id.is_empty() || title.is_empty() {
                 continue;
             }
-            if !valid_catalog_series_id(&id) || id == "0" || title.len() > PERSON_TEXT_LIMIT || has_control_chars(&title) {
+            if !valid_catalog_series_id(&id)
+                || id == "0"
+                || title.len() > PERSON_TEXT_LIMIT
+                || has_control_chars(&title)
+            {
                 return Err(protocol("catalog.person_works.identity"));
             }
-            let description = strict_optional_text(common.and_then(|v| v.get("intro")), "catalog.person_works.description")?;
-            let cover_url = strict_optional_text(common.and_then(|v| v.get("cover")), "catalog.person_works.cover")?;
-            if description.len() > 4096 || cover_url.len() > 2048 || has_control_chars(&description) || has_control_chars(&cover_url) {
+            let description = strict_optional_text(
+                common.and_then(|v| v.get("intro")),
+                "catalog.person_works.description",
+            )?;
+            let cover_url = strict_optional_text(
+                common.and_then(|v| v.get("cover")),
+                "catalog.person_works.cover",
+            )?;
+            if description.len() > 4096
+                || cover_url.len() > 2048
+                || has_control_chars(&description)
+                || has_control_chars(&cover_url)
+            {
                 return Err(protocol("catalog.person_works.metadata"));
             }
-            let episode_count = bounded_wire_int(expand.and_then(|v| v.get("episode_cnt")), 100_000, "catalog.person_works.episode_count")?;
-            let heat = bounded_wire_int(stat.and_then(|v| v.get("hot")), i64::MAX, "catalog.person_works.heat")?;
-            let plays = bounded_wire_int(stat.and_then(|v| v.get("play_cnt")), i64::MAX, "catalog.person_works.plays")?;
-            let tags = parse_person_text_rows(expand.and_then(|v| v.get("sub_title_list")), "catalog.person_works.tags")?;
+            let episode_count = bounded_wire_int(
+                expand.and_then(|v| v.get("episode_cnt")),
+                100_000,
+                "catalog.person_works.episode_count",
+            )?;
+            let heat = bounded_wire_int(
+                stat.and_then(|v| v.get("hot")),
+                i64::MAX,
+                "catalog.person_works.heat",
+            )?;
+            let plays = bounded_wire_int(
+                stat.and_then(|v| v.get("play_cnt")),
+                i64::MAX,
+                "catalog.person_works.plays",
+            )?;
+            let tags = parse_person_text_rows(
+                expand.and_then(|v| v.get("sub_title_list")),
+                "catalog.person_works.tags",
+            )?;
             items.push(CatalogPersonWork {
                 series_id: id,
                 title,
@@ -9151,7 +9269,11 @@ impl V103CatalogProtocol {
                 plays,
             });
         }
-        Ok(CatalogPersonWorksResult { items, has_more, next_cursor })
+        Ok(CatalogPersonWorksResult {
+            items,
+            has_more,
+            next_cursor,
+        })
     }
 
     pub fn encode_person_works_cursor(
@@ -9182,13 +9304,14 @@ impl V103CatalogProtocol {
         if token.len() > PERSON_CURSOR_LIMIT {
             return Err(invalid("catalog.person_works.cursor"));
         }
-        let encoded = token.strip_prefix("pw1.")
+        let encoded = token
+            .strip_prefix("pw1.")
             .ok_or_else(|| invalid("catalog.person_works.cursor"))?;
         let payload = decode_url_safe_base64(encoded)
             .filter(|bytes| encode_url_safe_base64(bytes) == encoded)
             .ok_or_else(|| invalid("catalog.person_works.cursor"))?;
-        let wire: PersonWorksCursorWire = serde_json::from_slice(&payload)
-            .map_err(|_| invalid("catalog.person_works.cursor"))?;
+        let wire: PersonWorksCursorWire =
+            serde_json::from_slice(&payload).map_err(|_| invalid("catalog.person_works.cursor"))?;
         let cursor = CatalogPersonWorksCursor {
             version: wire.version,
             user_id: wire.user_id,
@@ -9208,9 +9331,9 @@ impl V103CatalogProtocol {
     ) -> Result<CatalogPersonWorksPage, CoreError> {
         if !valid_person_id(user_id)
             || !valid_person_works_tab(tab)
-            || previous_cursor.is_some_and(|previous| {
-                previous.user_id != user_id || previous.tab != *tab
-            }) {
+            || previous_cursor
+                .is_some_and(|previous| previous.user_id != user_id || previous.tab != *tab)
+        {
             return Err(invalid("catalog.person_works.page"));
         }
         validate_person_works_items(&result.items)?;
@@ -9222,7 +9345,8 @@ impl V103CatalogProtocol {
         if result.has_more {
             if result.next_cursor.is_empty()
                 || result.items.is_empty()
-                || previous_cursor.is_some_and(|previous| previous.next_cursor == result.next_cursor)
+                || previous_cursor
+                    .is_some_and(|previous| previous.next_cursor == result.next_cursor)
             {
                 return Err(protocol("catalog.person_works.cursor_progress"));
             }
@@ -9253,7 +9377,12 @@ impl V103CatalogProtocol {
             session = cursor.session;
         }
         short_filter_scene(short_filter_genre(&selections))?;
-        Ok(CatalogShortFilterResolvedOptions { selections, offset, seen, session })
+        Ok(CatalogShortFilterResolvedOptions {
+            selections,
+            offset,
+            seen,
+            session,
+        })
     }
 
     pub fn encode_short_filter_cursor(
@@ -9263,7 +9392,8 @@ impl V103CatalogProtocol {
         let token = format!(
             "sf1.{}",
             encode_url_safe_base64(
-                &serde_json::to_vec(cursor).map_err(|_| protocol("catalog.short_filter.cursor_encode"))?
+                &serde_json::to_vec(cursor)
+                    .map_err(|_| protocol("catalog.short_filter.cursor_encode"))?
             )
         );
         if token.len() > SHORT_FILTER_CURSOR_LIMIT {
@@ -9281,12 +9411,14 @@ impl V103CatalogProtocol {
         if token.len() > SHORT_FILTER_CURSOR_LIMIT {
             return Err(invalid("catalog.short_filter.cursor"));
         }
-        let encoded = token.strip_prefix("sf1.").ok_or_else(|| invalid("catalog.short_filter.cursor"))?;
+        let encoded = token
+            .strip_prefix("sf1.")
+            .ok_or_else(|| invalid("catalog.short_filter.cursor"))?;
         let payload = decode_url_safe_base64(encoded)
             .filter(|bytes| encode_url_safe_base64(bytes) == encoded)
             .ok_or_else(|| invalid("catalog.short_filter.cursor"))?;
-        let cursor: CatalogShortFilterCursor = serde_json::from_slice(&payload)
-            .map_err(|_| invalid("catalog.short_filter.cursor"))?;
+        let cursor: CatalogShortFilterCursor =
+            serde_json::from_slice(&payload).map_err(|_| invalid("catalog.short_filter.cursor"))?;
         validate_short_filter_cursor(&cursor, true)?;
         Ok(Some(cursor))
     }
@@ -9345,7 +9477,10 @@ impl V103CatalogProtocol {
         let scene = short_filter_scene(short_filter_genre(&selections))?;
         let mut select_items = BTreeMap::new();
         for key in SHORT_FILTER_KEYS {
-            select_items.insert(key.to_owned(), selections.get(key).cloned().unwrap_or_default());
+            select_items.insert(
+                key.to_owned(),
+                selections.get(key).cloned().unwrap_or_default(),
+            );
         }
         let body = serde_json::to_vec(&serde_json::json!({
             "filter_ids": seen.join(","),
@@ -9374,8 +9509,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<CatalogShortFilterResult, CoreError> {
         check_response(status_code, body, "catalog.short_filter.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.short_filter.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.short_filter.decode"))?;
         if !root.is_object() {
             return Err(protocol("catalog.short_filter.envelope"));
         }
@@ -9383,26 +9518,49 @@ impl V103CatalogProtocol {
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.short_filter.service_code"));
         }
-        let data = root.get("data").and_then(Value::as_object)
+        let data = root
+            .get("data")
+            .and_then(Value::as_object)
             .ok_or_else(|| protocol("catalog.short_filter.data"))?;
-        let next = bounded_wire_int(data.get("next_offset"), SHORT_FILTER_OFFSET_LIMIT as i64, "catalog.short_filter.next_offset")?;
-        let next_offset = usize::try_from(next).map_err(|_| protocol("catalog.short_filter.next_offset"))?;
+        let next = bounded_wire_int(
+            data.get("next_offset"),
+            SHORT_FILTER_OFFSET_LIMIT as i64,
+            "catalog.short_filter.next_offset",
+        )?;
+        let next_offset =
+            usize::try_from(next).map_err(|_| protocol("catalog.short_filter.next_offset"))?;
         let has_more = bool_value(data.get("has_more"), "catalog.short_filter.has_more")?;
         let session_id = wire_string(data.get("session_id"))?;
         if session_id.len() > SHORT_FILTER_SESSION_LIMIT || has_control_chars(&session_id) {
             return Err(protocol("catalog.short_filter.session"));
         }
-        let raw_rows = bounded_object_array(data.get("selector_rows"), SHORT_FILTER_ROW_LIMIT, "catalog.short_filter.rows")?;
+        let raw_rows = bounded_object_array(
+            data.get("selector_rows"),
+            SHORT_FILTER_ROW_LIMIT,
+            "catalog.short_filter.rows",
+        )?;
         let mut rows = Vec::with_capacity(raw_rows.len());
         for raw in raw_rows {
-            let object = raw.as_object().ok_or_else(|| protocol("catalog.short_filter.row"))?;
+            let object = raw
+                .as_object()
+                .ok_or_else(|| protocol("catalog.short_filter.row"))?;
             let key = strict_optional_text(object.get("type"), "catalog.short_filter.row_key")?;
-            let name = strict_optional_text(object.get("row_name"), "catalog.short_filter.row_name")?;
-            let raw_options = bounded_object_array(object.get("items"), SHORT_FILTER_OPTION_LIMIT, "catalog.short_filter.options")?;
+            let name =
+                strict_optional_text(object.get("row_name"), "catalog.short_filter.row_name")?;
+            let raw_options = bounded_object_array(
+                object.get("items"),
+                SHORT_FILTER_OPTION_LIMIT,
+                "catalog.short_filter.options",
+            )?;
             let mut options = Vec::with_capacity(raw_options.len());
             for raw_option in raw_options {
-                let option = raw_option.as_object().ok_or_else(|| protocol("catalog.short_filter.option"))?;
-                let option_name = strict_optional_text(option.get("show_name"), "catalog.short_filter.option_name")?;
+                let option = raw_option
+                    .as_object()
+                    .ok_or_else(|| protocol("catalog.short_filter.option"))?;
+                let option_name = strict_optional_text(
+                    option.get("show_name"),
+                    "catalog.short_filter.option_name",
+                )?;
                 let value = wire_string(option.get("selector_item_id"))?;
                 if !value.is_empty() && !option_name.trim().is_empty() {
                     options.push(CatalogShortFilterOption {
@@ -9415,26 +9573,59 @@ impl V103CatalogProtocol {
                 rows.push(CatalogShortFilterRow { key, name, options });
             }
         }
-        let raw_items = bounded_object_array(data.get("video_data"), SHORT_FILTER_ITEM_LIMIT, "catalog.short_filter.items")?;
+        let raw_items = bounded_object_array(
+            data.get("video_data"),
+            SHORT_FILTER_ITEM_LIMIT,
+            "catalog.short_filter.items",
+        )?;
         let mut items = Vec::with_capacity(raw_items.len());
         for raw in raw_items {
-            let object = raw.as_object().ok_or_else(|| protocol("catalog.short_filter.item"))?;
+            let object = raw
+                .as_object()
+                .ok_or_else(|| protocol("catalog.short_filter.item"))?;
             let id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
-            let id = if id.is_empty() { wire_string(object.get("vid"))? } else { id };
-            let title = preferred_text(object.get("series_title"), object.get("title"), "catalog.short_filter.title")?
-                .trim().to_owned();
+            let id = if id.is_empty() {
+                wire_string(object.get("vid"))?
+            } else {
+                id
+            };
+            let title = preferred_text(
+                object.get("series_title"),
+                object.get("title"),
+                "catalog.short_filter.title",
+            )?
+            .trim()
+            .to_owned();
             if id.is_empty() || title.is_empty() {
                 continue;
             }
-            if !valid_catalog_series_id(&id) || id == "0" || title.len() > 512 || has_control_chars(&title) {
+            if !valid_catalog_series_id(&id)
+                || id == "0"
+                || title.len() > 512
+                || has_control_chars(&title)
+            {
                 return Err(protocol("catalog.short_filter.identity"));
             }
-            let description = strict_optional_text(object.get("series_intro"), "catalog.short_filter.description")?
-                .split_whitespace().collect::<Vec<_>>().join(" ");
-            let cover_url = preferred_text(object.get("series_cover"), object.get("cover"), "catalog.short_filter.cover")?
-                .trim().to_owned();
+            let description = strict_optional_text(
+                object.get("series_intro"),
+                "catalog.short_filter.description",
+            )?
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+            let cover_url = preferred_text(
+                object.get("series_cover"),
+                object.get("cover"),
+                "catalog.short_filter.cover",
+            )?
+            .trim()
+            .to_owned();
             validate_season_cover_url(&cover_url)?;
-            let episode_count = bounded_wire_int(object.get("episode_cnt"), 100_000, "catalog.short_filter.episode_count")?;
+            let episode_count = bounded_wire_int(
+                object.get("episode_cnt"),
+                100_000,
+                "catalog.short_filter.episode_count",
+            )?;
             if description.len() > 4096 || has_control_chars(&description) {
                 return Err(protocol("catalog.short_filter.description"));
             }
@@ -9447,7 +9638,13 @@ impl V103CatalogProtocol {
                 episode_count,
             });
         }
-        Ok(CatalogShortFilterResult { rows, items, next_offset, has_more, session_id })
+        Ok(CatalogShortFilterResult {
+            rows,
+            items,
+            next_offset,
+            has_more,
+            session_id,
+        })
     }
 
     pub fn build_short_filter_page(
@@ -9466,8 +9663,15 @@ impl V103CatalogProtocol {
             {
                 return Err(protocol("catalog.short_filter.cursor_progress"));
             }
-            let session = if result.session_id.is_empty() { resolved.session.clone() } else { result.session_id.clone() };
-            if session.is_empty() || session.len() > SHORT_FILTER_SESSION_LIMIT || has_control_chars(&session) {
+            let session = if result.session_id.is_empty() {
+                resolved.session.clone()
+            } else {
+                result.session_id.clone()
+            };
+            if session.is_empty()
+                || session.len() > SHORT_FILTER_SESSION_LIMIT
+                || has_control_chars(&session)
+            {
                 return Err(protocol("catalog.short_filter.cursor_session"));
             }
             let mut seen = resolved.seen.clone();
@@ -9479,7 +9683,10 @@ impl V103CatalogProtocol {
             let mut unique = HashSet::with_capacity(seen.len());
             seen.retain(|id| unique.insert(id.clone()));
             if seen.len() > SHORT_FILTER_SEEN_LIMIT {
-                return Err(CoreError::new(ErrorCode::ContentUnavailable, "catalog.short_filter.cursor_history"));
+                return Err(CoreError::new(
+                    ErrorCode::ContentUnavailable,
+                    "catalog.short_filter.cursor_history",
+                ));
             }
             page.cursor = Self::encode_short_filter_cursor(&CatalogShortFilterCursor {
                 version: 1,
@@ -9509,7 +9716,8 @@ impl V103CatalogProtocol {
         } else {
             self.distribution_origin.trim().trim_end_matches('/')
         };
-        let parsed = parse_absolute_url(origin).ok_or_else(|| invalid("catalog.distribution_origin"))?;
+        let parsed =
+            parse_absolute_url(origin).ok_or_else(|| invalid("catalog.distribution_origin"))?;
         if parsed.scheme != "https" || parsed.path != "/" || !parsed.query.is_empty() {
             return Err(invalid("catalog.distribution_origin"));
         }
@@ -9517,24 +9725,44 @@ impl V103CatalogProtocol {
             ("ts".to_owned(), (timestamp_ms / 1000).to_string()),
             ("_rticket".to_owned(), timestamp_ms.to_string()),
         ]);
-        let query = pairs.iter()
+        let query = pairs
+            .iter()
             .map(|(key, value)| format!("{}={}", encode_component(key), encode_component(value)))
-            .collect::<Vec<_>>().join("&");
+            .collect::<Vec<_>>()
+            .join("&");
         let device = &profile.device;
         let digest = Md5::digest(&body);
-        let stub = digest.iter().map(|byte| format!("{byte:02X}")).collect::<String>();
+        let stub = digest
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect::<String>();
         let mut headers = vec![
-            ("Accept".to_owned(), "application/json; charset=utf-8,application/x-protobuf".to_owned()),
+            (
+                "Accept".to_owned(),
+                "application/json; charset=utf-8,application/x-protobuf".to_owned(),
+            ),
             ("X-Xs-From-Web".to_owned(), "0".to_owned()),
-            ("x-vc-bdturing-sdk-version".to_owned(), "3.7.2.cn".to_owned()),
-            ("User-Agent".to_owned(), format!(
-                "com.phoenix.read/73932 (Linux; U; Android {}; zh_CN; {}; Build/{}; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
-                device.os_version, device.model, device.build
-            )),
-            ("X-Reading-Request".to_owned(), format!("{timestamp_ms}-{request_nonce}")),
+            (
+                "x-vc-bdturing-sdk-version".to_owned(),
+                "3.7.2.cn".to_owned(),
+            ),
+            (
+                "User-Agent".to_owned(),
+                format!(
+                    "com.phoenix.read/73932 (Linux; U; Android {}; zh_CN; {}; Build/{}; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
+                    device.os_version, device.model, device.build
+                ),
+            ),
+            (
+                "X-Reading-Request".to_owned(),
+                format!("{timestamp_ms}-{request_nonce}"),
+            ),
             ("x-ss-dp".to_owned(), "8662".to_owned()),
             ("lc".to_owned(), "101".to_owned()),
-            ("Content-Type".to_owned(), "application/json; charset=UTF-8".to_owned()),
+            (
+                "Content-Type".to_owned(),
+                "application/json; charset=UTF-8".to_owned(),
+            ),
             ("x-ss-stub".to_owned(), stub),
         ];
         if !profile.ttreq.is_empty() {
@@ -9564,7 +9792,10 @@ fn valid_person_works_tab(tab: &CatalogPersonWorksTab) -> bool {
     (0..=1000).contains(&tab.tab) && (0..=1000).contains(&tab.sub)
 }
 
-fn valid_person_works_cursor(cursor: &CatalogPersonWorksCursor, continuation: bool) -> Result<(), CoreError> {
+fn valid_person_works_cursor(
+    cursor: &CatalogPersonWorksCursor,
+    continuation: bool,
+) -> Result<(), CoreError> {
     if cursor.version != 1
         || !valid_person_id(&cursor.user_id)
         || cursor.next_cursor.is_empty()
@@ -9583,7 +9814,9 @@ fn person_tab_number(value: Option<&Value>) -> Result<i64, CoreError> {
     if text.is_empty() {
         return Err(protocol("catalog.person_works.tabs.number"));
     }
-    let number = text.parse::<i64>().map_err(|_| protocol("catalog.person_works.tabs.number"))?;
+    let number = text
+        .parse::<i64>()
+        .map_err(|_| protocol("catalog.person_works.tabs.number"))?;
     if !(0..=1000).contains(&number) {
         return Err(protocol("catalog.person_works.tabs.number"));
     }
@@ -9595,7 +9828,9 @@ fn parse_person_text_rows(value: Option<&Value>, op: &str) -> Result<Vec<String>
     let mut output = Vec::with_capacity(rows.len());
     for row in rows {
         let object = row.as_object().ok_or_else(|| protocol(op))?;
-        let text = strict_optional_text(object.get("text"), op)?.trim().to_owned();
+        let text = strict_optional_text(object.get("text"), op)?
+            .trim()
+            .to_owned();
         if !text.is_empty() {
             if text.len() > PERSON_TEXT_LIMIT || has_control_chars(&text) {
                 return Err(protocol(op));
@@ -9649,7 +9884,10 @@ fn normalize_short_filter_selections(
         let mut out: Vec<String> = Vec::with_capacity(values.len());
         for raw in values {
             let value = raw.trim();
-            if value.is_empty() || value.len() > SHORT_FILTER_VALUE_LIMIT || has_control_chars(value) {
+            if value.is_empty()
+                || value.len() > SHORT_FILTER_VALUE_LIMIT
+                || has_control_chars(value)
+            {
                 return Err(invalid("catalog.short_filter.selection_value"));
             }
             if out.iter().any(|existing| existing == value) {
@@ -9661,14 +9899,20 @@ fn normalize_short_filter_selections(
             normalized.insert(key.clone(), out);
         }
     }
-    if normalized.get("genre").is_some_and(|values| values.len() > 1) {
+    if normalized
+        .get("genre")
+        .is_some_and(|values| values.len() > 1)
+    {
         return Err(invalid("catalog.short_filter.genre"));
     }
     Ok(normalized)
 }
 
 fn short_filter_genre(selections: &BTreeMap<String, Vec<String>>) -> &str {
-    selections.get("genre").and_then(|values| (values.len() == 1).then(|| values[0].as_str())).unwrap_or("")
+    selections
+        .get("genre")
+        .and_then(|values| (values.len() == 1).then(|| values[0].as_str()))
+        .unwrap_or("")
 }
 
 fn short_filter_scene(genre: &str) -> Result<&'static str, CoreError> {
@@ -9680,7 +9924,10 @@ fn short_filter_scene(genre: &str) -> Result<&'static str, CoreError> {
     }
 }
 
-fn validate_short_filter_cursor(cursor: &CatalogShortFilterCursor, continuation: bool) -> Result<(), CoreError> {
+fn validate_short_filter_cursor(
+    cursor: &CatalogShortFilterCursor,
+    continuation: bool,
+) -> Result<(), CoreError> {
     let normalized = normalize_short_filter_selections(&cursor.selections)?;
     let mut seen_ids = HashSet::with_capacity(cursor.seen.len());
     if cursor.version != 1
@@ -9702,7 +9949,6 @@ fn validate_short_filter_cursor(cursor: &CatalogShortFilterCursor, continuation:
     }
     Ok(())
 }
-
 
 fn validate_person_works_items(items: &[CatalogPersonWork]) -> Result<(), CoreError> {
     if items.len() > PERSON_ITEMS_LIMIT {
