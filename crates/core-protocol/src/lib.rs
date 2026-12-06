@@ -22,7 +22,7 @@ pub use catalog::{
     CatalogDiscoverTab, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
     CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage, CatalogRankBoard,
     CatalogRankChange, CatalogRankContent, CatalogRankGroup, CatalogRankItem, CatalogRankPage,
-    CatalogRankRowsOptions, CatalogSeriesRecommendations, CatalogShortRankCursor,
+    CatalogRankRowsOptions, CatalogSeriesDetail, CatalogSeriesRecommendations, CatalogEpisode, CatalogNovel, CatalogSecondaryInfo, CatalogShortRankCursor,
     CatalogShortRankItem, CatalogShortRankOptions, CatalogShortRankPage,
     CatalogShortRankResolvedOptions, CatalogShortRankResponse, CatalogSuggestion,
     V103CatalogProtocol,
