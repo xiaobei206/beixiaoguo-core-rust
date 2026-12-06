@@ -16,8 +16,9 @@ pub mod verify;
 pub use catalog::{
     CatalogAlbum, CatalogAlbumSeason, CatalogCategories, CatalogCategoryBook,
     CatalogCategoryFilterGroup, CatalogCategoryFilterOption, CatalogCategoryLandingCursor,
-    CatalogCategoryLandingOptions, CatalogCategoryLandingPage, CatalogCategoryLandingRequestOptions, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
-    CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage,
+    CatalogCategoryLandingOptions, CatalogCategoryLandingPage,
+    CatalogCategoryLandingRequestOptions, CatalogHotBoard, CatalogHotItem, CatalogHotSearch,
+    CatalogHotTopic, CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage,
     CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
 };
 pub use device::{
