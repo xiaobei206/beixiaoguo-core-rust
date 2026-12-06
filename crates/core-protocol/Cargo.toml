@@ -10,6 +10,11 @@ description = "Bounded transport, signing and anonymous-device protocol contract
 [dependencies]
 core-model = { path = "../core-model" }
 serde_json.workspace = true
+aes.workspace = true
+cbc.workspace = true
+flate2.workspace = true
+md-5.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true
