@@ -268,7 +268,10 @@ fn is_token_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric()
         || matches!(
             byte,
-            b'!' | b'#' | b'
+            0x21 | 0x23 | 0x24 | 0x25 | 0x26 | 0x27 | 0x2A | 0x2B
+                | 0x2D | 0x2E | 0x5E | 0x5F | 0x60 | 0x7C | 0x7E
+        )
+}
 
 fn validate_request(request: &HttpRequest) -> Result<(), CoreError> {
     if request.method.is_empty() || !request.method.bytes().all(is_token_byte) {
