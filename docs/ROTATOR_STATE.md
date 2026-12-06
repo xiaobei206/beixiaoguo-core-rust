@@ -2,12 +2,12 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 14
+root_attempt_count: 15
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
@@ -23,7 +23,9 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. The exact-head M2 candidate CI is green; independent audit recorded two open P1 findings and one open M2 P2 finding. REVIEWER must inspect the report and route required fixes before M2 can advance.
+    are preserved. REVIEWER independently checked the exact-head green M2 candidate and the AUDITOR report;
+    the candidate is rejected for two open P1 and one open M2 P2 finding. This is an ordinary repairable
+    engineering issue, so the same M2 work item returns to DEVELOPER / PATCH. No M2 acceptance or merge.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
@@ -31,7 +33,7 @@ patch_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
 audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
 reviewed_sha: null
 
-reviewer_disposition: PENDING_REVIEWER_DECISION
+reviewer_disposition: RETURN_TO_DEVELOPER_FINDINGS_OPEN
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -684,3 +686,79 @@ latest_m2_auditor_evidence:
   next_role: REVIEWER
   next_task: >-
     Independently verify the M2 audit report and exact-SHA evidence. Since two P1 findings and one M2 P2 finding remain open, return the work item to DEVELOPER for focused repair; require exact-head CI and a fresh independent audit afterward. Keep AUD-M0-002 open as the pre-Release source-rights gate.
+
+
+latest_reviewer_evidence_m2:
+  decision: RETURN_TO_DEVELOPER_FINDINGS_OPEN
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  reviewed_main_head: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  state_head_before_decision: fbde812c669c7f6f18d7a101c94e83877b32895d
+  candidate_code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+  audit_report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit.md
+  audit_report_commit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
+  reviewer_handoff_path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer-return.md
+  reviewer_handoff_commit_sha: e70f08c09cbb98b6b786d609abeef5906b3394e2
+  independent_diff:
+    base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+    head_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+    commits_ahead: 8
+    commits_behind: 0
+    changed_paths:
+      - crates/core-protocol/src/device.rs
+      - crates/core-protocol/src/signing.rs
+      - crates/core-protocol/src/transport.rs
+    conclusion: within_M2_allowed_paths_no_KEEP_removed_or_downgraded
+  ci_evidence:
+    workflow: Rust Fast CI
+    run_id: 47683246903
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47683246903
+    event: pull_request
+    head_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+    status: completed
+    conclusion: success
+    job_id: 146188903852
+    required_steps_passed:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17_passed
+      core_protocol: 23_passed
+      parity_cli_unit: 1_passed
+      cli_integration: 5_passed
+    limitations:
+      - no_live_upstream_verification
+      - no_physical_device_verification
+  findings:
+    P0: 0
+    P1:
+      - AUD-M2-001
+      - AUD-M2-002
+    M2_P2:
+      - AUD-M2-003
+    global_release_gate:
+      - AUD-M0-002
+    decision: audit_findings_confirmed_open_candidate_not_accepted_do_not_merge
+  failure_accounting:
+    previous_root_attempt_count: 14
+    root_attempt_count: 15
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 0
+    reason: >-
+      One additional failed engineering acceptance attempt was recorded for the rejected
+      candidate. The prior four CI engineering failures remain preserved; no counters were reset.
+  next_role: DEVELOPER
+  next_mode: PATCH
+  next_task: >-
+    Repair AUD-M2-001 by matching Go query-unescape semantics for route classification;
+    repair AUD-M2-002 by validating every decoded query component and rejecting duplicate/malformed
+    timestamp keys; repair AUD-M2-003 by validating bracketed IP literals. Add regression tests,
+    preserve all KEEP rows, rerun verify-m1 and verify-m2, obtain exact-head green CI, then request
+    a fresh independent AUDITOR review. Keep AUD-M0-002 open as the pre-Release rights gate.
