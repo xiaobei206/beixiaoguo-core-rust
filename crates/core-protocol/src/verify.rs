@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::catalog::{
     CatalogAlbum, CatalogCategoryLandingCursor, CatalogCategoryLandingOptions,
-    CatalogCategoryLandingRequestOptions, V103CatalogProtocol,
+    CatalogCategoryLandingRequestOptions, CatalogDiscoverContinuation, V103CatalogProtocol,
 };
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
@@ -526,8 +526,103 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 category cursor accepted a mismatched category".into());
     }
 
+
+    let discover_tab_body = fs::read(directory.join("discover_tab_response.json"))?;
+    let discover_tab_expected: Value =
+        serde_json::from_str(&fs::read_to_string(directory.join("discover_tab_expected.json"))?)?;
+    let discover_channel = protocol.resolve_discover_channel("推荐")?;
+    let discover_tab =
+        protocol.parse_discover_tab_response(200, &discover_tab_body, &discover_channel)?;
+    if serde_json::to_value(&discover_tab)? != discover_tab_expected {
+        return Err("M3 discovery tab fixture differs from its Golden response".into());
+    }
+    let discover_tab_request =
+        protocol.build_discover_tab_request(&profile, &discover_channel, 1_796_379_072_345, 133)?;
+    let discover_tab_order = [
+        "tab_type=-1",
+        "offset=0",
+        "client_req_type=3",
+        "bottom_tab_type=7",
+        "bottom_tab_type_list=7%2C0%2C1%2C2%2C3%2C4",
+    ];
+    let discover_tab_positions = discover_tab_order
+        .iter()
+        .map(|part| discover_tab_request.url.find(part))
+        .collect::<Vec<_>>();
+    if !discover_tab_request.signed
+        || !discover_tab_request
+            .url
+            .contains("/reading/bookapi/bookmall/tab/v1/?")
+        || discover_tab_positions.iter().any(Option::is_none)
+        || !discover_tab_positions.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err("M3 discovery tab request route/order mismatch".into());
+    }
+    let discover_continuation = discover_tab
+        .continuation
+        .clone()
+        .ok_or("M3 discovery tab continuation missing")?;
+    let discover_change_body = fs::read(directory.join("discover_change_response.json"))?;
+    let discover_change_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("discover_change_expected.json"),
+    )?)?;
+    let discover_change =
+        protocol.parse_discover_cell_change_response(200, &discover_change_body)?;
+    if serde_json::to_value(&discover_change)? != discover_change_expected {
+        return Err("M3 discovery cell-change fixture differs from its Golden response".into());
+    }
+    let discover_cell_request = protocol.build_discover_cell_change_request(
+        &profile,
+        &discover_continuation,
+        1_796_379_072_345,
+        134,
+    )?;
+    let discover_cell_order = [
+        "cell_id=7100000000000811",
+        "offset=0",
+        "limit=20",
+        "change_type=0",
+        "tab_type=16",
+        "show_type=169",
+        "client_req_type=2",
+        "session_id=discovery-session-a",
+        "client_template=2",
+    ];
+    let discover_cell_positions = discover_cell_order
+        .iter()
+        .map(|part| discover_cell_request.url.find(part))
+        .collect::<Vec<_>>();
+    if !discover_cell_request.signed
+        || !discover_cell_request
+            .url
+            .contains("/reading/bookapi/bookmall/cell/change/v1/?")
+        || discover_cell_positions.iter().any(Option::is_none)
+        || !discover_cell_positions.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err("M3 discovery cell-change request route/order mismatch".into());
+    }
+    let discover_cursor = V103CatalogProtocol::encode_discover_cursor(
+        &discover_channel.name,
+        &CatalogDiscoverContinuation {
+            offset: discover_change.next_offset,
+            ..discover_continuation.clone()
+        },
+    )?;
+    let decoded_discover_cursor = V103CatalogProtocol::decode_discover_cursor(&discover_cursor)?;
+    if decoded_discover_cursor
+        != Some((
+            "推荐".to_owned(),
+            CatalogDiscoverContinuation {
+                offset: 24,
+                ..discover_continuation.clone()
+            },
+        ))
+    {
+        return Err("M3 discovery opaque cursor did not round-trip".into());
+    }
+
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search, new-releases and category Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search, new-releases, category and discovery Golden responses, bounded routes and paging."
     );
     Ok(())
 }
