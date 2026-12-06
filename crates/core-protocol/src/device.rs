@@ -2,6 +2,7 @@
 
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 use serde_json::Value;
+use std::sync::Mutex;
 
 use crate::transport::{HttpRequest, HttpResponse};
 
@@ -205,6 +206,94 @@ where
     Ok(replacement)
 }
 
+/// Per-client generation gate for one-shot anonymous-profile recovery.
+///
+/// Each public read operation takes a permit before its first request. A server
+/// rejection may consume that permit once. Concurrent operations that rejected
+/// the same profile generation reuse the profile already committed by the
+/// winning recovery instead of registering duplicate identities.
+pub struct DeviceRecoveryGate {
+    generation: Mutex<u64>,
+}
+
+pub struct DeviceRecoveryPermit {
+    expected_generation: u64,
+    attempted: bool,
+}
+
+impl Default for DeviceRecoveryGate {
+    fn default() -> Self {
+        Self {
+            generation: Mutex::new(0),
+        }
+    }
+}
+
+impl DeviceRecoveryGate {
+    pub fn begin_operation(&self) -> Result<DeviceRecoveryPermit, CoreError> {
+        let generation = self
+            .generation
+            .lock()
+            .map_err(|_| CoreError::new(ErrorCode::ProfileStore, "device.recovery.lock"))?;
+        Ok(DeviceRecoveryPermit {
+            expected_generation: *generation,
+            attempted: false,
+        })
+    }
+
+    pub fn generation(&self) -> Result<u64, CoreError> {
+        self.generation
+            .lock()
+            .map(|generation| *generation)
+            .map_err(|_| CoreError::new(ErrorCode::ProfileStore, "device.recovery.lock"))
+    }
+
+    /// Replaces the anonymous identity at most once for this operation.
+    ///
+    /// When another operation has already advanced the generation, its stored
+    /// profile is returned without invoking the registration callback again.
+    /// Registration and validation must complete before the atomic ProfileStore
+    /// save point.
+    pub fn recover_once<S, F>(
+        &self,
+        permit: &mut DeviceRecoveryPermit,
+        store: &S,
+        candidate: &DeviceProfile,
+        register: F,
+    ) -> Result<DeviceProfile, CoreError>
+    where
+        S: ProfileStore,
+        F: FnOnce(&DeviceProfile) -> Result<RegistrationResult, CoreError>,
+    {
+        if permit.attempted {
+            return Err(CoreError::new(
+                ErrorCode::RequestBudgetExceeded,
+                "device.recovery",
+            ));
+        }
+        permit.attempted = true;
+
+        let mut generation = self
+            .generation
+            .lock()
+            .map_err(|_| CoreError::new(ErrorCode::ProfileStore, "device.recovery.lock"))?;
+
+        if *generation != permit.expected_generation {
+            return store.load()?.ok_or_else(|| {
+                CoreError::new(ErrorCode::ProfileNotFound, "device.recovery.concurrent")
+            });
+        }
+
+        let next_generation = generation.checked_add(1).ok_or_else(|| {
+            CoreError::new(ErrorCode::RequestBudgetExceeded, "device.recovery.generation")
+        })?;
+        let replacement = replace_profile_transactionally(store, candidate, register)?;
+        *generation = next_generation;
+        permit.expected_generation = next_generation;
+        Ok(replacement)
+    }
+}
+
 fn numeric_id(value: &str) -> bool {
     !value.is_empty() && value != "0" && value.bytes().all(|byte| byte.is_ascii_digit())
 }
@@ -262,4 +351,148 @@ mod tests {
             .is_err()
         );
     }
+    use std::sync::Mutex;
+
+    struct MemoryStore {
+        profile: Mutex<Option<DeviceProfile>>,
+        fail_save: bool,
+    }
+
+    impl MemoryStore {
+        fn new(profile: Option<DeviceProfile>) -> Self {
+            Self {
+                profile: Mutex::new(profile),
+                fail_save: false,
+            }
+        }
+
+        fn failing_save(profile: Option<DeviceProfile>) -> Self {
+            Self {
+                profile: Mutex::new(profile),
+                fail_save: true,
+            }
+        }
+    }
+
+    impl ProfileStore for MemoryStore {
+        fn load(&self) -> Result<Option<DeviceProfile>, CoreError> {
+            self.profile
+                .lock()
+                .map(|profile| profile.clone())
+                .map_err(|_| CoreError::new(ErrorCode::ProfileStore, "test.store.load"))
+        }
+
+        fn save(&self, profile: &DeviceProfile) -> Result<(), CoreError> {
+            if self.fail_save {
+                return Err(CoreError::new(ErrorCode::ProfileStore, "test.store.save"));
+            }
+            let mut stored = self
+                .profile
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::ProfileStore, "test.store.save"))?;
+            *stored = Some(profile.clone());
+            Ok(())
+        }
+
+        fn delete(&self) -> Result<(), CoreError> {
+            let mut stored = self
+                .profile
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::ProfileStore, "test.store.delete"))?;
+            *stored = None;
+            Ok(())
+        }
+    }
+
+    fn profile(device_id: &str, install_id: &str) -> Result<DeviceProfile, serde_json::Error> {
+        serde_json::from_str(&format!(
+            r#"{{
+                "schema_version": 1,
+                "device": {{
+                    "brand": "Synthetic", "model": "Model-X", "os_version": "17",
+                    "os_api": 35, "build": "BUILD.123", "resolution": "2400*1080",
+                    "dpi": 420, "channel": "demo"
+                }},
+                "cdid": "synthetic-cdid", "openudid": "synthetic-openudid",
+                "clientudid": "synthetic-clientudid", "oaid": "synthetic-oaid",
+                "req_id": "synthetic-request-id",
+                "device_id_str": "{device_id}", "install_id_str": "{install_id}",
+                "created_at": "2026-12-06T06:00:00Z"
+            }}"#
+        ))
+    }
+
+    fn registration_result(device_id: &str, install_id: &str) -> RegistrationResult {
+        RegistrationResult {
+            device_id: device_id.to_owned(),
+            install_id: install_id.to_owned(),
+            klink_egdi: "synthetic-egdi".to_owned(),
+        }
+    }
+
+    #[test]
+    fn recovery_is_one_shot_and_preserves_old_profile_on_registration_failure()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let old = profile("7100000000000011", "7200000000000022")?;
+        let candidate = profile("", "")?;
+        let store = MemoryStore::new(Some(old.clone()));
+        let gate = DeviceRecoveryGate::default();
+        let mut permit = gate.begin_operation()?;
+
+        let failed = gate.recover_once(&mut permit, &store, &candidate, |_| {
+            Err(CoreError::new(ErrorCode::DeviceRegistration, "test.registration"))
+        });
+        assert!(failed.is_err());
+        assert_eq!(store.load()?, Some(old));
+        assert_eq!(gate.generation()?, 0);
+
+        let second = gate.recover_once(&mut permit, &store, &candidate, |_| {
+            Ok(registration_result("7100000000000033", "7200000000000044"))
+        });
+        assert!(second.is_err());
+        assert_eq!(store.load()?, Some(profile("7100000000000011", "7200000000000022")?));
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_rejections_reuse_the_committed_generation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let old = profile("7100000000000011", "7200000000000022")?;
+        let candidate = profile("", "")?;
+        let store = MemoryStore::new(Some(old));
+        let gate = DeviceRecoveryGate::default();
+        let mut first = gate.begin_operation()?;
+        let mut second = gate.begin_operation()?;
+
+        let replaced = gate.recover_once(&mut first, &store, &candidate, |_| {
+            Ok(registration_result("7100000000000033", "7200000000000044"))
+        })?;
+        let reused = gate.recover_once(&mut second, &store, &candidate, |_| {
+            Err(CoreError::new(ErrorCode::DeviceRegistration, "must.not.run"))
+        })?;
+
+        assert_eq!(replaced, reused);
+        assert_eq!(gate.generation()?, 1);
+        assert_eq!(store.load()?, Some(replaced));
+        Ok(())
+    }
+
+    #[test]
+    fn failed_atomic_save_does_not_advance_generation_or_replace_profile()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let old = profile("7100000000000011", "7200000000000022")?;
+        let candidate = profile("", "")?;
+        let store = MemoryStore::failing_save(Some(old.clone()));
+        let gate = DeviceRecoveryGate::default();
+        let mut permit = gate.begin_operation()?;
+
+        let failed = gate.recover_once(&mut permit, &store, &candidate, |_| {
+            Ok(registration_result("7100000000000033", "7200000000000044"))
+        });
+        assert!(failed.is_err());
+        assert_eq!(store.load()?, Some(old));
+        assert_eq!(gate.generation()?, 0);
+        Ok(())
+    }
+
 }
