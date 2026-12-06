@@ -7,11 +7,11 @@ mode: CI_WAIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 20
+root_attempt_count: 21
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -35,8 +35,8 @@ automation_policy:
     a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
-code_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
-patch_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+patch_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
 audit_sha: null
 previous_audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
 reviewed_sha: null
@@ -47,8 +47,8 @@ latest_audit_report:
   report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
   candidate_code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-6.md
-  handoff_commit_sha: ca024a7bf34f8a69d9e6c4b09860a834054d1cdb
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-7.md
+  handoff_commit_sha: 40f054cade7a4bde41982e98a7e2abb6cfdd7905
   next_role: DEVELOPER
   next_mode: CI_WAIT
 reviewer_evidence:
@@ -1248,3 +1248,57 @@ developer_patch_6_evidence:
     If completed/success, update CI evidence and hand this exact code SHA to an independent
     AUDITOR. If failed, inspect job logs, classify the actual defect, repair the same M2
     candidate, rerun exact-head CI and preserve all counters and allowlists.
+
+
+developer_patch_7_evidence:
+  role: DEVELOPER
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  candidate_branch: rotator/m2-go-compat-transport-20261206
+  candidate_code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+  prior_candidate_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+  repair_commit_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+  latest_handoff:
+    path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-7.md
+    commit_sha: 40f054cade7a4bde41982e98a7e2abb6cfdd7905
+  previous_exact_ci_failure:
+    workflow: Rust Fast CI
+    run_id: 47689845551
+    head_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+    status: completed
+    conclusion: failure
+    failed_step: Format
+    required_job_id: 146209701781
+    root_cause: rustfmt_required_line_wrap_in_new_path_escape_assertion
+    evidence: exact_job_log
+  repair:
+    changed_path: crates/core-protocol/src/signing.rs
+    scope: rustfmt_only_layout_change
+    behavior_changed: false
+  exact_ci_for_current_candidate:
+    workflow: Rust Fast CI
+    event: pull_request
+    head_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+    status: NOT_YET_LISTED
+    conclusion: null
+    run_id: null
+  counters_preserved_and_updated:
+    root_attempt_count: 21
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 0
+  findings:
+    AUD-M2-010: PATCHED_PENDING_EXACT_SHA_CI_AND_AUDIT
+    AUD-M0-002: OPEN_PRE_RELEASE_SOURCE_RIGHTS_GATE
+  audit_sha: null
+  reviewed_sha: null
+  next_role: DEVELOPER
+  next_mode: CI_WAIT
+  next_task: >-
+    Poll Actions for Rust Fast CI on exact candidate SHA 83b6dedbcf8ebd39bccb372665bf907f6e560b3c. Verify the current
+    run ID, head_sha, status/conclusion, required job and actual Format/Clippy/Build/Test/
+    cargo-deny steps. On completed/success, persist exact evidence and hand off to
+    independent AUDITOR. If absent or failed, investigate and continue automatic recovery.
