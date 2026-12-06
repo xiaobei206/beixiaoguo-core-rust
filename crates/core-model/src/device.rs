@@ -230,7 +230,7 @@ impl DeviceProfile {
         let registered_ids = [&self.device_id, &self.install_id];
         if registered_ids.iter().any(|value| {
             !value.is_empty()
-                && (value.trim() != value
+                && (value.trim() != value.as_str()
                     || *value == "0"
                     || value.len() > 128
                     || value.chars().any(char::is_control)
