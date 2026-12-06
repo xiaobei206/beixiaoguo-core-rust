@@ -11,7 +11,7 @@ root_attempt_count: 33
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -753,7 +753,7 @@ latest_m2_auditor_evidence:
     root_attempt_count: 14
     strategy_switch_count: 1
     infra_failure_count: 1
-    same_root_failure_streak: 1
+    same_root_failure_streak: 0
     last_deep_replan_at_root_attempt_count: 0
   next_role: REVIEWER
   next_task: >-
@@ -1734,7 +1734,7 @@ current_work_item:
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
-  status: PARTIAL_IMPLEMENTATION_CI_PENDING
+  status: PARTIAL_IMPLEMENTATION_CI_GREEN
   role: DEVELOPER
   mode: BUILD
   work_item_id: M3-PROTOCOL-API-PARITY-001
@@ -1898,16 +1898,24 @@ current_m3_developer_progress:
     workflow: Rust Fast CI
     run_id: 47696179545
     head_sha: e50b9590ddcbc9d06cb91717f14e1ba1f04e2a2d
-    status: in_progress
-    conclusion: null
+    status: completed
+    conclusion: success
+    steps:
+      release_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_and_advisory: success
+    note: Exact candidate head; partial M3 CI only, not milestone acceptance.
   acceptance_status: PARTIAL; FULL_M3_PENDING
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Verify exact-SHA CI 47696179545, repair any compiler/Clippy/test findings, then continue remaining
-    M3 Go KEEP APIs. Search, suggestions, cues and series-seasons have partial fixture-backed slices;
-    catalog album, series detail, category, discovery, hot search, new releases, person, rank,
-    recommendations, series batch, short filters and short rank remain incomplete.
+    Continue DEVELOPER M3 implementation with fixture-backed HotSearch (PM-CATALOG-010), then
+    catalog album, series detail, category, discovery, new releases, person, rank, recommendations,
+    series batch, short filters and short rank. Search, suggestions, cues and series-seasons are
+    partial slices only; every remaining KEEP row requires per-method Golden/Fake Server/error/paging evidence.
   counters:
     root_attempt_count: 33
     strategy_switch_count: 1
