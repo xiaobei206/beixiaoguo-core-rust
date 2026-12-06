@@ -2052,7 +2052,8 @@ mod tests {
             .map(|index| serde_json::json!({"series_id":index+1,"title":"Work"}))
             .collect::<Vec<_>>();
         let too_many_boards = (0..21)
-            .map(|_| serde_json::json!({"video_data":[]})).collect::<Vec<_>>();
+            .map(|_| serde_json::json!({"video_data":[]}))
+            .collect::<Vec<_>>();
         let too_many_topics = (0..21)
             .map(|index| serde_json::json!({"topic_id":index+1,"title":"Topic"}))
             .collect::<Vec<_>>();
@@ -2074,7 +2075,9 @@ mod tests {
                 "data":[{"lynx_data":serde_json::to_string(&lynx)?}]
             });
             assert!(
-                protocol.parse_hot_search_response(200, &serde_json::to_vec(&body)?).is_err()
+                protocol
+                    .parse_hot_search_response(200, &serde_json::to_vec(&body)?)
+                    .is_err()
             );
         }
         Ok(())
@@ -2086,10 +2089,12 @@ mod tests {
         let cells = (0..20)
             .map(|_| {
                 let rows = (0..20)
-                    .map(|index| serde_json::json!({
-                        "series_id":index+1,
-                        "title":"Work"
-                    }))
+                    .map(|index| {
+                        serde_json::json!({
+                            "series_id":index+1,
+                            "title":"Work"
+                        })
+                    })
                     .collect::<Vec<_>>();
                 serde_json::json!({"video_data":rows})
             })
@@ -2110,10 +2115,12 @@ mod tests {
             let cells = (0..count)
                 .map(|_| {
                     let rows = (0..20)
-                        .map(|index| serde_json::json!({
-                            "series_id":index+1,
-                            "title":"Work"
-                        }))
+                        .map(|index| {
+                            serde_json::json!({
+                                "series_id":index+1,
+                                "title":"Work"
+                            })
+                        })
                         .collect::<Vec<_>>();
                     serde_json::json!({"video_data":rows})
                 })
@@ -2125,7 +2132,9 @@ mod tests {
             "data":[make_outer(11)?,make_outer(10)?]
         });
         assert!(
-            protocol.parse_hot_search_response(200, &serde_json::to_vec(&body)?).is_err()
+            protocol
+                .parse_hot_search_response(200, &serde_json::to_vec(&body)?)
+                .is_err()
         );
         Ok(())
     }
