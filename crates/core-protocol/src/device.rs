@@ -27,15 +27,35 @@ pub struct RegistrationResult {
 pub trait DeviceProtocol: Send + Sync {
     fn build_registration_request(&self, profile: &DeviceProfile)
     -> Result<HttpRequest, CoreError>;
-    fn build_activation_request(&self, profile: &DeviceProfile) -> Result<HttpRequest, CoreError>;
+    fn build_heartbeat_request(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<HttpRequest, CoreError>;
+    fn build_activation_request(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<HttpRequest, CoreError>;
     fn parse_registration_response(
         &self,
         response: &HttpResponse,
     ) -> Result<RegistrationResult, CoreError>;
+    fn validate_activation_response(&self, response: &HttpResponse) -> Result<(), CoreError>;
 }
 
+/// Wire encoder boundary for the upstream ss_app_log -> gzip -> tt-data body.
+/// Implementations own the exact compressed/encrypted representation. The
+/// Core only supplies the profile, generated timestamp and registered IDs.
 pub trait RegistrationEnvelopeEncoder: Send + Sync {
     fn encode_registration(&self, profile: &DeviceProfile) -> Result<Vec<u8>, CoreError>;
+    fn encode_heartbeat(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError>;
+    /// Returns the uppercase MD5 hex digest required by X-SS-STUB.
+    fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError>;
 }
 
 pub struct V103DeviceProtocol<E: RegistrationEnvelopeEncoder> {
@@ -56,6 +76,40 @@ impl<E: RegistrationEnvelopeEncoder> V103DeviceProtocol<E> {
             activation_origin: activation_origin.into(),
         }
     }
+
+    pub fn new_default(encoder: E) -> Self {
+        Self::new(
+            encoder,
+            "https://log5-applog-lq.fqnovel.com",
+            "https://log5-applog-lf.fqnovel.com",
+        )
+    }
+
+    fn registration_url(&self, profile: &DeviceProfile) -> String {
+        format!(
+            "{}/service/2/device_register/?req_id={}&tt_data=a",
+            self.register_origin.trim_end_matches('/'),
+            query_escape(&profile.request_id)
+        )
+    }
+
+    fn registration_headers(&self, profile: &DeviceProfile, body: &[u8]) -> Result<Vec<(String, String)>, CoreError> {
+        let stub = self.encoder.x_ss_stub(body)?;
+        if stub.len() != 32 || !stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase()) {
+            return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.registration_stub"));
+        }
+        Ok(vec![
+            ("accept".to_owned(), "application/json".to_owned()),
+            ("user-agent".to_owned(), v103_user_agent(profile)),
+            ("content-type".to_owned(), "application/octet-stream;tt-data=a".to_owned()),
+            ("log-encode-type".to_owned(), "gzip".to_owned()),
+            ("sdk-version".to_owned(), "2".to_owned()),
+            ("passport-sdk-version".to_owned(), "5051452".to_owned()),
+            ("x-vc-bdturing-sdk-version".to_owned(), "4.0.3.cn".to_owned()),
+            ("x-ss-dp".to_owned(), "8662".to_owned()),
+            ("x-ss-stub".to_owned(), stub),
+        ])
+    }
 }
 
 impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
@@ -71,44 +125,64 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
             ));
         }
         let body = self.encoder.encode_registration(profile)?;
+        let headers = self.registration_headers(profile, &body)?;
         Ok(HttpRequest {
             method: "POST".to_owned(),
-            url: format!(
-                "{}/service/2/device_register/?req_id={}&tt_data=a",
-                self.register_origin.trim_end_matches('/'),
-                profile.request_id
-            ),
-            headers: vec![
-                ("accept".to_owned(), "application/json".to_owned()),
-                (
-                    "content-type".to_owned(),
-                    "application/octet-stream;tt-data=a".to_owned(),
-                ),
-                ("log-encode-type".to_owned(), "gzip".to_owned()),
-            ],
+            url: self.registration_url(profile),
+            headers,
             body: Some(body),
             signed: false,
         })
     }
 
-    fn build_activation_request(&self, profile: &DeviceProfile) -> Result<HttpRequest, CoreError> {
+    fn build_heartbeat_request(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<HttpRequest, CoreError> {
         profile.validate()?;
-        if profile.device_id.is_empty() || profile.install_id.is_empty() {
-            return Err(CoreError::new(
-                ErrorCode::DeviceActivation,
-                "device.activate",
-            ));
+        if !numeric_id(&profile.device_id) || !numeric_id(&profile.install_id)
+            || generated_at_unix_ms <= 0
+        {
+            return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.heartbeat"));
+        }
+        let body = self.encoder.encode_heartbeat(profile, generated_at_unix_ms)?;
+        let headers = self.registration_headers(profile, &body)?;
+        Ok(HttpRequest {
+            method: "POST".to_owned(),
+            url: self.registration_url(profile),
+            headers,
+            body: Some(body),
+            signed: false,
+        })
+    }
+
+    fn build_activation_request(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<HttpRequest, CoreError> {
+        profile.validate()?;
+        if !numeric_id(&profile.device_id) || !numeric_id(&profile.install_id)
+            || generated_at_unix_ms <= 0
+        {
+            return Err(CoreError::new(ErrorCode::DeviceActivation, "device.activate"));
         }
         let url = format!(
-            "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&device_id={}&iid={}&version_code=73932&version_name=7.3.9.32",
+            "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&channel={}&device_id={}&device_platform=android&iid={}&os=android&version_code=73932&version_name=7.3.9.32&_rticket={}",
             self.activation_origin.trim_end_matches('/'),
+            query_escape(&profile.device.channel),
             profile.device_id,
-            profile.install_id
+            profile.install_id,
+            generated_at_unix_ms
         );
         Ok(HttpRequest {
             method: "GET".to_owned(),
             url,
-            headers: vec![("accept".to_owned(), "application/json".to_owned())],
+            headers: vec![
+                ("accept".to_owned(), "application/json".to_owned()),
+                ("user-agent".to_owned(), v103_user_agent(profile)),
+            ],
             body: None,
             signed: false,
         })
@@ -120,6 +194,41 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
     ) -> Result<RegistrationResult, CoreError> {
         parse_registration_response(response.status, &response.body)
     }
+
+    fn validate_activation_response(&self, response: &HttpResponse) -> Result<(), CoreError> {
+        if response.status == 200 {
+            Ok(())
+        } else {
+            Err(CoreError::new(ErrorCode::HttpStatus, "device.activate"))
+        }
+    }
+}
+
+const V103_PACKAGE: &str = "com.phoenix.read";
+const V103_VERSION_CODE: &str = "73932";
+const V103_VERSION_NAME: &str = "7.3.9.32";
+
+fn v103_user_agent(profile: &DeviceProfile) -> String {
+    format!(
+        "{V103_PACKAGE}/{V103_VERSION_CODE} (Linux; U; Android {}; zh_CN; {}; Build/{}; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
+        profile.device.os_version,
+        profile.device.model,
+        profile.device.build,
+    )
+}
+
+fn query_escape(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(byte as char);
+        } else {
+            encoded.push('%');
+            encoded.push(char::from_digit(u32::from(byte >> 4), 16).unwrap_or('0').to_ascii_uppercase());
+            encoded.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap_or('0').to_ascii_uppercase());
+        }
+    }
+    encoded
 }
 
 pub fn parse_registration_response(
