@@ -342,7 +342,8 @@ mod tests {
     }
 
     #[test]
-    fn device_profile_uses_go_req_id_json_name_and_redacts_debug() -> Result<(), Box<dyn std::error::Error>> {
+    fn device_profile_uses_go_req_id_json_name_and_redacts_debug()
+    -> Result<(), Box<dyn std::error::Error>> {
         let profile: DeviceProfile = serde_json::from_str(
             r#"{
                 "schema_version": 1,
@@ -358,7 +359,10 @@ mod tests {
         )?;
         assert_eq!(profile.request_id, "synthetic-request-id");
         let encoded = serde_json::to_value(&profile)?;
-        assert_eq!(encoded.get("req_id").and_then(serde_json::Value::as_str), Some("synthetic-request-id"));
+        assert_eq!(
+            encoded.get("req_id").and_then(serde_json::Value::as_str),
+            Some("synthetic-request-id")
+        );
         assert!(encoded.get("request_id").is_none());
 
         let debug = format!("{profile:?}");
@@ -385,7 +389,10 @@ mod tests {
         device.dpi = i64::from(i32::MAX) + 1;
         assert!(device.validate().is_ok());
         let encoded = serde_json::to_value(&device)?;
-        assert_eq!(encoded.get("os_api").and_then(serde_json::Value::as_i64), Some(device.os_api));
+        assert_eq!(
+            encoded.get("os_api").and_then(serde_json::Value::as_i64),
+            Some(device.os_api)
+        );
         Ok(())
     }
 }

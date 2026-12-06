@@ -15,7 +15,10 @@ pub struct Profile {
 impl Profile {
     /// Creates a profile snapshot without sharing caller-owned storage.
     pub fn new(schema_version: u16, data: Option<Vec<u8>>) -> Self {
-        Self { schema_version, data }
+        Self {
+            schema_version,
+            data,
+        }
     }
 
     /// Returns a defensive copy, preserving nil versus empty.

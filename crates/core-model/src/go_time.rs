@@ -89,12 +89,24 @@ fn is_rfc3339(value: &str) -> bool {
         return false;
     }
 
-    let Some(year) = digits(bytes, 0, 4) else { return false };
-    let Some(month) = digits(bytes, 5, 2) else { return false };
-    let Some(day) = digits(bytes, 8, 2) else { return false };
-    let Some(hour) = digits(bytes, 11, 2) else { return false };
-    let Some(minute) = digits(bytes, 14, 2) else { return false };
-    let Some(second) = digits(bytes, 17, 2) else { return false };
+    let Some(year) = digits(bytes, 0, 4) else {
+        return false;
+    };
+    let Some(month) = digits(bytes, 5, 2) else {
+        return false;
+    };
+    let Some(day) = digits(bytes, 8, 2) else {
+        return false;
+    };
+    let Some(hour) = digits(bytes, 11, 2) else {
+        return false;
+    };
+    let Some(minute) = digits(bytes, 14, 2) else {
+        return false;
+    };
+    let Some(second) = digits(bytes, 17, 2) else {
+        return false;
+    };
 
     if !(1..=12).contains(&month)
         || hour > 23
@@ -133,8 +145,12 @@ fn is_rfc3339(value: &str) -> bool {
             if bytes.len() != zone + 6 || bytes.get(zone + 3) != Some(&b':') {
                 return false;
             }
-            let Some(offset_hour) = digits(bytes, zone + 1, 2) else { return false };
-            let Some(offset_minute) = digits(bytes, zone + 4, 2) else { return false };
+            let Some(offset_hour) = digits(bytes, zone + 1, 2) else {
+                return false;
+            };
+            let Some(offset_minute) = digits(bytes, zone + 4, 2) else {
+                return false;
+            };
             offset_hour <= 23 && offset_minute <= 59
         }
         _ => false,

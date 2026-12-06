@@ -214,10 +214,7 @@ mod tests {
     fn future_error_codes_round_trip_without_becoming_unknown() -> Result<(), Box<dyn Error>> {
         let future: ErrorCode = serde_json::from_str("\"future_protocol_state\"")?;
         assert_eq!(future.as_str(), "future_protocol_state");
-        assert_eq!(
-            serde_json::to_string(&future)?,
-            "\"future_protocol_state\""
-        );
+        assert_eq!(serde_json::to_string(&future)?, "\"future_protocol_state\"");
         Ok(())
     }
 }
