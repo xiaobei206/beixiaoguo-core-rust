@@ -352,8 +352,44 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 hot-search request must use the v1.0.3 signing path".into());
     }
 
+    let new_releases_body = fs::read(directory.join("new_releases_response.json"))?;
+    let new_releases_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("new_releases_expected.json"),
+    )?)?;
+    let (new_releases, next_offset, session) =
+        protocol.parse_new_releases_response(200, &new_releases_body)?;
+    if serde_json::to_value(new_releases)? != new_releases_expected
+        || next_offset != 10
+        || session != "release-session"
+    {
+        return Err("M3 new-releases fixture or paging state mismatch".into());
+    }
+    let new_releases_request = protocol.build_new_releases_request(
+        &profile,
+        "20261204",
+        0,
+        "",
+        1_796_382_733_456,
+        129,
+    )?;
+    for required in [
+        "/reading/user/subscribe/list/v1/?",
+        "order_experiment=descend",
+        "offset=0",
+        "target_date=20261204",
+        "active_panel=5",
+        "need_calendar_schema=true",
+    ] {
+        if !new_releases_request.url.contains(required) {
+            return Err("M3 new-releases request shape mismatch".into());
+        }
+    }
+    if !new_releases_request.signed {
+        return Err("M3 new-releases request must use the v1.0.3 signing path".into());
+    }
+
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations and hot-search Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search and new-releases Golden responses, bounded routes and paging."
     );
     Ok(())
 }
