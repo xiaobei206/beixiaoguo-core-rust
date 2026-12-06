@@ -171,7 +171,6 @@ struct NewReleasesCursor {
     date: String,
 }
 
-
 /// A named audience tab or selectable category filter option.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub struct CatalogCategoryFilterOption {
@@ -244,11 +243,7 @@ struct CategoryLandingCursor {
     category_id: String,
     #[serde(rename = "t")]
     tab: String,
-    #[serde(
-        rename = "f",
-        default,
-        skip_serializing_if = "BTreeMap::is_empty"
-    )]
+    #[serde(rename = "f", default, skip_serializing_if = "BTreeMap::is_empty")]
     filters: BTreeMap<String, String>,
     #[serde(rename = "o")]
     offset: usize,
@@ -2466,7 +2461,6 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
     (year + if month <= 2 { 1 } else { 0 }, month, day)
 }
 
-
 impl V103CatalogProtocol {
     /// Builds the signed category-tab request with the legacy query order.
     pub fn build_category_front_request(
@@ -2504,8 +2498,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<CatalogCategories, CoreError> {
         check_response(status_code, body, "catalog.category_front.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.category_front.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.category_front.decode"))?;
         if !root.is_object() {
             return Err(protocol("catalog.category_front.envelope"));
         }
@@ -2580,10 +2574,7 @@ impl V103CatalogProtocol {
         request_nonce: u32,
     ) -> Result<HttpRequest, CoreError> {
         let category_id = category_id.trim();
-        if !valid_category_id(category_id)
-            || offset > CATEGORY_OFFSET_LIMIT
-            || timestamp_ms == 0
-        {
+        if !valid_category_id(category_id) || offset > CATEGORY_OFFSET_LIMIT || timestamp_ms == 0 {
             return Err(invalid("catalog.category_landing.request"));
         }
         let tab = normalize_category_tab(tab)?;
@@ -2648,7 +2639,9 @@ impl V103CatalogProtocol {
             Some(Value::Object(object)) => Some(object),
             _ => return Err(protocol("catalog.category_landing.category")),
         };
-        let category_id = wire_string(category.and_then(|object| object.get("id")))?.trim().to_owned();
+        let category_id = wire_string(category.and_then(|object| object.get("id")))?
+            .trim()
+            .to_owned();
         let category_name = strict_optional_text(
             category.and_then(|object| object.get("name")),
             "catalog.category_landing.category_name",
@@ -2708,28 +2701,22 @@ impl V103CatalogProtocol {
                 .as_object()
                 .ok_or_else(|| protocol("catalog.category_landing.book"))?;
             let id = wire_string(book.get("book_id"))?.trim().to_owned();
-            let title = strict_optional_text(
-                book.get("book_name"),
-                "catalog.category_landing.book_title",
-            )?
-            .trim()
-            .to_owned();
+            let title =
+                strict_optional_text(book.get("book_name"), "catalog.category_landing.book_title")?
+                    .trim()
+                    .to_owned();
             let abstract_text = strict_optional_text(
                 book.get("abstract"),
                 "catalog.category_landing.book_description",
             )?;
-            let author = strict_optional_text(
-                book.get("author"),
-                "catalog.category_landing.book_author",
-            )?
-            .trim()
-            .to_owned();
-            let cover_url = strict_optional_text(
-                book.get("thumb_url"),
-                "catalog.category_landing.book_cover",
-            )?
-            .trim()
-            .to_owned();
+            let author =
+                strict_optional_text(book.get("author"), "catalog.category_landing.book_author")?
+                    .trim()
+                    .to_owned();
+            let cover_url =
+                strict_optional_text(book.get("thumb_url"), "catalog.category_landing.book_cover")?
+                    .trim()
+                    .to_owned();
             let category_name = strict_optional_text(
                 book.get("category"),
                 "catalog.category_landing.book_category",
@@ -2911,11 +2898,7 @@ fn category_array<'a>(
     }
 }
 
-fn category_integer(
-    value: Option<&Value>,
-    maximum: i64,
-    op: &str,
-) -> Result<i64, CoreError> {
+fn category_integer(value: Option<&Value>, maximum: i64, op: &str) -> Result<i64, CoreError> {
     let text = wire_string(value)?;
     if text.is_empty() {
         return Ok(0);
@@ -2978,7 +2961,9 @@ fn validate_category_landing_page(
     }
     let mut seen_groups = HashSet::new();
     for group in &mut result.filters {
-        if !CATEGORY_FILTER_KEYS.iter().any(|(key, _)| *key == group.key)
+        if !CATEGORY_FILTER_KEYS
+            .iter()
+            .any(|(key, _)| *key == group.key)
             || !seen_groups.insert(group.key.clone())
             || group.options.len() > CATEGORY_FILTER_OPTION_LIMIT
         {
@@ -4008,12 +3993,11 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod category_tests {
     use super::{
-        CatalogCategoryLandingOptions, V103CatalogProtocol,
-        CATEGORY_FILTER_OPTION_LIMIT, CATEGORY_ITEM_LIMIT,
+        CATEGORY_FILTER_OPTION_LIMIT, CATEGORY_ITEM_LIMIT, CatalogCategoryLandingOptions,
+        V103CatalogProtocol,
     };
     use std::collections::BTreeMap;
 
@@ -4044,13 +4028,12 @@ mod category_tests {
         let front =
             protocol.build_category_front_request(&profile, "68", 1_796_382_733_456, 201)?;
         assert!(front.signed);
-        assert!(front.url.contains("/reading/bookapi/new_category/front/v1/?"));
-        let front_order = [
-            "category_id=68",
-            "count=20",
-            "offset=0",
-            "user_is_login=0",
-        ];
+        assert!(
+            front
+                .url
+                .contains("/reading/bookapi/new_category/front/v1/?")
+        );
+        let front_order = ["category_id=68", "count=20", "offset=0", "user_is_login=0"];
         let positions = front_order
             .iter()
             .map(|part| front.url.find(part))
@@ -4068,7 +4051,11 @@ mod category_tests {
             202,
         )?;
         assert!(landing.signed);
-        assert!(landing.url.contains("/reading/bookapi/new_category/landing/v1/?"));
+        assert!(
+            landing
+                .url
+                .contains("/reading/bookapi/new_category/landing/v1/?")
+        );
         let order = [
             "category_id=68",
             "query_gender=1",
@@ -4100,34 +4087,38 @@ mod category_tests {
             203,
         )?;
         assert!(!all_tab.url.contains("query_gender="));
-        assert!(protocol
-            .build_category_landing_request(
-                &profile,
-                "0",
-                "8",
-                &BTreeMap::new(),
-                0,
-                1_796_382_733_456,
-                204,
-            )
-            .is_err());
-        assert!(protocol
-            .build_category_landing_request(
-                &profile,
-                "68",
-                "2",
-                &BTreeMap::new(),
-                0,
-                1_796_382_733_456,
-                205,
-            )
-            .is_err());
+        assert!(
+            protocol
+                .build_category_landing_request(
+                    &profile,
+                    "0",
+                    "8",
+                    &BTreeMap::new(),
+                    0,
+                    1_796_382_733_456,
+                    204,
+                )
+                .is_err()
+        );
+        assert!(
+            protocol
+                .build_category_landing_request(
+                    &profile,
+                    "68",
+                    "2",
+                    &BTreeMap::new(),
+                    0,
+                    1_796_382_733_456,
+                    205,
+                )
+                .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn category_golden_fixtures_match_go_wire_semantics()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn category_golden_fixtures_match_go_wire_semantics() -> Result<(), Box<dyn std::error::Error>>
+    {
         let protocol = V103CatalogProtocol::default();
         let front = protocol.parse_category_front_response(
             200,
@@ -4154,18 +4145,16 @@ mod category_tests {
     fn category_cursor_is_canonical_and_binds_category_tab_filters_and_offset()
     -> Result<(), Box<dyn std::error::Error>> {
         let filters = filters();
-        let token = V103CatalogProtocol::encode_category_landing_cursor(
-            "68",
-            "1",
-            &filters,
-            20,
-        )?;
+        let token = V103CatalogProtocol::encode_category_landing_cursor("68", "1", &filters, 20)?;
         assert!(token.starts_with("cat1."));
         assert_eq!(
             V103CatalogProtocol::decode_category_landing_cursor(&token)?,
             Some(("68".to_owned(), "1".to_owned(), filters.clone(), 20))
         );
-        assert_eq!(V103CatalogProtocol::decode_category_landing_cursor("")?, None);
+        assert_eq!(
+            V103CatalogProtocol::decode_category_landing_cursor("")?,
+            None
+        );
 
         let resolved = V103CatalogProtocol::resolve_category_landing_options(
             "68",
@@ -4185,52 +4174,50 @@ mod category_tests {
             },
         )?;
         assert_eq!(same_explicit, resolved);
-        assert!(V103CatalogProtocol::resolve_category_landing_options(
-            "69",
-            &CatalogCategoryLandingOptions {
-                cursor: token.clone(),
-                ..CatalogCategoryLandingOptions::default()
-            },
-        )
-        .is_err());
-        assert!(V103CatalogProtocol::resolve_category_landing_options(
-            "68",
-            &CatalogCategoryLandingOptions {
-                tab: "0".to_owned(),
-                cursor: token.clone(),
-                ..CatalogCategoryLandingOptions::default()
-            },
-        )
-        .is_err());
+        assert!(
+            V103CatalogProtocol::resolve_category_landing_options(
+                "69",
+                &CatalogCategoryLandingOptions {
+                    cursor: token.clone(),
+                    ..CatalogCategoryLandingOptions::default()
+                },
+            )
+            .is_err()
+        );
+        assert!(
+            V103CatalogProtocol::resolve_category_landing_options(
+                "68",
+                &CatalogCategoryLandingOptions {
+                    tab: "0".to_owned(),
+                    cursor: token.clone(),
+                    ..CatalogCategoryLandingOptions::default()
+                },
+            )
+            .is_err()
+        );
         let mut different_filters = BTreeMap::new();
         different_filters.insert("book_status".to_owned(), "1".to_owned());
-        assert!(V103CatalogProtocol::resolve_category_landing_options(
-            "68",
-            &CatalogCategoryLandingOptions {
-                filters: different_filters,
-                cursor: token.clone(),
-                ..CatalogCategoryLandingOptions::default()
-            },
-        )
-        .is_err());
+        assert!(
+            V103CatalogProtocol::resolve_category_landing_options(
+                "68",
+                &CatalogCategoryLandingOptions {
+                    filters: different_filters,
+                    cursor: token.clone(),
+                    ..CatalogCategoryLandingOptions::default()
+                },
+            )
+            .is_err()
+        );
 
         for invalid in ["wrong.prefix", "cat1.!", "cat1.A", "cat1.eyJ2IjoyfQ"] {
             assert!(V103CatalogProtocol::decode_category_landing_cursor(invalid).is_err());
         }
-        assert!(V103CatalogProtocol::encode_category_landing_cursor(
-            "68",
-            "1",
-            &filters,
-            0
-        )
-        .is_err());
-        assert!(V103CatalogProtocol::encode_category_landing_cursor(
-            "68",
-            "2",
-            &filters,
-            20
-        )
-        .is_err());
+        assert!(
+            V103CatalogProtocol::encode_category_landing_cursor("68", "1", &filters, 0).is_err()
+        );
+        assert!(
+            V103CatalogProtocol::encode_category_landing_cursor("68", "2", &filters, 20).is_err()
+        );
         Ok(())
     }
 
@@ -4275,18 +4262,22 @@ mod category_tests {
             .is_err());
 
         let oversized_books = (0..=CATEGORY_ITEM_LIMIT)
-            .map(|index| serde_json::json!({
-                "book_id": format!("7100000000000{index:04}"),
-                "book_name": "Book"
-            }))
+            .map(|index| {
+                serde_json::json!({
+                    "book_id": format!("7100000000000{index:04}"),
+                    "book_name": "Book"
+                })
+            })
             .collect::<Vec<_>>();
         let oversized = serde_json::json!({
             "code": 0,
             "data": { "book_info": oversized_books }
         });
-        assert!(protocol
-            .parse_category_landing_response(200, &serde_json::to_vec(&oversized)?)
-            .is_err());
+        assert!(
+            protocol
+                .parse_category_landing_response(200, &serde_json::to_vec(&oversized)?)
+                .is_err()
+        );
 
         let oversized_options = (0..=CATEGORY_FILTER_OPTION_LIMIT)
             .map(|index| serde_json::json!({"name":"Option","value":index.to_string()}))
@@ -4295,9 +4286,11 @@ mod category_tests {
             "code": 0,
             "data": { "rule": { "book_status": oversized_options } }
         });
-        assert!(protocol
-            .parse_category_landing_response(200, &serde_json::to_vec(&oversized_rules)?)
-            .is_err());
+        assert!(
+            protocol
+                .parse_category_landing_response(200, &serde_json::to_vec(&oversized_rules)?)
+                .is_err()
+        );
 
         let too_many_tabs = serde_json::json!({
             "code": 0,
@@ -4309,62 +4302,65 @@ mod category_tests {
                 }
             }
         });
-        assert!(protocol
-            .parse_category_front_response(200, &serde_json::to_vec(&too_many_tabs)?)
-            .is_err());
+        assert!(
+            protocol
+                .parse_category_front_response(200, &serde_json::to_vec(&too_many_tabs)?)
+                .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn category_filter_normalization_enforces_known_keys_and_bounds() {
+    fn category_filter_normalization_enforces_known_keys_and_bounds()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let mut unknown = BTreeMap::new();
         unknown.insert("unknown".to_owned(), "x".to_owned());
-        let profile = match profile() {
-            Ok(profile) => profile,
-            Err(error) => {
-                assert!(false, "fixture profile should decode: {error}");
-                return;
-            }
-        };
-        assert!(protocol
-            .build_category_landing_request(
-                &profile,
-                "68",
-                "8",
-                &unknown,
-                0,
-                1_796_382_733_456,
-                206,
-            )
-            .is_err());
+        let profile = profile()?;
+        assert!(
+            protocol
+                .build_category_landing_request(
+                    &profile,
+                    "68",
+                    "8",
+                    &unknown,
+                    0,
+                    1_796_382_733_456,
+                    206,
+                )
+                .is_err()
+        );
         let mut control = BTreeMap::new();
         control.insert("sort_by".to_owned(), "1\n2".to_owned());
-        assert!(protocol
-            .build_category_landing_request(
-                &profile,
-                "68",
-                "8",
-                &control,
-                0,
-                1_796_382_733_456,
-                207,
-            )
-            .is_err());
+        assert!(
+            protocol
+                .build_category_landing_request(
+                    &profile,
+                    "68",
+                    "8",
+                    &control,
+                    0,
+                    1_796_382_733_456,
+                    207,
+                )
+                .is_err()
+        );
         let mut oversized = BTreeMap::new();
         for key in ["book_status", "sort_by", "sub_category", "word_type"] {
             oversized.insert(key.to_owned(), "x".repeat(129));
         }
-        assert!(protocol
-            .build_category_landing_request(
-                &profile,
-                "68",
-                "8",
-                &oversized,
-                0,
-                1_796_382_733_456,
-                208,
-            )
-            .is_err());
+        assert!(
+            protocol
+                .build_category_landing_request(
+                    &profile,
+                    "68",
+                    "8",
+                    &oversized,
+                    0,
+                    1_796_382_733_456,
+                    208,
+                )
+                .is_err()
+        );
     }
 }

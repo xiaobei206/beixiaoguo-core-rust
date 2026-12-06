@@ -1,8 +1,8 @@
 //! Offline fixture verifier for M2 protocol contracts.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::Value;
@@ -383,7 +383,6 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 new-releases request must use the v1.0.3 signing path".into());
     }
 
-
     let category_front_body = fs::read(directory.join("category_front_response.json"))?;
     let category_front_expected: Value = serde_json::from_str(&fs::read_to_string(
         directory.join("category_front_expected.json"),
@@ -394,18 +393,13 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
     let category_front_request =
         protocol.build_category_front_request(&profile, "68", 1_796_382_733_456, 130)?;
-    let front_order = [
-        "category_id=68",
-        "count=20",
-        "offset=0",
-        "user_is_login=0",
-    ];
+    let front_order = ["category_id=68", "count=20", "offset=0", "user_is_login=0"];
     let front_positions = front_order
         .iter()
         .map(|part| category_front_request.url.find(part))
         .collect::<Vec<_>>();
     if !category_front_request.signed
-        || !category_front_request.url.contains(CATEGORY_FRONT_PATH)
+        || !category_front_request.url.contains("/reading/bookapi/new_category/front/v1/?")
         || front_positions.iter().any(Option::is_none)
         || !front_positions.windows(2).all(|pair| pair[0] < pair[1])
     {
@@ -454,7 +448,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         .map(|part| category_landing_request.url.find(part))
         .collect::<Vec<_>>();
     if !category_landing_request.signed
-        || !category_landing_request.url.contains(CATEGORY_LANDING_PATH)
+        || !category_landing_request.url.contains("/reading/bookapi/new_category/landing/v1/?")
         || landing_positions.iter().any(Option::is_none)
         || !landing_positions.windows(2).all(|pair| pair[0] < pair[1])
     {
