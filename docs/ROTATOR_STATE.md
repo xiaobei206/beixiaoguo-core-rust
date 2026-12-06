@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: DEVELOPER
+mode: PATCH
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
@@ -266,42 +266,47 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: DEVELOPER
+  completed_role: AUDITOR
   result: >-
-    Permanent automation policy committed on main at abcf9d777533b047dcab6808fa1563cea0d95dc5; six-failure
-    NEEDS_HUMAN fuse is retired. M1 implementation and command-line integration tests
-    are committed at the exact candidate SHA above. Rust Fast CI run 47671858160 is
-    completed/success with head_sha exactly matching the live main HEAD. Format,
-    Clippy, Build, Test and dependency license/advisory checks all succeeded. The
-    job log confirms core-model 14/14 tests, parity-cli 1/1 unit test and the three
-    new CLI integration tests 3/3 passed. M1 acceptance remains PENDING_NOT_PASS;
-    audit_sha is intentionally null.
+    Independent M1 audit report committed to rotator-state at
+    e819557ca8c20074701d2dadcb0aa9cd7e7a95ad. Candidate abcf9d777533b047dcab6808fa1563cea0d95dc5
+    has exact-head Rust Fast CI run 47671858160 completed/success, with 14 core-model,
+    1 parity-cli and 3 CLI integration tests passing. Audit found P1 AUD-M1-001:
+    GoTime preserves raw fractional timestamp text rather than Go 1.26 RFC3339Nano
+    canonical JSON; and P2 AUD-M1-002: SeriesBatch budget >64 lacks a direct regression
+    test. M1 is not accepted; audit_sha remains null.
   code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
   patch_sha: null
   audit_sha: null
   documentation_head: abcf9d777533b047dcab6808fa1563cea0d95dc5
-  next_role: AUDITOR
+  audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-reaudit.md
+  audit_report_commit_sha: e819557ca8c20074701d2dadcb0aa9cd7e7a95ad
+  next_role: DEVELOPER
   next_task: >-
-    Independently audit M1-CORE-MODEL-GOLDEN-001 against exact candidate SHA abcf9d777533b047dcab6808fa1563cea0d95dc5.
-    Review core-model DTO/config/error/profile/time/catalog behavior, all M1 KEEP
-    mappings, real fixtures and their null/omission/empty semantics, the new CLI
-    integration tests, exact-head CI run 47671858160, MIT/source boundaries and
-    acceptance evidence. Do not edit production code or tests. If passed, create an
-    independent report on rotator-state, set audit_sha to the exact audited SHA and
-    hand off to REVIEWER. If findings exist, record evidence/severity and return to
-    DEVELOPER without weakening tests or KEEP. Do not start M2 before M1 review.
+    PATCH the current M1 candidate without changing the work_item_id or failure_group_id.
+    Fix GoTime JSON serialization to match pinned Go 1.26 time.Time RFC3339Nano output:
+    trim trailing fractional zeroes, remove an all-zero fractional component, preserve
+    offset semantics, and match Go zero-offset rendering. Add fractional timestamp input/
+    expected fixtures and verify them through parity-cli verify-m1 plus unit tests.
+    Add a direct SeriesBatchRequestBudget >64 regression assertion. Preserve all KEEP,
+    MIT-only and source-boundary rules. Run fmt/clippy/build/test/verify-m1, commit to
+    main, verify exact-main-head Rust Fast CI and actual job logs, then hand back to
+    AUDITOR for an independent re-audit. Do not start M2.
+
 findings_summary:
   P0: 0
-  P1: 0
-  P2: 1
+  P1: 1
+  P2: 2
   open:
     - AUD-M0-002
+    - AUD-M1-001
+    - AUD-M1-002
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
   latest_main_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
-  failure_status: AUDIT_PENDING
+  failure_status: AUDIT_FINDINGS
   root_attempt_count: 7
   strategy_switch_count: 1
   infra_failure_count: 1
@@ -382,6 +387,18 @@ m1_work_item_evidence:
     parity_cli: crates/parity-cli/src/main.rs; verifies checked-in M1 fixtures and defaults
     cli_process_tests: crates/parity-cli/tests/cli.rs; default fixture path, explicit path and unknown command rejection all passed
     pending_independent_checks: exact Go KEEP field-by-field audit, any omitted M1 contract, source/fixture review, all acceptance conditions
+  latest_audit:
+    report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-reaudit.md
+    report_commit_sha: e819557ca8c20074701d2dadcb0aa9cd7e7a95ad
+    report_blob_sha: fb26aeb5594791b2aabc1ec864a62534853a23e6
+    audited_code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+    result: FAIL_RETURN_TO_DEVELOPER
+    findings:
+      AUD-M1-001: P1_OPEN_GOTIME_RFC3339NANO_CANONICALIZATION
+      AUD-M1-002: P2_OPEN_SERIES_BATCH_BUDGET_BOUNDARY_TEST
+    ci_run_id: 47671858160
+    ci_head_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+    ci_conclusion: success
   m1_acceptance: PENDING_NOT_PASS
   audit_sha: null
   reviewer_sha: null
