@@ -876,11 +876,8 @@ fn verify_m3_series_detail(
         );
     }
 
-    let request = protocol.build_series_detail_request(
-        profile,
-        "7100000000000101",
-        1_796_382_733_456,
-    )?;
+    let request =
+        protocol.build_series_detail_request(profile, "7100000000000101", 1_796_382_733_456)?;
     let request_body = request
         .body
         .as_deref()
