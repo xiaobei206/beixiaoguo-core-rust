@@ -365,8 +365,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<Vec<CatalogAlbumSeason>, CoreError> {
         check_response(status_code, body, "catalog.series_seasons.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.series_seasons.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.series_seasons.decode"))?;
         let code = wire_string(root.get("code"))?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.series_seasons.service_code"));
@@ -684,8 +684,8 @@ fn validate_season_cover_url(value: &str) -> Result<(), CoreError> {
     if value.len() > 2048 || has_control_chars(value) {
         return Err(protocol("catalog.series_seasons.cover_url"));
     }
-    let parsed = parse_absolute_url(value)
-        .ok_or_else(|| protocol("catalog.series_seasons.cover_url"))?;
+    let parsed =
+        parse_absolute_url(value).ok_or_else(|| protocol("catalog.series_seasons.cover_url"))?;
     if parsed.scheme != "http" && parsed.scheme != "https" {
         return Err(protocol("catalog.series_seasons.cover_url"));
     }
@@ -711,10 +711,7 @@ fn parse_series_season_row(value: &Value) -> Result<Option<CatalogAlbumSeason>, 
     let object = value
         .as_object()
         .ok_or_else(|| protocol("catalog.series_seasons.row"))?;
-    let series_id = preferred_wire_string(
-        object.get("series_id_str"),
-        object.get("series_id"),
-    )?;
+    let series_id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
     if series_id.is_empty() {
         return Ok(None);
     }
@@ -1100,7 +1097,8 @@ mod tests {
     }
 
     #[test]
-    fn series_seasons_request_and_parser_match_go_contract() -> Result<(), Box<dyn std::error::Error>> {
+    fn series_seasons_request_and_parser_match_go_contract()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
         let request = protocol.build_series_seasons_request(
@@ -1122,9 +1120,17 @@ mod tests {
             "user_is_login=0",
             "filter_ids=7100000000000701",
         ] {
-            assert!(request.url.contains(pair), "missing {pair} in {}", request.url);
+            assert!(
+                request.url.contains(pair),
+                "missing {pair} in {}",
+                request.url
+            );
         }
-        assert!(request.url.ends_with("ts=1796382733&_rticket=1796382733456"));
+        assert!(
+            request
+                .url
+                .ends_with("ts=1796382733&_rticket=1796382733456")
+        );
 
         let body = include_bytes!("../../../fixtures/m3/series_seasons_response.json");
         let parsed = protocol.parse_series_seasons_response(200, body)?;
@@ -1171,14 +1177,22 @@ mod tests {
             (200, br#"{"code":0,"data":[{"show_type":547,"video_data":[{"series_id":"7100000000000701","cover":"javascript:alert(1)"}]}]}"#),
         ];
         for (status, body) in invalid_responses {
-            assert!(protocol.parse_series_seasons_response(status, body).is_err());
+            assert!(
+                protocol
+                    .parse_series_seasons_response(status, body)
+                    .is_err()
+            );
         }
         let cells = (0..129)
             .map(|_| serde_json::json!({"show_type":401}))
             .collect::<Vec<_>>();
         let too_many_cells = serde_json::to_vec(&serde_json::json!({"code":0,"data":cells}))
             .expect("serialize oversized cells");
-        assert!(protocol.parse_series_seasons_response(200, &too_many_cells).is_err());
+        assert!(
+            protocol
+                .parse_series_seasons_response(200, &too_many_cells)
+                .is_err()
+        );
         let rows = (0..101)
             .map(|_| serde_json::json!({"series_id":"7100000000000701","title":"Season"}))
             .collect::<Vec<_>>();
@@ -1186,11 +1200,16 @@ mod tests {
             "code":0,"data":[{"show_type":547,"video_data":rows}]
         }))
         .expect("serialize oversized rows");
-        assert!(protocol.parse_series_seasons_response(200, &too_many_rows).is_err());
+        assert!(
+            protocol
+                .parse_series_seasons_response(200, &too_many_rows)
+                .is_err()
+        );
     }
 
     #[test]
-    fn series_seasons_fixture_round_trips_through_bounded_http_client() -> Result<(), Box<dyn std::error::Error>> {
+    fn series_seasons_fixture_round_trips_through_bounded_http_client()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
         let client = HttpClient::new(Arc::new(FixtureServer), TransportLimits::default())?;
