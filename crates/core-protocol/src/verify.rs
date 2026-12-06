@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::catalog::{CatalogAlbum, V103CatalogProtocol};
+use crate::catalog::{CatalogAlbum, CatalogCategoryLandingOptions, V103CatalogProtocol};
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
