@@ -2,11 +2,11 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
-milestone: M1
-work_item_id: M1-CORE-MODEL-GOLDEN-001
-failure_group_id: M1-CORE-MODEL-GOLDEN-001
+role: DEVELOPER
+mode: IMPLEMENT
+milestone: M2
+work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
 root_attempt_count: 10
 strategy_switch_count: 1
 infra_failure_count: 1
@@ -25,13 +25,13 @@ automation_policy:
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
     are preserved; the latest prior exact-head CI was green and this candidate's exact-head CI is completed/success.
 
-base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+base_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
 code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-patch_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+patch_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
 audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
-reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+reviewed_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
 
-reviewer_disposition: M0_APPROVED_ADVANCE_TO_M1
+reviewer_disposition: M1_APPROVED_ADVANCE_TO_M2
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -150,12 +150,12 @@ ci_evidence:
     resolution_sha: dab91c5b333481443a3abc4815652ef610ec1872
 
 allowed_crates:
-  - core-model
+  - core-protocol
   - parity-cli
 allowed_paths:
-  - crates/core-model/**
+  - crates/core-protocol/**
   - crates/parity-cli/**
-  - fixtures/m1/**
+  - fixtures/m2/**
 shared_write_allowlist:
   - Cargo.toml
   - Cargo.lock
@@ -266,21 +266,32 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: AUDITOR
+  completed_role: REVIEWER
   result: >-
-    Independently audited exact main candidate 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-    against base e697e8840143d7ab00ce015751cbcbc5786aa7ba. Confirmed AUD-M1-001,
-    AUD-M1-002, and AUD-M1-003 fixed; no open M1 P0/P1/P2 findings. Exact-head
-    Rust Fast CI run 47675166022 completed/success with 17 core-model tests,
-    1 parity-cli unit test, and 3 CLI integration tests passing. Global AUD-M0-002
-    remains open as a pre-Release source-rights gate.
+    Independently verified the M1 candidate, the three-commit diff from
+    e697e8840143d7ab00ce015751cbcbc5786aa7ba, AUDITOR report commit
+    67f947692893b092b3272f60e6a834e43eb63106, and exact-head Rust Fast CI
+    run 47675166022 (completed/success; 17 core-model, 1 parity-cli unit,
+    and 3 CLI integration tests). M1 technical acceptance approved.
+    Appended the M1 evidence row to main docs/PARITY_ACCEPTANCE.md in
+    documentation-only commit 9451f130d90d1278451f6631d048fdad9fe1d93f.
+    That documentation commit is covered by paths-ignore and has no push
+    workflow run. The GitHub connector exposes no workflow_dispatch write
+    action; this limitation is recorded and no CI pass is claimed for the
+    documentation commit. The tested code_sha remains the exact green
+    candidate 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd.
+    Global AUD-M0-002 remains an open mandatory pre-Release rights gate.
   code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  patch_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+  patch_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
   audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
-  audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit3.md
-  audit_report_commit_sha: 67f947692893b092b3272f60e6a834e43eb63106
-  next_role: REVIEWER
-  next_task: Independently verify audit3 report, exact code_sha/diff, exact-head CI and M1 exit criteria; if approved, update the M1 acceptance ledger and advance to M2.
+  reviewer_acceptance_commit_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
+  next_role: DEVELOPER
+  next_task: >-
+    Begin M2 in core-protocol: implement bounded HTTP transport foundations,
+    device registration/activation/recovery contracts, and signing request
+    semantics from the pinned Go source. Add synthetic signing vectors and
+    Fake Transport tests, extend parity-cli verify-m2 to read real fixtures,
+    preserve M1 KEEP behavior, and do not read lvguo-core source.
 
 findings_summary:
   P0: 0
@@ -293,7 +304,7 @@ m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
   latest_main_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  failure_status: AUDIT_REMEDIATED_PASS_PENDING_REVIEWER
+  failure_status: AUDIT_PASS_REVIEWER_APPROVED
   root_attempt_count: 10
   strategy_switch_count: 1
   infra_failure_count: 1
@@ -390,9 +401,9 @@ m1_work_item_evidence:
     ci_run_id: 47675166022
     ci_head_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
     ci_conclusion: success
-  m1_acceptance: PASS_PENDING_REVIEWER
+  m1_acceptance: PASS
   audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
-  reviewer_sha: null
+  reviewer_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
 
 post_fuse_activity:
   state_lock_commit: 5912663763ea742aa25fb0cb9714013b9be24468
@@ -474,3 +485,73 @@ latest_developer_patch:
   m1_acceptance: PASS_PENDING_REVIEWER
   next_role: REVIEWER
   next_task: Independently verify audit3 report, exact candidate diff and CI, then decide whether M1 can advance to M2. Preserve all historical counters and the AUD-M0-002 pre-Release gate.
+
+
+latest_reviewer_evidence_m1:
+  reviewer_role: REVIEWER
+  milestone: M1
+  work_item_id: M1-CORE-MODEL-GOLDEN-001
+  code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+  reviewed_base_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+  reviewed_diff:
+    commits_ahead: 3
+    commits_behind: 0
+    changed_paths:
+      - crates/core-model/src/device.rs
+      - crates/core-model/src/go_time.rs
+    conclusion: exact_candidate_diff_confirmed
+  auditor:
+    report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit3.md
+    report_commit_sha: 67f947692893b092b3272f60e6a834e43eb63106
+    disposition: PASS
+    m1_open_findings: 0
+    global_open_finding:
+      id: AUD-M0-002
+      severity: P2
+      gate: mandatory_pre_release_source_rights
+  ci:
+    workflow: Rust Fast CI
+    run_id: 47675166022
+    head_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+    status: completed
+    conclusion: success
+    job_id: 146163161562
+    tests:
+      core_model_unit: 17_passed
+      parity_cli_unit: 1_passed
+      cli_integration: 3_passed
+    verified_steps:
+      - release_panic_and_unsafe_policy
+      - format
+      - clippy
+      - build
+      - test
+      - dependency_license_and_advisory
+  acceptance_ledger:
+    path: docs/PARITY_ACCEPTANCE.md
+    blob_sha: b31165b77242eab38db6738344c31931dde28b0b
+    commit_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
+    verified_on_main: true
+  documentation_only_ci:
+    commit_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
+    workflow_paths_ignore: docs/**
+    push_runs_for_commit: 0
+    workflow_dispatch_tool_available: false
+    conclusion: NOT_RUN_NOT_CLAIMED
+    note: >-
+      Connector actions available in this execution environment are read-only
+      for workflow dispatch; no dispatch action is exposed. This is a tool
+      capability limitation, not a GitHub authentication or repository
+      permission failure. The exact code_sha CI remains verified above.
+  reviewer_decision: M1_APPROVED_ADVANCE_TO_M2
+  carry_forward_documentation_note:
+    id: REVIEW-M0-MATRIX-STATUS-STALE
+    severity: P2
+    note: >-
+      main docs/PARITY_MATRIX.md still labels the matrix M0 DEVELOPER DRAFT
+      and says AUD-M0-001 remains open, while the accepted rotator-state
+      evidence records M0 approved and AUD-M0-001 fixed. Keep this visible
+      for a controlled documentation reconciliation; no KEEP row is removed
+      or downgraded by this discrepancy.
+  next_role: DEVELOPER
+  next_work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
