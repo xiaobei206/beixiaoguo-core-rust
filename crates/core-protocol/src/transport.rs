@@ -268,8 +268,7 @@ fn is_token_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric()
         || matches!(
             byte,
-            0x21
-                | 0x23
+            0x21 | 0x23
                 | 0x24
                 | 0x25
                 | 0x26
