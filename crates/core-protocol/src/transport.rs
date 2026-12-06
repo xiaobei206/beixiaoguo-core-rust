@@ -106,7 +106,8 @@ impl RequestBudget {
 
 /// A RoundTripper performs exactly one exchange and never follows redirects.
 /// Implementations MUST honor cancellation/deadline and enforce the supplied
-/// body limits incrementally, before buffering the complete response.
+/// body limits incrementally, before buffering the complete response. The returned
+/// `final_url` must be the request URL because this boundary never follows redirects.
 pub trait RoundTripper: Send + Sync {
     fn round_trip(
         &self,
