@@ -108,11 +108,7 @@ fn is_rfc3339(value: &str) -> bool {
         return false;
     };
 
-    if !(1..=12).contains(&month)
-        || hour > 23
-        || minute > 59
-        || second > 59
-    {
+    if !(1..=12).contains(&month) || hour > 23 || minute > 59 || second > 59 {
         return false;
     }
 
