@@ -1,0 +1,40 @@
+use std::error::Error;
+use std::path::PathBuf;
+use std::process::Command;
+
+fn cli() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_parity-cli"))
+}
+
+#[test]
+fn cli_verifies_default_m1_fixture_directory() -> Result<(), Box<dyn Error>> {
+    let output = cli().arg("verify-m1").output()?;
+    assert!(
+        output.status.success(),
+        "verify-m1 failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+#[test]
+fn cli_verifies_an_explicit_fixture_directory() -> Result<(), Box<dyn Error>> {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
+    let output = cli().arg("verify-m1").arg(directory).output()?;
+    assert!(
+        output.status.success(),
+        "verify-m1 with explicit fixtures failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+#[test]
+fn cli_rejects_unknown_commands() -> Result<(), Box<dyn Error>> {
+    let output = cli().arg("verify-m2").output()?;
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("usage:"));
+    Ok(())
+}

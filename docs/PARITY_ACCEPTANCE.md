@@ -2,6 +2,8 @@
 
 这是 AUDITOR/REVIEWER 的机检证据入口。cargo test 全绿不等于业务兼容全绿。每项 PASS 必须同时具备精确 source SHA、适用命令/Fixture、真实 GitHub Actions 证据和独立角色结论；不得用 CI 绿色替代上游/真机验证。
 
+永久自动接力与失败恢复规则见 [ROTATOR_AUTOMATION_POLICY.md](ROTATOR_AUTOMATION_POLICY.md)。此政策不降低任何 KEEP 或验收要求；CI 绿、DEVELOPER 自检均不能代替独立 AUDITOR 与 REVIEWER。
+
 ## 强制检查
 
 1. 每项 KEEP API 与精确 Go 源码映射，无遗漏；KEEP 不允许删除或降级。

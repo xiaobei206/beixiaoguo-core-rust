@@ -26,8 +26,8 @@ M1–M8 可在当前阶段必要时受控修改：Cargo.toml（只添加本阶�
 4. 无未关闭 P0/P1、无越界、无敏感数据、无 KEEP 降级。
 5. 通过后 REVIEWER 原子更新 rotator-state，自动创建下一 work item 并切回 DEVELOPER。
 
-## 失败升级
-每个 failure_group_id 最多六次根因尝试：1–2 常规修复；3 必须 RCA；4–5 可切换方案或拆分子任务但不得降级 KEEP；6 仍失败或策略切换超过两次进入 NEEDS_HUMAN。子任务继承根计数。基础设施失败另计，不消耗代码尝试。
+## 永久自动接力与失败恢复
+失败计数、连续三次同根因自动换路、累计五十次深度重规划、精确 SHA CI 清障及 NEEDS_HUMAN 外部权限边界，唯一遵守 [ROTATOR_AUTOMATION_POLICY.md](ROTATOR_AUTOMATION_POLICY.md)。历史六次熔断和策略切换上限已废止；不得重置累计失败计数或降低 KEEP。
 
 ## Release 状态机
 M8 通过 → RELEASE_CANDIDATE。若来源权利/依赖许可门禁未通过，转 BLOCKED_ON_RIGHTS。通过后在精确 code_sha 打版本 Tag 并触发 release.yml → RELEASE_IN_FLIGHT。下一轮 REVIEWER 核验 workflow success、Tag 指向、published Release、AAR、iOS XCFramework、C 头文件、SDK 文档、SBOM 与每件资产 SHA-256。全部通过才写 DONE。失败按基础设施或工程缺陷分类；工程修复必须重新走开发/审计/审核。

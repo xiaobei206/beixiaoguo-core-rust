@@ -1,6 +1,6 @@
 # AGENTS.md — beixiaoguo-core-rust 工程铁律
 
-本文件约束所有人工贡献者及 DEVELOPER、AUDITOR、REVIEWER。冲突时，维护者当前明确指令优先，其次为本文件、已批准 ADR 和当前 ROTATOR_STATE。
+本文件约束所有人工贡献者及 DEVELOPER、AUDITOR、REVIEWER。冲突时，维护者当前明确指令优先，其次为 docs/ROTATOR_AUTOMATION_POLICY.md、本文件、已批准 ADR 和当前 ROTATOR_STATE。自动接力与失败恢复的唯一永久阈值/状态机以该政策为准。
 
 ## 1. 项目定位与边界
 - 仓库：xiaobei206/beixiaoguo-core-rust；默认分支 main。
@@ -51,11 +51,11 @@
 - Tokio 异步路径不能无界 spawn_blocking；阻塞池、CPU 任务、预加载、缓存、请求数、并发和响应体都必须有限并可取消。
 - Core 的热更新只负责版本/ABI/Manifest/长度/SHA-256/目标平台校验和状态；动态库安全切换、启动探活、attempt 标记与崩溃回退由宿主负责。运行中的库不得自覆盖。
 
-## 8. 失败升级与硬熔断
-- 同一根因问题簇使用 failure_group_id；所有拆分子任务继承 root_attempt_count、strategy_switch_count 和 failure_group_id，不得重置。
-- 代码/测试/架构失败：第 1–2 次常规修复；第 3 次必须提交独立 RCA 且禁止重复前次方案；第 4–5 次允许切换方案或拆分任务但不得降低 KEEP；第 6 次仍失败或 strategy_switch_count > 2 时 NEEDS_HUMAN。
-- Runner/网络/GitHub 服务临时故障记入 infra_failure_count，不消耗 root_attempt_count；必须记录日志并在恢复后重验精确 SHA。
-- 新 work item 才可重置计数。不得靠改 work_item_id 或拆任务规避熔断。
+## 8. 自动失败恢复与外部阻断
+- 永久自动接力、连续三次同根因自动换路、五十次累计深度重规划、精确 SHA CI 清障及 NEEDS_HUMAN 的唯一适用范围，统一遵守 docs/ROTATOR_AUTOMATION_POLICY.md。
+- 普通工程、测试、依赖、架构和 CI 失败不得触发 NEEDS_HUMAN；历史六次熔断及策略切换次数上限已废止。
+- root_attempt_count、strategy_switch_count、infra_failure_count 和 failure_group_id 必须按永久政策保留历史、正确分类，禁止重置或伪造。
+- 真实安全风险只局部阻止危险操作，其他安全独立工作继续推进。
 
 ## 9. Release 闭环
 - M8 全域审计通过后进入 RELEASE_CANDIDATE；REVIEWER 仅在 MIT 来源/许可证合规门禁通过后创建 Tag/触发 release.yml，并记录 RELEASE_IN_FLIGHT。

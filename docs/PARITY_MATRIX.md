@@ -2,6 +2,8 @@
 
 状态：**M0 DEVELOPER DRAFT；等待独立 AUDITOR / REVIEWER 审核冻结。** 本表已从固定的 Go Core 源码树与导出接口生成，不再使用模板行冒充盘点。M0 只确认基线、职责映射和待验证契约；业务等价必须在后续 Milestone 通过真实脱敏/合成 Fixture、Fake Transport 与精确 SHA 证据逐项证明。
 
+> 自动接力、失败恢复和角色门禁统一遵守 [ROTATOR_AUTOMATION_POLICY.md](ROTATOR_AUTOMATION_POLICY.md)。任何策略调整不得删除、弱化或降级本矩阵中的 KEEP 项。
+
 ## 基线溯源（已采集）
 
 - Go Core 仓库：<https://github.com/xiaobei206/beixiaoguo-core>
