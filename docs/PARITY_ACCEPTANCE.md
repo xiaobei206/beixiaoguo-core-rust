@@ -30,5 +30,6 @@
 | M6 | runtime/RPC | `parity-cli verify-m6` | PENDING | PENDING | PENDING | PENDING | 压测方法待定义 |
 | M7 | FFI/bindings | `mobile-bindings-ci.yml` | PENDING | PENDING | PENDING | PENDING | CI 不等于真机 |
 | M8 | audit/RC/release | 全部必需 Workflow | PENDING | PENDING | PENDING | PENDING | Release 另行核验 |
-
+| M1 (append-only final review) | core-model; PM-DEVICE-004; PM-ERROR-006; PM-CATALOG-009; PM-FIXTURE-029 relevant M1 DTO/config/error subset | `parity-cli verify-m1`; `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo build --workspace --all-targets --locked`; `cargo test --workspace --all-targets --locked`; `fixtures/m1/*` | `96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd` | [Rust Fast CI #47675166022](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47675166022) — completed/success; head_sha exactly equals code_sha; panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory all success; 17 core-model + 1 parity-cli unit + 3 CLI integration tests passed | PASS — report commit `67f947692893b092b3272f60e6a834e43eb63106`, audited candidate `96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd` | PASS — independently verified code SHA, three-commit diff, report and exact-head CI on 2026-12-06 | M1 technical acceptance only; fixtures synthetic; no live-upstream or physical-device claim. Global `AUD-M0-002` remains an open mandatory pre-Release source-rights gate. |
+ 
 任何状态变更须附精确 SHA 和 CI run；不得将 PENDING 改成 PASS 而没有证据。
