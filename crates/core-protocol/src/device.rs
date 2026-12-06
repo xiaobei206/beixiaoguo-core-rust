@@ -93,19 +93,36 @@ impl<E: RegistrationEnvelopeEncoder> V103DeviceProtocol<E> {
         )
     }
 
-    fn registration_headers(&self, profile: &DeviceProfile, body: &[u8]) -> Result<Vec<(String, String)>, CoreError> {
+    fn registration_headers(
+        &self,
+        profile: &DeviceProfile,
+        body: &[u8],
+    ) -> Result<Vec<(String, String)>, CoreError> {
         let stub = self.encoder.x_ss_stub(body)?;
-        if stub.len() != 32 || !stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase()) {
-            return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.registration_stub"));
+        if stub.len() != 32
+            || !stub
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
+        {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.registration_stub",
+            ));
         }
         Ok(vec![
             ("accept".to_owned(), "application/json".to_owned()),
             ("user-agent".to_owned(), v103_user_agent(profile)),
-            ("content-type".to_owned(), "application/octet-stream;tt-data=a".to_owned()),
+            (
+                "content-type".to_owned(),
+                "application/octet-stream;tt-data=a".to_owned(),
+            ),
             ("log-encode-type".to_owned(), "gzip".to_owned()),
             ("sdk-version".to_owned(), "2".to_owned()),
             ("passport-sdk-version".to_owned(), "5051452".to_owned()),
-            ("x-vc-bdturing-sdk-version".to_owned(), "4.0.3.cn".to_owned()),
+            (
+                "x-vc-bdturing-sdk-version".to_owned(),
+                "4.0.3.cn".to_owned(),
+            ),
             ("x-ss-dp".to_owned(), "8662".to_owned()),
             ("x-ss-stub".to_owned(), stub),
         ])
@@ -141,12 +158,18 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
         generated_at_unix_ms: i64,
     ) -> Result<HttpRequest, CoreError> {
         profile.validate()?;
-        if !numeric_id(&profile.device_id) || !numeric_id(&profile.install_id)
+        if !numeric_id(&profile.device_id)
+            || !numeric_id(&profile.install_id)
             || generated_at_unix_ms <= 0
         {
-            return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.heartbeat"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.heartbeat",
+            ));
         }
-        let body = self.encoder.encode_heartbeat(profile, generated_at_unix_ms)?;
+        let body = self
+            .encoder
+            .encode_heartbeat(profile, generated_at_unix_ms)?;
         let headers = self.registration_headers(profile, &body)?;
         Ok(HttpRequest {
             method: "POST".to_owned(),
@@ -163,10 +186,14 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
         generated_at_unix_ms: i64,
     ) -> Result<HttpRequest, CoreError> {
         profile.validate()?;
-        if !numeric_id(&profile.device_id) || !numeric_id(&profile.install_id)
+        if !numeric_id(&profile.device_id)
+            || !numeric_id(&profile.install_id)
             || generated_at_unix_ms <= 0
         {
-            return Err(CoreError::new(ErrorCode::DeviceActivation, "device.activate"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceActivation,
+                "device.activate",
+            ));
         }
         let url = format!(
             "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&channel={}&device_id={}&device_platform=android&iid={}&os=android&version_code=73932&version_name=7.3.9.32&_rticket={}",
@@ -211,9 +238,7 @@ const V103_VERSION_NAME: &str = "7.3.9.32";
 fn v103_user_agent(profile: &DeviceProfile) -> String {
     format!(
         "{V103_PACKAGE}/{V103_VERSION_CODE} (Linux; U; Android {}; zh_CN; {}; Build/{}; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
-        profile.device.os_version,
-        profile.device.model,
-        profile.device.build,
+        profile.device.os_version, profile.device.model, profile.device.build,
     )
 }
 
@@ -224,8 +249,16 @@ fn query_escape(value: &str) -> String {
             encoded.push(byte as char);
         } else {
             encoded.push('%');
-            encoded.push(char::from_digit(u32::from(byte >> 4), 16).unwrap_or('0').to_ascii_uppercase());
-            encoded.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap_or('0').to_ascii_uppercase());
+            encoded.push(
+                char::from_digit(u32::from(byte >> 4), 16)
+                    .unwrap_or('0')
+                    .to_ascii_uppercase(),
+            );
+            encoded.push(
+                char::from_digit(u32::from(byte & 0x0f), 16)
+                    .unwrap_or('0')
+                    .to_ascii_uppercase(),
+            );
         }
     }
     encoded
@@ -652,7 +685,10 @@ mod tests {
             request.body,
             Some(b"synthetic-registration-envelope".to_vec())
         );
-        let headers = request.headers.into_iter().collect::<std::collections::BTreeMap<_, _>>();
+        let headers = request
+            .headers
+            .into_iter()
+            .collect::<std::collections::BTreeMap<_, _>>();
         assert_eq!(headers.get("x-ss-dp").map(String::as_str), Some("8662"));
         assert_eq!(headers.get("sdk-version").map(String::as_str), Some("2"));
         assert_eq!(
@@ -667,7 +703,11 @@ mod tests {
             headers.get("x-ss-stub").map(String::as_str),
             Some("0123456789ABCDEF0123456789ABCDEF")
         );
-        assert!(headers.get("user-agent").is_some_and(|ua| ua.contains("com.phoenix.read/73932")));
+        assert!(
+            headers
+                .get("user-agent")
+                .is_some_and(|ua| ua.contains("com.phoenix.read/73932"))
+        );
         Ok(())
     }
 
@@ -687,7 +727,11 @@ mod tests {
             request.body,
             Some(b"synthetic-heartbeat-1796292672345".to_vec())
         );
-        assert!(protocol.build_heartbeat_request(&candidate, 1_796_292_672_345).is_err());
+        assert!(
+            protocol
+                .build_heartbeat_request(&candidate, 1_796_292_672_345)
+                .is_err()
+        );
         assert!(protocol.build_heartbeat_request(&registered, 0).is_err());
         Ok(())
     }
@@ -709,19 +753,26 @@ mod tests {
             "https://activation.example.invalid/service/2/app_alert_check/?aid=8662&app_name=novelread&channel=demo%20channel&device_id=7100000000000011&device_platform=android&iid=7200000000000022&os=android&version_code=73932&version_name=7.3.9.32&_rticket=1796292672345"
         );
         assert!(request.body.is_none());
-        assert!(protocol.validate_activation_response(&HttpResponse {
-            status: 200,
-            final_url: request.url.clone(),
-            headers: Vec::new(),
-            body: Vec::new(),
-        }).is_ok());
-        assert!(protocol.validate_activation_response(&HttpResponse {
-            status: 201,
-            final_url: request.url,
-            headers: Vec::new(),
-            body: Vec::new(),
-        }).is_err());
+        assert!(
+            protocol
+                .validate_activation_response(&HttpResponse {
+                    status: 200,
+                    final_url: request.url.clone(),
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                })
+                .is_ok()
+        );
+        assert!(
+            protocol
+                .validate_activation_response(&HttpResponse {
+                    status: 201,
+                    final_url: request.url,
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                })
+                .is_err()
+        );
         Ok(())
     }
-
 }
