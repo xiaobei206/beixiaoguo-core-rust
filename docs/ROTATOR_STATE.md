@@ -28,9 +28,10 @@ automation_policy:
     engineering issue, so the same M2 work item returns to DEVELOPER / PATCH. No M2 acceptance or merge.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
-code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
-patch_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
-audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
+code_sha: 7688b3ec8860a10ace7a3634bc88ebb70f3a27ed
+patch_sha: 7688b3ec8860a10ace7a3634bc88ebb70f3a27ed
+audit_sha: null
+previous_audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
 reviewed_sha: null
 
 reviewer_disposition: RETURN_TO_DEVELOPER_FINDINGS_OPEN
@@ -762,3 +763,15 @@ latest_reviewer_evidence_m2:
     timestamp keys; repair AUD-M2-003 by validating bracketed IP literals. Add regression tests,
     preserve all KEEP rows, rerun verify-m1 and verify-m2, obtain exact-head green CI, then request
     a fresh independent AUDITOR review. Keep AUD-M0-002 open as the pre-Release rights gate.
+
+
+## 2026-12-06 M2 audited-finding repair checkpoint — DEVELOPER/PATCH
+- Latest live main/base SHA remains `261827bf45fe4e018c10a03d35f90d1c5f690f0e`; candidate branch `rotator/m2-go-compat-transport-20261206` advanced atomically from `26f3526cd7f9287f59b61e2e17c8a784c485e307` to `7688b3ec8860a10ace7a3634bc88ebb70f3a27ed`.
+- Candidate commit changes only M2-allowed paths: `crates/core-protocol/src/signing.rs`, `crates/core-protocol/src/transport.rs`, `crates/core-protocol/src/verify.rs`, and `fixtures/m2/signing_vectors.json`.
+- Repairs attempted: decode query keys/values with Go QueryUnescape semantics (plus and percent escapes), reject invalid escapes and malformed query components; enforce unique decoded terminal `ts`/`_rticket` for Legacy/SignV3; make `parity-cli verify-m2` validate checked-in encoded route-family vectors; parse bracketed hosts as IPv6 literals and add valid/invalid authority regressions.
+- Existing exact-head CI for previous candidate remains run 47683246903 success at SHA `26f3526cd7f9287f59b61e2e17c8a784c485e307`; it is predecessor evidence only and is not being reused as proof for the patch SHA.
+- New Rust Fast CI run 47684808453 has been observed on head SHA `7688b3ec8860a10ace7a3634bc88ebb70f3a27ed`, event `pull_request`, status `queued`. No pass is claimed until exact-head run completes successfully and required job steps are verified.
+- Historical counters are preserved: `root_attempt_count=15`, `strategy_switch_count=1`, `infra_failure_count=1`; no failed CI attempt has yet been observed for this new patch SHA. Keep `same_root_failure_streak=1` until exact CI resolves.
+- M2 audit findings `AUD-M2-001`, `AUD-M2-002`, and `AUD-M2-003` remain pending independent re-audit; the prior audit report applies only to code SHA `26f3526cd7f9287f59b61e2e17c8a784c485e307`. Global `AUD-M0-002` remains the mandatory pre-Release source-rights gate.
+- Current role stays DEVELOPER/PATCH while exact-head CI is pending. On success, append CI evidence and hand off to AUDITOR; on failure, classify the result and repair without resetting counters.
+
