@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M0
 work_item_id: M0-SEED-BASELINE-001
 failure_group_id: M0-BASELINE-AND-SEED
@@ -14,11 +14,21 @@ infra_failure_count: 0
 base_sha: 5089f6e569fdb4d3732474178408f5597fdb962b
 code_sha: dab91c5b333481443a3abc4815652ef610ec1872
 patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-audit_sha: null
+audit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
 reviewed_sha: null
 
-reviewer_disposition: PENDING_REAUDIT
+reviewer_disposition: PENDING_REVIEW
 reviewer_evidence:
+  status: PENDING_INDEPENDENT_REVIEW
+  main_head_to_verify: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+  implementation_code_sha_to_verify: dab91c5b333481443a3abc4815652ef610ec1872
+  audit_report_path: audits/M0-SEED-BASELINE-001-2026-12-06-json-tag-reaudit.md
+  audit_report_commit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
+  required_action: >-
+    Independently verify current main/rotator-state refs, exact code and documentation
+    diffs, AUDITOR report, and required Rust Fast CI evidence. Confirm P0/P1 closure
+    before deciding M0 exit; retain AUD-M0-002 as a pre-Release source-rights gate.
+previous_reviewer_evidence:
   main_head_reviewed: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
   code_sha_reviewed: dab91c5b333481443a3abc4815652ef610ec1872
   audit_report_commit: 47c862bd382b390ec9cc9aacf5273dc4b78df9a0
@@ -145,7 +155,7 @@ developer_evidence:
   ci_note: Rust Fast CI run 47655349891 is completed/success for code_sha dab91c5b333481443a3abc4815652ef610ec1872; the 2b622b1 and 3ed165a commits change only docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md, so no CI is claimed on the documentation SHA.
   audit_status: AUD-M0-001 developer remediation is committed and awaits independent re-audit; AUD-M0-002 remains an open pre-Release source-rights gate.
 
-auditor_evidence:
+previous_auditor_evidence:
   report_path: audits/M0-SEED-BASELINE-001-2026-12-06-remediation.md
   report_commit_sha: 47c862bd382b390ec9cc9aacf5273dc4b78df9a0
   audited_code_sha: dab91c5b333481443a3abc4815652ef610ec1872
@@ -162,46 +172,60 @@ auditor_evidence:
   main_files_changed: documentation_only
   production_or_test_files_changed_by_auditor: false
 
+auditor_evidence:
+  report_path: audits/M0-SEED-BASELINE-001-2026-12-06-json-tag-reaudit.md
+  report_commit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
+  audited_code_sha: dab91c5b333481443a3abc4815652ef610ec1872
+  documentation_patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+  go_code_test_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
+  source_blobs:
+    danmaku.go: 754db1369a845a2f4294e4e55a0e1b4624ef9db1
+    catalog_person.go: 0d5ded522cf837cdec78c108cc6f761aa7cfed08
+    catalog_rank.go: 1d9cc55d6ff1fe18b0ff0a21c68251379913e35b
+    catalog_short_rank.go: 73aac665e1bae5defc942599f56b4b5133ca7ed1
+    playback.go: 2125500ebe5ee60bd1fbfe813149bcefd169a7e3
+  exact_sha_ci:
+    workflow: Rust Fast CI
+    run_id: 47655349891
+    head_sha: dab91c5b333481443a3abc4815652ef610ec1872
+    status: completed
+    conclusion: success
+    job_id: 146100404675
+  findings:
+    AUD-M0-001: P1_VERIFIED_FIXED_PENDING_REVIEWER
+    AUD-M0-002: P2_OPEN_PRE_RELEASE_SOURCE_RIGHTS_GATE
+  main_files_changed: documentation_only
+  production_or_test_files_changed_by_auditor: false
+
 last_handoff:
-  completed_role: DEVELOPER
+  completed_role: AUDITOR
   result: >-
-    Completed the third root attempt as a documentation-only correction. Commit
-    2b622b1fa368e8ce526aeead8d6b9f3282896313 expands grouped fields in
-    docs/GO_API_INVENTORY.md and records the required root-cause analysis; commit
-    3ed165acf4a6e013a5945bf64ca559e91f9c5b3e adds exact JSON field/tag coverage to
-    the corresponding KEEP rows in docs/PARITY_MATRIX.md. The exact diff from
-    17c9364f9d90f53e7ecdfcdd99396fd692562c27 contains only those two allowed docs.
-    Source mappings are pinned to Go Core code/test checkpoint
-    b4e4685d1f41246b2d418c68322853c4b88a3541 and the independently listed source
-    blob SHAs. No production or test code changed; no KEEP row was removed or
-    downgraded. Rust Fast CI run 47655349891 remains completed/success on code_sha
-    dab91c5b333481443a3abc4815652ef610ec1872; no CI run on the docs SHA is claimed.
-    AUD-M0-001 remains open pending independent AUDITOR verification; AUD-M0-002
-    remains a pre-Release source-rights gate.
+    Independently re-audited the exact documentation SHA 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+    against Go Core checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541 and the pinned source blobs.
+    All fields/types/JSON tags for DanmakuPage, CatalogPersonWorksResult, CatalogPersonWorksPage,
+    CatalogRankPage, CatalogShortRankResponse, CatalogShortRankPage, PlaybackStreamCandidate,
+    PlaybackCandidate and PlaybackStream match. The other declarations in the same grouped
+    inventory rows were checked as well. Relevant KEEP rows and the third-attempt RCA are
+    present; no KEEP was removed or downgraded. AUD-M0-001 is verified fixed pending REVIEWER
+    confirmation. AUD-M0-002 stays open as a pre-Release rights gate. Rust Fast CI run
+    47655349891 is success on code_sha dab91c5b333481443a3abc4815652ef610ec1872; intervening
+    documentation-only changes do not claim a new code CI result.
   code_sha: dab91c5b333481443a3abc4815652ef610ec1872
   patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-  audit_sha: null
+  audit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
   documentation_head: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
   source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
-  next_role: AUDITOR
+  next_role: REVIEWER
   next_task: >-
-    Independently re-audit M0-SEED-BASELINE-001 against exact documentation SHA
-    3ed165acf4a6e013a5945bf64ca559e91f9c5b3e. Compare each field and exact JSON
-    tag for DanmakuPage, CatalogPersonWorksResult, CatalogPersonWorksPage,
-    CatalogRankPage, CatalogShortRankResponse, CatalogShortRankPage,
-    PlaybackStreamCandidate, PlaybackCandidate and PlaybackStream with the pinned
-    Go source checkpoint and listed blob SHAs. Inspect every field in the relevant
-    grouped inventory rows for remaining shorthand, verify the corresponding KEEP
-    rows and the recorded RCA, and report evidence/findings without editing main.
-    Write the independent report on rotator-state/audits, update audit_sha and
-    findings_summary, then hand off to REVIEWER. Do not advance to M1 unless P0/P1
-    findings are closed and the reviewer independently verifies the exact SHA/CI.
-    Keep AUD-M0-002 open as a pre-Release rights gate; no Release is authorized yet.
+    Independently verify the current main/rotator-state HEADs, compare the current
+    documentation diff and implementation code SHA, inspect audits/M0-SEED-BASELINE-001-2026-12-06-json-tag-reaudit.md,
+    and re-verify Rust Fast CI run 47655349891 on the exact code SHA. If no P0/P1
+    remains, decide whether M0 meets all exit criteria and update status accordingly.
+    Keep AUD-M0-002 open as a pre-Release source-rights gate; do not authorize Release.
 
 findings_summary:
   P0: 0
-  P1: 1
+  P1: 0
   P2: 1
   open:
-    - AUD-M0-001
     - AUD-M0-002
