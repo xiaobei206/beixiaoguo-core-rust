@@ -58,7 +58,7 @@ fn cli_verifies_an_explicit_m2_fixture_directory() -> Result<(), Box<dyn Error>>
 
 #[test]
 fn cli_rejects_unknown_commands() -> Result<(), Box<dyn Error>> {
-    let output = cli().arg("verify-m2").output()?;
+    let output = cli().arg("unknown-command").output()?;
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("usage:"));
     Ok(())
