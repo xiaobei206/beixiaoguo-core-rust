@@ -6,10 +6,10 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::catalog::V103CatalogProtocol;
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
-use crate::catalog::V103CatalogProtocol;
 use core_model::{CatalogSearchOptions, DeviceProfile};
 
 /// Verifies synthetic/de-identified M2 fixtures. No fixture contains live IDs,
@@ -125,7 +125,9 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     let profile: DeviceProfile = serde_json::from_str(&fs::read_to_string(
         directory.join("registered_device_profile.json"),
     )?)?;
-    profile.validate().map_err(|error| std::io::Error::other(error.to_string()))?;
+    profile
+        .validate()
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
 
     let search_body = fs::read(directory.join("catalog_search_response.json"))?;
     let search_expected: Value = serde_json::from_str(&fs::read_to_string(
@@ -164,26 +166,42 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
             "search_range_unread".to_owned(),
         ]),
     };
-    let search_request = protocol.build_search_request(&profile, &options, 1_796_292_672_000, 123)?;
-    if !search_request.url.starts_with("https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/search/tab/v?")
-        || !search_request.url.contains("query=%E5%90%88%E6%88%90%E6%90%9C%E7%B4%A2")
+    let search_request =
+        protocol.build_search_request(&profile, &options, 1_796_292_672_000, 123)?;
+    if !search_request
+        .url
+        .starts_with("https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/search/tab/v?")
+        || !search_request
+            .url
+            .contains("query=%E5%90%88%E6%88%90%E6%90%9C%E7%B4%A2")
         || !search_request.url.contains("offset=20")
-        || !search_request.url.contains("selected_items=content_type_short_play%2Csearch_range_unread")
-        || !search_request.signed {
+        || !search_request
+            .url
+            .contains("selected_items=content_type_short_play%2Csearch_range_unread")
+        || !search_request.signed
+    {
         return Err("M3 search request shape or filter normalization mismatch".into());
     }
-    let suggestion_request = protocol.build_search_suggestions_request(&profile, " 合成 ", 1_796_292_672_000, 124)?;
+    let suggestion_request =
+        protocol.build_search_suggestions_request(&profile, " 合成 ", 1_796_292_672_000, 124)?;
     let cues_request = protocol.build_search_cues_request(&profile, 1_796_292_672_000, 125)?;
-    if !suggestion_request.url.contains("/reading/bookapi/search/suggest/v1/?")
+    if !suggestion_request
+        .url
+        .contains("/reading/bookapi/search/suggest/v1/?")
         || !suggestion_request.url.contains("q=%E5%90%88%E6%88%90")
-        || !cues_request.url.contains("/reading/bookapi/search/cue/v1/?")
+        || !cues_request
+            .url
+            .contains("/reading/bookapi/search/cue/v1/?")
         || !cues_request.url.contains("cue_type=1")
         || !suggestion_request.signed
-        || !cues_request.signed {
+        || !cues_request.signed
+    {
         return Err("M3 suggestion/cue request route mismatch".into());
     }
 
-    println!("M3 verification passed: synthetic search, suggestions and cues Golden responses, bounded routes and paging.");
+    println!(
+        "M3 verification passed: synthetic search, suggestions and cues Golden responses, bounded routes and paging."
+    );
     Ok(())
 }
 

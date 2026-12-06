@@ -3,7 +3,9 @@
 
 use std::collections::HashSet;
 
-use core_model::{CatalogItem, CatalogPage, CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime};
+use core_model::{
+    CatalogItem, CatalogPage, CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -46,7 +48,10 @@ pub struct V103CatalogProtocol {
 
 impl Default for V103CatalogProtocol {
     fn default() -> Self {
-        Self { api_origin: DEFAULT_API_ORIGIN.to_owned(), device_type: "phone".to_owned() }
+        Self {
+            api_origin: DEFAULT_API_ORIGIN.to_owned(),
+            device_type: "phone".to_owned(),
+        }
     }
 }
 
@@ -63,7 +68,11 @@ impl V103CatalogProtocol {
         if query.is_empty() || query.len() > 256 || has_control_chars(query) {
             return Err(invalid("catalog.search.query"));
         }
-        let page_size = if options.page_size == 0 { 20 } else { options.page_size };
+        let page_size = if options.page_size == 0 {
+            20
+        } else {
+            options.page_size
+        };
         if !(1..=50).contains(&page_size) {
             return Err(invalid("catalog.search.page_size"));
         }
@@ -73,7 +82,10 @@ impl V103CatalogProtocol {
         let offset = if options.cursor.is_empty() {
             0
         } else {
-            options.cursor.parse::<u64>().map_err(|_| invalid("catalog.search.cursor"))?
+            options
+                .cursor
+                .parse::<u64>()
+                .map_err(|_| invalid("catalog.search.cursor"))?
         };
         let filters = normalize_filters(options.filters.as_deref().unwrap_or_default())?;
         let mut pairs = self.device_query_pairs(profile)?;
@@ -114,7 +126,13 @@ impl V103CatalogProtocol {
             ("search_source".to_owned(), "1".to_owned()),
             ("user_is_login".to_owned(), "0".to_owned()),
         ]);
-        self.build_get(SUGGESTIONS_PATH, pairs, profile, timestamp_ms, request_nonce)
+        self.build_get(
+            SUGGESTIONS_PATH,
+            pairs,
+            profile,
+            timestamp_ms,
+            request_nonce,
+        )
     }
 
     /// Builds the search-box cue GET.
@@ -136,18 +154,29 @@ impl V103CatalogProtocol {
     }
 
     /// Parses the short-play search tab and its next-offset cursor.
-    pub fn parse_search_response(&self, status_code: u16, body: &[u8]) -> Result<CatalogPage, CoreError> {
+    pub fn parse_search_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<CatalogPage, CoreError> {
         check_response(status_code, body, "catalog.search.parse")?;
-        let root: Value = serde_json::from_slice(body).map_err(|_| protocol("catalog.search.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.search.decode"))?;
         let code = wire_string(root.get("code"))?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.search.service_code"));
         }
 
         let tabs = array(root.get("search_tabs"), "catalog.search.tabs")?;
-        let mut page = CatalogPage { items: Some(Vec::new()), cursor: String::new(), has_more: false };
+        let mut page = CatalogPage {
+            items: Some(Vec::new()),
+            cursor: String::new(),
+            has_more: false,
+        };
         for tab in tabs {
-            let object = tab.as_object().ok_or_else(|| protocol("catalog.search.tab"))?;
+            let object = tab
+                .as_object()
+                .ok_or_else(|| protocol("catalog.search.tab"))?;
             if integer(object.get("tab_type"))? != Some(11) {
                 continue;
             }
@@ -158,8 +187,11 @@ impl V103CatalogProtocol {
             }
             let rows = array(object.get("data"), "catalog.search.rows")?;
             for row in rows {
-                let row_object = row.as_object().ok_or_else(|| protocol("catalog.search.row"))?;
-                for video in object_list(row_object.get("video_data"), "catalog.search.video_data")? {
+                let row_object = row
+                    .as_object()
+                    .ok_or_else(|| protocol("catalog.search.row"))?;
+                for video in object_list(row_object.get("video_data"), "catalog.search.video_data")?
+                {
                     self.append_search_video(&mut page, video)?;
                 }
             }
@@ -180,31 +212,47 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<Vec<CatalogSuggestion>, CoreError> {
         check_response(status_code, body, "catalog.suggestions.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.suggestions.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.suggestions.decode"))?;
         let code = wire_string(root.get("code"))?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.suggestions.service_code"));
         }
-        let data = root.get("data").and_then(Value::as_object)
+        let data = root
+            .get("data")
+            .and_then(Value::as_object)
             .ok_or_else(|| protocol("catalog.suggestions.data"))?;
         for key in ["query_result_v2", "suggest_result"] {
             let rows = array(data.get(key), "catalog.suggestions.rows")?;
             let mut result = Vec::new();
             for row in rows {
-                let object = row.as_object().ok_or_else(|| protocol("catalog.suggestions.row"))?;
-                let text = object.get("name").and_then(Value::as_str).unwrap_or_default().trim();
+                let object = row
+                    .as_object()
+                    .ok_or_else(|| protocol("catalog.suggestions.row"))?;
+                let text = object
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .trim();
                 if text.is_empty() {
                     continue;
                 }
-                let raw_keyword = object.get("keyword").and_then(Value::as_str).unwrap_or_default().trim();
+                let raw_keyword = object
+                    .get("keyword")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .trim();
                 let keyword = if is_decimal(raw_keyword) && raw_keyword.len() <= 40 {
                     raw_keyword.to_owned()
                 } else {
                     text.to_owned()
                 };
                 let kind = integer(object.get("word_type"))?.unwrap_or(0);
-                result.push(CatalogSuggestion { text: text.to_owned(), keyword, kind });
+                result.push(CatalogSuggestion {
+                    text: text.to_owned(),
+                    keyword,
+                    kind,
+                });
                 if result.len() > COLLECTION_LIMIT {
                     return Err(protocol("catalog.suggestions.limit"));
                 }
@@ -217,9 +265,16 @@ impl V103CatalogProtocol {
         let plain = array(data.get("query_result"), "catalog.suggestions.plain")?;
         let mut result = Vec::new();
         for row in plain {
-            let text = row.as_str().ok_or_else(|| protocol("catalog.suggestions.plain_row"))?.trim();
+            let text = row
+                .as_str()
+                .ok_or_else(|| protocol("catalog.suggestions.plain_row"))?
+                .trim();
             if !text.is_empty() {
-                result.push(CatalogSuggestion { text: text.to_owned(), keyword: text.to_owned(), kind: 0 });
+                result.push(CatalogSuggestion {
+                    text: text.to_owned(),
+                    keyword: text.to_owned(),
+                    kind: 0,
+                });
             }
             if result.len() > COLLECTION_LIMIT {
                 return Err(protocol("catalog.suggestions.limit"));
@@ -235,7 +290,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<Vec<String>, CoreError> {
         check_response(status_code, body, "catalog.cues.parse")?;
-        let root: Value = serde_json::from_slice(body).map_err(|_| protocol("catalog.cues.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.cues.decode"))?;
         let code = wire_string(root.get("code"))?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.cues.service_code"));
@@ -253,29 +309,48 @@ impl V103CatalogProtocol {
     }
 
     fn append_search_video(&self, page: &mut CatalogPage, video: &Value) -> Result<(), CoreError> {
-        let object = video.as_object().ok_or_else(|| protocol("catalog.search.video"))?;
+        let object = video
+            .as_object()
+            .ok_or_else(|| protocol("catalog.search.video"))?;
         let detail = object.get("video_detail").and_then(Value::as_object);
         let id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
         let mut title = detail
             .and_then(|value| value.get("series_title"))
             .and_then(Value::as_str)
-            .unwrap_or_default().trim().to_owned();
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
         if title.is_empty() {
-            title = object.get("title").and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+            title = object
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_owned();
         }
         if !id.is_empty() && !title.is_empty() {
             let detail = detail.ok_or_else(|| protocol("catalog.search.video_detail"))?;
             let mut episode_count = integer(detail.get("episode_cnt"))?.unwrap_or(0);
             if episode_count == 0 {
                 episode_count = i64::try_from(
-                    array(detail.get("video_list"), "catalog.search.video_list")?.len()
-                ).map_err(|_| protocol("catalog.search.episode_count"))?;
+                    array(detail.get("video_list"), "catalog.search.video_list")?.len(),
+                )
+                .map_err(|_| protocol("catalog.search.episode_count"))?;
             }
-            let cover = detail.get("series_cover").and_then(Value::as_str).unwrap_or_default().to_owned();
+            let cover = detail
+                .get("series_cover")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
             let item = CatalogItem {
                 id,
                 title,
-                description: detail.get("series_intro").and_then(Value::as_str).unwrap_or_default().trim().to_owned(),
+                description: detail
+                    .get("series_intro")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned(),
                 cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
                 cover_url: cover,
                 episode_count,
@@ -289,17 +364,33 @@ impl V103CatalogProtocol {
 
         let cards = detail.and_then(|value| value.get("video_detail_list"));
         for card in array(cards, "catalog.search.nested_cards")? {
-            let object = card.as_object().ok_or_else(|| protocol("catalog.search.nested_card"))?;
-            let card_id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
-            let card_title = object.get("series_title").and_then(Value::as_str).unwrap_or_default().trim();
+            let object = card
+                .as_object()
+                .ok_or_else(|| protocol("catalog.search.nested_card"))?;
+            let card_id =
+                preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
+            let card_title = object
+                .get("series_title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .trim();
             if card_id.is_empty() || card_title.is_empty() {
                 continue;
             }
-            let cover = object.get("series_cover").and_then(Value::as_str).unwrap_or_default().to_owned();
+            let cover = object
+                .get("series_cover")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
             page.items.get_or_insert_with(Vec::new).push(CatalogItem {
                 id: card_id,
                 title: card_title.to_owned(),
-                description: object.get("series_intro").and_then(Value::as_str).unwrap_or_default().trim().to_owned(),
+                description: object
+                    .get("series_intro")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned(),
                 cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
                 cover_url: cover,
                 episode_count: integer(object.get("episode_cnt"))?.unwrap_or(0),
@@ -311,9 +402,14 @@ impl V103CatalogProtocol {
         Ok(())
     }
 
-    fn device_query_pairs(&self, profile: &DeviceProfile) -> Result<Vec<(String, String)>, CoreError> {
+    fn device_query_pairs(
+        &self,
+        profile: &DeviceProfile,
+    ) -> Result<Vec<(String, String)>, CoreError> {
         profile.validate().map_err(|_| invalid("catalog.profile"))?;
-        if !valid_numeric_identity(&profile.device_id) || !valid_numeric_identity(&profile.install_id) {
+        if !valid_numeric_identity(&profile.device_id)
+            || !valid_numeric_identity(&profile.install_id)
+        {
             return Err(invalid("catalog.profile.registration"));
         }
         let (kind, pad_flag) = match self.device_type.as_str() {
@@ -373,19 +469,33 @@ impl V103CatalogProtocol {
         }
         pairs.push(("ts".to_owned(), (timestamp_ms / 1000).to_string()));
         pairs.push(("_rticket".to_owned(), timestamp_ms.to_string()));
-        let query = pairs.iter()
+        let query = pairs
+            .iter()
             .map(|(key, value)| format!("{}={}", encode_component(key), encode_component(value)))
-            .collect::<Vec<_>>().join("&");
+            .collect::<Vec<_>>()
+            .join("&");
         let device = &profile.device;
         let mut headers = vec![
-            ("Accept".to_owned(), "application/json; charset=utf-8,application/x-protobuf".to_owned()),
+            (
+                "Accept".to_owned(),
+                "application/json; charset=utf-8,application/x-protobuf".to_owned(),
+            ),
             ("X-Xs-From-Web".to_owned(), "0".to_owned()),
-            ("x-vc-bdturing-sdk-version".to_owned(), "3.7.2.cn".to_owned()),
-            ("User-Agent".to_owned(), format!(
-                "com.phoenix.read/73932 (Linux; U; Android {}; zh_CN; {}; Build/{}; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
-                device.os_version, device.model, device.build
-            )),
-            ("X-Reading-Request".to_owned(), format!("{timestamp_ms}-{request_nonce}")),
+            (
+                "x-vc-bdturing-sdk-version".to_owned(),
+                "3.7.2.cn".to_owned(),
+            ),
+            (
+                "User-Agent".to_owned(),
+                format!(
+                    "com.phoenix.read/73932 (Linux; U; Android {}; zh_CN; {}; Build/{}; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
+                    device.os_version, device.model, device.build
+                ),
+            ),
+            (
+                "X-Reading-Request".to_owned(),
+                format!("{timestamp_ms}-{request_nonce}"),
+            ),
             ("x-ss-dp".to_owned(), "8662".to_owned()),
             ("lc".to_owned(), "101".to_owned()),
         ];
@@ -406,7 +516,9 @@ impl V103CatalogProtocol {
 
     #[cfg(test)]
     fn fixture_device_profile() -> Result<DeviceProfile, serde_json::Error> {
-        serde_json::from_str(include_str!("../../../fixtures/m3/registered_device_profile.json"))
+        serde_json::from_str(include_str!(
+            "../../../fixtures/m3/registered_device_profile.json"
+        ))
     }
 }
 
@@ -492,7 +604,10 @@ fn wire_string(value: Option<&Value>) -> Result<String, CoreError> {
     }
 }
 
-fn preferred_wire_string(primary: Option<&Value>, secondary: Option<&Value>) -> Result<String, CoreError> {
+fn preferred_wire_string(
+    primary: Option<&Value>,
+    secondary: Option<&Value>,
+) -> Result<String, CoreError> {
     let first = wire_string(primary)?;
     if !first.is_empty() {
         return Ok(first);
@@ -503,7 +618,10 @@ fn preferred_wire_string(primary: Option<&Value>, secondary: Option<&Value>) -> 
 fn integer(value: Option<&Value>) -> Result<Option<i64>, CoreError> {
     match value {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Number(number)) => number.as_i64().map(Some).ok_or_else(|| protocol("catalog.integer")),
+        Some(Value::Number(number)) => number
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| protocol("catalog.integer")),
         _ => Err(protocol("catalog.integer")),
     }
 }
@@ -531,10 +649,12 @@ fn encode_component(value: &str) -> String {
 
 fn cover_expiry(url: &str) -> Option<GoTime> {
     let (_, query) = url.split_once('?')?;
-    let seconds = query.split('&')
+    let seconds = query
+        .split('&')
         .filter_map(|part| part.split_once('='))
         .find_map(|(key, value)| (key == "x-expires").then_some(value))?
-        .parse::<i64>().ok()?;
+        .parse::<i64>()
+        .ok()?;
     if seconds <= 0 {
         return None;
     }
@@ -544,14 +664,18 @@ fn cover_expiry(url: &str) -> Option<GoTime> {
     let hour = day_seconds / 3_600;
     let minute = (day_seconds % 3_600) / 60;
     let second = day_seconds % 60;
-    GoTime::parse(format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")).ok()
+    GoTime::parse(format!(
+        "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"
+    ))
+    .ok()
 }
 
 fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
     let z = days_since_epoch + 719_468;
     let era = z.div_euclid(146_097);
     let day_of_era = z - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_prime = (5 * day_of_year + 2) / 153;
@@ -564,8 +688,8 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
 mod tests {
     use super::{V103CatalogProtocol, fixture_device_profile};
     use crate::transport::{
-        CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget,
-        RoundTripper, TransportLimits,
+        CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper,
+        TransportLimits,
     };
     use core_model::{CatalogSearchOptions, CoreError, ErrorCode};
     use std::sync::Arc;
@@ -583,10 +707,21 @@ mod tests {
         ) -> Result<HttpResponse, CoreError> {
             let path = request.url.split('?').next().unwrap_or_default();
             let body = match path {
-                "/reading/bookapi/search/tab/v" => include_bytes!("../../../fixtures/m3/catalog_search_response.json").to_vec(),
-                "/reading/bookapi/search/suggest/v1/" => include_bytes!("../../../fixtures/m3/search_suggestions_response.json").to_vec(),
-                "/reading/bookapi/search/cue/v1/" => include_bytes!("../../../fixtures/m3/search_cues_response.json").to_vec(),
-                _ => return Err(CoreError::new(ErrorCode::ProtocolUnavailable, "fake_server.route")),
+                "/reading/bookapi/search/tab/v" => {
+                    include_bytes!("../../../fixtures/m3/catalog_search_response.json").to_vec()
+                }
+                "/reading/bookapi/search/suggest/v1/" => {
+                    include_bytes!("../../../fixtures/m3/search_suggestions_response.json").to_vec()
+                }
+                "/reading/bookapi/search/cue/v1/" => {
+                    include_bytes!("../../../fixtures/m3/search_cues_response.json").to_vec()
+                }
+                _ => {
+                    return Err(CoreError::new(
+                        ErrorCode::ProtocolUnavailable,
+                        "fake_server.route",
+                    ));
+                }
             };
             Ok(HttpResponse {
                 status: 200,
@@ -598,7 +733,8 @@ mod tests {
     }
 
     #[test]
-    fn fixture_fake_server_serves_all_three_catalog_routes() -> Result<(), Box<dyn std::error::Error>> {
+    fn fixture_fake_server_serves_all_three_catalog_routes()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let profile = fixture_device_profile()?;
         let client = HttpClient::new(Arc::new(FixtureServer), TransportLimits::default())?;
@@ -616,15 +752,36 @@ mod tests {
             123,
         )?;
         let search_response = client.execute(&search, &cancel, &budget, RedirectPolicy::Deny)?;
-        assert_eq!(protocol.parse_search_response(search_response.status, &search_response.body)?.items.map_or(0, |items| items.len()), 1);
+        assert_eq!(
+            protocol
+                .parse_search_response(search_response.status, &search_response.body)?
+                .items
+                .map_or(0, |items| items.len()),
+            1
+        );
 
-        let suggestion = protocol.build_search_suggestions_request(&profile, "合成", 1_796_292_672_000, 124)?;
-        let suggestion_response = client.execute(&suggestion, &cancel, &budget, RedirectPolicy::Deny)?;
-        assert_eq!(protocol.parse_search_suggestions_response(suggestion_response.status, &suggestion_response.body)?.len(), 1);
+        let suggestion =
+            protocol.build_search_suggestions_request(&profile, "合成", 1_796_292_672_000, 124)?;
+        let suggestion_response =
+            client.execute(&suggestion, &cancel, &budget, RedirectPolicy::Deny)?;
+        assert_eq!(
+            protocol
+                .parse_search_suggestions_response(
+                    suggestion_response.status,
+                    &suggestion_response.body
+                )?
+                .len(),
+            1
+        );
 
         let cues = protocol.build_search_cues_request(&profile, 1_796_292_672_000, 125)?;
         let cues_response = client.execute(&cues, &cancel, &budget, RedirectPolicy::Deny)?;
-        assert_eq!(protocol.parse_search_cues_response(cues_response.status, &cues_response.body)?.len(), 2);
+        assert_eq!(
+            protocol
+                .parse_search_cues_response(cues_response.status, &cues_response.body)?
+                .len(),
+            2
+        );
         assert_eq!(budget.used(), 3);
         Ok(())
     }
@@ -632,6 +789,10 @@ mod tests {
     #[test]
     fn search_rejects_has_more_without_next_offset() {
         let body = br#"{"code":0,"search_tabs":[{"tab_type":11,"has_more":true,"data":[]}]}"#;
-        assert!(V103CatalogProtocol::default().parse_search_response(200, body).is_err());
+        assert!(
+            V103CatalogProtocol::default()
+                .parse_search_response(200, body)
+                .is_err()
+        );
     }
 }

@@ -149,9 +149,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command] if command == "verify-m3" => verify_m3(&m3_directory),
         [command, directory] if command == "verify-m3" => verify_m3(Path::new(directory)),
         [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
-        _ => Err(
-            io::Error::other("usage: parity-cli verify-m1|verify-m2|verify-m3 [fixture-directory]").into(),
-        ),
+        _ => Err(io::Error::other(
+            "usage: parity-cli verify-m1|verify-m2|verify-m3 [fixture-directory]",
+        )
+        .into()),
     }
 }
 
