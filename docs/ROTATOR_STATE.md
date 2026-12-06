@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -23,33 +23,34 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; no counter was cleared. AUDITOR independently verified the AUD-M2-009 repair on
-    candidate 859536daa0c48899ba9319ff8a72d5cfac17d3ba: PlaybackV5 requires at least two decoded query
-    components, with one-component rejection and two-component acceptance covered by unit tests and
-    fixtures. Exact-head Rust Fast CI run 47688021135 completed/success; required job 146203895267
-    passed. root_attempt_count remains 20, strategy_switch_count remains 1, infra_failure_count remains
-    1, and same-root streak remains 0. Audit report f9c48270bbab6cd753fc029d3a264f88ddf4e64e is
-    recorded; the candidate is handed to REVIEWER. reviewed_sha remains null. M2 remains pending
-    independent Reviewer decision and unmerged. Global AUD-M0-002 remains a mandatory pre-Release
-    source-rights gate.
+    are preserved; no counter was cleared. REVIEWER independently re-read main, rotator-state,
+    PR #2, the 14-commit candidate diff, audit5, candidate source/tests, Go Core path semantics and
+    the exact-head CI run 47688021135 on SHA 859536daa0c48899ba9319ff8a72d5cfac17d3ba. Prior
+    AUD-M2-001..009 repairs are confirmed for the reviewed cases, but a new P2 AUD-M2-010 was found:
+    Rust route matching uses the raw escaped path while pinned Go Core matches decoded URL.Path.
+    Reviewer report a7fa3a2e059e41ccf307fc1a634f3221bf3a3ca3 and handoff
+    4cbf5932670278f047d378b33778783df939e715 are recorded. Candidate is returned to DEVELOPER/PATCH;
+    M2 remains unaccepted and PR #2 remains open/draft/unmerged. Counters stay at root_attempt_count
+    20, strategy_switch_count 1, infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains
+    a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 patch_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 audit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
 previous_audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
-reviewed_sha: null
+reviewed_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 
-reviewer_disposition: AUDIT_PASS_PENDING_REVIEWER
+reviewer_disposition: RETURN_TO_DEVELOPER_PATCH_AUD-M2-010_OPEN
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md
   report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
   candidate_code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5-handoff.md
-  handoff_commit_sha: 8f3508cd80cac91d661048b77012c533924b4e7d
-  next_role: REVIEWER
-  next_mode: REVIEW
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer1-handoff.md
+  handoff_commit_sha: 4cbf5932670278f047d378b33778783df939e715
+  next_role: DEVELOPER
+  next_mode: PATCH
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -314,9 +315,10 @@ last_handoff:
 findings_summary:
   P0: 0
   P1: 0
-  P2: 1
+  P2: 2
   open:
     - AUD-M0-002
+    - AUD-M2-010
   resolved_on_current_candidate_reviewer_confirmed:
     - AUD-M2-001
     - AUD-M2-002
@@ -326,8 +328,8 @@ findings_summary:
     - AUD-M2-006
     - AUD-M2-007
     - AUD-M2-008
-  auditor_verified_fixed_pending_reviewer:
     - AUD-M2-009
+  auditor_verified_fixed_pending_reviewer: []
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
@@ -1089,3 +1091,96 @@ current_m2_auditor_evidence:
     and advance to the next milestone without clearing counters. Keep AUD-M0-002
     open as a mandatory pre-Release source-rights gate; do not merge or release until
     the independent Reviewer decision and later milestones authorize it.
+
+
+latest_m2_reviewer_evidence:
+  reviewer_role: REVIEWER
+  decision: RETURN_TO_DEVELOPER_PATCH_AUD-M2-010_OPEN
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  reviewed_main_head: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  state_head_before_decision: 4cbf5932670278f047d378b33778783df939e715
+  candidate_code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+  reviewed_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+  candidate_branch: rotator/m2-go-compat-transport-20261206
+  pull_request: 2
+  pull_request_state: open_draft_not_merged
+  audit_report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md
+  audit_report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
+  reviewer_report_path: reviews/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer1.md
+  reviewer_report_commit_sha: a7fa3a2e059e41ccf307fc1a634f3221bf3a3ca3
+  exact_diff:
+    base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+    head_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+    commits_ahead: 14
+    commits_behind: 0
+    changed_paths:
+      - crates/core-protocol/src/device.rs
+      - crates/core-protocol/src/signing.rs
+      - crates/core-protocol/src/transport.rs
+      - crates/core-protocol/src/verify.rs
+      - fixtures/m2/signing_vectors.json
+    within_allowed_paths: true
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47688021135
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47688021135
+    event: pull_request
+    head_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+    status: completed
+    conclusion: success
+    required_job_id: 146203895267
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17
+      core_protocol: 32
+      parity_cli_unit: 1
+      cli_integration: 5
+    cargo_deny:
+      advisories: ok
+      bans: ok
+      licenses: ok
+      sources: ok
+    limitations:
+      - synthetic_fixture_and_fake_transport_only
+      - no_live_upstream_verification
+      - no_physical_device_verification
+  findings:
+    P0: 0
+    P1: 0
+    M2_scoped_open_P2:
+      - AUD-M2-010
+    reviewer_confirmed_fixed:
+      - AUD-M2-001
+      - AUD-M2-002
+      - AUD-M2-003
+      - AUD-M2-004
+      - AUD-M2-005
+      - AUD-M2-006
+      - AUD-M2-007
+      - AUD-M2-008
+      - AUD-M2-009
+    global_pre_release_gate:
+      - AUD-M0-002
+  counters_preserved:
+    root_attempt_count: 20
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
+  next_role: DEVELOPER
+  next_mode: PATCH
+  next_task: >-
+    Fix AUD-M2-010: parse/validate URL path percent-escapes and use Go-compatible decoded path
+    for endpoint family and person/danmaku route matching, retaining the original escaped path
+    for the outgoing/signature target. Add escaped-vs-literal route parity tests, malformed path
+    escape rejection, and synthetic verify_m2 fixture coverage. Run verify-m1 and verify-m2, obtain
+    exact-candidate Rust Fast CI, then hand to an independent AUDITOR. Preserve M2 allowlists and
+    counters; do not read lvguo-core.
