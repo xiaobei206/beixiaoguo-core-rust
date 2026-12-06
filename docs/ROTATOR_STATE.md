@@ -566,3 +566,15 @@ latest_reviewer_evidence_m1:
 - Known outstanding exact Go parity cases: activation query spaces must serialize as `+` (literal plus as `%2B`); `POST /novel/commentapi/comment/list/12345678/v1/` must map to PlaybackV5.
 - Root-cause counters preserved unchanged from the existing remote ledger; do not clear them. Reconcile each failed workflow/run against the automation policy before incrementing counters.
 - Next: fix both protocol mismatches in production code, prove exact-head CI and M1/M2 parity CLI, then hand off to AUDITOR.
+
+
+## M2 Go V103 parity candidate checkpoint — 2026-12-06
+
+- Main HEAD: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`.
+- Developer branch HEAD: `261827bf45fe4e018c10a03d35f90d1c5f690f0e` (`rotator/m2-go-parity-fixes-20261206`).
+- PR: not confirmed.
+- Follow-up handoff: `handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-followup.md` (commit `cc8e9880f42f5114fd8a4d2e85ab7e0657aefdfb`).
+- Production changes: Go QueryEscape space mapping and V103 danmaku comment-list PlaybackV5 route classification.
+- CI exact-head snapshot: `[{"id":47681573377,"sha":"261827bf45fe4e018c10a03d35f90d1c5f690f0e","event":"workflow_dispatch","name":"Rust Fast CI","status":"completed","conclusion":"failure"},{"id":47681559784,"sha":"261827bf45fe4e018c10a03d35f90d1c5f690f0e","event":"push","name":"Rust Fast CI","status":"completed","conclusion":"cancelled"},{"id":47681559759,"sha":"261827bf45fe4e018c10a03d35f90d1c5f690f0e","event":"push","name":"Temporary Rotator M2 formatting bridge","status":"completed","conclusion":"success"}]`.
+- Status remains IN_PROGRESS / DEVELOPER. M2 acceptance remains PENDING; no merge or release.
+- Failure counters remain append-only and are not reset. Existing values are preserved pending reconciliation of every workflow run against the automation policy.
