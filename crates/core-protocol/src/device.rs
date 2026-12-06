@@ -286,7 +286,10 @@ impl DeviceRecoveryGate {
         }
 
         let next_generation = generation.checked_add(1).ok_or_else(|| {
-            CoreError::new(ErrorCode::RequestBudgetExceeded, "device.recovery.generation")
+            CoreError::new(
+                ErrorCode::RequestBudgetExceeded,
+                "device.recovery.generation",
+            )
         })?;
         let replacement = replace_profile_transactionally(store, candidate, register)?;
         *generation = next_generation;
@@ -441,7 +444,10 @@ mod tests {
         let mut permit = gate.begin_operation()?;
 
         let failed = gate.recover_once(&mut permit, &store, &candidate, |_| {
-            Err(CoreError::new(ErrorCode::DeviceRegistration, "test.registration"))
+            Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "test.registration",
+            ))
         });
         assert!(failed.is_err());
         assert_eq!(store.load()?, Some(old));
@@ -451,7 +457,10 @@ mod tests {
             Ok(registration_result("7100000000000033", "7200000000000044"))
         });
         assert!(second.is_err());
-        assert_eq!(store.load()?, Some(profile("7100000000000011", "7200000000000022")?));
+        assert_eq!(
+            store.load()?,
+            Some(profile("7100000000000011", "7200000000000022")?)
+        );
         Ok(())
     }
 
@@ -469,7 +478,10 @@ mod tests {
             Ok(registration_result("7100000000000033", "7200000000000044"))
         })?;
         let reused = gate.recover_once(&mut second, &store, &candidate, |_| {
-            Err(CoreError::new(ErrorCode::DeviceRegistration, "must.not.run"))
+            Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "must.not.run",
+            ))
         })?;
 
         assert_eq!(replaced, reused);
@@ -495,5 +507,4 @@ mod tests {
         assert_eq!(gate.generation()?, 0);
         Ok(())
     }
-
 }
