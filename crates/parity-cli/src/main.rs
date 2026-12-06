@@ -1,0 +1,153 @@
+//! Fixture-driven M1 compatibility verification.
+
+use std::error::Error;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use core_model::{
+    CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor,
+    DeviceProfile, ErrorCode, RegistrationResult,
+};
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use serde_json::Value;
+
+fn read_fixture<T: DeserializeOwned>(directory: &Path, name: &str) -> Result<T, Box<dyn Error>> {
+    let path = directory.join(name);
+    let contents = fs::read_to_string(&path)?;
+    let parsed = serde_json::from_str(&contents)?;
+    Ok(parsed)
+}
+
+fn check_round_trip<T>(
+    directory: &Path,
+    input_name: &str,
+    expected_name: &str,
+) -> Result<T, Box<dyn Error>>
+where
+    T: DeserializeOwned + Serialize,
+{
+    let input: T = read_fixture(directory, input_name)?;
+    let actual = serde_json::to_value(&input)?;
+    let expected: Value = read_fixture(directory, expected_name)?;
+    if actual != expected {
+        return Err(io::Error::other(format!(
+            "fixture {input_name} did not round-trip to {expected_name}"
+        ))
+        .into());
+    }
+    Ok(input)
+}
+
+/// Reads checked-in fixtures and verifies public M1 serialization contracts.
+pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let profile: DeviceProfile = check_round_trip(
+        directory,
+        "device_profile.json",
+        "device_profile_expected.json",
+    )?;
+    profile
+        .validate()
+        .map_err(|error| io::Error::other(error.to_string()))?;
+
+    let null_profile: DeviceProfile = check_round_trip(
+        directory,
+        "device_profile_nulls.json",
+        "device_profile_nulls_expected.json",
+    )?;
+    null_profile
+        .validate()
+        .map_err(|error| io::Error::other(error.to_string()))?;
+
+    let descriptor: DeviceDescriptor = check_round_trip(
+        directory,
+        "device_descriptor.json",
+        "device_descriptor_expected.json",
+    )?;
+    descriptor
+        .validate()
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    if descriptor.playback_rom_version() != "BUILD.123+release-keys" {
+        return Err(io::Error::other("ROM compatibility derivation mismatch").into());
+    }
+
+    let _: CatalogItem = check_round_trip(
+        directory,
+        "catalog_item_empty_optionals.json",
+        "catalog_item_empty_optionals_expected.json",
+    )?;
+    let _: CatalogPage = check_round_trip(
+        directory,
+        "catalog_page_empty.json",
+        "catalog_page_empty_expected.json",
+    )?;
+    let _: CatalogPage = check_round_trip(
+        directory,
+        "catalog_page_null.json",
+        "catalog_page_null_expected.json",
+    )?;
+    let _: CatalogPage = check_round_trip(
+        directory,
+        "catalog_page_missing_items.json",
+        "catalog_page_missing_items_expected.json",
+    )?;
+    let _: CatalogSearchOptions = check_round_trip(
+        directory,
+        "catalog_search_options.json",
+        "catalog_search_options_expected.json",
+    )?;
+    let _: RegistrationResult = check_round_trip(
+        directory,
+        "registration_result.json",
+        "registration_result_expected.json",
+    )?;
+
+    let error_codes: Vec<ErrorCode> = read_fixture(directory, "error_codes.json")?;
+    if error_codes.as_slice() != ErrorCode::ALL {
+        return Err(io::Error::other("stable error-code vocabulary mismatch").into());
+    }
+
+    let expected_config: Value = read_fixture(directory, "default_config_expected.json")?;
+    let resolved_config = CoreConfig::default()
+        .resolve()
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    if serde_json::to_value(resolved_config)? != expected_config {
+        return Err(io::Error::other("zero-value resource defaults mismatch").into());
+    }
+
+    let invalid_config = CoreConfig {
+        request_timeout_ms: -1,
+        ..CoreConfig::default()
+    };
+    if invalid_config.resolve().is_ok() {
+        return Err(io::Error::other("negative resource limit was accepted").into());
+    }
+
+    println!("M1 verification passed: JSON fixtures, zero/null/omitempty, defaults and error codes.");
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let default_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
+
+    match arguments.as_slice() {
+        [command] if command == "verify-m1" => verify_m1(&default_directory),
+        [command, directory] if command == "verify-m1" => verify_m1(Path::new(directory)),
+        _ => Err(io::Error::other("usage: parity-cli verify-m1 [fixture-directory]").into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::verify_m1;
+    use std::path::PathBuf;
+
+    #[test]
+    fn verifies_checked_in_m1_golden_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
+        let result = verify_m1(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+}
