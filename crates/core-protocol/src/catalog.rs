@@ -395,9 +395,7 @@ impl CatalogSeriesBatchPlan {
     /// Creates one shared network-attempt budget for the complete operation.
     /// The same tracker must be consumed by device preflight, batch requests,
     /// host fallback and legacy fallback; never create one tracker per chunk.
-    pub fn request_budget_tracker(
-        &self,
-    ) -> Result<CatalogSeriesBatchRequestBudget, CoreError> {
+    pub fn request_budget_tracker(&self) -> Result<CatalogSeriesBatchRequestBudget, CoreError> {
         if self.ids.len() > SERIES_BATCH_UNIQUE_LIMIT
             || !(1..=SERIES_BATCH_MAX_REQUEST_BUDGET).contains(&self.request_budget)
         {
@@ -460,7 +458,6 @@ impl CatalogSeriesBatchPlan {
         Ok(ordered)
     }
 }
-
 
 /// Mutable request counter shared by every network phase of a SeriesBatch call.
 /// It is deliberately not cloneable or serializable: cloning/resetting it would

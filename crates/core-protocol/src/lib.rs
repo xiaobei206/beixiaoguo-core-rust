@@ -24,10 +24,9 @@ pub use catalog::{
     CatalogNovel, CatalogRankBoard, CatalogRankChange, CatalogRankContent, CatalogRankGroup,
     CatalogRankItem, CatalogRankPage, CatalogRankRowsOptions, CatalogSecondaryInfo,
     CatalogSeriesBatchPlan, CatalogSeriesBatchRequestBudget, CatalogSeriesDetail,
-    CatalogSeriesRecommendations,
-    CatalogShortRankCursor, CatalogShortRankItem, CatalogShortRankOptions, CatalogShortRankPage,
-    CatalogShortRankResolvedOptions, CatalogShortRankResponse, CatalogSuggestion,
-    V103CatalogProtocol,
+    CatalogSeriesRecommendations, CatalogShortRankCursor, CatalogShortRankItem,
+    CatalogShortRankOptions, CatalogShortRankPage, CatalogShortRankResolvedOptions,
+    CatalogShortRankResponse, CatalogSuggestion, V103CatalogProtocol,
 };
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
