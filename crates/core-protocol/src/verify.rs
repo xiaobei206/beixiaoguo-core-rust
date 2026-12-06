@@ -9,7 +9,8 @@ use serde_json::Value;
 
 use crate::catalog::{
     CatalogAlbum, CatalogCategoryLandingCursor, CatalogCategoryLandingOptions,
-    CatalogCategoryLandingRequestOptions, CatalogDiscoverContinuation, V103CatalogProtocol,
+    CatalogCategoryLandingRequestOptions, CatalogDiscoverContinuation, CatalogRankRowsOptions,
+    V103CatalogProtocol,
 };
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
@@ -625,8 +626,99 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 discovery opaque cursor did not round-trip".into());
     }
 
+
+    let rank_groups_body = fs::read(directory.join("rank_groups_response.json"))?;
+    let rank_groups_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("rank_groups_expected.json"),
+    )?)?;
+    let rank_groups = protocol.parse_rank_groups_response(200, &rank_groups_body)?;
+    if serde_json::to_value(rank_groups)? != rank_groups_expected {
+        return Err("M3 classic rank-groups fixture does not match its Golden response".into());
+    }
+    let rank_groups_request =
+        protocol.build_rank_groups_request(&profile, 1_796_379_072_345, 135)?;
+    let rank_groups_order = [
+        "tab_type=11",
+        "offset=0",
+        "client_req_type=3",
+        "bottom_tab_type=0",
+        "bottom_tab_type_list=7%2C0%2C1%2C2%2C3%2C4",
+    ];
+    let rank_groups_positions = rank_groups_order
+        .iter()
+        .map(|part| rank_groups_request.url.find(part))
+        .collect::<Vec<_>>();
+    if !rank_groups_request.signed
+        || !rank_groups_request
+            .url
+            .contains("/reading/bookapi/bookmall/tab/v1/?")
+        || rank_groups_positions.iter().any(Option::is_none)
+        || !rank_groups_positions
+            .windows(2)
+            .all(|pair| pair[0] < pair[1])
+    {
+        return Err("M3 classic rank-groups request route/order mismatch".into());
+    }
+
+    let rank_rows_body = fs::read(directory.join("rank_rows_response.json"))?;
+    let rank_rows_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("rank_rows_expected.json"),
+    )?)?;
+    let rank_options = CatalogRankRowsOptions {
+        cell_id: String::new(),
+        offset: 0,
+    };
+    let rank_rows_request =
+        protocol.build_rank_rows_request(&profile, &rank_options, 1_796_379_072_345, 136)?;
+    let rank_rows_order = [
+        "cell_id=7224069876808155173",
+        "show_type=169",
+        "offset=0",
+        "limit=20",
+        "change_type=1",
+        "tab_type=11",
+        "client_req_type=3",
+        "user_is_login=0",
+    ];
+    let rank_rows_positions = rank_rows_order
+        .iter()
+        .map(|part| rank_rows_request.url.find(part))
+        .collect::<Vec<_>>();
+    if !rank_rows_request.signed
+        || !rank_rows_request
+            .url
+            .contains("/reading/bookapi/bookmall/cell/change/v1/?")
+        || rank_rows_positions.iter().any(Option::is_none)
+        || !rank_rows_positions
+            .windows(2)
+            .all(|pair| pair[0] < pair[1])
+    {
+        return Err("M3 classic rank-rows request route/order mismatch".into());
+    }
+    let rank_rows = protocol.parse_rank_rows_response(200, &rank_rows_body, 0)?;
+    if serde_json::to_value(rank_rows)? != rank_rows_expected {
+        return Err("M3 classic rank-rows fixture does not match its Golden response".into());
+    }
+
+    let rank_last_body = fs::read(directory.join("rank_rows_last_response.json"))?;
+    let rank_last_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("rank_rows_last_expected.json"),
+    )?)?;
+    let rank_last = protocol.parse_rank_rows_response(200, &rank_last_body, 20)?;
+    if serde_json::to_value(rank_last)? != rank_last_expected {
+        return Err("M3 classic last rank page differs from its Golden response".into());
+    }
+    let rank_empty_body = fs::read(directory.join("rank_rows_empty_response.json"))?;
+    let rank_empty_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("rank_rows_empty_expected.json"),
+    )?)?;
+    let rank_empty = protocol.parse_rank_rows_response(200, &rank_empty_body, 0)?;
+    if serde_json::to_value(rank_empty)? != rank_empty_expected {
+        return Err("M3 empty rank page omitted or included the wrong JSON fields".into());
+    }
+
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search, new-releases, category and discovery Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search, new-releases, category, discovery and classic rank Golden responses, bounded routes and paging."
     );
     Ok(())
 }

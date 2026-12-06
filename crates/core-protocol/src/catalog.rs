@@ -39,6 +39,12 @@ const CATEGORY_CURSOR_LIMIT: usize = 2048;
 const CATEGORY_OFFSET_LIMIT: usize = 100_000;
 const CATEGORY_TEXT_LIMIT: usize = 512;
 
+
+const RANK_GROUP_LIMIT: usize = 100;
+const RANK_ITEM_LIMIT: usize = 100;
+const RANK_OFFSET_LIMIT: i64 = 100_000;
+const RANK_DEFAULT_CELL_ID: &str = "7224069876808155173";
+
 const DISCOVER_TAB_PATH: &str = "/reading/bookapi/bookmall/tab/v1/";
 const DISCOVER_CELL_CHANGE_PATH: &str = "/reading/bookapi/bookmall/cell/change/v1/";
 const DISCOVER_CURSOR_LIMIT: usize = 4096;
@@ -180,6 +186,47 @@ struct NewReleasesCursor {
     session: String,
     #[serde(rename = "d")]
     date: String,
+}
+
+
+/// One classic book ranking group exposed by the BookMall ranking tab.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRankGroup {
+    pub id: String,
+    pub name: String,
+}
+
+/// One normalized row in a classic ranking page.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRankItem {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cover_url: String,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub rank: i64,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub rank_score: String,
+}
+
+/// One classic ranking page. The next offset is omitted when zero, matching
+/// Go's `json:"next_offset,omitempty"` contract.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRankPage {
+    pub items: Vec<CatalogRankItem>,
+    pub has_more: bool,
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub next_offset: i64,
+}
+
+/// Selects a ranking cell and zero-based page offset. An empty cell ID selects
+/// the observed default classic ranking cell.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CatalogRankRowsOptions {
+    pub cell_id: String,
+    pub offset: i64,
 }
 
 /// One supported anonymous bookmall channel, including distinct request and
@@ -5189,6 +5236,311 @@ mod category_tests {
     }
 }
 
+
+impl V103CatalogProtocol {
+    /// Builds the classic rank-groups request from the fixed "经典" BookMall tab.
+    pub fn build_rank_groups_request(
+        &self,
+        profile: &DeviceProfile,
+        timestamp_ms: u64,
+        request_nonce: u32,
+    ) -> Result<HttpRequest, CoreError> {
+        let channel = self.resolve_discover_channel("经典")?;
+        self.build_discover_tab_request(profile, &channel, timestamp_ms, request_nonce)
+    }
+
+    /// Parses rank_algo_list groups from the nested classic BookMall response.
+    /// The walk is depth- and node-bounded and retains first-seen group IDs.
+    pub fn parse_rank_groups_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+    ) -> Result<Vec<CatalogRankGroup>, CoreError> {
+        check_response(status_code, body, "catalog.rank_groups.parse")?;
+        let root: Value = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.rank_groups.decode"))?;
+        if !root.is_object() {
+            return Err(protocol("catalog.rank_groups.envelope"));
+        }
+        let code = wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.rank_groups.service_code"));
+        }
+        let mut groups = Vec::with_capacity(8);
+        let mut seen = HashSet::new();
+        let mut nodes = 0usize;
+        collect_rank_groups(&root, 0, &mut nodes, &mut seen, &mut groups)?;
+        Ok(groups)
+    }
+
+    /// Builds the classic ranking cell-change request, retaining the legacy
+    /// parameter order and fixed show/tab/change/client values.
+    pub fn build_rank_rows_request(
+        &self,
+        profile: &DeviceProfile,
+        options: &CatalogRankRowsOptions,
+        timestamp_ms: u64,
+        request_nonce: u32,
+    ) -> Result<HttpRequest, CoreError> {
+        if options.offset < 0 || options.offset > RANK_OFFSET_LIMIT || timestamp_ms == 0 {
+            return Err(invalid("catalog.rank_rows.request"));
+        }
+        let cell_id = if options.cell_id.trim().is_empty() {
+            RANK_DEFAULT_CELL_ID
+        } else {
+            options.cell_id.as_str()
+        };
+        if !valid_catalog_series_id(cell_id) || has_control_chars(cell_id) {
+            return Err(invalid("catalog.rank_rows.cell_id"));
+        }
+        let mut pairs = self.device_query_pairs(profile)?;
+        pairs.extend([
+            ("cell_id".to_owned(), cell_id.to_owned()),
+            ("show_type".to_owned(), "169".to_owned()),
+            ("offset".to_owned(), options.offset.to_string()),
+            ("limit".to_owned(), "20".to_owned()),
+            ("change_type".to_owned(), "1".to_owned()),
+            ("tab_type".to_owned(), "11".to_owned()),
+            ("client_req_type".to_owned(), "3".to_owned()),
+            ("user_is_login".to_owned(), "0".to_owned()),
+        ]);
+        self.build_get(
+            DISCOVER_CELL_CHANGE_PATH,
+            pairs,
+            profile,
+            timestamp_ms,
+            request_nonce,
+        )
+    }
+
+    /// Parses one classic ranking page, deriving missing/null next_offset from
+    /// the raw response row count just as Go Core does.
+    pub fn parse_rank_rows_response(
+        &self,
+        status_code: u16,
+        body: &[u8],
+        current_offset: i64,
+    ) -> Result<CatalogRankPage, CoreError> {
+        check_response(status_code, body, "catalog.rank_rows.parse")?;
+        if !(0..=RANK_OFFSET_LIMIT).contains(&current_offset) {
+            return Err(invalid("catalog.rank_rows.offset"));
+        }
+        let root: Value = serde_json::from_slice(body)
+            .map_err(|_| protocol("catalog.rank_rows.decode"))?;
+        if !root.is_object() {
+            return Err(protocol("catalog.rank_rows.envelope"));
+        }
+        let code = wire_string(root.get("code"))?;
+        if !code.is_empty() && code != "0" {
+            return Err(protocol("catalog.rank_rows.service_code"));
+        }
+        let data = match root.get("data") {
+            None | Some(Value::Null) => None,
+            Some(Value::Object(object)) => Some(object),
+            _ => return Err(protocol("catalog.rank_rows.data")),
+        };
+        let has_more = bool_value(
+            data.and_then(|object| object.get("has_more")),
+            "catalog.rank_rows.has_more",
+        )?;
+        let raw_next_offset = data.and_then(|object| object.get("next_offset"));
+        let next_offset_missing = raw_next_offset.is_none_or(Value::is_null);
+        let mut next_offset = if next_offset_missing {
+            0
+        } else {
+            parse_rank_integer(raw_next_offset, "catalog.rank_rows.next_offset")?
+        };
+        if !(0..=RANK_OFFSET_LIMIT).contains(&next_offset) {
+            return Err(protocol("catalog.rank_rows.next_offset"));
+        }
+
+        let cell_view = match data.and_then(|object| object.get("cell_view")) {
+            None | Some(Value::Null) => None,
+            Some(Value::Object(object)) => Some(object),
+            _ => return Err(protocol("catalog.rank_rows.cell_view")),
+        };
+        let raw_rows = object_list_limited(
+            cell_view.and_then(|object| object.get("book_data")),
+            RANK_ITEM_LIMIT,
+            "catalog.rank_rows.book_data",
+        )?;
+        let mut items = Vec::with_capacity(raw_rows.len());
+        for row in &raw_rows {
+            let object = row
+                .as_object()
+                .ok_or_else(|| protocol("catalog.rank_rows.book"))?;
+            let id = wire_string(object.get("book_id"))?;
+            let title = strict_optional_text(
+                object.get("book_name"),
+                "catalog.rank_rows.title",
+            )?
+            .trim()
+            .to_owned();
+            let author = strict_optional_text(
+                object.get("author"),
+                "catalog.rank_rows.author",
+            )?;
+            let cover_url = strict_optional_text(
+                object.get("thumb_url"),
+                "catalog.rank_rows.cover",
+            )?;
+            let rank_score = wire_string(object.get("rank_score"))?;
+            let id = id.trim().to_owned();
+            if id.is_empty() || title.is_empty() {
+                continue;
+            }
+            if id.len() > 64
+                || has_control_chars(&id)
+                || title.len() > 512
+                || has_control_chars(&title)
+                || author.len() > 256
+                || has_control_chars(&author)
+                || cover_url.len() > 4096
+                || has_control_chars(&cover_url)
+                || rank_score.len() > 128
+                || has_control_chars(&rank_score)
+            {
+                return Err(protocol("catalog.rank_rows.book_fields"));
+            }
+            let rank = rank_from_recommendation(object.get("recommend_info"));
+            items.push(CatalogRankItem {
+                id,
+                title,
+                author: author.trim().to_owned(),
+                cover_url,
+                rank,
+                rank_score,
+            });
+            if items.len() > RANK_ITEM_LIMIT {
+                return Err(protocol("catalog.rank_rows.item_limit"));
+            }
+        }
+
+        if has_more {
+            if items.is_empty() {
+                return Err(protocol("catalog.rank_rows.next_offset"));
+            }
+            if next_offset_missing {
+                let raw_count = i64::try_from(raw_rows.len())
+                    .map_err(|_| protocol("catalog.rank_rows.next_offset"))?;
+                next_offset = current_offset
+                    .checked_add(raw_count)
+                    .filter(|value| *value <= RANK_OFFSET_LIMIT)
+                    .ok_or_else(|| protocol("catalog.rank_rows.next_offset"))?;
+            }
+            if next_offset <= current_offset || next_offset > RANK_OFFSET_LIMIT {
+                return Err(protocol("catalog.rank_rows.next_offset"));
+            }
+        } else {
+            next_offset = 0;
+        }
+        Ok(CatalogRankPage {
+            items,
+            has_more,
+            next_offset,
+        })
+    }
+}
+
+fn collect_rank_groups(
+    node: &Value,
+    depth: usize,
+    nodes: &mut usize,
+    seen: &mut HashSet<String>,
+    groups: &mut Vec<CatalogRankGroup>,
+) -> Result<(), CoreError> {
+    if depth > 12 {
+        return Err(protocol("catalog.rank_groups.depth"));
+    }
+    *nodes = nodes
+        .checked_add(1)
+        .ok_or_else(|| protocol("catalog.rank_groups.nodes"))?;
+    if *nodes > 512 {
+        return Err(protocol("catalog.rank_groups.nodes"));
+    }
+    if groups.len() >= RANK_GROUP_LIMIT {
+        return Ok(());
+    }
+    match node {
+        Value::Object(object) => {
+            if let Some(Value::Object(category)) = object.get("rank_with_category_data") {
+                if let Some(Value::Array(rows)) = category.get("rank_algo_list") {
+                    for row in rows {
+                        let Some(row) = row.as_object() else {
+                            continue;
+                        };
+                        let id = rank_any_string(row.get("rank_algo")).trim().to_owned();
+                        let name = rank_any_string(row.get("rank_name")).trim().to_owned();
+                        if id.is_empty()
+                            || name.is_empty()
+                            || id.len() > 32
+                            || has_control_chars(&id)
+                            || name.len() > 64
+                            || has_control_chars(&name)
+                            || !seen.insert(id.clone())
+                        {
+                            continue;
+                        }
+                        groups.push(CatalogRankGroup { id, name });
+                        if groups.len() >= RANK_GROUP_LIMIT {
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+            for child in object.values() {
+                collect_rank_groups(child, depth + 1, nodes, seen, groups)?;
+            }
+        }
+        Value::Array(rows) => {
+            for child in rows {
+                collect_rank_groups(child, depth + 1, nodes, seen, groups)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn rank_any_string(value: Option<&Value>) -> String {
+    match value {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn parse_rank_integer(value: Option<&Value>, op: &str) -> Result<i64, CoreError> {
+    let raw = wire_string(value)?;
+    if raw.is_empty() {
+        return Ok(0);
+    }
+    raw.parse::<i64>().map_err(|_| protocol(op))
+}
+
+fn rank_from_recommendation(value: Option<&Value>) -> i64 {
+    let Some(value) = value else {
+        return 0;
+    };
+    let parsed;
+    let object = if let Some(encoded) = value.as_str() {
+        parsed = serde_json::from_str::<Value>(encoded).ok();
+        parsed.as_ref().and_then(Value::as_object)
+    } else {
+        value.as_object()
+    };
+    let Some(object) = object else {
+        return 0;
+    };
+    let rank = parse_rank_integer(object.get("rank"), "catalog.rank_rows.rank").unwrap_or(0);
+    if (1..=100_000).contains(&rank) {
+        rank
+    } else {
+        0
+    }
+}
+
 #[cfg(test)]
 mod discover_tests {
     use super::{
@@ -5538,5 +5890,291 @@ mod discover_tests {
                 .is_err()
         );
         Ok(())
+    }
+}
+
+
+#[cfg(test)]
+mod rank_tests {
+    use super::{
+        CatalogRankRowsOptions, V103CatalogProtocol, RANK_DEFAULT_CELL_ID,
+        RANK_GROUP_LIMIT, RANK_ITEM_LIMIT, RANK_OFFSET_LIMIT,
+    };
+    use core_model::DeviceProfile;
+    use serde_json::json;
+
+    fn profile() -> Result<DeviceProfile, Box<dyn std::error::Error>> {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/m3/registered_device_profile.json"
+        );
+        Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
+    }
+
+    #[test]
+    fn classic_rank_requests_match_legacy_routes_order_and_defaults()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let profile = profile()?;
+        let groups =
+            protocol.build_rank_groups_request(&profile, 1_796_379_072_345, 401)?;
+        assert!(groups.signed);
+        assert!(
+            groups
+                .url
+                .contains("/reading/bookapi/bookmall/tab/v1/?")
+        );
+        let expected_groups = [
+            "tab_type=11",
+            "offset=0",
+            "client_req_type=3",
+            "bottom_tab_type=0",
+            "bottom_tab_type_list=7%2C0%2C1%2C2%2C3%2C4",
+        ];
+        let positions = expected_groups
+            .iter()
+            .map(|part| groups.url.find(part))
+            .collect::<Vec<_>>();
+        assert!(positions.iter().all(Option::is_some));
+        assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+
+        let default_rows = protocol.build_rank_rows_request(
+            &profile,
+            &CatalogRankRowsOptions {
+                cell_id: String::new(),
+                offset: 40,
+            },
+            1_796_379_072_345,
+            402,
+        )?;
+        assert!(default_rows.signed);
+        assert!(
+            default_rows
+                .url
+                .contains("/reading/bookapi/bookmall/cell/change/v1/?")
+        );
+        let row_order = [
+            &format!("cell_id={RANK_DEFAULT_CELL_ID}"),
+            "show_type=169",
+            "offset=40",
+            "limit=20",
+            "change_type=1",
+            "tab_type=11",
+            "client_req_type=3",
+            "user_is_login=0",
+        ];
+        let positions = row_order
+            .iter()
+            .map(|part| default_rows.url.find(*part))
+            .collect::<Vec<_>>();
+        assert!(positions.iter().all(Option::is_some));
+        assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+
+        let whitespace_default = protocol.build_rank_rows_request(
+            &profile,
+            &CatalogRankRowsOptions {
+                cell_id: "   ".to_owned(),
+                offset: 0,
+            },
+            1_796_379_072_345,
+            403,
+        )?;
+        assert!(whitespace_default.url.contains(&format!("cell_id={RANK_DEFAULT_CELL_ID}")));
+        for invalid in ["bad", " 123456", "123456 ", "1\\n2"] {
+            assert!(
+                protocol
+                    .build_rank_rows_request(
+                        &profile,
+                        &CatalogRankRowsOptions {
+                            cell_id: invalid.to_owned(),
+                            offset: 0,
+                        },
+                        1_796_379_072_345,
+                        404,
+                    )
+                    .is_err(),
+                "accepted invalid cell ID {invalid:?}"
+            );
+        }
+        for offset in [-1, RANK_OFFSET_LIMIT + 1] {
+            assert!(
+                protocol
+                    .build_rank_rows_request(
+                        &profile,
+                        &CatalogRankRowsOptions {
+                            cell_id: String::new(),
+                            offset,
+                        },
+                        1_796_379_072_345,
+                        405,
+                    )
+                    .is_err()
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rank_golden_parsers_preserve_group_order_scores_and_last_page_json()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let groups = protocol.parse_rank_groups_response(
+            200,
+            include_bytes!("../../../fixtures/m3/rank_groups_response.json"),
+        )?;
+        let expected_groups: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m3/rank_groups_expected.json"
+        ))?;
+        assert_eq!(serde_json::to_value(&groups)?, expected_groups);
+        assert_eq!(groups.len(), 2);
+
+        let page = protocol.parse_rank_rows_response(
+            200,
+            include_bytes!("../../../fixtures/m3/rank_rows_response.json"),
+            0,
+        )?;
+        let expected_page: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m3/rank_rows_expected.json"
+        ))?;
+        assert_eq!(serde_json::to_value(&page)?, expected_page);
+        assert_eq!(page.items[0].rank, 1);
+        assert_eq!(page.items[1].rank, 2);
+        assert_eq!(page.next_offset, 20);
+
+        let last = protocol.parse_rank_rows_response(
+            200,
+            include_bytes!("../../../fixtures/m3/rank_rows_last_response.json"),
+            20,
+        )?;
+        let expected_last: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m3/rank_rows_last_expected.json"
+        ))?;
+        assert_eq!(serde_json::to_value(&last)?, expected_last);
+        assert_eq!(last.next_offset, 0);
+        assert!(!serde_json::to_value(last)?.as_object().unwrap().contains_key("next_offset"));
+
+        let empty = protocol.parse_rank_rows_response(
+            200,
+            include_bytes!("../../../fixtures/m3/rank_rows_empty_response.json"),
+            0,
+        )?;
+        let expected_empty: serde_json::Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m3/rank_rows_empty_expected.json"
+        ))?;
+        assert_eq!(serde_json::to_value(&empty)?, expected_empty);
+        assert!(empty.items.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn rank_rows_derive_missing_and_null_next_offset_from_raw_rows()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        for next_offset in ["", r#", "next_offset": null"#] {
+            let body = if next_offset.is_empty() {
+                r#"{"code":0,"data":{"has_more":true,"cell_view":{"book_data":[
+                    {"book_id":"7100000000000911","book_name":"Valid"},
+                    {"book_id":"","book_name":"Filtered"}
+                ]}}}"#.to_owned()
+            } else {
+                r#"{"code":0,"data":{"has_more":true,"next_offset":null,"cell_view":{"book_data":[
+                    {"book_id":"7100000000000912","book_name":"Null offset"}
+                ]}}}"#.to_owned()
+            };
+            let start = if next_offset.is_empty() { 20 } else { 40 };
+            let page = protocol.parse_rank_rows_response(200, body.as_bytes(), start)?;
+            let expected = if next_offset.is_empty() { 22 } else { 41 };
+            assert_eq!(page.next_offset, expected);
+        }
+        let boundary = r#"{"code":0,"data":{"has_more":true,"cell_view":{"book_data":[
+            {"book_id":"7100000000000913","book_name":"Boundary"}
+        ]}}}"#;
+        assert!(
+            protocol
+                .parse_rank_rows_response(200, boundary.as_bytes(), RANK_OFFSET_LIMIT)
+                .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rank_parsers_reject_invalid_envelopes_offsets_and_unbounded_collections()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        for (status, body) in [
+            (503, "{}"),
+            (200, "not-json"),
+            (200, r#"{"code":13,"data":{}}"#),
+            (200, r#"{"code":0,"data":{"has_more":"yes"}}"#),
+            (200, r#"{"code":0,"data":{"cell_view":[]}}"#),
+            (200, r#"{"code":0,"data":{"has_more":true,"next_offset":0,"cell_view":{"book_data":[{"book_id":"7100000000000914","book_name":"No advance"}]}}}"#),
+            (200, r#"{"code":0,"data":{"cell_view":{"book_data":[{"book_id":"7100000000000915","book_name":"Bad score","rank_score":{"x":1}}]}}}"#),
+            (200, r#"{"code":0,"data":{"cell_view":{"book_data":[{"book_id":"7100000000000916","book_name":"Bad control","rank_score":"bad\u0000score"}]}}}"#),
+        ] {
+            assert!(
+                protocol.parse_rank_rows_response(status, body.as_bytes(), 0).is_err(),
+                "accepted rank payload {body}"
+            );
+        }
+        assert!(
+            protocol
+                .parse_rank_groups_response(200, br#"{"code":10001}"#)
+                .is_err()
+        );
+        assert!(
+            protocol
+                .parse_rank_rows_response(502, b"{}", 0)
+                .is_err()
+        );
+        assert!(
+            protocol
+                .parse_rank_rows_response(200, b"{}", -1)
+                .is_err()
+        );
+        let too_many = json!({
+            "code": 0,
+            "data": {
+                "cell_view": {
+                    "book_data": (0..=RANK_ITEM_LIMIT).map(|index| json!({
+                        "book_id": format!("7100000000001{index:03}"),
+                        "book_name": "Book"
+                    })).collect::<Vec<_>>()
+                }
+            }
+        });
+        assert!(
+            protocol
+                .parse_rank_rows_response(200, &serde_json::to_vec(&too_many)?, 0)
+                .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rank_groups_walk_is_bounded_and_caps_unique_groups() {
+        let protocol = V103CatalogProtocol::default();
+        let deep = serde_json::json!({"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":{"j":{"k":{"l":{"m":{"n":0}}}}}}}}}}}}}});
+        assert!(protocol.parse_rank_groups_response(200, &serde_json::to_vec(&deep).unwrap_or_default()).is_err());
+
+        let over_nodes = serde_json::json!({
+            "code": 0,
+            "data": (0..600).map(|_| serde_json::json!(null)).collect::<Vec<_>>()
+        });
+        assert!(protocol.parse_rank_groups_response(200, &serde_json::to_vec(&over_nodes).unwrap_or_default()).is_err());
+
+        let many = serde_json::json!({
+            "code": 0,
+            "data": {
+                "rank_with_category_data": {
+                    "rank_algo_list": (0..=RANK_GROUP_LIMIT)
+                        .map(|index| serde_json::json!({
+                            "rank_algo": format!("algorithm_{index}"),
+                            "rank_name": format!("Group {index}")
+                        })).collect::<Vec<_>>()
+                }
+            }
+        });
+        let groups = protocol.parse_rank_groups_response(200, &serde_json::to_vec(&many).unwrap_or_default()).unwrap_or_default();
+        assert_eq!(groups.len(), RANK_GROUP_LIMIT);
     }
 }

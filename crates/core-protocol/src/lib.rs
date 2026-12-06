@@ -20,8 +20,8 @@ pub use catalog::{
     CatalogCategoryLandingRequestOptions, CatalogDiscoverChange, CatalogDiscoverChannel,
     CatalogDiscoverContinuation, CatalogDiscoverOptions, CatalogDiscoverResolvedOptions,
     CatalogDiscoverTab, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
-    CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage,
-    CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
+    CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage, CatalogRankGroup,
+    CatalogRankItem, CatalogRankPage, CatalogRankRowsOptions, CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
 };
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
