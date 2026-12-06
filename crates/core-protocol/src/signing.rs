@@ -3,8 +3,8 @@
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 
 use crate::transport::{
-    CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy, RequestBudget,
-    RoundTripper,
+    parse_absolute_url, CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy,
+    RequestBudget, RoundTripper,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -70,9 +70,12 @@ fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
 /// Classifies a V103 request using decoded Go QueryUnescape semantics.
 /// Invalid percent escapes or malformed query components are not signable.
 pub fn classify_signing_family(method: &str, url: &str) -> Option<SigningFamily> {
-    let (path, query) = split_url_path_query(url)?;
-    let query_pairs = decode_query_pairs(query)?;
-    let method = method.to_ascii_uppercase();
+    let parsed = parse_signing_url(url)?;
+    let path = parsed.path.as_str();
+    let query_pairs = decode_query_pairs(&parsed.query)?;
+    if method != "GET" && method != "POST" {
+        return None;
+    }
 
     if method == "POST"
         && (path == "/novel/player/video_detail/v1/"
@@ -125,6 +128,9 @@ impl<B: SignatureBackend> V103Signer<B> {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "signer.sign"));
         }
+        if parse_signing_url(&input.url).is_none() {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.https_url"));
+        }
         let routed_family = Self::family_for_request(&input.method, &input.url)
             .ok_or_else(|| CoreError::new(ErrorCode::SignatureInvalid, "signer.route"))?;
         if routed_family != input.family {
@@ -139,8 +145,8 @@ impl<B: SignatureBackend> V103Signer<B> {
 /// positive _rticket and forbids ts. Query parameter order is not rewritten.
 pub fn validate_timestamp_query(family: SigningFamily, url: &str) -> Result<(), CoreError> {
     let invalid = || CoreError::new(ErrorCode::SignatureInvalid, "signer.timestamp");
-    let query = url.split_once('?').map(|(_, query)| query).unwrap_or("");
-    let pairs = decode_query_pairs(query).ok_or_else(invalid)?;
+    let parsed = parse_signing_url(url).ok_or_else(invalid)?;
+    let pairs = decode_query_pairs(&parsed.query).ok_or_else(invalid)?;
 
     match family {
         SigningFamily::Legacy | SigningFamily::MobileSignV3 => {
@@ -230,34 +236,25 @@ pub fn execute_signed<T: RoundTripper, B: SignatureBackend>(
     client.execute(&request, cancel, budget, RedirectPolicy::Deny)
 }
 
-fn same_target(original: &str, signed: &str) -> bool {
-    fn target(value: &str) -> Option<(String, String)> {
-        let (scheme, rest) = value.split_once("://")?;
-        let (authority, path_query) = rest.split_once('/').unwrap_or((rest, ""));
-        let path = path_query.split('?').next().unwrap_or("");
-        Some((
-            format!(
-                "{}://{}",
-                scheme.to_ascii_lowercase(),
-                authority.to_ascii_lowercase()
-            ),
-            format!("/{}", path),
-        ))
-    }
-    target(original).is_some() && target(original) == target(signed)
-}
-
-fn split_url_path_query(url: &str) -> Option<(&str, &str)> {
-    let (_, remainder) = url.split_once("://")?;
-    let path_offset = remainder.find('/')?;
-    let path_and_query = &remainder[path_offset..];
-    let (path, query) = path_and_query
-        .split_once('?')
-        .unwrap_or((path_and_query, ""));
-    if path.is_empty() || path.contains('#') || url.contains('#') {
+fn parse_signing_url(value: &str) -> Option<crate::transport::ParsedHttpUrl> {
+    // Match the Go signer: exact lowercase HTTPS, absolute authority, no userinfo,
+    // opaque form, fragment, whitespace, backslash or malformed authority.
+    let (scheme, _) = value.split_once("://")?;
+    if scheme != "https" {
         return None;
     }
-    Some((path, query))
+    let parsed = parse_absolute_url(value)?;
+    (parsed.scheme == "https").then_some(parsed)
+}
+
+fn same_target(original: &str, signed: &str) -> bool {
+    let Some(original) = parse_signing_url(original) else {
+        return false;
+    };
+    let Some(signed) = parse_signing_url(signed) else {
+        return false;
+    };
+    original.authority.eq_ignore_ascii_case(&signed.authority) && original.path == signed.path
 }
 
 fn decode_query_component(raw: &str) -> Option<Vec<u8>> {
@@ -319,9 +316,14 @@ fn query_has_key(query: &[(Vec<u8>, Vec<u8>)], expected: &str) -> bool {
 }
 
 fn query_has_pair(query: &[(Vec<u8>, Vec<u8>)], expected_key: &str, expected_value: &str) -> bool {
-    query.iter().any(|(key, value)| {
-        key.as_slice() == expected_key.as_bytes() && value.as_slice() == expected_value.as_bytes()
-    })
+    query
+        .iter()
+        .filter(|(key, value)| {
+            key.as_slice() == expected_key.as_bytes()
+                && value.as_slice() == expected_value.as_bytes()
+        })
+        .count()
+        == 1
 }
 
 fn is_person_works_path(path: &str) -> bool {
@@ -462,6 +464,63 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn rejects_noncanonical_method_case() {
+        let url = "https://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1796292672&_rticket=1796292672345";
+        for method in ["get", "Get", "post", "pOSt"] {
+            assert_eq!(classify_signing_family(method, url), None, "{method}");
+        }
+    }
+
+    #[test]
+    fn query_slashes_do_not_change_route_or_target_path() {
+        let query_slash = "https://api.example.invalid?redirect=/reading/bookapi/search/cue/v1/";
+        assert_eq!(classify_signing_family("GET", query_slash), None);
+        assert!(!same_target(
+            query_slash,
+            "https://api.example.invalid/reading/bookapi/search/cue/v1/"
+        ));
+    }
+
+    #[test]
+    fn short_rank_requires_exactly_one_decoded_cell_id_pair() {
+        let one = "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&_rticket=2000";
+        let duplicate = "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&%63ell_id=7470092475068071998&_rticket=2000";
+        assert_eq!(classify_signing_family("GET", one), Some(SigningFamily::PlaybackV5));
+        assert_eq!(classify_signing_family("GET", duplicate), Some(SigningFamily::Legacy));
+    }
+
+    struct CountingBackend(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+    impl SignatureBackend for CountingBackend {
+        fn sign(
+            &self,
+            input: &SigningInput,
+            _cancel: &CancellationToken,
+        ) -> Result<Signature, CoreError> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+            Ok(Signature {
+                url: input.url.clone(),
+                headers: Vec::new(),
+            })
+        }
+    }
+
+    #[test]
+    fn signer_rejects_http_before_backend_invocation() {
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
+        let input = SigningInput {
+            method: "GET".to_owned(),
+            url: "http://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1796292672&_rticket=1796292672345".to_owned(),
+            body: None,
+            profile: DeviceProfile::default(),
+            family: SigningFamily::Legacy,
+        };
+        assert!(signer.sign(&input, &CancellationToken::default()).is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
     }
 
     #[test]

@@ -9,6 +9,9 @@ use std::time::{Duration, Instant};
 
 use core_model::{CoreError, ErrorCode};
 
+const MAX_CONFIGURABLE_REQUEST_BODY_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CONFIGURABLE_REDIRECTS: usize = 10;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HttpRequest {
     pub method: String,
@@ -49,7 +52,7 @@ impl Default for TransportLimits {
             max_response_body_bytes: 8 * 1024 * 1024,
             max_request_body_bytes: 1024 * 1024,
             max_concurrent_requests: 4,
-            max_redirects: 10,
+            max_redirects: MAX_CONFIGURABLE_REDIRECTS,
         }
     }
 }
@@ -129,7 +132,9 @@ impl<T: RoundTripper> HttpClient<T> {
         if limits.request_timeout_ms == 0
             || limits.max_response_body_bytes == 0
             || limits.max_request_body_bytes == 0
+            || limits.max_request_body_bytes > MAX_CONFIGURABLE_REQUEST_BODY_BYTES
             || limits.max_concurrent_requests == 0
+            || limits.max_redirects > MAX_CONFIGURABLE_REDIRECTS
         {
             return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.new"));
         }
@@ -292,10 +297,13 @@ fn validate_request(request: &HttpRequest) -> Result<(), CoreError> {
             "transport.request_method",
         ));
     }
-    if parse_absolute_url(&request.url).is_none() {
+    let parsed_url = parse_absolute_url(&request.url).ok_or_else(|| {
+        CoreError::new(ErrorCode::InvalidArgument, "transport.request_url")
+    })?;
+    if request.signed && parsed_url.scheme != "https" {
         return Err(CoreError::new(
-            ErrorCode::InvalidArgument,
-            "transport.request_url",
+            ErrorCode::SignatureInvalid,
+            "transport.signed_https",
         ));
     }
     for (name, value) in &request.headers {
@@ -334,12 +342,13 @@ fn redirect_location(headers: &[(String, String)]) -> Result<&str, CoreError> {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct ParsedHttpUrl {
-    scheme: String,
-    authority: String,
+pub(crate) struct ParsedHttpUrl {
+    pub(crate) scheme: String,
+    pub(crate) authority: String,
     host: String,
     port: Option<u16>,
-    path: String,
+    pub(crate) path: String,
+    pub(crate) query: String,
 }
 
 impl ParsedHttpUrl {
@@ -363,7 +372,7 @@ fn parse_port(raw: &str) -> Option<u16> {
     raw.parse::<u16>().ok().filter(|port| *port > 0)
 }
 
-fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
+pub(crate) fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
     if value.is_empty()
         || value.contains('#')
         || value.contains('\\')
@@ -419,10 +428,15 @@ fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
     }
 
     let remainder_path = &remainder[authority_end..];
-    let path = if remainder_path.is_empty() || remainder_path.starts_with('?') {
-        "/".to_owned()
+    let (path, query) = if remainder_path.is_empty() {
+        ("/".to_owned(), String::new())
+    } else if let Some(query) = remainder_path.strip_prefix('?') {
+        ("/".to_owned(), query.to_owned())
     } else {
-        remainder_path.split('?').next().unwrap_or("/").to_owned()
+        let (path, query) = remainder_path
+            .split_once('?')
+            .unwrap_or((remainder_path, ""));
+        (path.to_owned(), query.to_owned())
     };
     if !path.starts_with('/') {
         return None;
@@ -434,6 +448,7 @@ fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
         host,
         port,
         path,
+        query,
     })
 }
 
@@ -724,6 +739,92 @@ mod tests {
             );
             assert!(error.is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_signed_http_before_transport_io() -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("http://api.example.invalid/v1"),
+        ));
+        let client = HttpClient::new(Arc::clone(&fake), TransportLimits::default())?;
+        let mut outbound = request("GET", true);
+        outbound.url = "http://api.example.invalid/v1".to_owned();
+        assert!(client
+            .execute(
+                &outbound,
+                &CancellationToken::default(),
+                &RequestBudget::new(2),
+                RedirectPolicy::Deny,
+            )
+            .is_err());
+        assert_eq!(fake.0.load(Ordering::Acquire), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn enforces_go_request_body_and_redirect_hard_ceilings()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("https://api.example.invalid/v1"),
+        ));
+        let max_body = MAX_CONFIGURABLE_REQUEST_BODY_BYTES;
+        let at_body_limit = TransportLimits {
+            max_request_body_bytes: max_body,
+            ..TransportLimits::default()
+        };
+        let over_body_limit = TransportLimits {
+            max_request_body_bytes: max_body + 1,
+            ..TransportLimits::default()
+        };
+        let at_redirect_limit = TransportLimits {
+            max_redirects: MAX_CONFIGURABLE_REDIRECTS,
+            ..TransportLimits::default()
+        };
+        let over_redirect_limit = TransportLimits {
+            max_redirects: MAX_CONFIGURABLE_REDIRECTS + 1,
+            ..TransportLimits::default()
+        };
+        assert!(HttpClient::new(Arc::clone(&fake), at_body_limit).is_ok());
+        assert!(HttpClient::new(Arc::clone(&fake), over_body_limit).is_err());
+        assert!(HttpClient::new(Arc::clone(&fake), at_redirect_limit).is_ok());
+        assert!(HttpClient::new(Arc::clone(&fake), over_redirect_limit).is_err());
+
+        let client = HttpClient::new(
+            Arc::clone(&fake),
+            TransportLimits {
+                max_request_body_bytes: max_body,
+                ..TransportLimits::default()
+            },
+        )?;
+        let exact_limit = HttpRequest {
+            body: Some(vec![0; max_body]),
+            ..request("POST", false)
+        };
+        assert!(client
+            .execute(
+                &exact_limit,
+                &CancellationToken::default(),
+                &RequestBudget::new(2),
+                RedirectPolicy::Deny,
+            )
+            .is_ok());
+        assert_eq!(fake.0.load(Ordering::Acquire), 1);
+        let over_limit = HttpRequest {
+            body: Some(vec![0; max_body + 1]),
+            ..request("POST", false)
+        };
+        assert!(client
+            .execute(
+                &over_limit,
+                &CancellationToken::default(),
+                &RequestBudget::new(2),
+                RedirectPolicy::Deny,
+            )
+            .is_err());
+        assert_eq!(fake.0.load(Ordering::Acquire), 1);
         Ok(())
     }
 

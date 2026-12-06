@@ -76,5 +76,33 @@
     "valid": false,
     "method": "POST",
     "route_family": null
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid?redirect=/reading/bookapi/search/cue/v1/&ts=1796292672&_rticket=1796292672345",
+    "valid": true,
+    "method": "GET",
+    "route_family": null
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1796292672&_rticket=1796292672345",
+    "valid": true,
+    "method": "get",
+    "route_family": null
+  },
+  {
+    "family": "legacy",
+    "url": "http://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1796292672&_rticket=1796292672345",
+    "valid": false,
+    "method": "GET",
+    "route_family": null
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&%63ell_id=7470092475068071998&_rticket=2000",
+    "valid": false,
+    "method": "GET",
+    "route_family": "legacy"
   }
 ]
