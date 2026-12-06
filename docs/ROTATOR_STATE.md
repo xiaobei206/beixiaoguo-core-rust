@@ -10,6 +10,7 @@ failure_group_id: M1-CORE-MODEL-GOLDEN-001
 root_attempt_count: 7
 strategy_switch_count: 1
 infra_failure_count: 1
+authorization_to_resume: true
 same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
@@ -381,8 +382,7 @@ m1_work_item_evidence:
     parity_cli: crates/parity-cli/src/main.rs; verifies checked-in M1 fixtures and defaults
     cli_process_tests: crates/parity-cli/tests/cli.rs; default fixture path, explicit path and unknown command rejection all passed
     pending_independent_checks: exact Go KEEP field-by-field audit, any omitted M1 contract, source/fixture review, all acceptance conditions
-  audit_sha: null
-  reviewer_sha: null
+  m1_acceptance: PENDING_NOT_PASS
   audit_sha: null
   reviewer_sha: null
 
