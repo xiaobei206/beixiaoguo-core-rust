@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -23,15 +23,15 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. The exact-head M2 candidate CI is green; independent AUDITOR review remains mandatory before any Reviewer decision or merge.
+    are preserved. The exact-head M2 candidate CI is green; independent audit recorded two open P1 findings and one open M2 P2 finding. REVIEWER must inspect the report and route required fixes before M2 can advance.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
 patch_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
-audit_sha: null
+audit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_AUDIT
+reviewer_disposition: PENDING_REVIEWER_DECISION
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -295,10 +295,13 @@ last_handoff:
 
 findings_summary:
   P0: 0
-  P1: 0
-  P2: 1
+  P1: 2
+  P2: 2
   open:
     - AUD-M0-002
+    - AUD-M2-001
+    - AUD-M2-002
+    - AUD-M2-003
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
@@ -607,3 +610,77 @@ latest_reviewer_evidence_m1:
 - Latest handoff: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit-handoff.md (commit 9fa5faa6bef5b8d5cef01328cf61a0d25e7ac7a6).
 - Current status remains IN_PROGRESS; role is now AUDITOR / mode AUDIT. audit_sha and reviewed_sha stay null. M2 acceptance remains PENDING and docs/PARITY_ACCEPTANCE.md was not changed. No Reviewer approval, merge, release or DONE claim.
 - AUDITOR next task: independently read the live candidate diff and Go compatibility baseline; verify all M2 KEEP rows, HTTP redirect URL parsing/canonicalization, method/header validation, checked deadline, request-budget and in-flight semantics, signing allowlist and both corrected protocol vectors. Confirm exact-head Actions and license constraints independently. AUDITOR must not modify production code/tests; if defects exist, return minimal precise repairs to DEVELOPER. REVIEWER must be a separate role. Global pre-Release AUD-M0-002 remains a blocker.
+
+
+latest_m2_auditor_evidence:
+  reviewer_role: AUDITOR
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+  report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit.md
+  report_commit_sha: 99f78536a863694a3f549fb979d3ac17d2b3ed9e
+  source_baseline:
+    repository: https://github.com/xiaobei206/beixiaoguo-core
+    code_test_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
+    relevant_go_source: v103_signer.go
+    relevant_go_blob_sha: 5f22aaf1ed21d9200691bb5108ccc801e13e74ac
+    lvguo_core_source_read: false
+  candidate_diff:
+    commits_ahead: 8
+    commits_behind: 0
+    paths:
+      - crates/core-protocol/src/device.rs
+      - crates/core-protocol/src/signing.rs
+      - crates/core-protocol/src/transport.rs
+  ci:
+    workflow: Rust Fast CI
+    run_id: 47683246903
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47683246903
+    event: pull_request
+    head_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+    status: completed
+    conclusion: success
+    job_id: 146188903852
+    verified_steps:
+      - release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - dependency license and advisory checks
+    test_counts:
+      core_model: 17_passed
+      core_protocol: 23_passed
+      parity_cli_unit: 1_passed
+      cli_integration: 5_passed
+  findings:
+    P0: 0
+    P1:
+      - id: AUD-M2-001
+        status: OPEN
+        summary: Go QueryUnescape semantics missing from signing route query comparisons.
+      - id: AUD-M2-002
+        status: OPEN
+        summary: Legacy timestamp validation accepts duplicate ts fields and silently skips malformed query components.
+    P2:
+      - id: AUD-M2-003
+        status: OPEN
+        summary: Bracketed host parser accepts malformed IP literals.
+      - id: AUD-M0-002
+        status: OPEN_RELEASE_GATE
+        summary: Source-rights status remains a mandatory pre-Release gate.
+  decision: FAIL_PENDING_REVIEWER_DECISION
+  m2_acceptance: PENDING
+  reviewer_sha: null
+  merge_authorized: false
+  release_authorized: false
+  failure_counters_preserved:
+    root_attempt_count: 14
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 0
+  next_role: REVIEWER
+  next_task: >-
+    Independently verify the M2 audit report and exact-SHA evidence. Since two P1 findings and one M2 P2 finding remain open, return the work item to DEVELOPER for focused repair; require exact-head CI and a fresh independent audit afterward. Keep AUD-M0-002 open as the pre-Release source-rights gate.
