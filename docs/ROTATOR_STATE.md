@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: DEVELOPER
+mode: PATCH
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
@@ -266,51 +266,43 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: DEVELOPER
+  completed_role: AUDITOR
   result: >-
-    Remediated AUD-M1-001 and AUD-M1-002 in main candidate e697e8840143d7ab00ce015751cbcbc5786aa7ba. GoTime now canonicalizes
-    fractional timestamps to Go RFC3339Nano JSON form, preserves non-zero offsets, renders
-    zero offsets as Z, and omits all-zero fractions. Added fractional CatalogPage input/
-    expected Golden fixtures and a direct SeriesBatchRequestBudget=65 rejection assertion.
-    Exact-head Rust Fast CI run 47673693147 completed/success on e697e8840143d7ab00ce015751cbcbc5786aa7ba; all required
-    steps passed. Job log confirms 15 core-model unit tests, 1 parity-cli unit test and
-    3 CLI process tests passed; the CLI tests executed default and explicit-directory
-    verify-m1. Two intermediate candidate SHAs failed Format and were repaired; cumulative
-    root_attempt_count is preserved at 9. M1 remains pending independent audit; no self-audit
-    or M2 work was performed.
+    Independent audit of exact candidate e697e8840143d7ab00ce015751cbcbc5786aa7ba confirms AUD-M1-001 (Go RFC3339Nano
+    fractional canonicalization) and AUD-M1-002 (SeriesBatch budget 65 regression test) are fixed.
+    New P2 AUD-M1-003: GoTime::is_zero compares the preserved timestamp string rather than its
+    instant; 0001-01-01T01:00:00+01:00 is Go zero time, so Go DeviceProfile validation rejects it
+    while Rust currently accepts it. No production code or tests were modified by AUDITOR.
+    Exact-head Rust Fast CI run 47673693147 remains completed/success. Return M1 to DEVELOPER;
+    do not start M2.
   code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
   patch_sha: null
   audit_sha: null
   documentation_head: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-reaudit.md
-  audit_report_commit_sha: e819557ca8c20074701d2dadcb0aa9cd7e7a95ad
-  next_role: AUDITOR
+  audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit2.md
+  audit_report_commit_sha: 43a61d8f92b6c97937abb6f11a16cb180cf70531
+  next_role: DEVELOPER
   next_task: >-
-    Independently re-audit M1-CORE-MODEL-GOLDEN-001 against exact candidate e697e8840143d7ab00ce015751cbcbc5786aa7ba.
-    Verify Go 1.26 RFC3339Nano fractional trimming, all-zero fraction removal and zero-offset
-    rendering; inspect the new fixture through parity-cli and the direct
-    SeriesBatchRequestBudget=65 regression test. Re-check all M1 KEEP mappings, Go source
-    checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541, fixture safety, allowed paths,
-    MIT/source boundaries, exact-head CI run 47673693147 and job logs. Do not modify main
-    production code/tests. If all required checks pass, commit an independent audit report
-    on rotator-state, set audit_sha to e697e8840143d7ab00ce015751cbcbc5786aa7ba, update M1 acceptance evidence and hand
-    off to REVIEWER. If findings remain, document evidence/severity and return to DEVELOPER.
-    Do not start M2 before independent audit and REVIEWER approval.
+    Fix GoTime zero-instant semantics without rewriting preserved non-zero timestamp offsets.
+    Add GoTime unit tests proving 0001-01-01T01:00:00+01:00 is zero and a nearby instant is not;
+    add DeviceProfile validation regression coverage for the equivalent-zero timestamp. Keep
+    existing RFC3339Nano fractional tests and Golden fixtures. Run the full Rust Fast CI on the
+    exact latest main SHA, then hand off to an independent AUDITOR. Preserve the current failure
+    group and all counters; do not start M2 before independent audit and REVIEWER approval.
 
 findings_summary:
   P0: 0
-  P1: 1
+  P1: 0
   P2: 2
   open:
     - AUD-M0-002
-    - AUD-M1-001
-    - AUD-M1-002
+    - AUD-M1-003
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
   latest_main_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  failure_status: PATCHED_CI_GREEN_PENDING_INDEPENDENT_AUDIT
+  failure_status: AUDIT_FAILED_RETURN_TO_DEVELOPER_NEW_P2_FINDING
   root_attempt_count: 9
   strategy_switch_count: 1
   infra_failure_count: 1
@@ -395,16 +387,16 @@ m1_work_item_evidence:
     cli_process_tests: crates/parity-cli/tests/cli.rs; default fixture path, explicit path and unknown command rejection all passed
     pending_independent_checks: exact Go KEEP field-by-field audit, any omitted M1 contract, source/fixture review, all acceptance conditions
   latest_audit:
-    report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-reaudit.md
-    report_commit_sha: e819557ca8c20074701d2dadcb0aa9cd7e7a95ad
-    report_blob_sha: fb26aeb5594791b2aabc1ec864a62534853a23e6
-    audited_code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+    report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit2.md
+    report_commit_sha: 43a61d8f92b6c97937abb6f11a16cb180cf70531
+    audited_code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
     result: FAIL_RETURN_TO_DEVELOPER
     findings:
-      AUD-M1-001: P1_OPEN_GOTIME_RFC3339NANO_CANONICALIZATION
-      AUD-M1-002: P2_OPEN_SERIES_BATCH_BUDGET_BOUNDARY_TEST
-    ci_run_id: 47671858160
-    ci_head_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+      AUD-M1-001: P1_FIXED
+      AUD-M1-002: P2_FIXED
+      AUD-M1-003: P2_OPEN_GO_TIME_ZERO_INSTANT_OFFSET
+    ci_run_id: 47673693147
+    ci_head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
     ci_conclusion: success
   m1_acceptance: PENDING_NOT_PASS
   audit_sha: null
