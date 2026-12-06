@@ -1,8 +1,16 @@
 //! Anonymous device registration parsing and transactional persistence.
 
-use core_model::{CoreError, DeviceProfile, ErrorCode};
+use aes::Aes128;
+use cbc::cipher::{block_padding::Pkcs7, BlockEncryptMut, KeyIvInit};
+use flate2::{Compression, GzBuilder};
+use md5::{Digest, Md5};
+use serde::Serialize;
 use serde_json::Value;
+use sha2::Sha512;
+use std::io::Write;
 use std::sync::Mutex;
+
+use core_model::{CoreError, DeviceProfile, ErrorCode};
 
 use crate::transport::{HttpRequest, HttpResponse};
 
@@ -25,8 +33,11 @@ pub struct RegistrationResult {
 /// is injected because it is a cryptographic format boundary; no key material
 /// or implementation is copied into this crate.
 pub trait DeviceProtocol: Send + Sync {
-    fn build_registration_request(&self, profile: &DeviceProfile)
-    -> Result<HttpRequest, CoreError>;
+    fn build_registration_request(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<HttpRequest, CoreError>;
     fn build_heartbeat_request(
         &self,
         profile: &DeviceProfile,
@@ -48,7 +59,11 @@ pub trait DeviceProtocol: Send + Sync {
 /// Implementations own the exact compressed/encrypted representation. The
 /// Core only supplies the profile, generated timestamp and registered IDs.
 pub trait RegistrationEnvelopeEncoder: Send + Sync {
-    fn encode_registration(&self, profile: &DeviceProfile) -> Result<Vec<u8>, CoreError>;
+    fn encode_registration(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError>;
     fn encode_heartbeat(
         &self,
         profile: &DeviceProfile,
@@ -56,6 +71,256 @@ pub trait RegistrationEnvelopeEncoder: Send + Sync {
     ) -> Result<Vec<u8>, CoreError>;
     /// Returns the uppercase MD5 hex digest required by X-SS-STUB.
     fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError>;
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct V103RegistrationEnvelopeEncoder;
+
+type Aes128CbcEncryptor = cbc::Encryptor<Aes128>;
+
+#[derive(Serialize)]
+struct V103RegistrationEnvelope<'a> {
+    magic_tag: &'static str,
+    header: V103RegistrationHeader<'a>,
+    #[serde(rename = "_gen_time")]
+    generated_at_unix_ms: i64,
+}
+
+#[derive(Serialize)]
+struct V103RegistrationHeader<'a> {
+    display_name: &'static str,
+    update_version_code: i32,
+    manifest_version_code: i32,
+    app_version_minor: &'static str,
+    aid: i32,
+    channel: &'a str,
+    package: &'static str,
+    app_version: &'static str,
+    version_code: i32,
+    os: &'static str,
+    os_version: &'a str,
+    os_api: i64,
+    device_model: &'a str,
+    device_brand: &'a str,
+    device_manufacturer: &'a str,
+    cpu_abi: &'static str,
+    language: &'static str,
+    timezone: i32,
+    access: &'static str,
+    region: &'static str,
+    tz_name: &'static str,
+    tz_offset: i32,
+    cdid: &'a str,
+    openudid: &'a str,
+    clientudid: &'a str,
+    ipv6_list: [(); 0],
+    sim_serial_number: [(); 0],
+    oaid: V103BootstrapOaid<'a>,
+    oaid_may_support: bool,
+    req_id: &'a str,
+    device_platform: &'static str,
+    guest_mode: i32,
+    is_system_app: i32,
+    sdk_flavor: &'static str,
+    device_id: &'a str,
+    install_id: &'a str,
+}
+
+#[derive(Serialize)]
+struct V103BootstrapOaid<'a> {
+    req_id: &'a str,
+    hw_id_version_code: &'static str,
+    take_ms: &'static str,
+    is_track_limited: &'static str,
+    query_times: &'static str,
+    id: &'a str,
+    time: String,
+}
+
+impl RegistrationEnvelopeEncoder for V103RegistrationEnvelopeEncoder {
+    fn encode_registration(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError> {
+        self.encode_envelope(profile, "0", "0", generated_at_unix_ms)
+    }
+
+    fn encode_heartbeat(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError> {
+        self.encode_envelope(
+            profile,
+            &profile.device_id,
+            &profile.install_id,
+            generated_at_unix_ms,
+        )
+    }
+
+    fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError> {
+        let digest = Md5::digest(body);
+        Ok(digest.iter().map(|byte| format!("{byte:02X}")).collect())
+    }
+}
+
+impl V103RegistrationEnvelopeEncoder {
+    fn encode_envelope(
+        &self,
+        profile: &DeviceProfile,
+        device_id: &str,
+        install_id: &str,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError> {
+        let issued_at = generated_at_unix_ms.checked_sub(200).ok_or_else(|| {
+            CoreError::new(ErrorCode::DeviceRegistration, "device.registration.timestamp")
+        })?;
+        if generated_at_unix_ms <= 0 {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.registration.timestamp",
+            ));
+        }
+
+        let device = &profile.device;
+        let envelope = V103RegistrationEnvelope {
+            magic_tag: "ss_app_log",
+            header: V103RegistrationHeader {
+                display_name: "红果免费短剧",
+                update_version_code: 73932,
+                manifest_version_code: 73932,
+                app_version_minor: V103_VERSION_NAME,
+                aid: 8662,
+                channel: &device.channel,
+                package: V103_PACKAGE,
+                app_version: V103_VERSION_NAME,
+                version_code: 73932,
+                os: "Android",
+                os_version: &device.os_version,
+                os_api: device.os_api,
+                device_model: &device.model,
+                device_brand: &device.brand,
+                device_manufacturer: &device.brand,
+                cpu_abi: "arm64-v8a",
+                language: "zh",
+                timezone: 8,
+                access: "wifi",
+                region: "CN",
+                tz_name: "Asia/Shanghai",
+                tz_offset: 28800,
+                cdid: &profile.cdid,
+                openudid: &profile.openudid,
+                clientudid: &profile.clientudid,
+                ipv6_list: [],
+                sim_serial_number: [],
+                oaid: V103BootstrapOaid {
+                    req_id: &profile.oaid,
+                    hw_id_version_code: "0",
+                    take_ms: "6",
+                    is_track_limited: "false",
+                    query_times: "1",
+                    id: &profile.oaid,
+                    time: issued_at.to_string(),
+                },
+                oaid_may_support: true,
+                req_id: &profile.request_id,
+                device_platform: "android",
+                guest_mode: 0,
+                is_system_app: 0,
+                sdk_flavor: "china",
+                device_id,
+                install_id,
+            },
+            generated_at_unix_ms,
+        };
+
+        let plain = serde_json::to_vec(&envelope).map_err(|_| {
+            CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.registration.serialize",
+            )
+        })?;
+        let mut gzip = GzBuilder::new()
+            .mtime((generated_at_unix_ms / 1000) as u32)
+            .operating_system(255)
+            .write(Vec::new(), Compression::default());
+        gzip.write_all(&plain).map_err(|_| {
+            CoreError::new(ErrorCode::DeviceRegistration, "device.registration.gzip")
+        })?;
+        let compressed = gzip.finish().map_err(|_| {
+            CoreError::new(ErrorCode::DeviceRegistration, "device.registration.gzip")
+        })?;
+
+        let prefix = decode_hex(
+            "3176c9b6d71579d7e82179c9e7cbde787b54d541bad3b15f2e8fed92293fa25a",
+        )
+        .ok_or_else(|| CoreError::new(ErrorCode::DeviceRegistration, "device.registration.key"))?;
+        let constant = decode_hex(
+            "4dd4c2e6b83162090e52b3c7a6733ba41cb2462b829ab58a196b39db57177524f49baf7f08e8d68d26a72e37c1a95a2f1f05a51892aef2949732b62a38aadd58",
+        )
+        .ok_or_else(|| CoreError::new(ErrorCode::DeviceRegistration, "device.registration.key"))?;
+        let prefix_hash = Sha512::digest(&prefix);
+        let mut material = Vec::with_capacity(prefix_hash.len() + constant.len());
+        material.extend_from_slice(&prefix_hash);
+        material.extend_from_slice(&constant);
+        let key_iv = Sha512::digest(&material);
+
+        let digest = Sha512::digest(&compressed);
+        let mut plaintext = Vec::with_capacity(digest.len() + compressed.len());
+        plaintext.extend_from_slice(&digest);
+        plaintext.extend_from_slice(&compressed);
+        let plaintext_len = plaintext.len();
+        plaintext.resize(plaintext_len + 16, 0);
+
+        let encryptor = Aes128CbcEncryptor::new_from_slices(&key_iv[..16], &key_iv[16..32])
+            .map_err(|_| {
+                CoreError::new(
+                    ErrorCode::DeviceRegistration,
+                    "device.registration.cipher",
+                )
+            })?;
+        let encrypted = encryptor
+            .encrypt_padded_mut::<Pkcs7>(&mut plaintext, plaintext_len)
+            .map_err(|_| {
+                CoreError::new(
+                    ErrorCode::DeviceRegistration,
+                    "device.registration.padding",
+                )
+            })?;
+
+        let mut output = Vec::with_capacity(6 + prefix.len() + encrypted.len());
+        output.extend_from_slice(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]);
+        output.extend_from_slice(&prefix);
+        output.extend_from_slice(encrypted);
+        Ok(output)
+    }
+}
+
+fn decode_hex(value: &str) -> Option<Vec<u8>> {
+    if value.len() % 2 != 0 {
+        return None;
+    }
+    value.as_bytes().chunks_exact(2).map(|pair| {
+        let high = hex_nibble(pair[0])?;
+        let low = hex_nibble(pair[1])?;
+        Some((high << 4) | low)
+    }).collect()
+}
+
+fn hex_nibble(value: u8) -> Option<u8> {
+    match value {
+        b'0'..=b'9' => Some(value - b'0'),
+        b'a'..=b'f' => Some(value - b'a' + 10),
+        b'A'..=b'F' => Some(value - b'A' + 10),
+        _ => None,
+    }
+}
+
+impl V103DeviceProtocol<V103RegistrationEnvelopeEncoder> {
+    pub fn new_default() -> Self {
+        Self::with_default_origins(V103RegistrationEnvelopeEncoder)
+    }
 }
 
 pub struct V103DeviceProtocol<E: RegistrationEnvelopeEncoder> {
@@ -77,7 +342,7 @@ impl<E: RegistrationEnvelopeEncoder> V103DeviceProtocol<E> {
         }
     }
 
-    pub fn new_default(encoder: E) -> Self {
+    pub fn with_default_origins(encoder: E) -> Self {
         Self::new(
             encoder,
             "https://log5-applog-lq.fqnovel.com",
@@ -133,15 +398,22 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
     fn build_registration_request(
         &self,
         profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
     ) -> Result<HttpRequest, CoreError> {
         profile.validate()?;
+        if generated_at_unix_ms <= 0 {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.register.timestamp",
+            ));
+        }
         if !profile.device_id.is_empty() || !profile.install_id.is_empty() {
             return Err(CoreError::new(
                 ErrorCode::DeviceRegistration,
                 "device.register",
             ));
         }
-        let body = self.encoder.encode_registration(profile)?;
+        let body = self.encoder.encode_registration(profile, generated_at_unix_ms)?;
         let headers = self.registration_headers(profile, &body)?;
         Ok(HttpRequest {
             method: "POST".to_owned(),
@@ -196,12 +468,12 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
             ));
         }
         let url = format!(
-            "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&channel={}&device_id={}&device_platform=android&iid={}&os=android&version_code={V103_VERSION_CODE}&version_name={V103_VERSION_NAME}&_rticket={}",
+            "{}/service/2/app_alert_check/?_rticket={}&aid=8662&app_name=novelread&channel={}&device_id={}&device_platform=android&iid={}&os=android&version_code={V103_VERSION_CODE}&version_name={V103_VERSION_NAME}",
             self.activation_origin.trim_end_matches('/'),
+            generated_at_unix_ms,
             query_escape(&profile.device.channel),
             profile.device_id,
-            profile.install_id,
-            generated_at_unix_ms
+            profile.install_id
         );
         Ok(HttpRequest {
             method: "GET".to_owned(),
@@ -653,8 +925,12 @@ mod tests {
     struct FakeEnvelopeEncoder;
 
     impl RegistrationEnvelopeEncoder for FakeEnvelopeEncoder {
-        fn encode_registration(&self, _profile: &DeviceProfile) -> Result<Vec<u8>, CoreError> {
-            Ok(b"synthetic-registration-envelope".to_vec())
+        fn encode_registration(
+            &self,
+            _profile: &DeviceProfile,
+            generated_at_unix_ms: i64,
+        ) -> Result<Vec<u8>, CoreError> {
+            Ok(format!("synthetic-registration-envelope-{generated_at_unix_ms}").into_bytes())
         }
 
         fn encode_heartbeat(
@@ -674,8 +950,8 @@ mod tests {
     fn v103_registration_uses_pinned_origin_headers_and_injected_wire_encoder()
     -> Result<(), Box<dyn std::error::Error>> {
         let candidate = profile("", "")?;
-        let protocol = V103DeviceProtocol::new_default(FakeEnvelopeEncoder);
-        let request = protocol.build_registration_request(&candidate)?;
+        let protocol = V103DeviceProtocol::with_default_origins(FakeEnvelopeEncoder);
+        let request = protocol.build_registration_request(&candidate, 1_796_292_672_345)?;
         assert_eq!(request.method, "POST");
         assert_eq!(
             request.url,
@@ -683,7 +959,7 @@ mod tests {
         );
         assert_eq!(
             request.body,
-            Some(b"synthetic-registration-envelope".to_vec())
+            Some(b"synthetic-registration-envelope-1796292672345".to_vec())
         );
         let headers = request
             .headers
@@ -750,7 +1026,7 @@ mod tests {
         assert_eq!(request.method, "GET");
         assert_eq!(
             request.url,
-            "https://activation.example.invalid/service/2/app_alert_check/?aid=8662&app_name=novelread&channel=demo%20channel&device_id=7100000000000011&device_platform=android&iid=7200000000000022&os=android&version_code=73932&version_name=7.3.9.32&_rticket=1796292672345"
+            "https://activation.example.invalid/service/2/app_alert_check/?_rticket=1796292672345&aid=8662&app_name=novelread&channel=demo+channel&device_id=7100000000000011&device_platform=android&iid=7200000000000022&os=android&version_code=73932&version_name=7.3.9.32"
         );
         assert!(request.body.is_none());
         assert!(
@@ -775,4 +1051,23 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn concrete_v103_encoder_is_deterministic_and_emits_tt_data_frame()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let candidate = profile("", "")?;
+        let encoder = V103RegistrationEnvelopeEncoder;
+        let first = encoder.encode_registration(&candidate, 1_796_292_672_345)?;
+        let second = encoder.encode_registration(&candidate, 1_796_292_672_345)?;
+        assert_eq!(first, second);
+        assert!(first.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
+        assert_eq!(&first[6..38], &decode_hex(
+            "3176c9b6d71579d7e82179c9e7cbde787b54d541bad3b15f2e8fed92293fa25a"
+        ).ok_or("invalid embedded prefix")?[..]);
+        let stub = encoder.x_ss_stub(&first)?;
+        assert_eq!(stub.len(), 32);
+        assert!(stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase()));
+        Ok(())
+    }
+
 }
