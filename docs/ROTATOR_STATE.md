@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -11,7 +11,7 @@ root_attempt_count: 16
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 2
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -784,3 +784,17 @@ latest_reviewer_evidence_m2:
 - Failure counters remain append-only and now reflect this failed engineering attempt: `root_attempt_count=16`, `strategy_switch_count=1`, `infra_failure_count=1`, `same_root_failure_streak=2`. No counter was reset. A third consecutive root-cause failure must trigger a substantive route change per the automation policy.
 - Previous audit evidence remains scoped to `26f3526cd7f9287f59b61e2e17c8a784c485e307`; current audit_sha stays null until independent audit of the repaired candidate.
 - Next step: verify exact-head Rust Fast CI for `3879864e5519ea9315f597d394e347f2d4318d88`. If Format passes, inspect Clippy/Build/Test/license evidence; if another formatting-related failure occurs, switch the formatting workflow/implementation route instead of repeating the same edit method.
+
+
+## 2026-12-06 M2 repair exact-head CI passed — DEVELOPER handoff to AUDITOR
+- Live main/base SHA: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`.
+- Candidate branch: `rotator/m2-go-compat-transport-20261206`; live branch head and PR #2 head both verified as `3879864e5519ea9315f597d394e347f2d4318d88`. PR #2 remains open/draft with base `main` at the expected base SHA. No merge was performed.
+- Current candidate code SHA / patch SHA: `3879864e5519ea9315f597d394e347f2d4318d88`.
+- Exact-head Rust Fast CI run [47684908062](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47684908062) completed/success; event `pull_request`; `head_sha` exactly equals the candidate SHA. Required job `146194139137` completed/success.
+- Required steps independently re-read from the run/job/log: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory checks all succeeded. Cargo-deny reported advisories/bans/licenses/sources as OK.
+- Exact test totals from the CI job log: core-model 17 passed; core-protocol 25 passed; parity-cli unit 1 passed; CLI integration 5 passed. The protocol tests include encoded Go-compatible query decoding, duplicate/malformed timestamp regressions, IPv6 authority validation, and the checked-in M2 fixture verifier. CLI integration includes default and explicit M1/M2 fixture-directory verification. No live-upstream or physical-device result is claimed.
+- The earlier exact-head run 47684808453 on `7688b3ec8860a10ace7a3634bc88ebb70f3a27ed` failed only at Format. The formatting-only follow-up `3879864e5519ea9315f597d394e347f2d4318d88` resolved that failure and exact-head CI is now green. Preserve all history: `root_attempt_count=16`, `strategy_switch_count=1`, `infra_failure_count=1`; the repair succeeded, so the current consecutive same-root streak is `0`. No cumulative counter was reduced.
+- Candidate changed paths are within M2 allowed paths: `crates/core-protocol/src/signing.rs`, `crates/core-protocol/src/transport.rs`, `crates/core-protocol/src/verify.rs`, and `fixtures/m2/signing_vectors.json`. No KEEP rows were removed or downgraded.
+- The previous audit report commit `99f78536a863694a3f549fb979d3ac17d2b3ed9e` applies only to the old code SHA `26f3526cd7f9287f59b61e2e17c8a784c485e307`; it is retained as history, not reused as approval for this new candidate. Current `audit_sha: null`, `reviewed_sha: null`, M2 acceptance remains PENDING.
+- Global `AUD-M0-002` remains an open mandatory pre-Release source-rights gate. No Release is authorized.
+- Next role: **AUDITOR / AUDIT**. Independently inspect the live diff and exact candidate at `3879864e5519ea9315f597d394e347f2d4318d88`; compare query decoding/duplicates and route-family behavior to the pinned Go Core source baseline; verify IPv6 parsing, fixtures, all M2 KEEP rows, source/license constraints and the exact-head CI/log. Do not modify production code or tests and do not read lvguo-core. If any finding remains, return precise repairs to DEVELOPER; if audit passes, write the report to `rotator-state` and hand to REVIEWER. Do not merge or mark M2 accepted in this handoff.
