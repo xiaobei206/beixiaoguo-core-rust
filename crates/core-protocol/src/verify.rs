@@ -364,14 +364,8 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     {
         return Err("M3 new-releases fixture or paging state mismatch".into());
     }
-    let new_releases_request = protocol.build_new_releases_request(
-        &profile,
-        "20261204",
-        0,
-        "",
-        1_796_382_733_456,
-        129,
-    )?;
+    let new_releases_request =
+        protocol.build_new_releases_request(&profile, "20261204", 0, "", 1_796_382_733_456, 129)?;
     for required in [
         "/reading/user/subscribe/list/v1/?",
         "order_experiment=descend",

@@ -1740,7 +1740,6 @@ fn normalize_filters(filters: &[String]) -> Result<String, CoreError> {
     Ok(selected.join(","))
 }
 
-
 impl V103CatalogProtocol {
     /// Builds the signed v1.0.3 release-calendar GET using decoded paging state.
     /// The runtime owns cursor decoding/encoding; the wire adapter receives only
@@ -1802,8 +1801,8 @@ impl V103CatalogProtocol {
         body: &[u8],
     ) -> Result<(CatalogNewReleasesPage, usize, String), CoreError> {
         check_response(status_code, body, "catalog.new_releases.parse")?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.new_releases.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.new_releases.decode"))?;
         if !root.is_object() {
             return Err(protocol("catalog.new_releases.envelope"));
         }
@@ -1876,67 +1875,52 @@ impl V103CatalogProtocol {
                 .as_object()
                 .ok_or_else(|| protocol("catalog.new_releases.item"))?;
             let online = bool_value(item.get("is_online"), "catalog.new_releases.online")?;
-            let outer_name = strict_optional_text(
-                item.get("name"),
-                "catalog.new_releases.name",
-            )?;
-            let outer_description = strict_optional_text(
-                item.get("item_desc"),
-                "catalog.new_releases.description",
-            )?;
+            let outer_name = strict_optional_text(item.get("name"), "catalog.new_releases.name")?;
+            let outer_description =
+                strict_optional_text(item.get("item_desc"), "catalog.new_releases.description")?;
             let outer_cover =
                 strict_optional_text(item.get("cover"), "catalog.new_releases.cover")?;
             let expected_text = strict_optional_text(
                 item.get("expected_rec_text"),
                 "catalog.new_releases.expected_text",
             )?;
-            let note =
-                strict_optional_text(item.get("sub_info"), "catalog.new_releases.note")?;
+            let note = strict_optional_text(item.get("sub_info"), "catalog.new_releases.note")?;
             let nested = match item.get("subscribe_data") {
                 None | Some(Value::Null) => None,
                 Some(Value::Object(object)) => Some(object),
                 _ => return Err(protocol("catalog.new_releases.subscribe_data")),
             };
 
-            let (series_id, title, description, cover, episode_count) =
-                if let Some(row) = nested {
-                    (
-                        wire_string(row.get("series_id"))?,
-                        strict_optional_text(
-                            row.get("title"),
-                            "catalog.new_releases.series_title",
-                        )?,
-                        strict_optional_text(
-                            row.get("video_desc"),
-                            "catalog.new_releases.series_description",
-                        )?,
-                        strict_optional_text(
-                            row.get("cover"),
-                            "catalog.new_releases.series_cover",
-                        )?,
-                        release_calendar_integer(
-                            row.get("episode_cnt"),
-                            "catalog.new_releases.episode_count",
-                        )?,
-                    )
-                } else {
-                    (
-                        wire_string(item.get("item_id"))?,
-                        outer_name,
-                        outer_description,
-                        outer_cover,
-                        0,
-                    )
-                };
+            let (series_id, title, description, cover, episode_count) = if let Some(row) = nested {
+                (
+                    wire_string(row.get("series_id"))?,
+                    strict_optional_text(row.get("title"), "catalog.new_releases.series_title")?,
+                    strict_optional_text(
+                        row.get("video_desc"),
+                        "catalog.new_releases.series_description",
+                    )?,
+                    strict_optional_text(row.get("cover"), "catalog.new_releases.series_cover")?,
+                    release_calendar_integer(
+                        row.get("episode_cnt"),
+                        "catalog.new_releases.episode_count",
+                    )?,
+                )
+            } else {
+                (
+                    wire_string(item.get("item_id"))?,
+                    outer_name,
+                    outer_description,
+                    outer_cover,
+                    0,
+                )
+            };
 
             let series_id = series_id.trim().to_owned();
             let title = title.trim().to_owned();
             if series_id.is_empty() || series_id == "0" || title.is_empty() {
                 continue;
             }
-            if !valid_catalog_series_id(&series_id)
-                || episode_count < 0
-                || episode_count > 100_000
+            if !valid_catalog_series_id(&series_id) || episode_count < 0 || episode_count > 100_000
             {
                 return Err(protocol("catalog.new_releases.item_identity"));
             }
@@ -1969,11 +1953,8 @@ impl V103CatalogProtocol {
                         .ok_or_else(|| protocol("catalog.new_releases.category"))?,
                 );
             }
-            let raw_tags = release_calendar_array(
-                item.get("rec_tags"),
-                20,
-                "catalog.new_releases.rec_tags",
-            )?;
+            let raw_tags =
+                release_calendar_array(item.get("rec_tags"), 20, "catalog.new_releases.rec_tags")?;
             let mut first_tag = String::new();
             for (index, tag) in raw_tags.iter().enumerate() {
                 let object = tag
@@ -1988,11 +1969,7 @@ impl V103CatalogProtocol {
                 }
             }
 
-            let heat = if online {
-                first_tag
-            } else {
-                expected_text
-            };
+            let heat = if online { first_tag } else { expected_text };
             let cover_expires_at = cover_expiry(&cover).unwrap_or_default();
             let publish_at = if publish_seconds > 0 {
                 go_time_from_unix(publish_seconds)?
@@ -2069,8 +2046,8 @@ impl V103CatalogProtocol {
             .ok_or_else(|| invalid("catalog.new_releases.cursor"))?;
         let bytes = decode_url_safe_base64(payload)
             .ok_or_else(|| invalid("catalog.new_releases.cursor"))?;
-        let cursor: NewReleasesCursor = serde_json::from_slice(&bytes)
-            .map_err(|_| invalid("catalog.new_releases.cursor"))?;
+        let cursor: NewReleasesCursor =
+            serde_json::from_slice(&bytes).map_err(|_| invalid("catalog.new_releases.cursor"))?;
         if cursor.version != 1
             || cursor.offset == 0
             || cursor.offset > NEW_RELEASES_OFFSET_LIMIT
@@ -2182,8 +2159,7 @@ fn go_time_from_unix(seconds: i64) -> Result<GoTime, CoreError> {
 }
 
 fn encode_url_safe_base64(input: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut output = String::with_capacity(input.len().saturating_mul(4).div_ceil(3));
     for chunk in input.chunks(3) {
         match chunk {
@@ -3185,8 +3161,8 @@ mod tests {
     }
 
     #[test]
-    fn new_releases_builder_parser_and_cursor_match_go_contract(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn new_releases_builder_parser_and_cursor_match_go_contract()
+    -> Result<(), Box<dyn std::error::Error>> {
         let profile = fixture_device_profile()?;
         let protocol = V103CatalogProtocol::default();
         let request = protocol.build_new_releases_request(
@@ -3232,70 +3208,45 @@ mod tests {
         )?;
         assert!(continuation.url.contains("offset=10"));
         assert!(continuation.url.contains("session_id=release-session"));
-        assert!(protocol
-            .build_new_releases_request(
-                &profile,
-                "20260230",
-                0,
-                "",
-                1_796_382_733_456,
-                131,
-            )
-            .is_err());
-        assert!(protocol
-            .build_new_releases_request(
-                &profile,
-                "20261204",
-                10,
-                "",
-                1_796_382_733_456,
-                132,
-            )
-            .is_err());
+        assert!(
+            protocol
+                .build_new_releases_request(&profile, "20260230", 0, "", 1_796_382_733_456, 131,)
+                .is_err()
+        );
+        assert!(
+            protocol
+                .build_new_releases_request(&profile, "20261204", 10, "", 1_796_382_733_456, 132,)
+                .is_err()
+        );
 
-        let token = V103CatalogProtocol::encode_new_releases_cursor(
-            10,
-            "release-session",
-            "20261204",
-        )?;
+        let token =
+            V103CatalogProtocol::encode_new_releases_cursor(10, "release-session", "20261204")?;
         assert!(token.starts_with("nr1."));
         assert_eq!(
             V103CatalogProtocol::decode_new_releases_cursor(&token)?,
-            Some((
-                "20261204".to_owned(),
-                10,
-                "release-session".to_owned()
-            ))
+            Some(("20261204".to_owned(), 10, "release-session".to_owned()))
         );
-        assert_eq!(
-            V103CatalogProtocol::decode_new_releases_cursor("")?,
-            None
-        );
+        assert_eq!(V103CatalogProtocol::decode_new_releases_cursor("")?, None);
         for invalid in ["wrong.prefix", "nr1.!", "nr1.A"] {
             assert!(V103CatalogProtocol::decode_new_releases_cursor(invalid).is_err());
         }
-        assert!(V103CatalogProtocol::encode_new_releases_cursor(
-            0,
-            "release-session",
-            "20261204"
-        )
-        .is_err());
-        assert!(V103CatalogProtocol::encode_new_releases_cursor(
-            10,
-            "release-session",
-            "20260230"
-        )
-        .is_err());
+        assert!(
+            V103CatalogProtocol::encode_new_releases_cursor(0, "release-session", "20261204")
+                .is_err()
+        );
+        assert!(
+            V103CatalogProtocol::encode_new_releases_cursor(10, "release-session", "20260230")
+                .is_err()
+        );
         Ok(())
     }
 
     #[test]
-    fn new_releases_response_matches_go_fields_and_wire_integer_forms(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn new_releases_response_matches_go_fields_and_wire_integer_forms()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         let body = include_bytes!("../../../fixtures/m3/new_releases_response.json");
-        let (page, next_offset, session) =
-            protocol.parse_new_releases_response(200, body)?;
+        let (page, next_offset, session) = protocol.parse_new_releases_response(200, body)?;
         assert_eq!(page.date, "20261204");
         assert_eq!(page.dates, ["20261204", "20261205"]);
         assert_eq!(page.items.len(), 2);
@@ -3331,18 +3282,30 @@ mod tests {
     }
 
     #[test]
-    fn new_releases_parser_rejects_invalid_shapes_and_unbounded_arrays(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn new_releases_parser_rejects_invalid_shapes_and_unbounded_arrays()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
         for (status, body) in [
             (503, "{}"),
             (200, "not-json"),
             (200, r#"{"code":13,"data":{}}"#),
             (200, r#"{"code":0,"data":{"next_offset":-1}}"#),
-            (200, r#"{"code":0,"data":{"calendar_schema":{"default_date":"20260230"}}}"#),
-            (200, r#"{"code":0,"data":{"subscribe_items":[{"is_online":true,"item_id":"7100000000000901","name":"Bad","cover":"javascript:alert(1)"}]}}"#),
-            (200, r#"{"code":0,"data":{"subscribe_items":[{"is_online":"yes","item_id":"7100000000000901","name":"Bad"}]}}"#),
-            (200, r#"{"code":0,"data":{"subscribe_items":[{"is_online":true,"item_id":"7100000000000901","name":"Bad","categories":[""]}]}}"#),
+            (
+                200,
+                r#"{"code":0,"data":{"calendar_schema":{"default_date":"20260230"}}}"#,
+            ),
+            (
+                200,
+                r#"{"code":0,"data":{"subscribe_items":[{"is_online":true,"item_id":"7100000000000901","name":"Bad","cover":"javascript:alert(1)"}]}}"#,
+            ),
+            (
+                200,
+                r#"{"code":0,"data":{"subscribe_items":[{"is_online":"yes","item_id":"7100000000000901","name":"Bad"}]}}"#,
+            ),
+            (
+                200,
+                r#"{"code":0,"data":{"subscribe_items":[{"is_online":true,"item_id":"7100000000000901","name":"Bad","categories":[""]}]}}"#,
+            ),
         ] {
             assert!(
                 protocol
@@ -3385,5 +3348,4 @@ mod tests {
         );
         Ok(())
     }
-
 }
