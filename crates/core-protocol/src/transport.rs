@@ -622,8 +622,10 @@ mod tests {
                 body: vec![0; 5],
             },
         ));
-        let mut small_response = TransportLimits::default();
-        small_response.max_response_body_bytes = 4;
+        let small_response = TransportLimits {
+            max_response_body_bytes: 4,
+            ..TransportLimits::default()
+        };
         let client = HttpClient::new(Arc::clone(&response_fake), small_response)?;
         assert!(
             client
@@ -640,8 +642,10 @@ mod tests {
             body: Some(vec![0; 5]),
             ..request("POST", false)
         };
-        let mut small_request = TransportLimits::default();
-        small_request.max_request_body_bytes = 4;
+        let small_request = TransportLimits {
+            max_request_body_bytes: 4,
+            ..TransportLimits::default()
+        };
         let client = HttpClient::new(Arc::clone(&response_fake), small_request)?;
         assert!(
             client
@@ -661,8 +665,10 @@ mod tests {
             )]),
             urls: std::sync::Mutex::new(Vec::new()),
         });
-        let mut no_redirects = TransportLimits::default();
-        no_redirects.max_redirects = 0;
+        let no_redirects = TransportLimits {
+            max_redirects: 0,
+            ..TransportLimits::default()
+        };
         let client = HttpClient::new(fake, no_redirects)?;
         assert!(
             client
