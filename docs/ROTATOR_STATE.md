@@ -2,32 +2,80 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
-milestone: M0
-work_item_id: M0-SEED-BASELINE-001
-failure_group_id: M0-BASELINE-AND-SEED
-root_attempt_count: 3
+role: DEVELOPER
+mode: IMPLEMENT
+milestone: M1
+work_item_id: M1-CORE-MODEL-GOLDEN-001
+failure_group_id: M1-CORE-MODEL-GOLDEN-001
+root_attempt_count: 0
 strategy_switch_count: 0
 infra_failure_count: 0
 
-base_sha: 5089f6e569fdb4d3732474178408f5597fdb962b
-code_sha: dab91c5b333481443a3abc4815652ef610ec1872
-patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-audit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
-reviewed_sha: null
+base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+code_sha: null
+patch_sha: null
+audit_sha: null
+reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 
-reviewer_disposition: PENDING_REVIEW
+reviewer_disposition: M0_APPROVED_ADVANCE_TO_M1
 reviewer_evidence:
-  status: PENDING_INDEPENDENT_REVIEW
-  main_head_to_verify: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-  implementation_code_sha_to_verify: dab91c5b333481443a3abc4815652ef610ec1872
+  status: APPROVED
+  milestone: M0
+  reviewed_main_head: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+  reviewed_rotator_state_head: e4b65c7bc5334108f7cfa1184ab1cfc61c6131b4
+  implementation_code_sha: dab91c5b333481443a3abc4815652ef610ec1872
+  documentation_patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+  previous_reviewed_docs_sha: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
+  independent_diff:
+    commits: 2
+    changed_files:
+      - docs/GO_API_INVENTORY.md
+      - docs/PARITY_MATRIX.md
+    conclusion: documentation_only_no_KEEP_removed_or_downgraded
   audit_report_path: audits/M0-SEED-BASELINE-001-2026-12-06-json-tag-reaudit.md
   audit_report_commit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
-  required_action: >-
-    Independently verify current main/rotator-state refs, exact code and documentation
-    diffs, AUDITOR report, and required Rust Fast CI evidence. Confirm P0/P1 closure
-    before deciding M0 exit; retain AUD-M0-002 as a pre-Release source-rights gate.
+  go_source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
+  independent_source_spot_checks:
+    danmaku.go: 754db1369a845a2f4294e4e55a0e1b4624ef9db1
+    catalog_person.go: 0d5ded522cf837cdec78c108cc6f761aa7cfed08
+    catalog_rank.go: 1d9cc55d6ff1fe18b0ff0a21c68251379913e35b
+    catalog_short_rank.go: 73aac665e1bae5defc942599f56b4b5133ca7ed1
+    playback.go: 2125500ebe5ee60bd1fbfe813149bcefd169a7e3
+    conclusion: exact JSON tags and source declarations independently matched for all nine named DTOs and the derived-key contract
+  clean_room_review:
+    status: TEXT_ONLY_AUDIT_PASS_NO_COPY_OBSERVED
+    source_snapshot: 71de9274639ee1f2b6e572070655336c16f06d03
+    evidence: audits/M0-SEED-BASELINE-001.md
+    limitation: high_level_specification_review_only_not_a_legal_clean_room_guarantee
+  ci_evidence:
+    workflow: Rust Fast CI
+    run_id: 47655349891
+    run_url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47655349891
+    head_sha: dab91c5b333481443a3abc4815652ef610ec1872
+    status: completed
+    conclusion: success
+    job_id: 146100404675
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    skipped_step: Report M0 seed state
+  findings:
+    P0: 0
+    P1: 0
+    P2: 1
+    open:
+      - AUD-M0-002
+    release_gate_only: true
+  decision: M0 exit criteria satisfied; AUD-M0-002 remains mandatory pre-Release rights gate. No public Release is authorized.
+  next_task: >-
+    Implement M1 core-model DTOs, configuration/defaults, stable error model and exact
+    JSON/null/omission/empty-string compatibility from the pinned Go contracts.
+    Add real synthetic/de-identified Golden Fixtures and a parity-cli verify-m1 command
+    that reads those fixtures. Preserve every KEEP; do not read lvguo-core source.
 previous_reviewer_evidence:
   main_head_reviewed: 17c9364f9d90f53e7ecdfcdd99396fd692562c27
   code_sha_reviewed: dab91c5b333481443a3abc4815652ef610ec1872
@@ -87,11 +135,17 @@ ci_evidence:
     cause: cargo fmt reported no targets in the empty virtual workspace
     resolution_sha: dab91c5b333481443a3abc4815652ef610ec1872
 
-allowed_crates: []
+allowed_crates:
+  - core-model
+  - parity-cli
 allowed_paths:
-  - docs/PARITY_MATRIX.md
-  - docs/GO_API_INVENTORY.md
-shared_write_allowlist: []
+  - crates/core-model/**
+  - crates/parity-cli/**
+  - fixtures/m1/**
+shared_write_allowlist:
+  - Cargo.toml
+  - Cargo.lock
+  - docs/PARITY_ACCEPTANCE.md
 
 required_ci_workflows:
   - Rust Fast CI
@@ -101,12 +155,12 @@ source_baselines:
     repository: https://github.com/xiaobei206/beixiaoguo-core
     main_sha: 023eb853e2c784ea23429d25418d7b3a0ae93537
     code_test_sha: b4e4685d1f41246b2d418c68322853c4b88a3541
-    inventory_status: INDEPENDENT_AUDIT_P1_OPEN_JSON_TAG_COVERAGE
+    inventory_status: REVIEWER_VERIFIED_EXPORTED_API_AND_JSON_TAG_MAPPING; RUST_PARITY_NOT_YET_IMPLEMENTED
   lvguo_core:
     repository: https://github.com/Amor5207/lvguo-core
     main_sha: 71de9274639ee1f2b6e572070655336c16f06d03
     license_observed: GPL-3.0
-    clean_room_status: DEVELOPER_DRAFT_REVIEWED_TEXT_ONLY
+    clean_room_status: TEXT_ONLY_AUDIT_PASS_NO_COPY_OBSERVED; NOT_A_LEGAL_CLEAN_ROOM_GUARANTEE
 
 main_head_at_handoff: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 post_code_sha_docs_only_commits:
@@ -153,7 +207,7 @@ developer_evidence:
     read_lvguo_source_this_round: false
     all_existing_keep_preserved: true
   ci_note: Rust Fast CI run 47655349891 is completed/success for code_sha dab91c5b333481443a3abc4815652ef610ec1872; the 2b622b1 and 3ed165a commits change only docs/GO_API_INVENTORY.md and docs/PARITY_MATRIX.md, so no CI is claimed on the documentation SHA.
-  audit_status: AUD-M0-001 developer remediation is committed and awaits independent re-audit; AUD-M0-002 remains an open pre-Release source-rights gate.
+  audit_status: AUD-M0-001 independently verified fixed at documentation SHA 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e; AUD-M0-002 remains open as a mandatory pre-Release source-rights gate.
 
 previous_auditor_evidence:
   report_path: audits/M0-SEED-BASELINE-001-2026-12-06-remediation.md
@@ -198,30 +252,31 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: AUDITOR
+  completed_role: REVIEWER
   result: >-
-    Independently re-audited the exact documentation SHA 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-    against Go Core checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541 and the pinned source blobs.
-    All fields/types/JSON tags for DanmakuPage, CatalogPersonWorksResult, CatalogPersonWorksPage,
-    CatalogRankPage, CatalogShortRankResponse, CatalogShortRankPage, PlaybackStreamCandidate,
-    PlaybackCandidate and PlaybackStream match. The other declarations in the same grouped
-    inventory rows were checked as well. Relevant KEEP rows and the third-attempt RCA are
-    present; no KEEP was removed or downgraded. AUD-M0-001 is verified fixed pending REVIEWER
-    confirmation. AUD-M0-002 stays open as a pre-Release rights gate. Rust Fast CI run
-    47655349891 is success on code_sha dab91c5b333481443a3abc4815652ef610ec1872; intervening
-    documentation-only changes do not claim a new code CI result.
+    Independently verified live main HEAD 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
+    and rotator-state HEAD e4b65c7bc5334108f7cfa1184ab1cfc61c6131b4. The exact
+    diff from 17c9364f9d90f53e7ecdfcdd99396fd692562c27 is two documentation-only
+    commits touching GO_API_INVENTORY.md and PARITY_MATRIX.md; no KEEP was removed
+    or downgraded. Independently fetched the pinned Go declarations and matched all
+    nine named DTO mappings and PlaybackSelection.DeriveContentKey / PlaybackDerivedKey
+    accessors. AUD-M0-001 is closed. The TECH_REFERENCE high-level text-only source
+    screen found no copied implementation or vectors; this is not a legal guarantee.
+    Rust Fast CI run 47655349891 is completed/success on exact implementation code SHA
+    dab91c5b333481443a3abc4815652ef610ec1872, including policy, format, clippy, build,
+    test and dependency checks. M0 is approved to advance. AUD-M0-002 remains open
+    solely as a mandatory pre-Release source-rights gate; no Release is authorized.
   code_sha: dab91c5b333481443a3abc4815652ef610ec1872
   patch_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
   audit_sha: 1cf6b7fd5d7c369dec93a387683f7c2d4e232165
   documentation_head: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
   source_checkpoint: b4e4685d1f41246b2d418c68322853c4b88a3541
-  next_role: REVIEWER
+  next_role: DEVELOPER
   next_task: >-
-    Independently verify the current main/rotator-state HEADs, compare the current
-    documentation diff and implementation code SHA, inspect audits/M0-SEED-BASELINE-001-2026-12-06-json-tag-reaudit.md,
-    and re-verify Rust Fast CI run 47655349891 on the exact code SHA. If no P0/P1
-    remains, decide whether M0 meets all exit criteria and update status accordingly.
-    Keep AUD-M0-002 open as a pre-Release source-rights gate; do not authorize Release.
+    Begin M1-CORE-MODEL-GOLDEN-001 in crates/core-model, crates/parity-cli and fixtures/m1.
+    Implement DTO/config/error serialization compatibility and real synthetic Golden
+    Fixture verification through parity-cli verify-m1; use Cargo.toml, Cargo.lock and
+    docs/PARITY_ACCEPTANCE.md only under the shared write allowlist. Do not read lvguo-core.
 
 findings_summary:
   P0: 0
