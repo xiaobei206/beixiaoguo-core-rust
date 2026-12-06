@@ -278,7 +278,10 @@ fn url_origin_and_path(value: &str) -> Option<(String, String)> {
     let (scheme, rest) = value.split_once("://")?;
     let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let authority = &rest[..authority_end];
-    if authority.is_empty() || authority.contains('@') || authority.bytes().any(|b| b.is_ascii_control()) {
+    if authority.is_empty()
+        || authority.contains('@')
+        || authority.bytes().any(|b| b.is_ascii_control())
+    {
         return None;
     }
     let suffix = &rest[authority_end..];
@@ -289,7 +292,10 @@ fn url_origin_and_path(value: &str) -> Option<(String, String)> {
     } else {
         return None;
     };
-    Some((format!("{}://{}", scheme.to_ascii_lowercase(), authority), path))
+    Some((
+        format!("{}://{}", scheme.to_ascii_lowercase(), authority),
+        path,
+    ))
 }
 
 fn canonical_origin(value: &str) -> Option<String> {
@@ -506,9 +512,13 @@ mod tests {
             _deadline: Instant,
             _limits: TransportLimits,
         ) -> Result<HttpResponse, CoreError> {
-            self.urls.lock().map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?
+            self.urls
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?
                 .push(request.url.clone());
-            let mut responses = self.responses.lock()
+            let mut responses = self
+                .responses
+                .lock()
                 .map_err(|_| CoreError::new(ErrorCode::Transport, "test.responses"))?;
             if responses.is_empty() {
                 return Err(CoreError::new(ErrorCode::Transport, "test.no_response"));
@@ -555,7 +565,10 @@ mod tests {
         assert_eq!(response.final_url, "https://api.example.invalid/next");
         assert_eq!(budget.used(), 2);
         assert_eq!(
-            *observed.urls.lock().map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?,
+            *observed
+                .urls
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.urls"))?,
             vec![
                 "https://api.example.invalid/v1".to_owned(),
                 "https://api.example.invalid/next".to_owned(),
@@ -568,13 +581,21 @@ mod tests {
     fn rejects_cross_origin_signed_and_state_changing_redirects()
     -> Result<(), Box<dyn std::error::Error>> {
         for (method, signed, policy, location) in [
-            ("GET", false, RedirectPolicy::SameOriginReadOnly, "https://other.invalid/"),
+            (
+                "GET",
+                false,
+                RedirectPolicy::SameOriginReadOnly,
+                "https://other.invalid/",
+            ),
             ("GET", true, RedirectPolicy::SameOriginReadOnly, "/next"),
             ("POST", false, RedirectPolicy::SameOriginReadOnly, "/next"),
             ("GET", false, RedirectPolicy::Deny, "/next"),
         ] {
             let fake = Arc::new(SequenceFake {
-                responses: std::sync::Mutex::new(vec![redirect(location, "https://api.example.invalid/v1")]),
+                responses: std::sync::Mutex::new(vec![redirect(
+                    location,
+                    "https://api.example.invalid/v1",
+                )]),
                 urls: std::sync::Mutex::new(Vec::new()),
             });
             let client = HttpClient::new(fake, TransportLimits::default())?;
@@ -590,8 +611,8 @@ mod tests {
     }
 
     #[test]
-    fn body_size_limits_and_redirect_budget_are_enforced()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn body_size_limits_and_redirect_budget_are_enforced() -> Result<(), Box<dyn std::error::Error>>
+    {
         let response_fake = Arc::new(Fake(
             AtomicUsize::new(0),
             HttpResponse {
@@ -604,12 +625,16 @@ mod tests {
         let mut small_response = TransportLimits::default();
         small_response.max_response_body_bytes = 4;
         let client = HttpClient::new(Arc::clone(&response_fake), small_response)?;
-        assert!(client.execute(
-            &request("GET", false),
-            &CancellationToken::default(),
-            &RequestBudget::new(2),
-            RedirectPolicy::Deny,
-        ).is_err());
+        assert!(
+            client
+                .execute(
+                    &request("GET", false),
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
 
         let oversized_request = HttpRequest {
             body: Some(vec![0; 5]),
@@ -618,29 +643,37 @@ mod tests {
         let mut small_request = TransportLimits::default();
         small_request.max_request_body_bytes = 4;
         let client = HttpClient::new(Arc::clone(&response_fake), small_request)?;
-        assert!(client.execute(
-            &oversized_request,
-            &CancellationToken::default(),
-            &RequestBudget::new(2),
-            RedirectPolicy::Deny,
-        ).is_err());
+        assert!(
+            client
+                .execute(
+                    &oversized_request,
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
 
         let fake = Arc::new(SequenceFake {
-            responses: std::sync::Mutex::new(vec![
-                redirect("/next", "https://api.example.invalid/v1"),
-            ]),
+            responses: std::sync::Mutex::new(vec![redirect(
+                "/next",
+                "https://api.example.invalid/v1",
+            )]),
             urls: std::sync::Mutex::new(Vec::new()),
         });
         let mut no_redirects = TransportLimits::default();
         no_redirects.max_redirects = 0;
         let client = HttpClient::new(fake, no_redirects)?;
-        assert!(client.execute(
-            &request("GET", false),
-            &CancellationToken::default(),
-            &RequestBudget::new(2),
-            RedirectPolicy::SameOriginReadOnly,
-        ).is_err());
+        assert!(
+            client
+                .execute(
+                    &request("GET", false),
+                    &CancellationToken::default(),
+                    &RequestBudget::new(2),
+                    RedirectPolicy::SameOriginReadOnly,
+                )
+                .is_err()
+        );
         Ok(())
     }
-
 }
