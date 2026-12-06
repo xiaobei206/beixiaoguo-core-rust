@@ -399,7 +399,9 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         .map(|part| category_front_request.url.find(part))
         .collect::<Vec<_>>();
     if !category_front_request.signed
-        || !category_front_request.url.contains("/reading/bookapi/new_category/front/v1/?")
+        || !category_front_request
+            .url
+            .contains("/reading/bookapi/new_category/front/v1/?")
         || front_positions.iter().any(Option::is_none)
         || !front_positions.windows(2).all(|pair| pair[0] < pair[1])
     {
@@ -448,7 +450,9 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         .map(|part| category_landing_request.url.find(part))
         .collect::<Vec<_>>();
     if !category_landing_request.signed
-        || !category_landing_request.url.contains("/reading/bookapi/new_category/landing/v1/?")
+        || !category_landing_request
+            .url
+            .contains("/reading/bookapi/new_category/landing/v1/?")
         || landing_positions.iter().any(Option::is_none)
         || !landing_positions.windows(2).all(|pair| pair[0] < pair[1])
     {
