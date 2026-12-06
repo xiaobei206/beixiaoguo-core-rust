@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: IMPLEMENT
+role: AUDITOR
+mode: AUDIT
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
 failure_group_id: M1-CORE-MODEL-GOLDEN-001
@@ -22,10 +22,10 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; the latest prior exact-head CI was green and this candidate's CI is running.
+    are preserved; the latest prior exact-head CI was green and this candidate's exact-head CI is completed/success.
 
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-code_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
+code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
 patch_sha: null
 audit_sha: null
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
@@ -267,25 +267,28 @@ auditor_evidence:
 last_handoff:
   completed_role: DEVELOPER
   result: >-
-    The maintainer's permanent automation policy is committed on main at abcf9d777533b047dcab6808fa1563cea0d95dc5.
-    The six-failure NEEDS_HUMAN fuse is retired; authorization_to_resume is now true as
-    a compatibility record and is not an ordinary-task gate. The M1 work item and
-    failure_group_id remain M1-CORE-MODEL-GOLDEN-001; root_attempt_count=7,
-    strategy_switch_count=1 and infra_failure_count=1 are preserved. M1 CLI process
-    integration tests now cover default fixtures, explicit fixture paths and invalid
-    commands. Rust Fast CI run 47671858160 is in_progress for this exact main SHA.
-    M1 acceptance remains PENDING_NOT_PASS; audit_sha remains null.
+    Permanent automation policy committed on main at abcf9d777533b047dcab6808fa1563cea0d95dc5; six-failure
+    NEEDS_HUMAN fuse is retired. M1 implementation and command-line integration tests
+    are committed at the exact candidate SHA above. Rust Fast CI run 47671858160 is
+    completed/success with head_sha exactly matching the live main HEAD. Format,
+    Clippy, Build, Test and dependency license/advisory checks all succeeded. The
+    job log confirms core-model 14/14 tests, parity-cli 1/1 unit test and the three
+    new CLI integration tests 3/3 passed. M1 acceptance remains PENDING_NOT_PASS;
+    audit_sha is intentionally null.
   code_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
   patch_sha: null
   audit_sha: null
   documentation_head: abcf9d777533b047dcab6808fa1563cea0d95dc5
-  next_role: DEVELOPER
+  next_role: AUDITOR
   next_task: >-
-    Verify Rust Fast CI run 47671858160 has completed/success with head_sha exactly
-    equal to abcf9d777533b047dcab6808fa1563cea0d95dc5. If green, record all required job/step evidence and
-    hand off this exact M1 candidate to an independent AUDITOR. If red, classify the
-    failure, increment the appropriate engineering or infrastructure counter, repair
-    without weakening tests/KEEP, commit and re-verify the new exact main HEAD.
+    Independently audit M1-CORE-MODEL-GOLDEN-001 against exact candidate SHA abcf9d777533b047dcab6808fa1563cea0d95dc5.
+    Review core-model DTO/config/error/profile/time/catalog behavior, all M1 KEEP
+    mappings, real fixtures and their null/omission/empty semantics, the new CLI
+    integration tests, exact-head CI run 47671858160, MIT/source boundaries and
+    acceptance evidence. Do not edit production code or tests. If passed, create an
+    independent report on rotator-state, set audit_sha to the exact audited SHA and
+    hand off to REVIEWER. If findings exist, record evidence/severity and return to
+    DEVELOPER without weakening tests or KEEP. Do not start M2 before M1 review.
 findings_summary:
   P0: 0
   P1: 0
@@ -297,7 +300,7 @@ m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
   failure_group_id: M1-CORE-MODEL-GOLDEN-001
   latest_main_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
-  failure_status: IN_PROGRESS
+  failure_status: AUDIT_PENDING
   root_attempt_count: 7
   strategy_switch_count: 1
   infra_failure_count: 1
@@ -306,17 +309,28 @@ m1_work_item_evidence:
     run_id: 47671858160
     url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47671858160
     head_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
-    status: in_progress
-    conclusion: null
-    job_id: null
-    verified_steps: []
+    status: completed
+    conclusion: success
+    job_id: 146152587786
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_log:
+      core_model_unit_tests: 14 passed
+      parity_cli_unit_tests: 1 passed
+      cli_integration_tests: 3 passed
+      result: all passed
   previous_green_ci:
     workflow: Rust Fast CI
     run_id: 47661939610
     head_sha: 5ab1eac02d1444f08ff95cd917541a34aba7c7be
     status: completed
     conclusion: success
-    note: predecessor SHA only; not evidence for current candidate
+    note: predecessor SHA only; not substituted for the exact candidate CI
   green_predecessor:
     code_sha: 87daca80fd303472d4f109130d35de4a714dbc94
     run_id: 47661349298
@@ -357,7 +371,18 @@ m1_work_item_evidence:
       cause: core-model test target lacked serde_json dev-dependency and std::error::Error import
   rca_path: audits/M1-CORE-MODEL-GOLDEN-001-RCA-006.md
   rca_blob_sha_pending: true
-  m1_acceptance: PENDING_NOT_PASS
+  developer_coverage:
+    core_config: crates/core-model/src/config.rs; fixtures/m1/default_config_expected.json; defaults and negative/oversized bounds covered
+    errors: crates/core-model/src/errors.rs; fixtures/m1/error_codes.json; stable vocabulary, open future codes and redacted source formatting covered
+    device_models: crates/core-model/src/device.rs; device_descriptor/device_profile/registration fixtures; null/default aliases and validation covered
+    catalog_models: crates/core-model/src/catalog.rs; catalog item/page/search fixtures; null, missing, empty-list and omitted optional fields covered
+    profile: crates/core-model/src/profile.rs; nil-versus-empty snapshot and redacted Debug unit tests covered
+    go_time: crates/core-model/src/go_time.rs; zero-time and RFC3339 calendar/offset unit tests covered
+    parity_cli: crates/parity-cli/src/main.rs; verifies checked-in M1 fixtures and defaults
+    cli_process_tests: crates/parity-cli/tests/cli.rs; default fixture path, explicit path and unknown command rejection all passed
+    pending_independent_checks: exact Go KEEP field-by-field audit, any omitted M1 contract, source/fixture review, all acceptance conditions
+  audit_sha: null
+  reviewer_sha: null
   audit_sha: null
   reviewer_sha: null
 
