@@ -196,7 +196,7 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
             ));
         }
         let url = format!(
-            "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&channel={}&device_id={}&device_platform=android&iid={}&os=android&version_code=73932&version_name=7.3.9.32&_rticket={}",
+            "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&channel={}&device_id={}&device_platform=android&iid={}&os=android&version_code={V103_VERSION_CODE}&version_name={V103_VERSION_NAME}&_rticket={}",
             self.activation_origin.trim_end_matches('/'),
             query_escape(&profile.device.channel),
             profile.device_id,
