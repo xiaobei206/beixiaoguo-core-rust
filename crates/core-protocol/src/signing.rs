@@ -136,6 +136,17 @@ impl<B: SignatureBackend> V103Signer<B> {
                 "signer.https_url",
             ));
         }
+        let device_id = input.profile.device_id.as_str();
+        if device_id.is_empty()
+            || device_id.trim() != device_id
+            || device_id.len() > 128
+            || device_id.chars().any(char::is_control)
+        {
+            return Err(CoreError::new(
+                ErrorCode::SignatureInvalid,
+                "signer.device_id",
+            ));
+        }
         let routed_family = Self::family_for_request(&input.method, &input.url)
             .ok_or_else(|| CoreError::new(ErrorCode::SignatureInvalid, "signer.route"))?;
         if routed_family != input.family {
@@ -651,6 +662,95 @@ mod tests {
         };
         assert!(signer.sign(&input, &CancellationToken::default()).is_err());
         assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
+    }
+
+    fn valid_anonymous_profile() -> Result<DeviceProfile, serde_json::Error> {
+        serde_json::from_str(
+            r#"{
+                "schema_version": 1,
+                "device": {
+                    "brand": "Synthetic", "model": "Model-X", "os_version": "17",
+                    "os_api": 35, "build": "BUILD.123", "resolution": "2400*1080",
+                    "dpi": 420, "channel": "demo"
+                },
+                "cdid": "synthetic-cdid", "openudid": "synthetic-openudid",
+                "clientudid": "synthetic-clientudid", "oaid": "synthetic-oaid",
+                "req_id": "synthetic-request-id", "created_at": "2026-12-06T06:00:00Z"
+            }"#,
+        )
+    }
+
+    fn signing_input(profile: DeviceProfile) -> SigningInput {
+        SigningInput {
+            method: "GET".to_owned(),
+            url: "https://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1796292672&_rticket=1796292672345".to_owned(),
+            body: None,
+            profile,
+            family: SigningFamily::Legacy,
+        }
+    }
+
+    #[test]
+    fn signer_rejects_valid_anonymous_profile_before_backend_invocation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = valid_anonymous_profile()?;
+        assert!(profile.validate().is_ok());
+        assert!(profile.device_id.is_empty());
+        assert!(profile.install_id.is_empty());
+
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
+        assert!(signer
+            .sign(&signing_input(profile), &CancellationToken::default())
+            .is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn signer_rejects_invalid_registered_device_ids_before_backend_invocation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let base = valid_anonymous_profile()?;
+        let invalid_ids = [
+            " leading-space".to_owned(),
+            "trailing-space ".to_owned(),
+            "line\nbreak".to_owned(),
+            "tab\tcharacter".to_owned(),
+            "x".repeat(129),
+            "界".repeat(43),
+        ];
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
+
+        for device_id in invalid_ids {
+            let mut profile = base.clone();
+            profile.device_id = device_id;
+            profile.install_id = "synthetic-install-id".to_owned();
+            assert!(signer
+                .sign(&signing_input(profile), &CancellationToken::default())
+                .is_err());
+        }
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn signer_accepts_valid_registered_profile_and_invokes_backend()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut profile = valid_anonymous_profile()?;
+        profile.device_id = "synthetic-device-id".to_owned();
+        profile.install_id = "synthetic-install-id".to_owned();
+        assert!(profile.validate().is_ok());
+
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
+        let signature = signer.sign(
+            &signing_input(profile),
+            &CancellationToken::default(),
+        )?;
+        assert!(signature.url.contains("/reading/bookapi/search/cue/v1/"));
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 1);
+        Ok(())
     }
 
     #[test]
