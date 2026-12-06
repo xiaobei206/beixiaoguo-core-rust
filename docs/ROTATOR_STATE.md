@@ -2,7 +2,7 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
+role: AUDITOR
 mode: PATCH
 milestone: M1
 work_item_id: M1-CORE-MODEL-GOLDEN-001
@@ -11,7 +11,7 @@ root_attempt_count: 10
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -26,8 +26,8 @@ automation_policy:
     are preserved; the latest prior exact-head CI was green and this candidate's exact-head CI is completed/success.
 
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-code_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
-patch_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+patch_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
 audit_sha: null
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 
@@ -266,30 +266,23 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: AUDITOR
+  completed_role: DEVELOPER
   result: >-
-    Independent audit of exact candidate e697e8840143d7ab00ce015751cbcbc5786aa7ba confirms AUD-M1-001 (Go RFC3339Nano
-    fractional canonicalization) and AUD-M1-002 (SeriesBatch budget 65 regression test) are fixed.
-    New P2 AUD-M1-003: GoTime::is_zero compares the preserved timestamp string rather than its
-    instant; 0001-01-01T01:00:00+01:00 is Go zero time, so Go DeviceProfile validation rejects it
-    while Rust currently accepts it. No production code or tests were modified by AUDITOR.
-    Exact-head Rust Fast CI run 47673693147 remains completed/success. Return M1 to DEVELOPER;
-    do not start M2.
-  code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  patch_sha: null
+    Remediated AUD-M1-003. GoTime::is_zero now compares the UTC instant while
+    preserving the original RFC3339 offset in serialization. Added equivalent-zero,
+    day-boundary, adjacent-second, fractional-nanosecond, and DeviceProfile validation
+    regressions. Exact candidate CI passed on main 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd.
+    One intermediate exact-head CI failed only at Format; the exact rustfmt diff was
+    applied. Cumulative root_attempt_count is 10; the resolved formatting streak is 0.
+    DEVELOPER did not self-audit. Independent AUDITOR must now inspect the exact candidate.
+  code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+  patch_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
   audit_sha: null
-  documentation_head: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  audit_report_path: audits/M1-CORE-MODEL-GOLDEN-001-2026-12-06-audit2.md
-  audit_report_commit_sha: 43a61d8f92b6c97937abb6f11a16cb180cf70531
-  next_role: DEVELOPER
-  next_task: >-
-    Fix GoTime zero-instant semantics without rewriting preserved non-zero timestamp offsets.
-    Add GoTime unit tests proving 0001-01-01T01:00:00+01:00 is zero and a nearby instant is not;
-    add DeviceProfile validation regression coverage for the equivalent-zero timestamp. Keep
-    existing RFC3339Nano fractional tests and Golden fixtures. Run the full Rust Fast CI on the
-    exact latest main SHA, then hand off to an independent AUDITOR. Preserve the current failure
-    group and all counters; do not start M2 before independent audit and REVIEWER approval.
-
+  documentation_head: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+  audit_report_path: null
+  audit_report_commit_sha: null
+  next_role: AUDITOR
+  next_task: Independently audit the exact code_sha and three-commit diff from e697e8840143d7ab00ce015751cbcbc5786aa7ba. Do not modify production code or tests.
 findings_summary:
   P0: 0
   P1: 0
@@ -434,61 +427,9 @@ post_fuse_activity:
 
 
 latest_developer_patch:
-  code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  commits:
-    - f78bfda2d6214c5db990741427133039823c19b5
-    - 77980de7bff075423b4ed4b275425cf6dc948b29
-    - e697e8840143d7ab00ce015751cbcbc5786aa7ba
-  changed_paths:
-    - crates/core-model/src/go_time.rs
-    - crates/core-model/src/config.rs
-    - crates/parity-cli/src/main.rs
-    - fixtures/m1/catalog_page_time_fractions.json
-    - fixtures/m1/catalog_page_time_fractions_expected.json
-  remediation:
-    - GoTime parse/deserialization canonicalizes valid timestamps to Go RFC3339Nano fractional formatting.
-    - Trailing fractional zeroes are removed; zero fractions are omitted; nanosecond precision is bounded to nine digits.
-    - Zero UTC offsets render as Z while non-zero offsets are preserved.
-    - Added real CatalogPage golden fixture coverage for .1200+05:30, all-zero fraction with +00:00, and a non-zero nanosecond fraction.
-    - Added independent SeriesBatchRequestBudget=65 rejection regression assertion.
-  failed_attempts:
-    - sha: f78bfda2d6214c5db990741427133039823c19b5
-      run_id: 47673535850
-      conclusion: failure
-      failed_step: Format
-      root_cause: Rust test string literal was incorrectly escaped and source did not parse.
-      resolution: corrected test input/output assertions to use serde_json::Value without manual quoting.
-    - sha: 77980de7bff075423b4ed4b275425cf6dc948b29
-      run_id: 47673595129
-      conclusion: failure
-      failed_step: Format
-      root_cause: unformatted Rust source in the canonicalizer and unit test.
-      resolution: applied exact rustfmt diff in commit e697e8840143d7ab00ce015751cbcbc5786aa7ba.
-  current_ci:
-    workflow: Rust Fast CI
-    run_id: 47673693147
-    run_url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47673693147
-    job_id: 146158465635
-    status: completed
-    conclusion: success
-    head_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-    verified_steps: [release panic/unsafe, format, clippy, build, test, dependency license/advisory]
-    test_counts: {core_model: 15, parity_cli_unit: 1, cli_integration: 3}
-  next_role: AUDITOR
-  next_task: Independently re-audit exact code_sha e697e8840143d7ab00ce015751cbcbc5786aa7ba; do not modify main production code or tests.
-
-
-current_execution:
-  updated_at_utc: 2026-12-06T16:47:00Z
-  role: DEVELOPER
-  milestone: M1
-  work_item_id: M1-CORE-MODEL-GOLDEN-001
-  failure_group_id: M1-CORE-MODEL-GOLDEN-001
-  root_attempt_count: 10
-  strategy_switch_count: 1
-  infra_failure_count: 1
   code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  patch_commits:
+  base_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+  commits:
     - c1cd34062f7624cf437a65f507a509d1b6e6a12a
     - 42e53ae9b1a2853578fa910d950cf8f531b9a97c
     - 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
@@ -496,24 +437,41 @@ current_execution:
     - crates/core-model/src/go_time.rs
     - crates/core-model/src/device.rs
   remediation:
-    - GoTime::is_zero now compares the represented UTC instant while preserving the original non-zero RFC3339 offset for JSON serialization.
-    - Added zero-instant regression for 0001-01-01T01:00:00+01:00, cross-day offset equivalence, adjacent-second non-zero, and non-zero nanoseconds.
-    - Added DeviceProfile validation regression for the equivalent-zero timestamp.
+    - GoTime::is_zero compares the instant in UTC rather than its preserved local RFC3339 spelling.
+    - Non-zero original timezone offsets remain unchanged for JSON serialization.
+    - Regression tests cover 0001-01-01T01:00:00+01:00 as Go zero, equivalent instant across a day boundary, adjacent second as non-zero, and non-zero nanoseconds.
+    - DeviceProfile::validate rejects a profile whose created_at is the zero instant expressed with +01:00.
+  failed_attempts:
+    - root_attempt: 10
+      sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+      run_id: 47675037933
+      url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47675037933
+      conclusion: failure
+      failed_step: Format
+      cause: three rustfmt layout differences in go_time.rs
+      resolution_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+      same_root_failure_streak_after_resolution: 0
   ci:
     workflow: Rust Fast CI
-    run_id: 47675037933
-    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47675037933
-    head_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
-    status: awaiting_run_discovery
-    conclusion: null
-  audit_sha: null
+    run_id: 47675166022
+    run_number: 19
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47675166022
+    head_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+    status: completed
+    conclusion: success
+    job_id: 146163161562
+    steps:
+      release_panic_and_unsafe_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_and_advisory: success
+    test_counts:
+      core_model_unit_tests: 17
+      parity_cli_unit_tests: 1
+      cli_integration_tests: 3
+  audit_status: PENDING_INDEPENDENT_AUDITOR
   m1_acceptance: PENDING_NOT_PASS
-  previous_failed_ci:
-    run_id: 47675037933
-    head_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
-    conclusion: failure
-    failed_step: Format
-    root_cause: three exact rustfmt layout differences in GoTime zero-instant logic
-    resolution_commit: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-  next_role: DEVELOPER
-  next_action: Discover and verify the Rust Fast CI run for exact current main 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd. Root attempt count incremented to 10; same-root formatting streak is 1; no counter was reset.
+  next_role: AUDITOR
+  next_task: Audit exact main SHA 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd, its complete delta from e697e8840143d7ab00ce015751cbcbc5786aa7ba, M1 KEEP coverage, fixtures, and exact-head CI. Preserve all counters and do not advance M2.
