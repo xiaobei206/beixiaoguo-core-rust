@@ -19,8 +19,8 @@ pub use catalog::{
     CatalogCategoryLandingOptions, CatalogCategoryLandingPage,
     CatalogCategoryLandingRequestOptions, CatalogDiscoverChange, CatalogDiscoverChannel,
     CatalogDiscoverContinuation, CatalogDiscoverOptions, CatalogDiscoverResolvedOptions,
-    CatalogDiscoverTab, CatalogHotBoard, CatalogHotItem, CatalogHotSearch,
-    CatalogHotTopic, CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage,
+    CatalogDiscoverTab, CatalogHotBoard, CatalogHotItem, CatalogHotSearch, CatalogHotTopic,
+    CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage,
     CatalogSeriesRecommendations, CatalogSuggestion, V103CatalogProtocol,
 };
 pub use device::{

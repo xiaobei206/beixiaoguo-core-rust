@@ -526,10 +526,10 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 category cursor accepted a mismatched category".into());
     }
 
-
     let discover_tab_body = fs::read(directory.join("discover_tab_response.json"))?;
-    let discover_tab_expected: Value =
-        serde_json::from_str(&fs::read_to_string(directory.join("discover_tab_expected.json"))?)?;
+    let discover_tab_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("discover_tab_expected.json"),
+    )?)?;
     let discover_channel = protocol.resolve_discover_channel("推荐")?;
     let discover_tab =
         protocol.parse_discover_tab_response(200, &discover_tab_body, &discover_channel)?;
@@ -554,7 +554,9 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
             .url
             .contains("/reading/bookapi/bookmall/tab/v1/?")
         || discover_tab_positions.iter().any(Option::is_none)
-        || !discover_tab_positions.windows(2).all(|pair| pair[0] < pair[1])
+        || !discover_tab_positions
+            .windows(2)
+            .all(|pair| pair[0] < pair[1])
     {
         return Err("M3 discovery tab request route/order mismatch".into());
     }
@@ -597,7 +599,9 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
             .url
             .contains("/reading/bookapi/bookmall/cell/change/v1/?")
         || discover_cell_positions.iter().any(Option::is_none)
-        || !discover_cell_positions.windows(2).all(|pair| pair[0] < pair[1])
+        || !discover_cell_positions
+            .windows(2)
+            .all(|pair| pair[0] < pair[1])
     {
         return Err("M3 discovery cell-change request route/order mismatch".into());
     }

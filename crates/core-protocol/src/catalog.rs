@@ -182,7 +182,6 @@ struct NewReleasesCursor {
     date: String,
 }
 
-
 /// One supported anonymous bookmall channel, including distinct request and
 /// response tab values used by the legacy service.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
@@ -4100,7 +4099,6 @@ mod tests {
     }
 }
 
-
 impl V103CatalogProtocol {
     /// Resolves one of the fixed v1.0.3 bookmall tabs. Aliases are accepted
     /// only where the Go Core contract explicitly defines them.
@@ -4133,10 +4131,7 @@ impl V103CatalogProtocol {
         })
     }
 
-    fn validate_discover_channel(
-        &self,
-        channel: &CatalogDiscoverChannel,
-    ) -> Result<(), CoreError> {
+    fn validate_discover_channel(&self, channel: &CatalogDiscoverChannel) -> Result<(), CoreError> {
         let resolved = self.resolve_discover_channel(&channel.name)?;
         if &resolved != channel {
             return Err(invalid("catalog.discover.channel"));
@@ -4159,10 +4154,7 @@ impl V103CatalogProtocol {
             ("offset".to_owned(), "0".to_owned()),
             ("client_req_type".to_owned(), "3".to_owned()),
             ("bottom_tab_type".to_owned(), channel.bottom_tab.clone()),
-            (
-                "bottom_tab_type_list".to_owned(),
-                "7,0,1,2,3,4".to_owned(),
-            ),
+            ("bottom_tab_type_list".to_owned(), "7,0,1,2,3,4".to_owned()),
         ]);
         self.build_get(
             DISCOVER_TAB_PATH,
@@ -4218,8 +4210,8 @@ impl V103CatalogProtocol {
     ) -> Result<CatalogDiscoverTab, CoreError> {
         check_response(status_code, body, "catalog.discover.tab")?;
         self.validate_discover_channel(channel)?;
-        let root: Value = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.discover.tab.decode"))?;
+        let root: Value =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.discover.tab.decode"))?;
         if !root.is_object() {
             return Err(protocol("catalog.discover.tab.envelope"));
         }
@@ -4251,12 +4243,8 @@ impl V103CatalogProtocol {
             let session = wire_string(tab.get("session_id"))?;
             let template = wire_string(tab.get("client_template"))?;
             if !session.is_empty() {
-                result.continuation = find_discover_continuation(
-                    cells,
-                    &session,
-                    &template,
-                    channel.response_tab,
-                );
+                result.continuation =
+                    find_discover_continuation(cells, &session, &template, channel.response_tab);
             }
             break;
         }
@@ -4276,18 +4264,13 @@ impl V103CatalogProtocol {
         if !root.is_object() {
             return Err(protocol("catalog.discover.cell_change.envelope"));
         }
-        validate_discover_service_code(
-            root.get("code"),
-            "catalog.discover.cell_change.code",
-        )?;
+        validate_discover_service_code(root.get("code"), "catalog.discover.cell_change.code")?;
         let data = match root.get("data") {
             None | Some(Value::Null) => None,
             Some(Value::Object(object)) => Some(object),
             _ => return Err(protocol("catalog.discover.cell_change.data")),
         };
-        let next_offset = discover_wire_integer(
-            data.and_then(|object| object.get("next_offset")),
-        )?;
+        let next_offset = discover_wire_integer(data.and_then(|object| object.get("next_offset")))?;
         if next_offset < 0 || next_offset as usize > DISCOVER_OFFSET_LIMIT {
             return Err(protocol("catalog.discover.cell_change.offset"));
         }
@@ -4335,8 +4318,8 @@ impl V103CatalogProtocol {
             tab_type: continuation.tab_type.clone(),
             offset: continuation.offset,
         };
-        let bytes = serde_json::to_vec(&wire)
-            .map_err(|_| protocol("catalog.discover.cursor.encode"))?;
+        let bytes =
+            serde_json::to_vec(&wire).map_err(|_| protocol("catalog.discover.cursor.encode"))?;
         let token = format!("d1.{}", encode_url_safe_base64(&bytes));
         if token.len() > DISCOVER_CURSOR_LIMIT {
             return Err(invalid("catalog.discover.cursor.size"));
@@ -4361,8 +4344,8 @@ impl V103CatalogProtocol {
         let bytes = decode_url_safe_base64(encoded)
             .filter(|decoded| encode_url_safe_base64(decoded) == encoded)
             .ok_or_else(|| invalid("catalog.discover.cursor"))?;
-        let cursor: DiscoverCursorWire = serde_json::from_slice(&bytes)
-            .map_err(|_| invalid("catalog.discover.cursor"))?;
+        let cursor: DiscoverCursorWire =
+            serde_json::from_slice(&bytes).map_err(|_| invalid("catalog.discover.cursor"))?;
         if cursor.channel.is_empty()
             || cursor.channel.len() > 64
             || has_control_chars(&cursor.channel)
@@ -4396,9 +4379,7 @@ impl V103CatalogProtocol {
         }
         let decoded = Self::decode_discover_cursor(&options.cursor)?;
         let channel_name = if options.channel.trim().is_empty() {
-            decoded
-                .as_ref()
-                .map_or("推荐", |(name, _)| name.as_str())
+            decoded.as_ref().map_or("推荐", |(name, _)| name.as_str())
         } else {
             options.channel.trim()
         };
@@ -4492,11 +4473,7 @@ fn validate_discover_continuation(
     Ok(())
 }
 
-fn discover_add_aggregate(
-    aggregate: &mut usize,
-    count: usize,
-    op: &str,
-) -> Result<(), CoreError> {
+fn discover_add_aggregate(aggregate: &mut usize, count: usize, op: &str) -> Result<(), CoreError> {
     if count > DISCOVER_AGGREGATE_LIMIT.saturating_sub(*aggregate) {
         return Err(protocol(op));
     }
@@ -4616,10 +4593,7 @@ fn parse_discover_cells(
     Ok(())
 }
 
-fn append_discover_video(
-    video: &Value,
-    output: &mut Vec<CatalogItem>,
-) -> Result<(), CoreError> {
+fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result<(), CoreError> {
     let object = video
         .as_object()
         .ok_or_else(|| protocol("catalog.discover.video"))?;
@@ -4636,10 +4610,7 @@ fn append_discover_video(
         detail.and_then(|detail| detail.get("video_detail_list")),
         "catalog.discover.video_cards",
     )?;
-    let id = preferred_wire_string(
-        object.get("series_id_str"),
-        object.get("series_id"),
-    )?;
+    let id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
     let title = preferred_text(
         detail.and_then(|detail| detail.get("series_title")),
         object.get("title"),
@@ -4658,9 +4629,7 @@ fn append_discover_video(
     )?
     .trim()
     .to_owned();
-    let detail_count = discover_wire_integer(
-        detail.and_then(|detail| detail.get("episode_cnt")),
-    );
+    let detail_count = discover_wire_integer(detail.and_then(|detail| detail.get("episode_cnt")));
     let mut episode_count = match detail_count {
         Ok(value) => value,
         Err(_) => 0,
@@ -4687,23 +4656,14 @@ fn append_discover_video(
     Ok(())
 }
 
-fn append_discover_card(
-    card: &Value,
-    output: &mut Vec<CatalogItem>,
-) -> Result<(), CoreError> {
+fn append_discover_card(card: &Value, output: &mut Vec<CatalogItem>) -> Result<(), CoreError> {
     let object = card
         .as_object()
         .ok_or_else(|| protocol("catalog.discover.card"))?;
-    let id = preferred_wire_string(
-        object.get("series_id_str"),
-        object.get("series_id"),
-    )?;
-    let title = strict_optional_text(
-        object.get("series_title"),
-        "catalog.discover.card_title",
-    )?
-    .trim()
-    .to_owned();
+    let id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
+    let title = strict_optional_text(object.get("series_title"), "catalog.discover.card_title")?
+        .trim()
+        .to_owned();
     if id.is_empty() || title.is_empty() {
         return Ok(());
     }
@@ -4717,30 +4677,21 @@ fn append_discover_card(
         )?
         .trim()
         .to_owned(),
-        cover_url: strict_optional_text(
-            object.get("series_cover"),
-            "catalog.discover.card_cover",
-        )?,
+        cover_url: strict_optional_text(object.get("series_cover"), "catalog.discover.card_cover")?,
         episode_count,
         ..CatalogItem::default()
     });
     Ok(())
 }
 
-fn append_discover_book(
-    book: &Value,
-    output: &mut Vec<CatalogItem>,
-) -> Result<(), CoreError> {
+fn append_discover_book(book: &Value, output: &mut Vec<CatalogItem>) -> Result<(), CoreError> {
     let object = book
         .as_object()
         .ok_or_else(|| protocol("catalog.discover.book"))?;
     let id = wire_string(object.get("book_id"))?;
-    let title = strict_optional_text(
-        object.get("book_name"),
-        "catalog.discover.book_title",
-    )?
-    .trim()
-    .to_owned();
+    let title = strict_optional_text(object.get("book_name"), "catalog.discover.book_title")?
+        .trim()
+        .to_owned();
     if id.is_empty() || title.is_empty() {
         return Ok(());
     }
@@ -4754,10 +4705,7 @@ fn append_discover_book(
         )?
         .trim()
         .to_owned(),
-        cover_url: strict_optional_text(
-            object.get("thumb_url"),
-            "catalog.discover.book_cover",
-        )?,
+        cover_url: strict_optional_text(object.get("thumb_url"), "catalog.discover.book_cover")?,
         episode_count,
         ..CatalogItem::default()
     });
@@ -4779,11 +4727,8 @@ fn find_discover_continuation(
     let mut fallback = None;
     for cell in cells {
         let object = cell.as_object()?;
-        let cell_id = preferred_wire_string(
-            object.get("cell_id_str"),
-            object.get("cell_id"),
-        )
-        .ok()?;
+        let cell_id =
+            preferred_wire_string(object.get("cell_id_str"), object.get("cell_id")).ok()?;
         if !valid_catalog_series_id(&cell_id) {
             continue;
         }
@@ -4815,10 +4760,7 @@ fn find_discover_continuation(
     fallback
 }
 
-fn merge_discover_items(
-    base: &[CatalogItem],
-    extra: &[CatalogItem],
-) -> Vec<CatalogItem> {
+fn merge_discover_items(base: &[CatalogItem], extra: &[CatalogItem]) -> Vec<CatalogItem> {
     let mut seen = HashSet::new();
     let mut items = Vec::with_capacity((base.len() + extra.len()).min(DISCOVER_ITEM_LIMIT));
     for item in base.iter().chain(extra.iter()) {
@@ -5240,12 +5182,11 @@ mod category_tests {
     }
 }
 
-
 #[cfg(test)]
 mod discover_tests {
     use super::{
-        CatalogDiscoverContinuation, CatalogDiscoverOptions, V103CatalogProtocol,
-        DISCOVER_AGGREGATE_LIMIT, DISCOVER_ITEM_LIMIT,
+        CatalogDiscoverContinuation, CatalogDiscoverOptions, DISCOVER_AGGREGATE_LIMIT,
+        DISCOVER_ITEM_LIMIT, V103CatalogProtocol,
     };
     use core_model::{CatalogItem, DeviceProfile};
 
@@ -5298,12 +5239,8 @@ mod discover_tests {
             assert_eq!(channel.request_tab, tab, "{name}");
             assert_eq!(channel.response_tab, response_tab, "{name}");
             assert_eq!(channel.bottom_tab, bottom, "{name}");
-            let request = protocol.build_discover_tab_request(
-                &profile,
-                &channel,
-                1_796_379_072_345,
-                301,
-            )?;
+            let request =
+                protocol.build_discover_tab_request(&profile, &channel, 1_796_379_072_345, 301)?;
             assert!(request.signed);
             assert!(request.url.contains("/reading/bookapi/bookmall/tab/v1/?"));
             let order = [
@@ -5313,20 +5250,30 @@ mod discover_tests {
                 &format!("bottom_tab_type={bottom}"),
                 "bottom_tab_type_list=7%2C0%2C1%2C2%2C3%2C4",
             ];
-            let positions = order.iter().map(|part| request.url.find(*part)).collect::<Vec<_>>();
-            assert!(positions.iter().all(Option::is_some), "{name} {}", request.url);
+            let positions = order
+                .iter()
+                .map(|part| request.url.find(*part))
+                .collect::<Vec<_>>();
+            assert!(
+                positions.iter().all(Option::is_some),
+                "{name} {}",
+                request.url
+            );
             assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{name}");
-            assert!(request.url.ends_with("ts=1796379072&_rticket=1796379072345"));
+            assert!(
+                request
+                    .url
+                    .ends_with("ts=1796379072&_rticket=1796379072345")
+            );
         }
         assert!(protocol.resolve_discover_channel("unknown").is_err());
         let mut forged = protocol.resolve_discover_channel("推荐")?;
         forged.request_tab = "36".to_owned();
-        assert!(protocol.build_discover_tab_request(
-            &profile,
-            &forged,
-            1_796_379_072_345,
-            302
-        ).is_err());
+        assert!(
+            protocol
+                .build_discover_tab_request(&profile, &forged, 1_796_379_072_345, 302)
+                .is_err()
+        );
 
         let cell_request = protocol.build_discover_cell_change_request(
             &profile,
@@ -5335,7 +5282,11 @@ mod discover_tests {
             303,
         )?;
         assert!(cell_request.signed);
-        assert!(cell_request.url.contains("/reading/bookapi/bookmall/cell/change/v1/?"));
+        assert!(
+            cell_request
+                .url
+                .contains("/reading/bookapi/bookmall/cell/change/v1/?")
+        );
         let cell_order = [
             "cell_id=7100000000000811",
             "offset=0",
@@ -5347,17 +5298,19 @@ mod discover_tests {
             "session_id=discovery-session-a",
             "client_template=2",
         ];
-        let positions = cell_order.iter().map(|part| cell_request.url.find(part)).collect::<Vec<_>>();
+        let positions = cell_order
+            .iter()
+            .map(|part| cell_request.url.find(part))
+            .collect::<Vec<_>>();
         assert!(positions.iter().all(Option::is_some));
         assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
         let mut invalid = continuation();
         invalid.cell_id = "bad".to_owned();
-        assert!(protocol.build_discover_cell_change_request(
-            &profile,
-            &invalid,
-            1_796_379_072_345,
-            304
-        ).is_err());
+        assert!(
+            protocol
+                .build_discover_cell_change_request(&profile, &invalid, 1_796_379_072_345, 304)
+                .is_err()
+        );
         Ok(())
     }
 
@@ -5379,7 +5332,10 @@ mod discover_tests {
         assert_eq!(tab.items[0].id, "7100000000000812");
         assert_eq!(tab.items[0].title, "Amber Harbor");
         assert_eq!(tab.items[0].episode_count, 12);
-        let next = tab.continuation.as_ref().ok_or("tab continuation missing")?;
+        let next = tab
+            .continuation
+            .as_ref()
+            .ok_or("tab continuation missing")?;
         assert_eq!(next.cell_id, "7100000000000811");
         assert_eq!(next.session_id, "discovery-session-a");
         assert_eq!(next.client_template, "2");
@@ -5417,10 +5373,13 @@ mod discover_tests {
         let protocol = V103CatalogProtocol::default();
         let channel = protocol.resolve_discover_channel("推荐")?;
         let next = continuation();
-        let token = V103CatalogProtocol::encode_discover_cursor(&channel.name, &CatalogDiscoverContinuation {
-            offset: 24,
-            ..next.clone()
-        })?;
+        let token = V103CatalogProtocol::encode_discover_cursor(
+            &channel.name,
+            &CatalogDiscoverContinuation {
+                offset: 24,
+                ..next.clone()
+            },
+        )?;
         assert!(token.starts_with("d1."));
         let decoded = V103CatalogProtocol::decode_discover_cursor(&token)?
             .ok_or("discovery cursor did not decode")?;
@@ -5433,47 +5392,77 @@ mod discover_tests {
             ..CatalogDiscoverOptions::default()
         })?;
         assert_eq!(resolved.channel, channel);
-        assert_eq!(resolved.continuation.as_ref().map(|value| value.offset), Some(24));
-        assert!(protocol.resolve_discover_options(&CatalogDiscoverOptions {
-            channel: "漫剧".to_owned(),
-            cursor: token.clone(),
-        }).is_err());
+        assert_eq!(
+            resolved.continuation.as_ref().map(|value| value.offset),
+            Some(24)
+        );
+        assert!(
+            protocol
+                .resolve_discover_options(&CatalogDiscoverOptions {
+                    channel: "漫剧".to_owned(),
+                    cursor: token.clone(),
+                })
+                .is_err()
+        );
         for invalid in ["bad", "d1.!", "d1.A", "d1.eyJDaGFubmVsIjoi5o6o5o6oIn0"] {
             assert!(V103CatalogProtocol::decode_discover_cursor(invalid).is_err());
         }
 
         let preloaded = vec![
-            CatalogItem { id: "7100000000000812".to_owned(), title: "Amber Harbor".to_owned(), ..CatalogItem::default() },
-            CatalogItem { id: "7100000000000814".to_owned(), title: "Quiet Station".to_owned(), ..CatalogItem::default() },
+            CatalogItem {
+                id: "7100000000000812".to_owned(),
+                title: "Amber Harbor".to_owned(),
+                ..CatalogItem::default()
+            },
+            CatalogItem {
+                id: "7100000000000814".to_owned(),
+                title: "Quiet Station".to_owned(),
+                ..CatalogItem::default()
+            },
         ];
         let change = CatalogDiscoverChange {
             items: vec![
-                CatalogItem { id: "7100000000000812".to_owned(), title: "Duplicate".to_owned(), ..CatalogItem::default() },
-                CatalogItem { id: "7100000000000813".to_owned(), title: "River Archive".to_owned(), ..CatalogItem::default() },
+                CatalogItem {
+                    id: "7100000000000812".to_owned(),
+                    title: "Duplicate".to_owned(),
+                    ..CatalogItem::default()
+                },
+                CatalogItem {
+                    id: "7100000000000813".to_owned(),
+                    title: "River Archive".to_owned(),
+                    ..CatalogItem::default()
+                },
             ],
             has_more: true,
             next_offset: 24,
             session_id: "discovery-session-b".to_owned(),
         };
-        let page = V103CatalogProtocol::finish_discover_page(
-            &preloaded,
-            &next,
-            &change,
-            &channel.name,
-        )?;
+        let page =
+            V103CatalogProtocol::finish_discover_page(&preloaded, &next, &change, &channel.name)?;
         assert_eq!(page.items.as_ref().map(Vec::len), Some(3));
-        assert_eq!(page.items.as_ref().map(|items| items[0].title.as_str()), Some("Amber Harbor"));
+        assert_eq!(
+            page.items.as_ref().map(|items| items[0].title.as_str()),
+            Some("Amber Harbor")
+        );
         assert!(page.has_more);
         let page_cursor = V103CatalogProtocol::decode_discover_cursor(&page.cursor)?
             .ok_or("page cursor missing")?;
         assert_eq!(page_cursor.1.offset, 24);
         assert_eq!(page_cursor.1.session_id, "discovery-session-b");
-        assert!(V103CatalogProtocol::finish_discover_page(
-            &preloaded,
-            &next,
-            &CatalogDiscoverChange { has_more: true, next_offset: 12, items: vec![preloaded[0].clone()], ..CatalogDiscoverChange::default() },
-            &channel.name,
-        ).is_err());
+        assert!(
+            V103CatalogProtocol::finish_discover_page(
+                &preloaded,
+                &next,
+                &CatalogDiscoverChange {
+                    has_more: true,
+                    next_offset: 12,
+                    items: vec![preloaded[0].clone()],
+                    ..CatalogDiscoverChange::default()
+                },
+                &channel.name,
+            )
+            .is_err()
+        );
         Ok(())
     }
 
@@ -5487,9 +5476,16 @@ mod discover_tests {
             (200, "not-json"),
             (200, r#"{"code":13,"data":{"tab_item":[]}}"#),
             (200, r#"{"code":0,"data":{"tab_item":"bad"}}"#),
-            (200, r#"{"code":0,"data":{"tab_item":[{"tab_type":16,"has_more":"yes"}]}}"#),
+            (
+                200,
+                r#"{"code":0,"data":{"tab_item":[{"tab_type":16,"has_more":"yes"}]}}"#,
+            ),
         ] {
-            assert!(protocol.parse_discover_tab_response(status, body.as_bytes(), &channel).is_err());
+            assert!(
+                protocol
+                    .parse_discover_tab_response(status, body.as_bytes(), &channel)
+                    .is_err()
+            );
         }
         for (status, body) in [
             (502, "{}"),
@@ -5497,9 +5493,16 @@ mod discover_tests {
             (200, r#"{"code":9,"data":{}}"#),
             (200, r#"{"code":0,"data":{"next_offset":-1}}"#),
             (200, r#"{"code":0,"data":{"session_id":"bad\nsession"}}"#),
-            (200, r#"{"code":0,"data":{"cell_view":{"cell_data":"bad"}}}"#),
+            (
+                200,
+                r#"{"code":0,"data":{"cell_view":{"cell_data":"bad"}}}"#,
+            ),
         ] {
-            assert!(protocol.parse_discover_cell_change_response(status, body.as_bytes()).is_err());
+            assert!(
+                protocol
+                    .parse_discover_cell_change_response(status, body.as_bytes())
+                    .is_err()
+            );
         }
         let excessive = serde_json::json!({
             "code": 0,
@@ -5507,7 +5510,11 @@ mod discover_tests {
                 .map(|_| serde_json::json!({}))
                 .collect::<Vec<_>>() } }
         });
-        assert!(protocol.parse_discover_cell_change_response(200, &serde_json::to_vec(&excessive)?).is_err());
+        assert!(
+            protocol
+                .parse_discover_cell_change_response(200, &serde_json::to_vec(&excessive)?)
+                .is_err()
+        );
         let too_many_books = serde_json::json!({
             "code": 0,
             "data": { "cell_view": { "cell_data": [{
@@ -5518,7 +5525,11 @@ mod discover_tests {
                     })).collect::<Vec<_>>()
             }] } }
         });
-        assert!(protocol.parse_discover_cell_change_response(200, &serde_json::to_vec(&too_many_books)?).is_err());
+        assert!(
+            protocol
+                .parse_discover_cell_change_response(200, &serde_json::to_vec(&too_many_books)?)
+                .is_err()
+        );
         Ok(())
     }
 }
