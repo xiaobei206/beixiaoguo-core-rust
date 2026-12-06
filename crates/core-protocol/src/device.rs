@@ -995,7 +995,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let registered = profile("7100000000000011", "7200000000000022")?;
         let candidate = profile("", "")?;
-        let protocol = V103DeviceProtocol::new_default(FakeEnvelopeEncoder);
+        let protocol = V103DeviceProtocol::with_default_origins(FakeEnvelopeEncoder);
         let request = protocol.build_heartbeat_request(&registered, 1_796_292_672_345)?;
         assert_eq!(request.method, "POST");
         assert_eq!(
