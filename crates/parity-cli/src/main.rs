@@ -5,11 +5,11 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use core_protocol::verify::verify_m2;
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
 };
+use core_protocol::verify::verify_m2;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -146,7 +146,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command, directory] if command == "verify-m1" => verify_m1(Path::new(directory)),
         [command] if command == "verify-m2" => verify_m2(&m2_directory),
         [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
-        _ => Err(io::Error::other("usage: parity-cli verify-m1|verify-m2 [fixture-directory]").into()),
+        _ => Err(
+            io::Error::other("usage: parity-cli verify-m1|verify-m2 [fixture-directory]").into(),
+        ),
     }
 }
 

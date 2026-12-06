@@ -74,7 +74,10 @@ pub struct RequestBudget {
 
 impl RequestBudget {
     pub fn new(limit: usize) -> Self {
-        Self { limit, used: AtomicUsize::new(0) }
+        Self {
+            limit,
+            used: AtomicUsize::new(0),
+        }
     }
 
     pub fn used(&self) -> usize {
@@ -85,11 +88,16 @@ impl RequestBudget {
         loop {
             let current = self.used.load(Ordering::Acquire);
             if current >= self.limit {
-                return Err(CoreError::new(ErrorCode::RequestBudgetExceeded, "transport.budget"));
+                return Err(CoreError::new(
+                    ErrorCode::RequestBudgetExceeded,
+                    "transport.budget",
+                ));
             }
-            if self.used.compare_exchange(
-                current, current + 1, Ordering::AcqRel, Ordering::Acquire
-            ).is_ok() {
+            if self
+                .used
+                .compare_exchange(current, current + 1, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
                 return Ok(());
             }
         }
@@ -124,7 +132,11 @@ impl<T: RoundTripper> HttpClient<T> {
         {
             return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.new"));
         }
-        Ok(Self { transport, limits, active: AtomicUsize::new(0) })
+        Ok(Self {
+            transport,
+            limits,
+            active: AtomicUsize::new(0),
+        })
     }
 
     pub fn limits(&self) -> TransportLimits {
@@ -142,21 +154,36 @@ impl<T: RoundTripper> HttpClient<T> {
             return Err(CoreError::new(ErrorCode::Canceled, "transport.execute"));
         }
         if request.url.is_empty() || request.method.is_empty() {
-            return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.execute"));
+            return Err(CoreError::new(
+                ErrorCode::InvalidArgument,
+                "transport.execute",
+            ));
         }
-        if request.body.as_ref().is_some_and(|body| body.len() > self.limits.max_request_body_bytes) {
-            return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.request_body"));
+        if request
+            .body
+            .as_ref()
+            .is_some_and(|body| body.len() > self.limits.max_request_body_bytes)
+        {
+            return Err(CoreError::new(
+                ErrorCode::InvalidArgument,
+                "transport.request_body",
+            ));
         }
         budget.consume()?;
 
         let active = self.active.fetch_add(1, Ordering::AcqRel);
         if active >= self.limits.max_concurrent_requests {
             self.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(CoreError::new(ErrorCode::ConcurrencyLimit, "transport.concurrent"));
+            return Err(CoreError::new(
+                ErrorCode::ConcurrencyLimit,
+                "transport.concurrent",
+            ));
         }
         let _slot = InFlight(&self.active);
         let deadline = Instant::now() + Duration::from_millis(self.limits.request_timeout_ms);
-        let response = self.transport.round_trip(request, cancel, deadline, self.limits)?;
+        let response = self
+            .transport
+            .round_trip(request, cancel, deadline, self.limits)?;
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "transport.response"));
         }
@@ -164,7 +191,10 @@ impl<T: RoundTripper> HttpClient<T> {
             return Err(CoreError::new(ErrorCode::Timeout, "transport.response"));
         }
         if response.body.len() > self.limits.max_response_body_bytes {
-            return Err(CoreError::new(ErrorCode::ResponseTooLarge, "transport.response"));
+            return Err(CoreError::new(
+                ErrorCode::ResponseTooLarge,
+                "transport.response",
+            ));
         }
 
         let redirected = !response.final_url.is_empty() && response.final_url != request.url;
@@ -176,7 +206,10 @@ impl<T: RoundTripper> HttpClient<T> {
                 && method
                 && same_origin(&request.url, &response.final_url);
             if !permitted {
-                return Err(CoreError::new(ErrorCode::RedirectRejected, "transport.redirect"));
+                return Err(CoreError::new(
+                    ErrorCode::RedirectRejected,
+                    "transport.redirect",
+                ));
             }
         }
         Ok(response)
@@ -198,7 +231,11 @@ fn same_origin(left: &str, right: &str) -> bool {
         if authority.is_empty() || authority.contains('@') {
             return None;
         }
-        Some(format!("{}://{}", scheme.to_ascii_lowercase(), authority.to_ascii_lowercase()))
+        Some(format!(
+            "{}://{}",
+            scheme.to_ascii_lowercase(),
+            authority.to_ascii_lowercase()
+        ))
     }
     origin(left).is_some() && origin(left) == origin(right)
 }
@@ -254,24 +291,44 @@ mod tests {
 
     #[test]
     fn signed_and_state_changing_redirects_are_rejected() {
-        let fake = Arc::new(Fake(AtomicUsize::new(0), response("https://api.example.invalid/next")));
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("https://api.example.invalid/next"),
+        ));
         let client = HttpClient::new(fake, TransportLimits::default());
         assert!(client.is_ok());
         if let Ok(client) = client {
             let cancel = CancellationToken::default();
             let budget = RequestBudget::new(4);
-            assert!(client.execute(
-                &request("GET", true), &cancel, &budget, RedirectPolicy::SameOriginReadOnly
-            ).is_err());
-            assert!(client.execute(
-                &request("POST", false), &cancel, &budget, RedirectPolicy::SameOriginReadOnly
-            ).is_err());
+            assert!(
+                client
+                    .execute(
+                        &request("GET", true),
+                        &cancel,
+                        &budget,
+                        RedirectPolicy::SameOriginReadOnly
+                    )
+                    .is_err()
+            );
+            assert!(
+                client
+                    .execute(
+                        &request("POST", false),
+                        &cancel,
+                        &budget,
+                        RedirectPolicy::SameOriginReadOnly
+                    )
+                    .is_err()
+            );
         }
     }
 
     #[test]
     fn request_budget_and_cancellation_are_enforced_before_io() {
-        let fake = Arc::new(Fake(AtomicUsize::new(0), response("https://api.example.invalid/v1")));
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("https://api.example.invalid/v1"),
+        ));
         let calls = Arc::clone(&fake);
         let client = HttpClient::new(fake, TransportLimits::default());
         assert!(client.is_ok());
@@ -279,9 +336,16 @@ mod tests {
             let cancel = CancellationToken::default();
             cancel.cancel();
             let budget = RequestBudget::new(0);
-            assert!(client.execute(
-                &request("GET", false), &cancel, &budget, RedirectPolicy::Deny
-            ).is_err());
+            assert!(
+                client
+                    .execute(
+                        &request("GET", false),
+                        &cancel,
+                        &budget,
+                        RedirectPolicy::Deny
+                    )
+                    .is_err()
+            );
             assert_eq!(calls.0.load(Ordering::Acquire), 0);
         }
     }

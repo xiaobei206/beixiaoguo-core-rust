@@ -14,6 +14,6 @@ pub mod verify;
 pub use device::{DeviceProtocol, ProfileStore, RegistrationResult, V103DeviceProtocol};
 pub use signing::{Signature, SignatureBackend, SigningFamily, SigningInput, V103Signer};
 pub use transport::{
-    CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy,
-    RequestBudget, RoundTripper, TransportLimits,
+    CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy, RequestBudget,
+    RoundTripper, TransportLimits,
 };

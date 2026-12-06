@@ -24,9 +24,13 @@ pub struct RegistrationResult {
 /// is injected because it is a cryptographic format boundary; no key material
 /// or implementation is copied into this crate.
 pub trait DeviceProtocol: Send + Sync {
-    fn build_registration_request(&self, profile: &DeviceProfile) -> Result<HttpRequest, CoreError>;
+    fn build_registration_request(&self, profile: &DeviceProfile)
+    -> Result<HttpRequest, CoreError>;
     fn build_activation_request(&self, profile: &DeviceProfile) -> Result<HttpRequest, CoreError>;
-    fn parse_registration_response(&self, response: &HttpResponse) -> Result<RegistrationResult, CoreError>;
+    fn parse_registration_response(
+        &self,
+        response: &HttpResponse,
+    ) -> Result<RegistrationResult, CoreError>;
 }
 
 pub trait RegistrationEnvelopeEncoder: Send + Sync {
@@ -40,7 +44,11 @@ pub struct V103DeviceProtocol<E: RegistrationEnvelopeEncoder> {
 }
 
 impl<E: RegistrationEnvelopeEncoder> V103DeviceProtocol<E> {
-    pub fn new(encoder: E, register_origin: impl Into<String>, activation_origin: impl Into<String>) -> Self {
+    pub fn new(
+        encoder: E,
+        register_origin: impl Into<String>,
+        activation_origin: impl Into<String>,
+    ) -> Self {
         Self {
             encoder,
             register_origin: register_origin.into(),
@@ -50,19 +58,31 @@ impl<E: RegistrationEnvelopeEncoder> V103DeviceProtocol<E> {
 }
 
 impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
-    fn build_registration_request(&self, profile: &DeviceProfile) -> Result<HttpRequest, CoreError> {
+    fn build_registration_request(
+        &self,
+        profile: &DeviceProfile,
+    ) -> Result<HttpRequest, CoreError> {
         profile.validate()?;
         if !profile.device_id.is_empty() || !profile.install_id.is_empty() {
-            return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.register"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.register",
+            ));
         }
         let body = self.encoder.encode_registration(profile)?;
         Ok(HttpRequest {
             method: "POST".to_owned(),
-            url: format!("{}/service/2/device_register/?req_id={}&tt_data=a",
-                self.register_origin.trim_end_matches('/'), profile.request_id),
+            url: format!(
+                "{}/service/2/device_register/?req_id={}&tt_data=a",
+                self.register_origin.trim_end_matches('/'),
+                profile.request_id
+            ),
             headers: vec![
                 ("accept".to_owned(), "application/json".to_owned()),
-                ("content-type".to_owned(), "application/octet-stream;tt-data=a".to_owned()),
+                (
+                    "content-type".to_owned(),
+                    "application/octet-stream;tt-data=a".to_owned(),
+                ),
                 ("log-encode-type".to_owned(), "gzip".to_owned()),
             ],
             body: Some(body),
@@ -73,11 +93,16 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
     fn build_activation_request(&self, profile: &DeviceProfile) -> Result<HttpRequest, CoreError> {
         profile.validate()?;
         if profile.device_id.is_empty() || profile.install_id.is_empty() {
-            return Err(CoreError::new(ErrorCode::DeviceActivation, "device.activate"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceActivation,
+                "device.activate",
+            ));
         }
         let url = format!(
             "{}/service/2/app_alert_check/?aid=8662&app_name=novelread&device_id={}&iid={}&version_code=73932&version_name=7.3.9.32",
-            self.activation_origin.trim_end_matches('/'), profile.device_id, profile.install_id
+            self.activation_origin.trim_end_matches('/'),
+            profile.device_id,
+            profile.install_id
         );
         Ok(HttpRequest {
             method: "GET".to_owned(),
@@ -88,33 +113,59 @@ impl<E: RegistrationEnvelopeEncoder> DeviceProtocol for V103DeviceProtocol<E> {
         })
     }
 
-    fn parse_registration_response(&self, response: &HttpResponse) -> Result<RegistrationResult, CoreError> {
+    fn parse_registration_response(
+        &self,
+        response: &HttpResponse,
+    ) -> Result<RegistrationResult, CoreError> {
         parse_registration_response(response.status, &response.body)
     }
 }
 
-pub fn parse_registration_response(status: u16, body: &[u8]) -> Result<RegistrationResult, CoreError> {
+pub fn parse_registration_response(
+    status: u16,
+    body: &[u8],
+) -> Result<RegistrationResult, CoreError> {
     if !(200..300).contains(&status) {
-        return Err(CoreError::new(ErrorCode::HttpStatus, "device.registration_response"));
+        return Err(CoreError::new(
+            ErrorCode::HttpStatus,
+            "device.registration_response",
+        ));
     }
     let value: Value = serde_json::from_slice(body)
         .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "device.registration_decode"))?;
     if let Some(code) = wire_string(value.get("code")) {
         if code != "0" {
-            return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.registration_code"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "device.registration_code",
+            ));
         }
     }
     let device_id = wire_string(value.get("device_id_str")).unwrap_or_default();
     let install_id = wire_string(value.get("install_id_str")).unwrap_or_default();
     if !numeric_id(&device_id) || !numeric_id(&install_id) {
-        return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.registration_identity"));
+        return Err(CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "device.registration_identity",
+        ));
     }
     let klink_egdi = wire_string(value.get("klink_egdi"))
-        .or_else(|| wire_string(value.get("egdi"))).unwrap_or_default();
-    if klink_egdi.len() > 4096 || klink_egdi.chars().any(char::is_control) || klink_egdi.contains(';') {
-        return Err(CoreError::new(ErrorCode::DeviceRegistration, "device.registration_guest_state"));
+        .or_else(|| wire_string(value.get("egdi")))
+        .unwrap_or_default();
+    if klink_egdi.len() > 4096
+        || klink_egdi.chars().any(char::is_control)
+        || klink_egdi.contains(';')
+    {
+        return Err(CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "device.registration_guest_state",
+        ));
     }
-    Ok(RegistrationResult { device_id, install_id, klink_egdi })
+    Ok(RegistrationResult {
+        device_id,
+        install_id,
+        klink_egdi,
+    })
 }
 
 pub fn is_v103_device_rejection(status: u16, body: &[u8]) -> bool {
@@ -127,7 +178,10 @@ pub fn is_v103_device_rejection(status: u16, body: &[u8]) -> bool {
     if wire_string(value.get("code")).is_some_and(|code| code != "0") {
         return false;
     }
-    let status = value.get("BaseResp").and_then(|v| v.get("StatusCode")).and_then(|v| wire_string(Some(v)));
+    let status = value
+        .get("BaseResp")
+        .and_then(|v| v.get("StatusCode"))
+        .and_then(|v| wire_string(Some(v)));
     matches!(status.as_deref(), Some("263175" | "263176"))
 }
 
@@ -180,14 +234,32 @@ mod tests {
 
     #[test]
     fn device_rejection_requires_success_envelope_and_known_status() {
-        assert!(is_v103_device_rejection(200, br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#));
-        assert!(is_v103_device_rejection(200, br#"{"code":"0","BaseResp":{"StatusCode":"263176"}}"#));
-        assert!(!is_v103_device_rejection(200, br#"{"code":10001,"BaseResp":{"StatusCode":263175}}"#));
-        assert!(!is_v103_device_rejection(503, br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#));
+        assert!(is_v103_device_rejection(
+            200,
+            br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#
+        ));
+        assert!(is_v103_device_rejection(
+            200,
+            br#"{"code":"0","BaseResp":{"StatusCode":"263176"}}"#
+        ));
+        assert!(!is_v103_device_rejection(
+            200,
+            br#"{"code":10001,"BaseResp":{"StatusCode":263175}}"#
+        ));
+        assert!(!is_v103_device_rejection(
+            503,
+            br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#
+        ));
     }
 
     #[test]
     fn rejects_invalid_registration_pair() {
-        assert!(parse_registration_response(200, br#"{"device_id_str":"0","install_id_str":"7200000000000022"}"#).is_err());
+        assert!(
+            parse_registration_response(
+                200,
+                br#"{"device_id_str":"0","install_id_str":"7200000000000022"}"#
+            )
+            .is_err()
+        );
     }
 }
