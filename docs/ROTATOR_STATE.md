@@ -26,8 +26,8 @@ automation_policy:
     are preserved; the latest prior exact-head CI was green and this candidate's exact-head CI is completed/success.
 
 base_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
-code_sha: e697e8840143d7ab00ce015751cbcbc5786aa7ba
-patch_sha: null
+code_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+patch_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
 audit_sha: null
 reviewed_sha: 3ed165acf4a6e013a5945bf64ca559e91f9c5b3e
 
@@ -176,7 +176,7 @@ source_baselines:
     license_observed: GPL-3.0
     clean_room_status: TEXT_ONLY_AUDIT_PASS_NO_COPY_OBSERVED; NOT_A_LEGAL_CLEAN_ROOM_GUARANTEE
 
-main_head_at_handoff: e697e8840143d7ab00ce015751cbcbc5786aa7ba
+main_head_at_handoff: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
 post_code_sha_docs_only_commits:
   - 10195103298256dafc78c05db99a2da7f0fbd873
   - 25a2664a5efd5e043c77e5bb919ee7946e482a3f
@@ -476,3 +476,36 @@ latest_developer_patch:
     test_counts: {core_model: 15, parity_cli_unit: 1, cli_integration: 3}
   next_role: AUDITOR
   next_task: Independently re-audit exact code_sha e697e8840143d7ab00ce015751cbcbc5786aa7ba; do not modify main production code or tests.
+
+
+current_execution:
+  updated_at_utc: 2026-12-06T16:47:00Z
+  role: DEVELOPER
+  milestone: M1
+  work_item_id: M1-CORE-MODEL-GOLDEN-001
+  failure_group_id: M1-CORE-MODEL-GOLDEN-001
+  root_attempt_count: 9
+  strategy_switch_count: 1
+  infra_failure_count: 1
+  code_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+  patch_commits:
+    - c1cd34062f7624cf437a65f507a509d1b6e6a12a
+    - 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+  changed_paths:
+    - crates/core-model/src/go_time.rs
+    - crates/core-model/src/device.rs
+  remediation:
+    - GoTime::is_zero now compares the represented UTC instant while preserving the original non-zero RFC3339 offset for JSON serialization.
+    - Added zero-instant regression for 0001-01-01T01:00:00+01:00, cross-day offset equivalence, adjacent-second non-zero, and non-zero nanoseconds.
+    - Added DeviceProfile validation regression for the equivalent-zero timestamp.
+  ci:
+    workflow: Rust Fast CI
+    run_id: 47675037933
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47675037933
+    head_sha: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+    status: queued
+    conclusion: null
+  audit_sha: null
+  m1_acceptance: PENDING_NOT_PASS
+  next_role: DEVELOPER
+  next_action: Verify exact-head CI run 47675037933. On success, hand off this unchanged candidate to independent AUDITOR. On failure, classify and repair without resetting counters.
