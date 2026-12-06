@@ -1,0 +1,49 @@
+name: Mobile Bindings CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/core-ffi/**'
+      - 'bindings/**'
+      - '.github/workflows/mobile-bindings-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crates/core-ffi/**'
+      - 'bindings/**'
+      - '.github/workflows/mobile-bindings-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-bindings-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bindings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify M7 paths are unlocked
+        shell: bash
+        run: |
+          if [[ ! -f crates/core-ffi/Cargo.toml ]]; then
+            echo "M7 has not unlocked core-ffi yet; no mobile artifact is claimed."
+            exit 0
+          fi
+          test -x bindings/scripts/verify-headers.sh
+          bindings/scripts/verify-headers.sh
+          cargo test -p core-ffi
+      - name: Build Android AAR
+        if: hashFiles('bindings/android/build-aar.sh') != ''
+        run: |
+          chmod +x bindings/android/build-aar.sh
+          bindings/android/build-aar.sh --ci
+      - name: Build iOS 15 XCFramework
+        if: runner.os == 'macOS' && hashFiles('bindings/ios/build-xcframework.sh') != ''
+        run: |
+          chmod +x bindings/ios/build-xcframework.sh
+          IPHONEOS_DEPLOYMENT_TARGET=15.0 bindings/ios/build-xcframework.sh --ci

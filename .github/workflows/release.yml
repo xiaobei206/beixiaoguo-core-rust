@@ -1,0 +1,47 @@
+name: Release Core SDK
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-build:
+    name: Verify MIT, parity and cross-platform artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce MIT-only project license and rights gate
+        run: |
+          test -f LICENSE
+          grep -q '^MIT License$' LICENSE
+          test -f docs/RELEASE_RIGHTS_APPROVAL.md
+          grep -q 'status: APPROVED' docs/RELEASE_RIGHTS_APPROVAL.md
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace --all-targets --locked
+      - run: cargo run --release -p parity-cli -- verify-all
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans licenses sources
+      - name: Prepare metadata, headers and SDK documentation
+        run: |
+          mkdir -p dist/meta
+          cargo metadata --format-version 1 --locked > dist/meta/cargo-metadata.json
+          test -x bindings/scripts/package-headers-docs.sh
+          bindings/scripts/package-headers-docs.sh "${{ github.ref_name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-meta
+          path: dist/meta/**
+          if-no-files-found: error
+    # M7 scripts are required before M8 can mark the release candidate ready.
