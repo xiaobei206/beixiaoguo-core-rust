@@ -9,13 +9,6 @@ where
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-pub(crate) fn i32_or_null<'de, D>(deserializer: D) -> Result<i32, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    Ok(Option::<i32>::deserialize(deserializer)?.unwrap_or_default())
-}
-
 pub(crate) fn i64_or_null<'de, D>(deserializer: D) -> Result<i64, D::Error>
 where
     D: Deserializer<'de>,

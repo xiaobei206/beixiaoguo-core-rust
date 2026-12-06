@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{CoreError, ErrorCode};
 
 const MIB: i64 = 1 << 20;
-const MAX_CONFIGURABLE_REQUEST_BODY_BYTES: u64 = 8 * MIB as u64;
+const MAX_CONFIGURABLE_REQUEST_BODY_BYTES: u64 = 8 * (MIB as u64);
 
 /// Zero-valued fields select the Go Core defaults.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

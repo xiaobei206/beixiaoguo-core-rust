@@ -104,7 +104,7 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
     )?;
 
     let error_codes: Vec<ErrorCode> = read_fixture(directory, "error_codes.json")?;
-    if error_codes.as_slice() != ErrorCode::ALL {
+    if error_codes.iter().map(ErrorCode::as_str).ne(ErrorCode::ALL) {
         return Err(io::Error::other("stable error-code vocabulary mismatch").into());
     }
 

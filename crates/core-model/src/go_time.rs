@@ -15,7 +15,7 @@ pub const GO_ZERO_TIME: &str = "0001-01-01T00:00:00Z";
 pub struct GoTime(String);
 
 impl GoTime {
-    /// Constructs a timestamp after checking its RFC3339 shape.
+    /// Constructs a timestamp after validating its RFC3339 calendar and offset.
     pub fn parse(value: impl Into<String>) -> Result<Self, &'static str> {
         let value = value.into();
         if is_rfc3339(&value) {
@@ -64,8 +64,13 @@ impl<'de> Deserialize<'de> for GoTime {
     }
 }
 
-fn is_ascii_digits(bytes: &[u8]) -> bool {
-    !bytes.is_empty() && bytes.iter().all(u8::is_ascii_digit)
+fn digits(bytes: &[u8], start: usize, length: usize) -> Option<u32> {
+    let end = start.checked_add(length)?;
+    let slice = bytes.get(start..end)?;
+    if slice.is_empty() || !slice.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(slice).ok()?.parse().ok()
 }
 
 fn is_rfc3339(value: &str) -> bool {
@@ -75,18 +80,38 @@ fn is_rfc3339(value: &str) -> bool {
 
     let bytes = value.as_bytes();
     if bytes.len() < 20
-        || !is_ascii_digits(&bytes[0..4])
-        || bytes[4] != b'-'
-        || !is_ascii_digits(&bytes[5..7])
-        || bytes[7] != b'-'
-        || !is_ascii_digits(&bytes[8..10])
-        || !matches!(bytes[10], b'T' | b't')
-        || !is_ascii_digits(&bytes[11..13])
-        || bytes[13] != b':'
-        || !is_ascii_digits(&bytes[14..16])
-        || bytes[16] != b':'
-        || !is_ascii_digits(&bytes[17..19])
+        || bytes.get(4) != Some(&b'-')
+        || bytes.get(7) != Some(&b'-')
+        || bytes.get(10) != Some(&b'T')
+        || bytes.get(13) != Some(&b':')
+        || bytes.get(16) != Some(&b':')
     {
+        return false;
+    }
+
+    let Some(year) = digits(bytes, 0, 4) else { return false };
+    let Some(month) = digits(bytes, 5, 2) else { return false };
+    let Some(day) = digits(bytes, 8, 2) else { return false };
+    let Some(hour) = digits(bytes, 11, 2) else { return false };
+    let Some(minute) = digits(bytes, 14, 2) else { return false };
+    let Some(second) = digits(bytes, 17, 2) else { return false };
+
+    if !(1..=12).contains(&month)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return false;
+    }
+
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        2 if leap_year => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if day == 0 || day > days_in_month {
         return false;
     }
 
@@ -103,12 +128,14 @@ fn is_rfc3339(value: &str) -> bool {
     }
 
     match bytes.get(zone) {
-        Some(&b'Z') | Some(&b'z') => zone + 1 == bytes.len(),
+        Some(&b'Z') => zone + 1 == bytes.len(),
         Some(&b'+') | Some(&b'-') => {
-            bytes.len() == zone + 6
-                && is_ascii_digits(&bytes[zone + 1..zone + 3])
-                && bytes[zone + 3] == b':'
-                && is_ascii_digits(&bytes[zone + 4..zone + 6])
+            if bytes.len() != zone + 6 || bytes.get(zone + 3) != Some(&b':') {
+                return false;
+            }
+            let Some(offset_hour) = digits(bytes, zone + 1, 2) else { return false };
+            let Some(offset_minute) = digits(bytes, zone + 4, 2) else { return false };
+            offset_hour <= 23 && offset_minute <= 59
         }
         _ => false,
     }
@@ -127,7 +154,16 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_rfc3339_shape() {
-        assert!(GoTime::parse("not-a-time").is_err());
+    fn rejects_invalid_calendar_clock_and_offsets() {
+        for invalid in [
+            "2026-99-99T25:61:61Z",
+            "2026-02-29T12:00:00Z",
+            "2026-04-31T12:00:00Z",
+            "2026-12-06T24:00:00Z",
+            "2026-12-06T12:00:00+99:00",
+            "2026-12-06T12:00:00. +00:00",
+        ] {
+            assert!(GoTime::parse(invalid).is_err(), "accepted {invalid}");
+        }
     }
 }

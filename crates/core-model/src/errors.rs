@@ -5,60 +5,40 @@ use std::fmt::{self, Debug, Display, Formatter};
 
 use serde::{Deserialize, Serialize};
 
-/// Stable machine-readable error category from the Go Core contract.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-pub enum ErrorCode {
-    #[serde(rename = "unknown")]
-    Unknown,
-    #[serde(rename = "invalid_argument")]
-    InvalidArgument,
-    #[serde(rename = "transport")]
-    Transport,
-    #[serde(rename = "redirect_rejected")]
-    RedirectRejected,
-    #[serde(rename = "timeout")]
-    Timeout,
-    #[serde(rename = "canceled")]
-    Canceled,
-    #[serde(rename = "profile_store_unavailable")]
-    ProfileStoreUnavailable,
-    #[serde(rename = "profile_not_found")]
-    ProfileNotFound,
-    #[serde(rename = "profile_store")]
-    ProfileStore,
-    #[serde(rename = "profile_invalid")]
-    ProfileInvalid,
-    #[serde(rename = "profile_too_large")]
-    ProfileTooLarge,
-    #[serde(rename = "response_too_large")]
-    ResponseTooLarge,
-    #[serde(rename = "request_budget_exceeded")]
-    RequestBudgetExceeded,
-    #[serde(rename = "concurrency_limit")]
-    ConcurrencyLimit,
-    #[serde(rename = "signer_unavailable")]
-    SignerUnavailable,
-    #[serde(rename = "signature_invalid")]
-    SignatureInvalid,
-    #[serde(rename = "protocol_unavailable")]
-    ProtocolUnavailable,
-    #[serde(rename = "protocol")]
-    Protocol,
-    #[serde(rename = "device_registration")]
-    DeviceRegistration,
-    #[serde(rename = "device_activation")]
-    DeviceActivation,
-    #[serde(rename = "device_rejected")]
-    DeviceRejected,
-    #[serde(rename = "http_status")]
-    HttpStatus,
-    #[serde(rename = "content_unavailable")]
-    ContentUnavailable,
-}
+/// Go's ErrorCode is an open string type. Known values are named constants, but
+/// unknown future values remain lossless at serialization boundaries.
+#[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ErrorCode(String);
 
+#[allow(non_upper_case_globals)]
 impl ErrorCode {
+    pub const Unknown: &'static str = "unknown";
+    pub const InvalidArgument: &'static str = "invalid_argument";
+    pub const Transport: &'static str = "transport";
+    pub const RedirectRejected: &'static str = "redirect_rejected";
+    pub const Timeout: &'static str = "timeout";
+    pub const Canceled: &'static str = "canceled";
+    pub const ProfileStoreUnavailable: &'static str = "profile_store_unavailable";
+    pub const ProfileNotFound: &'static str = "profile_not_found";
+    pub const ProfileStore: &'static str = "profile_store";
+    pub const ProfileInvalid: &'static str = "profile_invalid";
+    pub const ProfileTooLarge: &'static str = "profile_too_large";
+    pub const ResponseTooLarge: &'static str = "response_too_large";
+    pub const RequestBudgetExceeded: &'static str = "request_budget_exceeded";
+    pub const ConcurrencyLimit: &'static str = "concurrency_limit";
+    pub const SignerUnavailable: &'static str = "signer_unavailable";
+    pub const SignatureInvalid: &'static str = "signature_invalid";
+    pub const ProtocolUnavailable: &'static str = "protocol_unavailable";
+    pub const Protocol: &'static str = "protocol";
+    pub const DeviceRegistration: &'static str = "device_registration";
+    pub const DeviceActivation: &'static str = "device_activation";
+    pub const DeviceRejected: &'static str = "device_rejected";
+    pub const HttpStatus: &'static str = "http_status";
+    pub const ContentUnavailable: &'static str = "content_unavailable";
+
     /// Complete M1 vocabulary, in the pinned Go declaration order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [&'static str; 23] = [
         Self::Unknown,
         Self::InvalidArgument,
         Self::Transport,
@@ -84,33 +64,40 @@ impl ErrorCode {
         Self::ContentUnavailable,
     ];
 
-    /// Returns the stable wire identifier.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Unknown => "unknown",
-            Self::InvalidArgument => "invalid_argument",
-            Self::Transport => "transport",
-            Self::RedirectRejected => "redirect_rejected",
-            Self::Timeout => "timeout",
-            Self::Canceled => "canceled",
-            Self::ProfileStoreUnavailable => "profile_store_unavailable",
-            Self::ProfileNotFound => "profile_not_found",
-            Self::ProfileStore => "profile_store",
-            Self::ProfileInvalid => "profile_invalid",
-            Self::ProfileTooLarge => "profile_too_large",
-            Self::ResponseTooLarge => "response_too_large",
-            Self::RequestBudgetExceeded => "request_budget_exceeded",
-            Self::ConcurrencyLimit => "concurrency_limit",
-            Self::SignerUnavailable => "signer_unavailable",
-            Self::SignatureInvalid => "signature_invalid",
-            Self::ProtocolUnavailable => "protocol_unavailable",
-            Self::Protocol => "protocol",
-            Self::DeviceRegistration => "device_registration",
-            Self::DeviceActivation => "device_activation",
-            Self::DeviceRejected => "device_rejected",
-            Self::HttpStatus => "http_status",
-            Self::ContentUnavailable => "content_unavailable",
-        }
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn unknown() -> Self {
+        Self::new(Self::Unknown)
+    }
+}
+
+impl From<&str> for ErrorCode {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+
+impl From<String> for ErrorCode {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+
+impl PartialEq<&str> for ErrorCode {
+    fn eq(&self, other: &&str) -> bool {
+        self.as_str() == *other
+    }
+}
+
+impl Display for ErrorCode {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
     }
 }
 
@@ -127,21 +114,21 @@ pub struct CoreError {
 
 impl CoreError {
     /// Creates a source-free Core error.
-    pub fn new(code: ErrorCode, op: impl Into<String>) -> Self {
+    pub fn new(code: impl Into<ErrorCode>, op: impl Into<String>) -> Self {
         Self {
-            code,
+            code: code.into(),
             op: op.into(),
             source: None,
         }
     }
 
     /// Creates a Core error that preserves a source without displaying it.
-    pub fn with_source<E>(code: ErrorCode, op: impl Into<String>, source: E) -> Self
+    pub fn with_source<E>(code: impl Into<ErrorCode>, op: impl Into<String>, source: E) -> Self
     where
         E: Error + Send + Sync + 'static,
     {
         Self {
-            code,
+            code: code.into(),
             op: op.into(),
             source: Some(Box::new(source)),
         }
@@ -149,7 +136,7 @@ impl CoreError {
 
     /// Returns the stable category.
     pub fn code(&self) -> ErrorCode {
-        self.code
+        self.code.clone()
     }
 
     /// Returns the operation identifier.
@@ -164,6 +151,7 @@ impl Debug for CoreError {
             .debug_struct("CoreError")
             .field("code", &self.code)
             .field("op", &self.op)
+            .field("cause", &"<redacted>")
             .finish()
     }
 }
@@ -195,7 +183,7 @@ pub fn error_code_of(error: &(dyn Error + 'static)) -> ErrorCode {
         }
         current = candidate.source();
     }
-    ErrorCode::Unknown
+    ErrorCode::unknown()
 }
 
 #[cfg(test)]
@@ -220,5 +208,16 @@ mod tests {
     fn unknown_is_used_for_non_core_errors() {
         let error = std::io::Error::other("synthetic");
         assert_eq!(error_code_of(&error), ErrorCode::Unknown);
+    }
+
+    #[test]
+    fn future_error_codes_round_trip_without_becoming_unknown() -> Result<(), Box<dyn Error>> {
+        let future: ErrorCode = serde_json::from_str("\"future_protocol_state\"")?;
+        assert_eq!(future.as_str(), "future_protocol_state");
+        assert_eq!(
+            serde_json::to_string(&future)?,
+            "\"future_protocol_state\""
+        );
+        Ok(())
     }
 }
