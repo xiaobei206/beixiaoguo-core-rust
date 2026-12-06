@@ -348,7 +348,7 @@ impl ParsedHttpUrl {
     }
 
     fn effective_port(&self) -> Option<u16> {
-        self.port.or_else(|| match self.scheme.as_str() {
+        self.port.or(match self.scheme.as_str() {
             "http" => Some(80),
             "https" => Some(443),
             _ => None,
@@ -381,7 +381,7 @@ fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
     }
 
     let authority_end = remainder
-        .find(|character| character == '/' || character == '?')
+        .find(['/', '?'])
         .unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     if authority.is_empty() || authority.contains('@') {
@@ -458,10 +458,7 @@ fn resolve_redirect(current: &str, location: &str) -> Option<String> {
     }
 
     let parsed = parse_absolute_url(current)?;
-    let lower = location.to_ascii_lowercase();
-    let candidate = if lower.starts_with("http://") || lower.starts_with("https://") {
-        location.to_owned()
-    } else if location.contains("://") {
+    let candidate = if location.contains("://") {
         location.to_owned()
     } else if location.starts_with("//") {
         format!("{}:{}", parsed.scheme, location)
