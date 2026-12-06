@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: CI_WAIT
+role: AUDITOR
+mode: AUDIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -11,7 +11,7 @@ root_attempt_count: 21
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -41,16 +41,16 @@ audit_sha: null
 previous_audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
 reviewed_sha: null
 
-reviewer_disposition: PATCHED_PENDING_EXACT_SHA_CI_AND_AUDIT
+reviewer_disposition: PENDING_AUDIT_AUD-M2-010
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md
   report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
   candidate_code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-7.md
-  handoff_commit_sha: 40f054cade7a4bde41982e98a7e2abb6cfdd7905
-  next_role: DEVELOPER
-  next_mode: CI_WAIT
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-8-to-auditor.md
+  handoff_commit_sha: 2a163ef667551f828fd12a235ade0e77ffa4fee2
+  next_role: AUDITOR
+  next_mode: AUDIT
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -1302,3 +1302,85 @@ developer_patch_7_evidence:
     run ID, head_sha, status/conclusion, required job and actual Format/Clippy/Build/Test/
     cargo-deny steps. On completed/success, persist exact evidence and hand off to
     independent AUDITOR. If absent or failed, investigate and continue automatic recovery.
+
+
+developer_patch_8_evidence:
+  completed_role: DEVELOPER
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  candidate_branch: rotator/m2-go-compat-transport-20261206
+  candidate_code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+  patch_commits:
+    path_decoder_and_tests: 258ea4482a17d01fc0bbb2a5dc7358f8de534acb
+    fixture_vectors: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+    rustfmt_only_repair: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+  changed_paths:
+    - crates/core-protocol/src/signing.rs
+    - fixtures/m2/signing_vectors.json
+  blob_shas:
+    signing_rs: a9baa4fa664d4128b87ca48991e0b652e8aa0635
+    m2_signing_vectors_json: 4b279ea0d0715f4fd8b1217d5d35f9aecb3adcd2
+  fixture_rows: 23
+  fixture_rows_added: 4
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47690038536
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47690038536
+    event: pull_request
+    head_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+    status: completed
+    conclusion: success
+    required_job_id: 146210165617
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    test_counts:
+      core_model: 17
+      core_protocol: 35
+      parity_cli_unit: 1
+      cli_integration: 5
+      total: 58
+      failed: 0
+    fixture_verification:
+      - core_protocol verifies checked-in M2 fixtures
+      - parity_cli default verify-m1
+      - parity_cli default verify-m2
+      - parity_cli explicit fixture directory
+    cargo_deny:
+      advisories: ok
+      bans: ok
+      licenses: ok
+      sources: ok
+    limitations:
+      - synthetic_fixtures_and_fake_transport
+      - no_live_upstream_verification
+      - no_physical_device_verification
+  previous_format_failure:
+    run_id: 47689845551
+    head_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+    failed_step: Format
+    repair_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+    repair_kind: rustfmt_only
+    repair_ci_success_run_id: 47690038536
+  counters_preserved:
+    root_attempt_count: 21
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
+  audit_sha: null
+  reviewed_sha: null
+  next_role: AUDITOR
+  next_mode: AUDIT
+  next_task: >-
+    Independently audit exact candidate SHA 83b6dedbcf8ebd39bccb372665bf907f6e560b3c: re-read live refs, compare and
+    allowed paths; inspect URL path decoding and raw escaped target preservation, regression
+    tests and synthetic verify_m2 fixtures; verify exact-head CI run 47690038536/job
+    146210165617/log. Review all current M2 KEEP and prior findings. Do not edit production
+    code/tests. Keep AUD-M0-002 open as a mandatory pre-Release source-rights gate.
