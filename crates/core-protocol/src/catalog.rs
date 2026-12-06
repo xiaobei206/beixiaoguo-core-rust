@@ -235,8 +235,25 @@ pub struct CatalogCategoryLandingOptions {
     pub cursor: String,
 }
 
+/// Normalized options used to build one category landing request.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CatalogCategoryLandingRequestOptions {
+    pub tab: String,
+    pub filters: BTreeMap<String, String>,
+    pub offset: usize,
+}
+
+/// Decoded category cursor state. Cursor encoding remains opaque to callers.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CatalogCategoryLandingCursor {
+    pub category_id: String,
+    pub tab: String,
+    pub filters: BTreeMap<String, String>,
+    pub offset: usize,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-struct CategoryLandingCursor {
+struct CategoryLandingCursorWire {
     #[serde(rename = "v")]
     version: u8,
     #[serde(rename = "c")]
@@ -2567,18 +2584,19 @@ impl V103CatalogProtocol {
         &self,
         profile: &DeviceProfile,
         category_id: &str,
-        tab: &str,
-        filters: &BTreeMap<String, String>,
-        offset: usize,
+        options: &CatalogCategoryLandingRequestOptions,
         timestamp_ms: u64,
         request_nonce: u32,
     ) -> Result<HttpRequest, CoreError> {
         let category_id = category_id.trim();
-        if !valid_category_id(category_id) || offset > CATEGORY_OFFSET_LIMIT || timestamp_ms == 0 {
+        if !valid_category_id(category_id)
+            || options.offset > CATEGORY_OFFSET_LIMIT
+            || timestamp_ms == 0
+        {
             return Err(invalid("catalog.category_landing.request"));
         }
-        let tab = normalize_category_tab(tab)?;
-        let filters = normalize_category_filters(filters)?;
+        let tab = normalize_category_tab(&options.tab)?;
+        let filters = normalize_category_filters(&options.filters)?;
         let mut pairs = self.device_query_pairs(profile)?;
         pairs.push(("category_id".to_owned(), category_id.to_owned()));
         if tab != "8" {
@@ -2591,7 +2609,7 @@ impl V103CatalogProtocol {
         }
         pairs.extend([
             ("count".to_owned(), "20".to_owned()),
-            ("offset".to_owned(), offset.to_string()),
+            ("offset".to_owned(), options.offset.to_string()),
             ("user_is_login".to_owned(), "0".to_owned()),
         ]);
         self.build_get(
@@ -2767,7 +2785,7 @@ impl V103CatalogProtocol {
         if !valid_category_id(category_id) || offset == 0 || offset > CATEGORY_OFFSET_LIMIT {
             return Err(invalid("catalog.category_landing.cursor"));
         }
-        let cursor = CategoryLandingCursor {
+        let cursor = CategoryLandingCursorWire {
             version: 1,
             category_id: category_id.to_owned(),
             tab,
@@ -2787,7 +2805,7 @@ impl V103CatalogProtocol {
     /// audience tab, filters and offset.
     pub fn decode_category_landing_cursor(
         token: &str,
-    ) -> Result<Option<(String, String, BTreeMap<String, String>, usize)>, CoreError> {
+    ) -> Result<Option<CatalogCategoryLandingCursor>, CoreError> {
         if token.is_empty() {
             return Ok(None);
         }
@@ -2800,7 +2818,7 @@ impl V103CatalogProtocol {
         let payload = decode_url_safe_base64(encoded)
             .filter(|bytes| encode_url_safe_base64(bytes) == encoded)
             .ok_or_else(|| invalid("catalog.category_landing.cursor"))?;
-        let mut cursor: CategoryLandingCursor = serde_json::from_slice(&payload)
+        let mut cursor: CategoryLandingCursorWire = serde_json::from_slice(&payload)
             .map_err(|_| invalid("catalog.category_landing.cursor"))?;
         if cursor.version != 1
             || !valid_category_id(&cursor.category_id)
@@ -2812,12 +2830,12 @@ impl V103CatalogProtocol {
         }
         cursor.filters = normalize_category_filters(&cursor.filters)
             .map_err(|_| invalid("catalog.category_landing.cursor"))?;
-        Ok(Some((
-            cursor.category_id,
-            cursor.tab,
-            cursor.filters,
-            cursor.offset,
-        )))
+        Ok(Some(CatalogCategoryLandingCursor {
+            category_id: cursor.category_id,
+            tab: cursor.tab,
+            filters: cursor.filters,
+            offset: cursor.offset,
+        }))
     }
 
     /// Resolves caller options against a cursor and rejects category/tab/filter
@@ -2825,7 +2843,7 @@ impl V103CatalogProtocol {
     pub fn resolve_category_landing_options(
         category_id: &str,
         options: &CatalogCategoryLandingOptions,
-    ) -> Result<(String, BTreeMap<String, String>, usize), CoreError> {
+    ) -> Result<CatalogCategoryLandingRequestOptions, CoreError> {
         let category_id = category_id.trim();
         if !valid_category_id(category_id) {
             return Err(invalid("catalog.category_landing.category_id"));
@@ -2833,20 +2851,26 @@ impl V103CatalogProtocol {
         let requested_tab = normalize_category_tab(&options.tab)?;
         let requested_filters = normalize_category_filters(&options.filters)?;
         if options.cursor.is_empty() {
-            return Ok((requested_tab, requested_filters, 0));
+            return Ok(CatalogCategoryLandingRequestOptions {
+                tab: requested_tab,
+                filters: requested_filters,
+                offset: 0,
+            });
         }
-        let Some((cursor_category, cursor_tab, cursor_filters, offset)) =
-            Self::decode_category_landing_cursor(&options.cursor)?
-        else {
+        let Some(cursor) = Self::decode_category_landing_cursor(&options.cursor)? else {
             return Err(invalid("catalog.category_landing.cursor"));
         };
-        if cursor_category != category_id
-            || (!options.tab.trim().is_empty() && requested_tab != cursor_tab)
-            || (!options.filters.is_empty() && requested_filters != cursor_filters)
+        if cursor.category_id != category_id
+            || (!options.tab.trim().is_empty() && requested_tab != cursor.tab)
+            || (!options.filters.is_empty() && requested_filters != cursor.filters)
         {
             return Err(invalid("catalog.category_landing.cursor_binding"));
         }
-        Ok((cursor_tab, cursor_filters, offset))
+        Ok(CatalogCategoryLandingRequestOptions {
+            tab: cursor.tab,
+            filters: cursor.filters,
+            offset: cursor.offset,
+        })
     }
 }
 
@@ -4041,12 +4065,15 @@ mod category_tests {
         assert!(positions.iter().all(Option::is_some));
         assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
 
+        let landing_options = CatalogCategoryLandingRequestOptions {
+            tab: "1".to_owned(),
+            filters: filters(),
+            offset: 20,
+        };
         let landing = protocol.build_category_landing_request(
             &profile,
             "68",
-            "1",
-            &filters(),
-            20,
+            &landing_options,
             1_796_382_733_456,
             202,
         )?;
@@ -4077,12 +4104,15 @@ mod category_tests {
             assert!(!landing.url.contains(wrong));
         }
 
+        let all_tab_options = CatalogCategoryLandingRequestOptions {
+            tab: "8".to_owned(),
+            filters: BTreeMap::new(),
+            offset: 0,
+        };
         let all_tab = protocol.build_category_landing_request(
             &profile,
             "68",
-            "8",
-            &BTreeMap::new(),
-            0,
+            &all_tab_options,
             1_796_382_733_456,
             203,
         )?;
@@ -4092,22 +4122,22 @@ mod category_tests {
                 .build_category_landing_request(
                     &profile,
                     "0",
-                    "8",
-                    &BTreeMap::new(),
-                    0,
+                    &all_tab_options,
                     1_796_382_733_456,
                     204,
                 )
                 .is_err()
         );
+        let invalid_tab_options = CatalogCategoryLandingRequestOptions {
+            tab: "2".to_owned(),
+            ..all_tab_options.clone()
+        };
         assert!(
             protocol
                 .build_category_landing_request(
                     &profile,
                     "68",
-                    "2",
-                    &BTreeMap::new(),
-                    0,
+                    &invalid_tab_options,
                     1_796_382_733_456,
                     205,
                 )
@@ -4149,7 +4179,12 @@ mod category_tests {
         assert!(token.starts_with("cat1."));
         assert_eq!(
             V103CatalogProtocol::decode_category_landing_cursor(&token)?,
-            Some(("68".to_owned(), "1".to_owned(), filters.clone(), 20))
+            Some(CatalogCategoryLandingCursor {
+                category_id: "68".to_owned(),
+                tab: "1".to_owned(),
+                filters: filters.clone(),
+                offset: 20,
+            })
         );
         assert_eq!(
             V103CatalogProtocol::decode_category_landing_cursor("")?,
@@ -4163,7 +4198,14 @@ mod category_tests {
                 ..CatalogCategoryLandingOptions::default()
             },
         )?;
-        assert_eq!(resolved, ("1".to_owned(), filters.clone(), 20));
+        assert_eq!(
+            resolved,
+            CatalogCategoryLandingRequestOptions {
+                tab: "1".to_owned(),
+                filters: filters.clone(),
+                offset: 20,
+            }
+        );
 
         let same_explicit = V103CatalogProtocol::resolve_category_landing_options(
             "68",
@@ -4314,49 +4356,61 @@ mod category_tests {
     fn category_filter_normalization_enforces_known_keys_and_bounds()
     -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
+        let profile = profile()?;
+
         let mut unknown = BTreeMap::new();
         unknown.insert("unknown".to_owned(), "x".to_owned());
-        let profile = profile()?;
+        let unknown_options = CatalogCategoryLandingRequestOptions {
+            tab: "8".to_owned(),
+            filters: unknown,
+            offset: 0,
+        };
         assert!(
             protocol
                 .build_category_landing_request(
                     &profile,
                     "68",
-                    "8",
-                    &unknown,
-                    0,
+                    &unknown_options,
                     1_796_382_733_456,
                     206,
                 )
                 .is_err()
         );
+
         let mut control = BTreeMap::new();
         control.insert("sort_by".to_owned(), "1\n2".to_owned());
+        let control_options = CatalogCategoryLandingRequestOptions {
+            tab: "8".to_owned(),
+            filters: control,
+            offset: 0,
+        };
         assert!(
             protocol
                 .build_category_landing_request(
                     &profile,
                     "68",
-                    "8",
-                    &control,
-                    0,
+                    &control_options,
                     1_796_382_733_456,
                     207,
                 )
                 .is_err()
         );
+
         let mut oversized = BTreeMap::new();
         for key in ["book_status", "sort_by", "sub_category", "word_type"] {
             oversized.insert(key.to_owned(), "x".repeat(129));
         }
+        let oversized_options = CatalogCategoryLandingRequestOptions {
+            tab: "8".to_owned(),
+            filters: oversized,
+            offset: 0,
+        };
         assert!(
             protocol
                 .build_category_landing_request(
                     &profile,
                     "68",
-                    "8",
-                    &oversized,
-                    0,
+                    &oversized_options,
                     1_796_382_733_456,
                     208,
                 )

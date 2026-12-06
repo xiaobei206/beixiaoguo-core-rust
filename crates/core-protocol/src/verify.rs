@@ -7,7 +7,10 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::catalog::{CatalogAlbum, CatalogCategoryLandingOptions, V103CatalogProtocol};
+use crate::catalog::{
+    CatalogAlbum, CatalogCategoryLandingCursor, CatalogCategoryLandingOptions,
+    CatalogCategoryLandingRequestOptions, V103CatalogProtocol,
+};
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
@@ -425,12 +428,15 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         ("sub_category".to_owned(), "515".to_owned()),
         ("word_type".to_owned(), "1".to_owned()),
     ]);
+    let category_landing_options = CatalogCategoryLandingRequestOptions {
+        tab: "1".to_owned(),
+        filters: category_filters.clone(),
+        offset: 20,
+    };
     let category_landing_request = protocol.build_category_landing_request(
         &profile,
         "68",
-        "1",
-        &category_filters,
-        20,
+        &category_landing_options,
         1_796_382_733_456,
         131,
     )?;
@@ -458,12 +464,15 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     {
         return Err("M3 category-landing request route/order mismatch".into());
     }
+    let all_tab_options = CatalogCategoryLandingRequestOptions {
+        tab: "8".to_owned(),
+        filters: BTreeMap::new(),
+        offset: 0,
+    };
     let all_tab_request = protocol.build_category_landing_request(
         &profile,
         "68",
-        "8",
-        &BTreeMap::new(),
-        0,
+        &all_tab_options,
         1_796_382_733_456,
         132,
     )?;
@@ -479,12 +488,12 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     let decoded_category_cursor =
         V103CatalogProtocol::decode_category_landing_cursor(&category_cursor)?;
     if decoded_category_cursor
-        != Some((
-            "68".to_owned(),
-            "1".to_owned(),
-            category_filters.clone(),
-            20,
-        ))
+        != Some(CatalogCategoryLandingCursor {
+            category_id: "68".to_owned(),
+            tab: "1".to_owned(),
+            filters: category_filters.clone(),
+            offset: 20,
+        })
     {
         return Err("M3 category cursor did not round-trip".into());
     }
@@ -496,7 +505,13 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
             cursor: category_cursor.clone(),
         },
     )?;
-    if resolved_category != ("1".to_owned(), category_filters.clone(), 20) {
+    if resolved_category
+        != (CatalogCategoryLandingRequestOptions {
+            tab: "1".to_owned(),
+            filters: category_filters.clone(),
+            offset: 20,
+        })
+    {
         return Err("M3 category cursor binding did not restore its selection".into());
     }
     if V103CatalogProtocol::resolve_category_landing_options(
