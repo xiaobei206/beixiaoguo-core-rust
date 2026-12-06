@@ -4485,7 +4485,11 @@ fn discover_array_objects<'a>(
     value: Option<&'a Value>,
     op: &str,
 ) -> Result<Vec<&'a Value>, CoreError> {
-    let rows = array(value, op)?;
+    let rows = match value {
+        None | Some(Value::Null) => &[][..],
+        Some(Value::Array(rows)) if rows.len() <= DISCOVER_AUXILIARY_LIMIT => rows,
+        _ => return Err(protocol(op)),
+    };
     if rows.iter().any(|row| !row.is_object()) {
         return Err(protocol(op));
     }
@@ -4630,10 +4634,7 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
     .trim()
     .to_owned();
     let detail_count = discover_wire_integer(detail.and_then(|detail| detail.get("episode_cnt")));
-    let mut episode_count = match detail_count {
-        Ok(value) => value,
-        Err(_) => 0,
-    };
+    let mut episode_count = detail_count.unwrap_or_default();
     if episode_count == 0 {
         episode_count = detail_video_list.len() as i64;
     }
@@ -4726,13 +4727,20 @@ fn find_discover_continuation(
     .ok()?;
     let mut fallback = None;
     for cell in cells {
-        let object = cell.as_object()?;
-        let cell_id =
-            preferred_wire_string(object.get("cell_id_str"), object.get("cell_id")).ok()?;
+        let Some(object) = cell.as_object() else {
+            continue;
+        };
+        let Ok(cell_id) =
+            preferred_wire_string(object.get("cell_id_str"), object.get("cell_id"))
+        else {
+            continue;
+        };
         if !valid_catalog_series_id(&cell_id) {
             continue;
         }
-        let show_type = discover_wire_integer(object.get("show_type")).ok()?;
+        let Ok(show_type) = discover_wire_integer(object.get("show_type")) else {
+            continue;
+        };
         if show_type <= 0 {
             continue;
         }
@@ -5185,8 +5193,8 @@ mod category_tests {
 #[cfg(test)]
 mod discover_tests {
     use super::{
-        CatalogDiscoverContinuation, CatalogDiscoverOptions, DISCOVER_AGGREGATE_LIMIT,
-        DISCOVER_ITEM_LIMIT, V103CatalogProtocol,
+        CatalogDiscoverChange, CatalogDiscoverContinuation, CatalogDiscoverOptions,
+        DISCOVER_AGGREGATE_LIMIT, DISCOVER_ITEM_LIMIT, V103CatalogProtocol,
     };
     use core_model::{CatalogItem, DeviceProfile};
 
