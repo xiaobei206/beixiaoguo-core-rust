@@ -626,7 +626,6 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 discovery opaque cursor did not round-trip".into());
     }
 
-
     let rank_groups_body = fs::read(directory.join("rank_groups_response.json"))?;
     let rank_groups_expected: Value = serde_json::from_str(&fs::read_to_string(
         directory.join("rank_groups_expected.json"),
@@ -689,9 +688,7 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
             .url
             .contains("/reading/bookapi/bookmall/cell/change/v1/?")
         || rank_rows_positions.iter().any(Option::is_none)
-        || !rank_rows_positions
-            .windows(2)
-            .all(|pair| pair[0] < pair[1])
+        || !rank_rows_positions.windows(2).all(|pair| pair[0] < pair[1])
     {
         return Err("M3 classic rank-rows request route/order mismatch".into());
     }
