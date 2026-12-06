@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -23,15 +23,15 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; no counter was cleared. AUDITOR independently re-read live main, rotator-state,
-    candidate branch and PR #2, audited exact code SHA 83b6dedbcf8ebd39bccb372665bf907f6e560b3c,
-    verified the three-commit delta from 859536daa0c48899ba9319ff8a72d5cfac17d3ba, confirmed the
-    Go-compatible decoded-path routing and escaped-target preservation for AUD-M2-010, and checked
-    exact-head Rust Fast CI run 47690038536. Audit report 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
-    and handoff 12ba5dc8b48896e30375c309bb1ed752a810c5e3 are recorded. Candidate remains open/draft/
-    unmerged pending independent REVIEWER. Counters remain root_attempt_count 21, strategy_switch_count
-    1, infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains a mandatory pre-Release
-    source-rights gate.
+    are preserved; no counter was cleared. REVIEWER independently checked live main 261827bf45fe4e018c10a03d35f90d1c5f690f0e,
+    live rotator-state, candidate 83b6dedbcf8ebd39bccb372665bf907f6e560b3c, PR #2, the exact five-path
+    M2 diff, audit6 report and exact-head Rust Fast CI run 47690038536. AUD-M2-010 is confirmed fixed.
+    Reviewer report 3975fc6a10f7b5737c4beec9ed3bf0958dc251f9 identifies open P2 AUD-M2-011: V103Signer
+    does not enforce the pinned Go registered-device-ID precondition before backend invocation.
+    Reviewer handoff 480d95910330090e48f13ac0ce070b9af1b77390 is recorded. PR #2 stays open/draft/
+    unmerged; the same M2 item returns to DEVELOPER/PATCH. Counters remain root_attempt_count 21,
+    strategy_switch_count 1, infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains
+    a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
 code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
@@ -40,16 +40,16 @@ audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
 previous_audit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_REVIEWER_AUDIT6
+reviewer_disposition: RETURN_TO_DEVELOPER_AUD-M2-011
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit6.md
   report_commit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
   candidate_code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit6-handoff.md
-  handoff_commit_sha: 12ba5dc8b48896e30375c309bb1ed752a810c5e3
-  next_role: REVIEWER
-  next_mode: REVIEW
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer2-to-developer.md
+  handoff_commit_sha: 480d95910330090e48f13ac0ce070b9af1b77390
+  next_role: DEVELOPER
+  next_mode: PATCH
 current_ci_evidence:
   workflow: Rust Fast CI
   run_id: 47690038536
@@ -316,36 +316,41 @@ auditor_evidence:
   production_or_test_files_changed_by_auditor: false
 
 last_handoff:
-  completed_role: AUDITOR
+  completed_role: REVIEWER
   result: >-
-    Independently audited exact candidate 83b6dedbcf8ebd39bccb372665bf907f6e560b3c against live main
-    261827bf45fe4e018c10a03d35f90d1c5f690f0e, the 17-commit/5-path candidate diff, PR #2, pinned Go
-    Core signer path semantics, M2 source/tests/fixtures, and exact-head Rust Fast CI run 47690038536.
-    Verified AUD-M2-010 fixed: decoded paths drive route allowlisting while original escaped paths
-    remain intact for signature-target checks; malformed escapes are rejected and one-pass decoding
-    is covered. CI completed/success on the exact candidate SHA with 58 tests passing and all required
-    format, clippy, build, test and dependency-license steps green. No P0/P1 or M2-scoped open P2
-    remains. Global AUD-M0-002 remains a mandatory pre-Release source-rights gate. No production or
-    test files were modified by AUDITOR; PR #2 remains draft/open/unmerged.
+    Independently reviewed exact candidate 83b6dedbcf8ebd39bccb372665bf907f6e560b3c against live main
+    261827bf45fe4e018c10a03d35f90d1c5f690f0e, live refs, PR #2, the exact 17-commit/5-path diff,
+    audit6 report, changed M2 source/fixtures and exact-head Rust Fast CI run 47690038536/job
+    146210165617/log. Confirmed AUD-M2-010 fixed and verified CI completed/success with 58 passed,
+    0 failed. Found new P2 AUD-M2-011: V103Signer::sign passes a valid anonymous DeviceProfile with
+    empty device_id through to SignatureBackend, while pinned Go V103Signer.Sign rejects an empty,
+    whitespace-padded, oversized or control-containing registered device ID before signing.
+    Candidate is returned to DEVELOPER/PATCH; PR #2 remains open/draft/unmerged and M2 is not accepted.
+    Global AUD-M0-002 remains an open mandatory pre-Release source-rights gate. No production or
+    test files were modified by REVIEWER.
   code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
   patch_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
   audit_sha: 1a6a7fdd1357575b303dd67c10e9a34f618a8b9f
   reviewed_sha: null
-  next_role: REVIEWER
+  next_role: DEVELOPER
   next_task: >-
-    Independently re-read live main, rotator-state, candidate branch, PR #2, exact compare/diff,
-    audit6 report and exact-head Rust Fast CI run/job/log. Confirm exact candidate SHA and AUD-M2-010
-    closure, then make the independent M2 acceptance and PR merge decision. Preserve global
-    AUD-M0-002 as an open pre-Release source-rights gate. If M2 is approved, transition to the next
-    M3 DEVELOPER work item in ROADMAP order. Do not create a Tag or Release during M2 review.
+    PATCH M2 work item M2-PROTOCOL-DEVICE-SIGN-001 for AUD-M2-011. Enforce the pinned Go
+    registered-device-ID precondition in V103Signer::sign before invoking SignatureBackend:
+    reject empty ID, leading/trailing whitespace, >128 bytes, and control characters. Preserve the
+    legitimate anonymous DeviceProfile model for pre-registration, add a valid anonymous-profile
+    counting-backend test proving zero backend calls plus a registered-profile success case, run
+    parity-cli verify-m1 and verify-m2, obtain exact-candidate Rust Fast CI, then hand to independent
+    AUDITOR. Keep PR #2 open/draft/unmerged and AUD-M0-002 open. Do not read lvguo-core or tag/release.
 
 findings_summary:
   P0: 0
   P1: 0
-  P2: 1
+  P2: 2
   open:
     - AUD-M0-002
+    - AUD-M2-011
   resolved_on_current_candidate_reviewer_confirmed:
+    - AUD-M2-010
     - AUD-M2-001
     - AUD-M2-002
     - AUD-M2-003
@@ -355,8 +360,7 @@ findings_summary:
     - AUD-M2-007
     - AUD-M2-008
     - AUD-M2-009
-  auditor_verified_fixed_pending_reviewer:
-    - AUD-M2-010
+  auditor_verified_fixed_pending_reviewer: []
 
 m1_work_item_evidence:
   work_item_id: M1-CORE-MODEL-GOLDEN-001
@@ -1411,3 +1415,44 @@ developer_patch_8_evidence:
     tests and synthetic verify_m2 fixtures; verify exact-head CI run 47690038536/job
     146210165617/log. Review all current M2 KEEP and prior findings. Do not edit production
     code/tests. Keep AUD-M0-002 open as a mandatory pre-Release source-rights gate.
+
+
+latest_reviewer_report:
+  path: reviews/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer2.md
+  report_commit_sha: 3975fc6a10f7b5737c4beec9ed3bf0958dc251f9
+  candidate_code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+current_m2_reviewer_evidence:
+  report_path: reviews/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer2.md
+  report_commit_sha: 3975fc6a10f7b5737c4beec9ed3bf0958dc251f9
+  handoff_path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer2-to-developer.md
+  handoff_commit_sha: 480d95910330090e48f13ac0ce070b9af1b77390
+  reviewed_main_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  reviewed_rotator_state_head_at_start: 67156b373d6b065b426557cace51373a21e3b9a7
+  candidate_code_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+  pr: 2
+  pr_state: OPEN_DRAFT_UNMERGED
+  decision: RETURN_TO_DEVELOPER_PATCH
+  findings:
+    P0: 0
+    P1: 0
+    M2_scoped_open_P2: 1
+    AUD-M2-010: REVIEWER_CONFIRMED_FIXED
+    AUD-M2-011: OPEN_P2_REGISTERED_DEVICE_ID_PRECONDITION
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47690038536
+    head_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
+    status: completed
+    conclusion: success
+    job_id: 146210165617
+    test_counts:
+      core_model: 17
+      core_protocol: 35
+      parity_cli_unit: 1
+      cli_integration: 5
+      total: 58
+      failed: 0
+  production_or_test_files_changed_by_reviewer: false
+  next_role: DEVELOPER
+  next_mode: PATCH
