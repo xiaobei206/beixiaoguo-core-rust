@@ -69,6 +69,19 @@ fn cli_verifies_default_m3_fixture_directory() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn cli_verifies_explicit_m3_fixture_directory() -> Result<(), Box<dyn Error>> {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
+    let output = cli().arg("verify-m3").arg(directory).output()?;
+    assert!(
+        output.status.success(),
+        "verify-m3 with explicit fixtures failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+#[test]
 fn cli_rejects_unknown_commands() -> Result<(), Box<dyn Error>> {
     let output = cli().arg("unknown-command").output()?;
     assert!(!output.status.success());

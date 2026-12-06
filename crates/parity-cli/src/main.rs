@@ -9,7 +9,7 @@ use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
 };
-use core_protocol::verify::verify_m2;
+use core_protocol::verify::{verify_m2, verify_m3};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -140,14 +140,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
     let m2_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
+    let m3_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
         [command, directory] if command == "verify-m1" => verify_m1(Path::new(directory)),
         [command] if command == "verify-m2" => verify_m2(&m2_directory),
+        [command] if command == "verify-m3" => verify_m3(&m3_directory),
+        [command, directory] if command == "verify-m3" => verify_m3(Path::new(directory)),
         [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
         _ => Err(
-            io::Error::other("usage: parity-cli verify-m1|verify-m2 [fixture-directory]").into(),
+            io::Error::other("usage: parity-cli verify-m1|verify-m2|verify-m3 [fixture-directory]").into(),
         ),
     }
 }

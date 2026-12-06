@@ -9,6 +9,8 @@ use serde_json::Value;
 use crate::device::{is_v103_device_rejection, parse_registration_response};
 use crate::signing::{SigningFamily, classify_signing_family, validate_timestamp_query};
 use crate::transport::TransportLimits;
+use crate::catalog::V103CatalogProtocol;
+use core_model::{CatalogSearchOptions, DeviceProfile};
 
 /// Verifies synthetic/de-identified M2 fixtures. No fixture contains live IDs,
 /// device tokens, cookies, signature outputs, or cryptographic key material.
@@ -113,5 +115,87 @@ mod tests {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
         let result = verify_m2(&directory);
         assert!(result.is_ok(), "M2 fixture verification failed");
+    }
+}
+
+/// Verifies the initial M3 search/suggestion/cue contracts from synthetic fixtures.
+/// Other M3 KEEP APIs remain pending until their fixture-backed slices land.
+pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let protocol = V103CatalogProtocol::default();
+    let profile: DeviceProfile = serde_json::from_str(&fs::read_to_string(
+        directory.join("registered_device_profile.json"),
+    )?)?;
+    profile.validate().map_err(|error| std::io::Error::other(error.to_string()))?;
+
+    let search_body = fs::read(directory.join("catalog_search_response.json"))?;
+    let search_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("catalog_search_expected.json"),
+    )?)?;
+    let search_page = protocol.parse_search_response(200, &search_body)?;
+    if serde_json::to_value(search_page)? != search_expected {
+        return Err("M3 search fixture does not match its golden response".into());
+    }
+
+    let suggestions_body = fs::read(directory.join("search_suggestions_response.json"))?;
+    let suggestions_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("search_suggestions_expected.json"),
+    )?)?;
+    let suggestions = protocol.parse_search_suggestions_response(200, &suggestions_body)?;
+    if serde_json::to_value(suggestions)? != suggestions_expected {
+        return Err("M3 suggestions fixture does not match its golden response".into());
+    }
+
+    let cues_body = fs::read(directory.join("search_cues_response.json"))?;
+    let cues_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("search_cues_expected.json"),
+    )?)?;
+    let cues = protocol.parse_search_cues_response(200, &cues_body)?;
+    if serde_json::to_value(cues)? != cues_expected {
+        return Err("M3 cues fixture does not match its golden response".into());
+    }
+
+    let options = CatalogSearchOptions {
+        query: " 合成搜索 ".to_owned(),
+        cursor: "20".to_owned(),
+        page_size: 25,
+        filters: Some(vec![
+            "content_type_short_play".to_owned(),
+            "content_type_short_play".to_owned(),
+            "search_range_unread".to_owned(),
+        ]),
+    };
+    let search_request = protocol.build_search_request(&profile, &options, 1_796_292_672_000, 123)?;
+    if !search_request.url.starts_with("https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/search/tab/v?")
+        || !search_request.url.contains("query=%E5%90%88%E6%88%90%E6%90%9C%E7%B4%A2")
+        || !search_request.url.contains("offset=20")
+        || !search_request.url.contains("selected_items=content_type_short_play%2Csearch_range_unread")
+        || !search_request.signed {
+        return Err("M3 search request shape or filter normalization mismatch".into());
+    }
+    let suggestion_request = protocol.build_search_suggestions_request(&profile, " 合成 ", 1_796_292_672_000, 124)?;
+    let cues_request = protocol.build_search_cues_request(&profile, 1_796_292_672_000, 125)?;
+    if !suggestion_request.url.contains("/reading/bookapi/search/suggest/v1/?")
+        || !suggestion_request.url.contains("q=%E5%90%88%E6%88%90")
+        || !cues_request.url.contains("/reading/bookapi/search/cue/v1/?")
+        || !cues_request.url.contains("cue_type=1")
+        || !suggestion_request.signed
+        || !cues_request.signed {
+        return Err("M3 suggestion/cue request route mismatch".into());
+    }
+
+    println!("M3 verification passed: synthetic search, suggestions and cues Golden responses, bounded routes and paging.");
+    Ok(())
+}
+
+#[cfg(test)]
+mod m3_tests {
+    use super::verify_m3;
+    use std::path::PathBuf;
+
+    #[test]
+    fn verifies_checked_in_m3_search_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
+        let result = verify_m3(&directory);
+        assert!(result.is_ok(), "M3 fixture verification failed: {result:?}");
     }
 }
