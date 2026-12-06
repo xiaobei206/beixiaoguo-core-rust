@@ -514,12 +514,6 @@ impl V103CatalogProtocol {
         })
     }
 
-    #[cfg(test)]
-    fn fixture_device_profile() -> Result<DeviceProfile, serde_json::Error> {
-        serde_json::from_str(include_str!(
-            "../../../fixtures/m3/registered_device_profile.json"
-        ))
-    }
 }
 
 fn normalize_filters(filters: &[String]) -> Result<String, CoreError> {
@@ -686,12 +680,18 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, i64, i64) {
 
 #[cfg(test)]
 mod tests {
-    use super::{V103CatalogProtocol, fixture_device_profile};
+    use super::V103CatalogProtocol;
     use crate::transport::{
         CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper,
         TransportLimits,
     };
-    use core_model::{CatalogSearchOptions, CoreError, ErrorCode};
+    use core_model::{CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode};
+
+    fn fixture_device_profile() -> Result<DeviceProfile, serde_json::Error> {
+        serde_json::from_str(include_str!(
+            "../../../fixtures/m3/registered_device_profile.json"
+        ))
+    }
     use std::sync::Arc;
     use std::time::Instant;
 
