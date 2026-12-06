@@ -109,5 +109,33 @@
     "valid": false,
     "method": "GET",
     "route_family": "legacy"
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/reading/bookapi/search/cue/v%31/?ts=1796292672&_rticket=1796292672345",
+    "valid": true,
+    "method": "GET",
+    "route_family": "legacy"
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/reading/bookapi/search/cue/v%ZZ/?ts=1796292672&_rticket=1796292672345",
+    "valid": false,
+    "method": "GET",
+    "route_family": null
+  },
+  {
+    "family": "legacy",
+    "url": "https://api.example.invalid/novel/commentapi/user/profile/%31%32%33/v1?ts=1796292672&_rticket=1796292672345",
+    "valid": true,
+    "method": "POST",
+    "route_family": "legacy"
+  },
+  {
+    "family": "playback_v5",
+    "url": "https://api.example.invalid/novel/commentapi/comment/list/%31%32%33/v1/?aid=42&_rticket=2000",
+    "valid": true,
+    "method": "POST",
+    "route_family": "playback_v5"
   }
 ]
