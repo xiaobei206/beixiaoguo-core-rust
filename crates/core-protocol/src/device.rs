@@ -523,9 +523,7 @@ fn query_escape(value: &str) -> String {
         if byte == b' ' {
             // Go net/url.QueryEscape encodes spaces as '+'.
             encoded.push('+');
-        } else if byte.is_ascii_alphanumeric()
-            || matches!(byte, b'-' | b'_' | b'.' | b'~')
-        {
+        } else if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
             encoded.push(byte as char);
         } else {
             // A literal '+' is reserved and must remain percent-encoded as %2B.
