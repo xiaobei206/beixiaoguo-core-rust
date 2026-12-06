@@ -392,6 +392,37 @@ pub struct CatalogSeriesBatchPlan {
 impl CatalogSeriesBatchPlan {
     /// Reorders sparse batch rows to the caller's first-seen ID order.
     /// Missing rows are omitted; extra or identity-mismatched rows are rejected.
+    /// Creates one shared network-attempt budget for the complete operation.
+    /// The same tracker must be consumed by device preflight, batch requests,
+    /// host fallback and legacy fallback; never create one tracker per chunk.
+    pub fn request_budget_tracker(
+        &self,
+    ) -> Result<CatalogSeriesBatchRequestBudget, CoreError> {
+        if self.ids.len() > SERIES_BATCH_UNIQUE_LIMIT
+            || !(1..=SERIES_BATCH_MAX_REQUEST_BUDGET).contains(&self.request_budget)
+        {
+            return Err(protocol("catalog.series_batch.plan"));
+        }
+        let mut seen = HashSet::with_capacity(self.ids.len());
+        for id in &self.ids {
+            if !valid_catalog_series_id(id) || !seen.insert(id.as_str()) {
+                return Err(protocol("catalog.series_batch.plan_ids"));
+            }
+        }
+        let expected_chunks = self
+            .ids
+            .chunks(SERIES_BATCH_CHUNK_LIMIT)
+            .map(|chunk| chunk.to_vec())
+            .collect::<Vec<_>>();
+        if self.chunks != expected_chunks {
+            return Err(protocol("catalog.series_batch.plan_chunks"));
+        }
+        Ok(CatalogSeriesBatchRequestBudget {
+            limit: self.request_budget,
+            used: 0,
+        })
+    }
+
     pub fn ordered_results(
         &self,
         rows: &BTreeMap<String, CatalogSeriesDetail>,
@@ -427,6 +458,47 @@ impl CatalogSeriesBatchPlan {
             }
         }
         Ok(ordered)
+    }
+}
+
+
+/// Mutable request counter shared by every network phase of a SeriesBatch call.
+/// It is deliberately not cloneable or serializable: cloning/resetting it would
+/// let fallback paths exceed the single operation-wide request budget.
+#[derive(Debug, Eq, PartialEq)]
+pub struct CatalogSeriesBatchRequestBudget {
+    limit: usize,
+    used: usize,
+}
+
+impl CatalogSeriesBatchRequestBudget {
+    pub fn new(limit: usize) -> Result<Self, CoreError> {
+        if !(1..=SERIES_BATCH_MAX_REQUEST_BUDGET).contains(&limit) {
+            return Err(invalid("catalog.series_batch.request_budget"));
+        }
+        Ok(Self { limit, used: 0 })
+    }
+
+    pub const fn limit(&self) -> usize {
+        self.limit
+    }
+
+    pub const fn used(&self) -> usize {
+        self.used
+    }
+
+    pub const fn remaining(&self) -> usize {
+        self.limit - self.used
+    }
+
+    /// Consumes one actual network exchange. Call once before each device
+    /// preflight, chunk attempt, host fallback or legacy fallback request.
+    pub fn try_consume_request(&mut self) -> Result<(), CoreError> {
+        if self.used >= self.limit {
+            return Err(invalid("catalog.series_batch.request_budget.exhausted"));
+        }
+        self.used += 1;
+        Ok(())
     }
 }
 

@@ -78,6 +78,33 @@ fn rejects_invalid_inputs_and_budgets_before_request_building()
 }
 
 #[test]
+fn shares_one_request_budget_across_preflight_chunks_and_fallback_attempts()
+-> Result<(), Box<dyn std::error::Error>> {
+    let protocol = V103CatalogProtocol::default();
+    let ids = vec![FIRST_ID.to_owned(), SECOND_ID.to_owned()];
+    let plan = protocol.resolve_series_batch_plan(&ids, 6)?;
+    let mut budget = plan.request_budget_tracker()?;
+
+    // These represent the one operation's device preflight, first batch chunk,
+    // V103 host fallback, legacy fallback, second chunk and its final fallback.
+    for _phase in 0..6 {
+        budget.try_consume_request()?;
+    }
+
+    assert_eq!(budget.limit(), 6);
+    assert_eq!(budget.used(), 6);
+    assert_eq!(budget.remaining(), 0);
+    assert!(budget.try_consume_request().is_err());
+    Ok(())
+}
+
+#[test]
+fn rejects_invalid_request_budget_tracker_limits() {
+    assert!(core_protocol::CatalogSeriesBatchRequestBudget::new(0).is_err());
+    assert!(core_protocol::CatalogSeriesBatchRequestBudget::new(65).is_err());
+}
+
+#[test]
 fn builder_uses_multi_video_detail_v5_request_contract() -> Result<(), Box<dyn std::error::Error>> {
     let profile: DeviceProfile = serde_json::from_str(include_str!(
         "../../../fixtures/m3/registered_device_profile.json"
