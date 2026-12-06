@@ -5539,49 +5539,49 @@ impl<'de> Visitor<'de> for RankTreeVisitor<'_> {
         formatter.write_str("a JSON value within the rank-groups tree limits")
     }
 
-    fn visit_unit<E>(self) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_unit<E>(self) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(())
     }
 
-    fn visit_bool<E>(self, _value: bool) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_bool<E>(self, _value: bool) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(())
     }
 
-    fn visit_i64<E>(self, _value: i64) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_i64<E>(self, _value: i64) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(())
     }
 
-    fn visit_u64<E>(self, _value: u64) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_u64<E>(self, _value: u64) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(())
     }
 
-    fn visit_f64<E>(self, _value: f64) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_f64<E>(self, _value: f64) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(())
     }
 
-    fn visit_str<E>(self, _value: &str) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_str<E>(self, _value: &str) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(())
     }
 
-    fn visit_string<E>(self, _value: String) -> Result<Self::Value, E> {) -> Result<Self::Value, E>
+    fn visit_string<E>(self, _value: String) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
