@@ -7,11 +7,11 @@ mode: IMPLEMENT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
-root_attempt_count: 10
+root_attempt_count: 14
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -23,15 +23,15 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved; the latest prior exact-head CI was green and this candidate's exact-head CI is completed/success.
+    are preserved. M2 is still in DEVELOPER mode; the latest candidate must not be treated as accepted until exact-head CI and independent audit pass.
 
-base_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
-code_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
-patch_sha: 9451f130d90d1278451f6631d048fdad9fe1d93f
-audit_sha: 67f947692893b092b3272f60e6a834e43eb63106
-reviewed_sha: 96be1a8e94fd9441f7a3c3964a9b477a38e4d2fd
+base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+code_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+patch_sha: 26f3526cd7f9287f59b61e2e17c8a784c485e307
+audit_sha: null
+reviewed_sha: null
 
-reviewer_disposition: M1_APPROVED_ADVANCE_TO_M2
+reviewer_disposition: M2_CANDIDATE_PENDING_CI
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -578,3 +578,20 @@ latest_reviewer_evidence_m1:
 - CI exact-head snapshot: `[{"id":47681573377,"sha":"261827bf45fe4e018c10a03d35f90d1c5f690f0e","event":"workflow_dispatch","name":"Rust Fast CI","status":"completed","conclusion":"failure"},{"id":47681559784,"sha":"261827bf45fe4e018c10a03d35f90d1c5f690f0e","event":"push","name":"Rust Fast CI","status":"completed","conclusion":"cancelled"},{"id":47681559759,"sha":"261827bf45fe4e018c10a03d35f90d1c5f690f0e","event":"push","name":"Temporary Rotator M2 formatting bridge","status":"completed","conclusion":"success"}]`.
 - Status remains IN_PROGRESS / DEVELOPER. M2 acceptance remains PENDING; no merge or release.
 - Failure counters remain append-only and are not reset. Existing values are preserved pending reconciliation of every workflow run against the automation policy.
+
+
+## 2026-12-06 M2 candidate 2 continuity checkpoint — append-only
+- Latest main HEAD/base SHA observed: 261827bf45fe4e018c10a03d35f90d1c5f690f0e.
+- Candidate branch: rotator/m2-go-compat-transport-20261206.
+- Latest candidate HEAD / PR #2 head at checkpoint: 26f3526cd7f9287f59b61e2e17c8a784c485e307; PR #2 remains open/draft and base SHA is 261827bf45fe4e018c10a03d35f90d1c5f690f0e.
+- Handoff file: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-candidate-3.md (created in rotator-state branch, commit 211ea85e1f6be31945086edf1be84aee70f1eb92).
+- Production changes are limited to crates/core-protocol/src/transport.rs, crates/core-protocol/src/device.rs, and crates/core-protocol/src/signing.rs. The query-escape and V103 comment-list signing family cases are explicitly covered by regression vectors. Bounded HTTP transport/redirect behavior and adversarial synthetic tests were ported from the stale draft branch without its duplicated malformed tail.
+- M2 remains IN_PROGRESS / DEVELOPER. audit_sha and reviewed_sha are null for this candidate; M2 acceptance remains PENDING. Do not merge either PR or write a PASS acceptance row.
+- Exact-head engineering CI failures reconciled since the prior counter baseline:
+  - run 47682821802, candidate 34cba13d632a2d279bec3121174ff4ec5b43e563: Format failure (rustfmt differences).
+  - run 47682921429, candidate faef64bd86ddb1db8ed600a95f1b857e87e1aaff: Format failure (token-byte match alignment).
+  - run 47683044998, candidate 673f6bb99517b5b33f9b0719506dfc7c02f13db2: Format succeeded; Clippy failed on unnecessary_lazy_evaluations, manual_pattern_char_comparison, and if_same_then_else.
+  - run 47683155478, candidate 629aed849c0cd70ffe6646e2feb9a82051646501: Format failure (URL authority find expression needed a single-line layout).
+- Four candidate failures were engineering failures, not infrastructure failures. root_attempt_count is now 14 (previous baseline 10 plus 4); strategy_switch_count stays 1; infra_failure_count stays 1; counters are not reset. Failure-root sequence was Format, Format, Clippy, Format, so same_root_failure_streak is 1. No root cause has yet hit the three-consecutive switch threshold; last_deep_replan_at_root_attempt_count remains 0, with deep replanning due at cumulative 50.
+- Current candidate 26f3526cd7f9287f59b61e2e17c8a784c485e307 fixes the last reported rustfmt expression layout. As of checkpoint creation, no Actions run for this SHA had appeared in the latest Actions listing or exact commit workflow lookup; re-query Actions and do not claim a pass until a completed/success run binds exactly to the candidate head.
+- Next role stays DEVELOPER until candidate CI passes. Verify Format, Clippy, Build, Test, dependency-license/advisory and fixture outputs on exact head. If green, update this state and hand off to AUDITOR for independent review. Keep M0 rights blocker AUD-M0-002 open and preserve all KEEP constraints.
