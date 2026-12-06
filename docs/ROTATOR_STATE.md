@@ -7,7 +7,7 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 57
+root_attempt_count: 61
 strategy_switch_count: 2
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 125de4b1f2898bc587b4f5a18aa7f0f6af55f52f
-patch_sha: 125de4b1f2898bc587b4f5a18aa7f0f6af55f52f
+code_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+patch_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,61 +45,23 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress20.md
-  handoff_commit_sha: 639d73f029e47b566ec0243c5e637a1ede269988
-  next_role: DEVELOPER
-  next_mode: BUILD
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress21.md
+  handoff_commit_sha: 602a77db74b95ee71cb7402e6b31359f78dc31bb
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47709701607
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47709701607
+  run_id: 47710801595
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47710801595
   event: pull_request
-  head_sha: 125de4b1f2898bc587b4f5a18aa7f0f6af55f52f
+  head_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
   status: completed
   conclusion: success
-  job_id: 146272256650
   pr_number: 3
   pr_state: open
   pr_draft: true
-  verified_steps:
-    - Verify release panic and unsafe policy
-    - Format
-    - Clippy
-    - Build
-    - Test
-    - Dependency license and advisory checks
-  test_counts:
-    core_model: 17
-    core_protocol: 69
-    parity_cli_unit: 1
-    cli_integration: 7
-    total: 94
-    failed: 0
-  verified_fixture_commands:
-    - default verify-m1 fixture directory
-    - default verify-m2 fixture directory
-    - explicit verify-m1 fixture directory
-    - explicit verify-m2 fixture directory
-    - default verify-m3 fixture directory
-    - explicit verify-m3 fixture directory
-  previous_failed_attempts_this_progress:
-    - run_id: 47709262869
-      failed_sha: f5d949f6e4b234cf9519b6d42938ba4143d00294
-      failed_step: Format
-      resolution_sha: b9941170de3ef52c9cbb33dfb3c363be0102f2cf
-    - run_id: 47709377733
-      failed_sha: b9941170de3ef52c9cbb33dfb3c363be0102f2cf
-      failed_step: Clippy
-      resolution_sha: 4a4cce388f7f4bb5ab978c72bd8dcb7f21192de8
-    - run_id: 47709532058
-      failed_sha: 4a4cce388f7f4bb5ab978c72bd8dcb7f21192de8
-      failed_step: Format
-      resolution_sha: 74fe8d2b9b1af2e9525d069fe20a50fb942edfca
-    - run_id: 47709596109
-      failed_sha: 74fe8d2b9b1af2e9525d069fe20a50fb942edfca
-      failed_step: Test
-      resolution_sha: 125de4b1f2898bc587b4f5a18aa7f0f6af55f52f
+  note: >-
+    This evidence is exact-head only. If the run is not completed/success, keep the rank
+    slice pending and follow the cumulative failure-switch rules; never infer success.
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -2378,3 +2340,75 @@ developer_progress20:
     request ordering and cursor behavior against the pinned Go Core checkpoint. Preserve all
     remaining M3 KEEP rows and do not self-audit or request AUDITOR until all M3 development
     scope is complete.
+
+
+developer_progress21:
+  status: PARTIAL_IMPLEMENTATION_CI_GREEN
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  implemented_this_round:
+    - PM-CATALOG-013_classic_rank_groups_request_and_parser
+    - PM-CATALOG-013_streaming_full_tree_depth_and_node_preflight
+    - PM-CATALOG-013_classic_rank_rows_request_and_parser
+    - PM-CATALOG-013_missing_null_next_offset_raw_row_derivation
+    - PM-CATALOG-013_next_offset_omitempty_json_contract
+    - PM-CATALOG-013_synthetic_golden_fixtures_and_boundary_tests
+    - verify_m3_rank_groups_rows_routes_and_golden_fixtures
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47710801595
+    head_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+    status: completed
+    conclusion: success
+  recent_failed_attempts:
+    - run_id: 47710250255
+      failed_sha: 2444fdcbfe3521a6db67bc72d75760a58bdbeff1
+      failed_step: Format
+      resolution_sha: a9e0d51d8faa4b35d8bec747dadd08598e112483
+    - run_id: 47710346958
+      failed_sha: a9e0d51d8faa4b35d8bec747dadd08598e112483
+      failed_step: Clippy
+      cause: direct_unwrap_in_rank_test
+      resolution_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+    - run_id: 47710674343
+      failed_sha: 7e1bd39ffd4271ca7d20e93aeff650438c55858c
+      failed_step: Format
+      cause: rank_preflight_visitor_and_test_rustfmt
+      resolution_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+    - run_id: 47710775320
+      failed_sha: INTERMEDIATE_HEAD_SHA_RECORDED_ON_ACTION_RUN
+      failed_step: Format
+      cause: malformed_intermediate_visitor_signature_edit
+      resolution_sha: ab1ae0b7ea05886b3b3b05e07457f4c29aebb642
+  audit_and_acceptance:
+    pm_catalog_011: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_012: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    pm_catalog_013: IMPLEMENTED_CANDIDATE_CI_GREEN
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    root_attempt_count: 61
+    strategy_switch_count: 2
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Verify Rust Fast CI run 47710801595 on exact candidate SHA ab1ae0b7ea05886b3b3b05e07457f4c29aebb642.
+    If exact-head CI is successful, continue with PM-CATALOG-014 ShortRank. If another
+    same-root Format failure occurs, trigger the required automatic strategy switch.
+    Keep all M3 KEEP rows; do not self-audit or merge PR #3.
