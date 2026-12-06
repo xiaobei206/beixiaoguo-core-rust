@@ -3,7 +3,7 @@
 state_version: 1
 status: IN_PROGRESS
 role: DEVELOPER
-mode: PATCH
+mode: CI_WAIT
 milestone: M2
 work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
 failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
@@ -35,22 +35,22 @@ automation_policy:
     a mandatory pre-Release source-rights gate.
 
 base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
-code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
-patch_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
-audit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
+code_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+patch_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+audit_sha: null
 previous_audit_sha: 911e43c45d3ce921e347513598d2973e04ab26c3
-reviewed_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
+reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_PATCH_AUD-M2-010_OPEN
+reviewer_disposition: PATCHED_PENDING_EXACT_SHA_CI_AND_AUDIT
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit5.md
   report_commit_sha: f9c48270bbab6cd753fc029d3a264f88ddf4e64e
   candidate_code_sha: 859536daa0c48899ba9319ff8a72d5cfac17d3ba
 latest_handoff:
-  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-reviewer1-handoff.md
-  handoff_commit_sha: 4cbf5932670278f047d378b33778783df939e715
+  path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-6.md
+  handoff_commit_sha: ca024a7bf34f8a69d9e6c4b09860a834054d1cdb
   next_role: DEVELOPER
-  next_mode: PATCH
+  next_mode: CI_WAIT
 reviewer_evidence:
   status: APPROVED
   milestone: M0
@@ -1184,3 +1184,67 @@ latest_m2_reviewer_evidence:
     escape rejection, and synthetic verify_m2 fixture coverage. Run verify-m1 and verify-m2, obtain
     exact-candidate Rust Fast CI, then hand to an independent AUDITOR. Preserve M2 allowlists and
     counters; do not read lvguo-core.
+
+
+developer_patch_6_evidence:
+  role: DEVELOPER
+  milestone: M2
+  work_item_id: M2-PROTOCOL-DEVICE-SIGN-001
+  failure_group_id: M2-PROTOCOL-DEVICE-SIGN-001
+  base_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+  candidate_branch: rotator/m2-go-compat-transport-20261206
+  candidate_code_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+  handoff_path: handoffs/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-developer-patch-6.md
+  handoff_commit_sha: ca024a7bf34f8a69d9e6c4b09860a834054d1cdb
+  patch_commits:
+    - 258ea4482a17d01fc0bbb2a5dc7358f8de534acb
+    - 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+  changed_paths:
+    - crates/core-protocol/src/signing.rs
+    - fixtures/m2/signing_vectors.json
+  finding:
+    AUD-M2-010: PATCHED_PENDING_AUDIT
+    behavior: decoded_once_path_for_route_matching; raw_escaped_path_preserved_for_target_comparison_and_outgoing_request
+    tests:
+      - literal_vs_percent_escaped_static_route
+      - malformed_and_incomplete_percent_escape_rejection
+      - one_pass_percent_decoding
+      - decoded_person_and_danmaku_numeric_route_shapes
+      - encoded_slash_rejected_in_numeric_id
+    fixture_rows_added: 4
+    fixture_total_rows: 23
+    verify_m2_consumes_signing_vectors_json: true
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47689845551
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47689845551
+    event: pull_request
+    head_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
+    status: in_progress
+    conclusion: null
+    required_job_id: 146209701781
+  local_validation:
+    cargo_fmt: NOT_RUN
+    cargo_clippy: NOT_RUN
+    cargo_build: NOT_RUN
+    cargo_test: NOT_RUN
+    reason: connector-only execution; exact-head GitHub Actions is the required build/test evidence
+  findings_summary:
+    P0: 0
+    P1: 0
+    open:
+      - AUD-M0-002
+      - AUD-M2-010_PENDING_AUDITOR
+  counters_preserved:
+    root_attempt_count: 20
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
+  next_role: DEVELOPER
+  next_mode: CI_WAIT
+  next_task: >-
+    Re-read the live refs and poll Rust Fast CI run 47689845551 for exact head SHA 3678e8bc2322e83f23cc5efd84d3106a28fc05b8.
+    If completed/success, update CI evidence and hand this exact code SHA to an independent
+    AUDITOR. If failed, inspect job logs, classify the actual defect, repair the same M2
+    candidate, rerun exact-head CI and preserve all counters and allowlists.
