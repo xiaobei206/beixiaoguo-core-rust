@@ -1,24 +1,74 @@
 # PARITY_MATRIX — Go Core 业务兼容与 Rust 升级矩阵
 
-状态：UNINITIALIZED（M0 由 DEVELOPER 以实时 Go Core 源码/测试填充，AUDITOR 复核，REVIEWER 冻结）。
+状态：**M0 DEVELOPER DRAFT；等待独立 AUDITOR / REVIEWER 审核冻结。** 本表已从固定的 Go Core 源码树与导出接口生成，不再使用模板行冒充盘点。M0 只确认基线、职责映射和待验证契约；业务等价必须在后续 Milestone 通过真实脱敏/合成 Fixture、Fake Transport 与精确 SHA 证据逐项证明。
 
-## 基线溯源（M0 必填）
-- 仓库：https://github.com/xiaobei206/beixiaoguo-core
-- main 精确 commit SHA：待采集
-- 代码/测试 SHA 与仅文档提交 SHA 分开记录
-- 采集时间 UTC：待采集
-- 参考 OpenHongguo SDK/协议版本：以当前源码文档与实际依赖核实，不凭历史对话猜测
+## 基线溯源（已采集）
 
-## 分类
-- KEEP：Go Core 已存在的公开行为/API/字段语义/安全不变量必须保持；Agent 不得删除、跳过、降级或改标。
-- UPGRADE：Go Core 尚无的 Rust 新增能力，必须标明新增性质并有独立测试。
-- DROP：仅 M0 由 REVIEWER 根据实际证据与维护者授权批准，或之后由维护者明确批准。禁止 Agent 自行决定。
+- Go Core 仓库：<https://github.com/xiaobei206/beixiaoguo-core>
+- Go Core main HEAD（本次读取）：`023eb853e2c784ea23429d25418d7b3a0ae93537`，读取日期 UTC：2026-12-06。
+- Go Core 代码/测试 checkpoint：`b4e4685d1f41246b2d418c68322853c4b88a3541`。该 checkpoint 之后的 `2143a020cd942eb889bf8928fabcb0f231ecc4ac` 与 `023eb853e2c784ea23429d25418d7b3a0ae93537` 只修改 `docs/reviews/2026-12-06-cancel-handler-review.md`；因此代码/测试 checkpoint 与文档 HEAD 分开记录。其最新取消处理测试结果仍须按该 SHA 的 Actions 原样核实，不在此推断为全绿。
+- Go Core 默认分支树：233 个 tree entries，其中 62 个非测试 Go 源文件、56 个 `*_test.go` 测试文件。内部签名/媒体代码主要位于 `internal/v103sign/`、`internal/v103media/` 与 `internal/passport/`；本矩阵不把目录存在本身当作行为覆盖。
+- Go Core README 指明的 OpenHongguo 兼容目标：v1.0.7 源码 commit `d4080728a1ee077ac776314e3a33b9d9b39b1146`；这仅是协议版本上下文，不表示 Rust 已完成该版本兼容。
+- Seed Rust 仓库 main 基线：`5089f6e569fdb4d3732474178408f5597fdb962b`。本轮新增的 Cargo Seed 不含业务迁移。
+- Clean-room 技术参考：见 [TECH_REFERENCE.md](TECH_REFERENCE.md)，其读取范围只在 M0。
 
-## M0 填写规则
-必须从源码与测试生成逐项清单，不可只写模块大类。覆盖所有导出 Client 方法、Options、公共 DTO、错误码、设备生命周期、签名输入输出、Transport 约束、目录 API、分页、播放路线、DRM/KeyMaterial、诊断、Mobile façade/API selector 和所有可观察 null/empty/default 语义。记录源文件/API、目标 crate/milestone、KEEP/UPGRADE/DROP、兼容契约、Fixture、验证命令与限制。
+## 标签
 
-| ID | 域 | Go 源码/导出 API | 目标组件 | 阶段 | 标签 | 契约/边界 | Fixture | 状态 |
-|---|---|---|---|---|---|---|---|---|
-| PM-TEMPLATE-001 | M0 占位示例，必须替换 | 待采集 | core-model | M1 | KEEP | 仅示例，不代表真实盘点 | 待采集 | UNINITIALIZED |
+- **KEEP**：Go Core 已存在的公开行为/API、JSON 字段与 null/省略/空字符串语义、错误分类、设备/播放身份生命周期、签名和请求边界；Agent 不得删除、跳过、降级或改标。
+- **UPGRADE**：Go Core 尚未承诺、由本 Rust 项目新增的跨端 FFI、HTTP RPC、流式媒体能力或工具能力；必须有独立测试，不得伪装为旧 API。
+- **DROP**：没有批准项。只有维护者可批准改动兼容范围；本表不授权 DROP。
 
-严禁把该模板行当作完整覆盖证明。Fixtures 只允许脱敏或合成数据；不得导出任何真实 Cookie、Token、设备标识/凭证、私有签名密钥或 DRM KeyMaterial。
+## KEEP 兼容清单（M0 来源映射；逐项验收从 M1 起）
+
+| ID | 域 / 公开 API 与契约 | Go 来源 | Rust 目标 | 阶段 | 标签 | Fixture / 验收 | 状态 |
+|---|---|---|---|---|---|---|---|
+| PM-CLIENT-001 | `Options`、`NewClient`；零值资源限制使用默认值，负值/超界值拒绝；构造时不做网络/存储 I/O、不启动后台 goroutine | `client.go`、`client_test.go` | core-model / core-protocol / core-runtime | M1–M2 / M6 | KEEP | 默认/边界配置 Golden JSON 与无 I/O Fake Store | SOURCE-MAPPED |
+| PM-CLIENT-002 | `Client.Do`、`DoSigned`、`Close`；响应体读取与关闭、活动操作取消、连接资源回收、关闭后拒绝复用 | `client.go`、`transport.go`、`client_lifecycle_test.go` | core-protocol / core-runtime | M2 / M6 | KEEP | Fake Transport、读/关错误、断连、Close/Cancel 并发测试 | SOURCE-MAPPED |
+| PM-STORE-003 | `ProfileStore`、`Profile`；Profile 的加载/保存/删除、损坏数据和序列化边界 | `profile_store.go`、`client.go` | core-model / core-protocol | M1–M2 | KEEP | 内存 Fake Store；保存失败与取消的事务语义 | SOURCE-MAPPED |
+| PM-DEVICE-004 | `DeviceDescriptor`、`DeviceProfile`、`RegistrationResult`、`NewAnonymousDeviceProfile`；字段、默认值、生成确定性与合法性校验 | `device.go`、`v103_device.go` | core-model / core-protocol | M1–M2 | KEEP | 脱敏/合成设备档案、字段缺省/null/非法值 | SOURCE-MAPPED |
+| PM-DEVICE-005 | `RegisterDevice`、`ActivateDevice`、`EnsureActiveDevice`、`ReplaceDeviceProfile`；注册/激活顺序、恢复与拒绝分类、先注册验证再原子替换旧档案 | `device.go`、`device_recovery.go`、`v103_device_rejection.go`、相关测试 | core-protocol | M2 | KEEP | 设备状态机、服务端拒绝分型、取消/持久化失败不得丢旧档案 | SOURCE-MAPPED |
+| PM-ERROR-006 | `ErrorCode`、`CoreError`、`ErrorCodeOf` 和导出错误码；稳定错误类别与低细节错误文本，避免泄漏 URL/凭证/签名正文 | `errors.go`、`errors_test.go` | core-model | M1 | KEEP | 错误类型/序列化 Golden Fixture 与脱敏断言 | SOURCE-MAPPED |
+| PM-HTTP-SIGN-007 | `Transport`、`RoundTripper`、`Signer`、`SigningInput`、`Signature`；签名请求的 method/origin/path/body 不得被意外改变，重定向策略与请求预算有界 | `transport.go`、`signer.go`、`client.go` | core-protocol | M2 | KEEP | Fake Transport、签名输入黄金向量、请求体/重定向预算 | SOURCE-MAPPED |
+| PM-SIGN-008 | V103 签名家族及专用请求头/query/body 规范化；Legacy / V5 不得无证据合并成同一签名流程 | `v103_signer.go`、`internal/v103sign/`、签名测试 | core-protocol | M2 | KEEP | 合成输入向量；禁止真实密钥、token 和签名样本 | SOURCE-MAPPED |
+| PM-CATALOG-009 | `SearchCatalog`、`CatalogSearchOptions`、`CatalogItem`、`CatalogPage`；query/cursor/pageSize/filters 的校验、分页和空列表语义 | `catalog.go`、`catalog_v103.go`、搜索测试 | core-model / core-protocol | M1–M3 | KEEP | Golden JSON、filters 顺序去重、非法值、游标与页大小边界 | SOURCE-MAPPED |
+| PM-CATALOG-010 | `SearchSuggestions`、`SearchCues`、`HotSearch`；建议项/提示词/热搜结构和空值行为 | `catalog_extras.go`、`catalog_hot_search_v103.go` | core-model / core-protocol | M1–M3 | KEEP | 脱敏响应 Golden Fixture 与缺字段/未知字段测试 | SOURCE-MAPPED |
+| PM-CATALOG-011 | `DiscoverCatalog`、`CatalogDiscoverOptions` 与 channel/tab/continuation 结构；分页 token 不透明且需原样回传 | `catalog_discover.go`、`catalog_discover_v103.go` | core-model / core-protocol | M1–M3 | KEEP | 多页 Fake Server、空 continuation 和坏响应测试 | SOURCE-MAPPED |
+| PM-CATALOG-012 | `GetCatalogCategories`、`GetCatalogCategoryLanding`；分类/筛选组/选项/分页结果及排序语义 | `catalog_categories.go`、类别测试 | core-model / core-protocol | M1–M3 | KEEP | 类别、tab、筛选项、游标的 Golden JSON | SOURCE-MAPPED |
+| PM-CATALOG-013 | `GetCatalogRankGroups`、`GetCatalogRankRows`；经典榜单分组、offset、条目字段和边界 | `catalog_rank.go`、榜单测试 | core-model / core-protocol | M1–M3 | KEEP | offset 边界、分页截断、空榜单 Fixture | SOURCE-MAPPED |
+| PM-CATALOG-014 | `ShortRank` 与短剧内容/榜单/榜单变更/分页条目模型 | `catalog_short_rank.go`、短剧榜单测试 | core-model / core-protocol | M1–M3 | KEEP | 内容类型与榜单参数、游标和错误边界 | SOURCE-MAPPED |
+| PM-CATALOG-015 | `NewReleases`、`CatalogNewReleasesOptions`；指定日期及分页游标 | `catalog_new_releases.go`、上新测试 | core-model / core-protocol | M1–M3 | KEEP | 日期格式、续页 token、空页与非法日期 | SOURCE-MAPPED |
+| PM-CATALOG-016 | `GetSeriesDetail`、`CatalogSeriesDetail` 及 episode/novel/secondary metadata；JSON 字段类型、`omitempty`、null/省略与扩展字段 | `catalog_detail.go`、详情 wire/secondary metadata tests | core-model / core-protocol | M1–M3 | KEEP | 已脱敏响应 Golden Fixture，逐字段比较 | SOURCE-MAPPED |
+| PM-CATALOG-017 | `GetSeriesBatch`；有界批量详情、去重/次序、分块和 fallback 的总请求预算 | `catalog_series_batch.go`、batch tests/benchmarks | core-model / core-protocol | M1–M3 | KEEP | 多批次 Fake Server、重复/非法 ID、预算封顶 | SOURCE-MAPPED |
+| PM-CATALOG-018 | `GetCatalogAlbum`、`GetSeriesSeasons`；专辑季与分季元数据的对应和顺序 | `catalog_album.go`、`catalog_seasons.go`、相关测试 | core-model / core-protocol | M1–M3 | KEEP | 多季/缺季/空数组 Golden Fixture | SOURCE-MAPPED |
+| PM-CATALOG-019 | `GetSeriesRecommendations`；详情相关推荐的数据模型与结果语义 | `catalog_recommendations.go`、recommendation tests | core-model / core-protocol | M1–M3 | KEEP | 空结果、顺序、必需字段、错误类型 | SOURCE-MAPPED |
+| PM-CATALOG-020 | `Person`、`PersonWorks`；公开人物资料、tabs、作品分页与 cursor 生命周期 | `catalog_person.go`、person tests | core-model / core-protocol | M1–M3 | KEEP | 用户 ID 校验、跨 tab/续页 Golden Fixture | SOURCE-MAPPED |
+| PM-CATALOG-021 | `ShortFilterPanel`、`ShortFilter`；筛选面板、选择项、分页和选择值边界 | `catalog_short_filter.go`、filter tests | core-model / core-protocol | M1–M3 | KEEP | 面板到查询 round-trip、未知选择值拒绝 | SOURCE-MAPPED |
+| PM-DANMAKU-022 | `ListDanmaku`、`DanmakuOptions`、`DanmakuPage`；时间窗口、续页 cursor 与 seek 起点不得混淆 | `danmaku.go`、相关 tests | core-model / core-protocol | M1–M3 | KEEP | 时间边界、分页 token 原样透传及空结果 | SOURCE-MAPPED |
+| PM-PLAYBACK-023 | `ResolvePlayback`、`PlaybackOptions`、`PlaybackResolution`、候选/流/选择/诊断与失败分类；路线顺序、终止条件、预算与 fallback 必须按 Go 证据逐项核验 | `playback.go`、`playback_v103.go`、播放测试 | core-playback | M4 | KEEP | route × error × response 类型 Fake Server 矩阵 | SOURCE-MAPPED |
+| PM-PLAYBACK-024 | `PlaybackKeyMaterial` 不以普通 JSON 暴露；密钥材料只绑定到相干的单条 stream，格式化输出脱敏 | `playback.go`、DRM/identity tests | core-playback | M4 | KEEP | 多 stream key 隔离、日志/JSON 不泄密、生命周期测试 | SOURCE-MAPPED |
+| PM-IDENTITY-025 | 播放身份缓存/轮换与并发请求隔离；失败或取消不得错误替换共享设备档案 | `playback_identity.go`、`passport_identity.go`、lifecycle/race tests | core-playback / core-protocol | M2 / M4 | KEEP | 并发 race、关闭/取消、恢复范围与旧身份保留 | SOURCE-MAPPED |
+| PM-MOBILE-026 | 移动 façade：`NewClient`、`EnsureActiveDevice`、`ProfileJSON`、`ReplaceDeviceProfile`、`ResetProfile`、`SetOperationTimeoutMillis`、`Cancel`、`Close` | `bindings/mobile/client.go`、移动 lifecycle tests | bindings/android / bindings/ios | M7 | KEEP | 公开方法/selector 快照、JSON 大小/深度、操作注册表、Close/Cancel | SOURCE-MAPPED |
+| PM-MOBILE-027 | 移动目录 API：`SearchCatalog`、`SearchCatalogWithOptions`、`SearchSuggestions`、`SearchCues`、`HotSearch`、`DiscoverCatalog`、`CatalogRankGroups`、`CatalogRankRows`、`ShortRank`、`NewReleases`、`CatalogCategories`、`CatalogCategoryLanding` | `bindings/mobile/client.go`、`docs/MOBILE_BINDINGS.md` | bindings/android / bindings/ios | M7 | KEEP | Android/iOS 导出 API 同步；参数/返回 JSON 一致 | SOURCE-MAPPED |
+| PM-MOBILE-028 | 移动详情 API：`GetSeriesDetail`、`SeriesBatch`、`CatalogAlbum`、`SeriesRecommendations`、`SeriesSeasons`、`Person`、`PersonWorks`、`ShortFilterPanel`、`ShortFilter`、`ListDanmaku`、`ResolvePlayback` | `bindings/mobile/client.go`、`docs/MOBILE_BINDINGS.md` | bindings/android / bindings/ios | M7 | KEEP | 两端 API/JSON snapshot、游标与 KeyMaterial 不暴露 | SOURCE-MAPPED |
+| PM-FIXTURE-029 | 所有现有 Go tests、Golden/wire fixtures、设备生命周期与错误回归是行为查证来源；测试代码不是默认可复制素材 | 62 个生产 Go 文件、56 个 Go 测试文件；重点 `internal/v103sign/`、`internal/v103media/`、`testdata/` 与各 API `*_test.go` | parity-cli / 所属 crate | M1–M8 | KEEP evidence | 逐一识别契约并制作脱敏/合成 Rust fixture；禁止真实 cookie/token/设备凭证/私有签名密钥/DRM KeyMaterial | PENDING_FIXTURE_AUDIT |
+
+## Rust 新增能力（不得冒充 Go 既有契约）
+
+| ID | 能力 | 标签 | 阶段 | 独立验收 | 状态 |
+|---|---|---|---|---|---|
+| RU-001 | CENC/MP4 的有界元数据解析、分块 AES-CTR、任意 Byte Range 与随机 Seek；零媒体落盘 | UPGRADE | M5 | 合成加密样本逐字节对账、非零 offset/分块边界/溢出/内存预算测试 | PLANNED |
+| RU-002 | 统一生命周期、有界并发/取消、容量受限缓存与窗口预加载 | UPGRADE | M6 | 断连/取消/并发饱和/资源回收集成测试 | PLANNED |
+| RU-003 | 本地 HTTP RPC 与媒体 Range 端点 | UPGRADE | M6 | 206/416/Content-Range/断连和绑定地址安全测试 | PLANNED |
+| RU-004 | C-ABI/JNI、C 头文件、Swift/Kotlin 轻 SDK 与 AAR/XCFramework | UPGRADE | M7 | 符号表、ABI/所有权/panic 边界、iOS 15 target、Android AAR 校验 | PLANNED |
+| RU-005 | 版本/ABI/Manifest/长度/SHA-256/目标平台校验接口；实际热替换和崩溃回退仍由宿主负责 | UPGRADE | M7 | 合成 Manifest、哈希不匹配、目标平台/ABI 不符及失败安全测试 | PLANNED |
+| RU-006 | `parity-cli` 阶段化真实 Fixture 对账工具 | UPGRADE | M1–M8 | 每阶段读取版本化文件；禁止硬编码 PASS | PLANNED |
+
+## 统一 KEEP 红线
+
+1. 不更改或遗漏上述 KEEP 项；未查清项保持 PENDING，而不是删除或改成 DROP。
+2. JSON 的字段名、大小写、类型、默认值、null/省略/空字符串语义必须被真实 Fixture 锁定。
+3. 分页 cursor 是不透明 token；请求顺序、请求预算、重试/取消与错误类别都属于兼容契约。
+4. 设备档案替换必须失败安全；不得在新注册失败时先销毁旧档案。
+5. 不把播放候选中不同 stream 的 DRM KeyMaterial 混合；不允许密钥出现在普通 DTO、日志或 Fixture。
+6. 所有 Fixture 必须脱敏或合成，并带来源、SHA、转换说明和验证命令。测试向量不因来自外部开源仓库而自动获得再使用权。
+7. Matrix 冻结前需 AUDITOR 检查导出 API 完整度、REVIEWER 独立核对源 SHA 与路径映射。后续每个阶段只增加证据，不覆写历史。
