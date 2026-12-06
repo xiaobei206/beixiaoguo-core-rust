@@ -513,7 +513,6 @@ impl V103CatalogProtocol {
             signed: true,
         })
     }
-
 }
 
 fn normalize_filters(filters: &[String]) -> Result<String, CoreError> {
