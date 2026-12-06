@@ -380,9 +380,7 @@ fn parse_absolute_url(value: &str) -> Option<ParsedHttpUrl> {
         return None;
     }
 
-    let authority_end = remainder
-        .find(['/', '?'])
-        .unwrap_or(remainder.len());
+    let authority_end = remainder.find(['/', '?']).unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     if authority.is_empty() || authority.contains('@') {
         return None;
