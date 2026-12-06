@@ -707,7 +707,7 @@ mod tests {
             let path = parse_absolute_url(&request.url)
                 .map(|parsed| parsed.path)
                 .unwrap_or_default();
-            let body = match path {
+            let body = match path.as_str() {
                 "/reading/bookapi/search/tab/v" => {
                     include_bytes!("../../../fixtures/m3/catalog_search_response.json").to_vec()
                 }
