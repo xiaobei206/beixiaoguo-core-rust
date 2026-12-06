@@ -1909,7 +1909,7 @@ mod tests {
         for (name, value) in [
             ("aid", "8662"),
             ("device_id", "7100000000000011"),
-            ("install_id", "7200000000000022"),
+            ("iid", "7200000000000022"),
         ] {
             assert!(request.url.contains(&format!("{name}={value}")));
         }
