@@ -30,9 +30,67 @@ impl GoTime {
         &self.0
     }
 
-    /// Reports whether this is Go's zero time value.
+    /// Reports whether this timestamp denotes Go's zero time instant.
+    ///
+    /// The original offset is retained for JSON compatibility, so compare the
+    /// represented instant rather than the RFC3339 spelling.
     pub fn is_zero(&self) -> bool {
-        self.0 == GO_ZERO_TIME
+        let bytes = self.0.as_bytes();
+        // Canonicalization removes an all-zero fraction. Any remaining fraction
+        // is non-zero nanoseconds and therefore cannot denote Go's zero instant.
+        if bytes.contains(&b'.') {
+            return false;
+        }
+
+        let Some(year) = digits(bytes, 0, 4) else {
+            return false;
+        };
+        let Some(month) = digits(bytes, 5, 2) else {
+            return false;
+        };
+        let Some(day) = digits(bytes, 8, 2) else {
+            return false;
+        };
+        let Some(hour) = digits(bytes, 11, 2) else {
+            return false;
+        };
+        let Some(minute) = digits(bytes, 14, 2) else {
+            return false;
+        };
+        let Some(second) = digits(bytes, 17, 2) else {
+            return false;
+        };
+
+        let mut zone_start = 19;
+        while zone_start < bytes.len()
+            && !matches!(bytes[zone_start], b'Z' | b'+' | b'-')
+        {
+            zone_start += 1;
+        }
+        let offset_seconds = match bytes.get(zone_start) {
+            Some(b'Z') => 0_i64,
+            Some(sign @ (b'+' | b'-')) => {
+                let Some(offset_hour) = digits(bytes, zone_start + 1, 2) else {
+                    return false;
+                };
+                let Some(offset_minute) = digits(bytes, zone_start + 4, 2) else {
+                    return false;
+                };
+                let magnitude = i64::from(offset_hour) * 3_600
+                    + i64::from(offset_minute) * 60;
+                if *sign == b'+' { magnitude } else { -magnitude }
+            }
+            _ => return false,
+        };
+
+        let local_days = days_from_civil(i64::from(year), i64::from(month), i64::from(day));
+        let local_seconds = local_days * 86_400
+            + i64::from(hour) * 3_600
+            + i64::from(minute) * 60
+            + i64::from(second);
+        let utc_seconds = local_seconds - offset_seconds;
+        let zero_seconds = days_from_civil(1, 1, 1) * 86_400;
+        utc_seconds == zero_seconds
     }
 }
 
@@ -100,6 +158,18 @@ fn canonicalize_rfc3339(value: &str) -> String {
     }
 
     canonical
+}
+
+/// Returns whole days since 1970-01-01 for a validated Gregorian date.
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let adjusted_year = if month <= 2 { year - 1 } else { year };
+    let era = adjusted_year.div_euclid(400);
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era =
+        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    era * 146_097 + day_of_era - 719_468
 }
 
 fn digits(bytes: &[u8], start: usize, length: usize) -> Option<u32> {
@@ -237,6 +307,34 @@ mod tests {
                     assert!(timestamp.is_zero());
                 }
             }
+        }
+    }
+
+    #[test]
+    fn detects_zero_instant_independent_of_local_offset() {
+        let equivalent = GoTime::parse("0001-01-01T01:00:00+01:00");
+        assert!(equivalent.is_ok());
+        if let Ok(timestamp) = equivalent {
+            assert_eq!(timestamp.as_str(), "0001-01-01T01:00:00+01:00");
+            assert!(timestamp.is_zero());
+        }
+
+        let equivalent_across_day_boundary = GoTime::parse("0000-12-31T19:00:00-05:00");
+        assert!(equivalent_across_day_boundary.is_ok());
+        if let Ok(timestamp) = equivalent_across_day_boundary {
+            assert!(timestamp.is_zero());
+        }
+
+        let nearby = GoTime::parse("0001-01-01T01:00:01+01:00");
+        assert!(nearby.is_ok());
+        if let Ok(timestamp) = nearby {
+            assert!(!timestamp.is_zero());
+        }
+
+        let fractional = GoTime::parse("0001-01-01T01:00:00.000000001+01:00");
+        assert!(fractional.is_ok());
+        if let Ok(timestamp) = fractional {
+            assert!(!timestamp.is_zero());
         }
     }
 
