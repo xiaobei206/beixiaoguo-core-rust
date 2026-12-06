@@ -4273,14 +4273,6 @@ mod category_tests {
             (200, r#"{"code":13,"data":{}}"#.to_owned()),
             (
                 200,
-                r#"{"code":0,"data":{"category_tab_config":{"default_tab":-1,"tab_name_list":["All"],"tab_type_list":[8]}}}"#.to_owned(),
-            ),
-            (
-                200,
-                r#"{"code":0,"data":{"category_tab_config":{"default_tab":8,"tab_name_list":["All","Again"],"tab_type_list":[8,8]}}}"#.to_owned(),
-            ),
-            (
-                200,
                 r#"{"code":0,"data":{"offset":-1}}"#.to_owned(),
             ),
             (
@@ -4301,6 +4293,18 @@ mod category_tests {
         }
         assert!(protocol
             .parse_category_front_response(200, br#"{"code":0,"data":{"category_tab_config":{"default_tab":8,"tab_name_list":["All"],"tab_type_list":[null]}}}"#)
+            .is_err());
+        assert!(protocol
+            .parse_category_front_response(
+                200,
+                br#"{"code":0,"data":{"category_tab_config":{"default_tab":-1,"tab_name_list":["All"],"tab_type_list":[8]}}}"#,
+            )
+            .is_err());
+        assert!(protocol
+            .parse_category_front_response(
+                200,
+                br#"{"code":0,"data":{"category_tab_config":{"default_tab":8,"tab_name_list":["All","Again"],"tab_type_list":[8,8]}}}"#,
+            )
             .is_err());
 
         let oversized_books = (0..=CATEGORY_ITEM_LIMIT)
