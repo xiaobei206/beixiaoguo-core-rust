@@ -1920,7 +1920,7 @@ impl V103CatalogProtocol {
             if series_id.is_empty() || series_id == "0" || title.is_empty() {
                 continue;
             }
-            if !valid_catalog_series_id(&series_id) || episode_count < 0 || episode_count > 100_000
+            if !valid_catalog_series_id(&series_id) || !(0..=100_000).contains(&episode_count)
             {
                 return Err(protocol("catalog.new_releases.item_identity"));
             }
@@ -2127,13 +2127,12 @@ fn validate_new_release_entry(entry: &mut CatalogNewRelease) -> Result<(), CoreE
     {
         return Err(protocol("catalog.new_releases.item_fields"));
     }
-    if !entry.cover_url.is_empty() {
-        if entry.cover_url.len() > 2048
+    if !entry.cover_url.is_empty()
+        && (entry.cover_url.len() > 2048
             || has_control_chars(&entry.cover_url)
-            || parse_absolute_url(&entry.cover_url).is_none()
-        {
-            return Err(protocol("catalog.new_releases.cover_url"));
-        }
+            || parse_absolute_url(&entry.cover_url).is_none())
+    {
+        return Err(protocol("catalog.new_releases.cover_url"));
     }
     for category in &mut entry.categories {
         let trimmed = category.trim();
