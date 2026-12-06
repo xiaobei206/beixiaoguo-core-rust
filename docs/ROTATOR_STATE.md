@@ -7,7 +7,7 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 42
+root_attempt_count: 45
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
@@ -16,7 +16,7 @@ last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: abcf9d777533b047dcab6808fa1563cea0d95dc5
+  effective_main_sha: cee3b6da910e185edf9d1575b46e047cd2f79230
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 3
   cumulative_deep_replan_threshold: 50
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: ae566879b0b219559be77d7112a451db539f1bcf
-patch_sha: ae566879b0b219559be77d7112a451db539f1bcf
+code_sha: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
+patch_sha: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress17.md
-  handoff_commit_sha: 080d2a1f45bf9666f11c0ec43439667c87ffd660
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress18.md
+  handoff_commit_sha: PENDING_COMMIT_SHA
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1982,12 +1982,14 @@ current_m3_developer_progress:
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Continue DEVELOPER / BUILD on M3 with the New Releases / public release-calendar endpoint.
-    Implement the pinned Go request/parser contract, synthetic fixtures, bounds, and date-bound opaque
-    cursor. Continue the remaining discovery/category/rank/detail/batch/person/short-filter KEEP work.
-    Keep M3 PARTIAL and do not send to AUDITOR until every KEEP row is complete.
+    Continue DEVELOPER / BUILD on M3 with the Category Front and Category Landing protocol slice.
+    Implement pinned Go request ordering, tab/filter/book parsers, stable query mapping, bounded arrays,
+    cat1 date-independent cursor encoding/decoding and category/tab/filter binding. Add synthetic Golden
+    fixtures, negative/boundary tests and parity-cli verify-m3 coverage. Discovery, rank/short-rank,
+    series detail/batch, person/works and short filters remain pending. Keep M3 PARTIAL and do not
+    send to AUDITOR until every M3 KEEP is complete.
   counters:
-    root_attempt_count: 42
+    root_attempt_count: 45
     strategy_switch_count: 1
     infra_failure_count: 1
     same_root_failure_streak: 0
@@ -2082,3 +2084,87 @@ developer_progress17:
     Match GET /reading/user/subscribe/list/v1/, ordered query parameters, string-or-number values,
     bounded dates/items/categories, online/upcoming extraction, cover expiry and the date-bound nr1 cursor.
     Use synthetic fixtures and keep every uncovered M3 KEEP open for continued work.
+
+
+developer_progress18:
+  status: PARTIAL_IMPLEMENTATION_CI_GREEN
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  failure_group_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_code_sha: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  implemented_this_round:
+    - new_releases_v103_signed_get_request
+    - new_releases_released_and_upcoming_parser
+    - bounded_calendar_items_dates_categories_and_session
+    - date_bound_nr1_cursor_encode_decode
+    - GoTime_zero_time_and_cover_x_expires_semantics
+    - synthetic_new_releases_golden_fixtures
+    - unit_and_parity_cli_verify_m3_coverage
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47706734324
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47706734324
+    event: pull_request
+    head_sha: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
+    status: completed
+    conclusion: success
+    job_id: 146262872643
+    verified_steps:
+      - release_panic_and_unsafe_policy
+      - format
+      - clippy
+      - build
+      - test
+      - dependency_license_and_advisory
+    test_counts:
+      core_model: 17
+      core_protocol: 60
+      parity_cli_unit: 1
+      cli_integration: 7
+      total: 85
+      failed: 0
+  resolved_engineering_failures_this_round:
+    - run_id: 47706355397
+      failed_sha: bef3bd69248afe211ea237541dc6a73103a24654
+      failed_step: Format
+      root_cause: rustfmt_layout_in_new_release_calendar_slice
+      resolved_by: 69dd8ff036a5ff13ba1774d8530aca81388c8885
+    - run_id: 47706550498
+      failed_sha: 69dd8ff036a5ff13ba1774d8530aca81388c8885
+      failed_step: Clippy
+      root_cause: manual_range_contains_and_collapsible_if
+      resolved_by: 5eb88351d49b458a245af61abf3e64b7b54537bb
+    - run_id: 47706639609
+      failed_sha: 5eb88351d49b458a245af61abf3e64b7b54537bb
+      failed_step: Format
+      root_cause: one_remaining_rustfmt_brace_layout
+      resolved_by: d2509bf72ee61cf8d07328aa70bf2b298f2324d8
+  audit_and_acceptance:
+    m3_technical_acceptance: PARTIAL
+    auditor: NOT_STARTED
+    reviewer: NOT_STARTED
+    audit_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  counters_after_round:
+    previous_root_attempt_count: 42
+    root_attempt_count: 45
+    strategy_switch_count: 1
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 0
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  handoff_path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress18.md
+  next_task: >-
+    Implement Category Front/Landing protocol APIs from the pinned Go Core checkpoint, including
+    exact request ordering, bounded parsers, tab/filter/category validation, cat1 cursor round-trip
+    and binding, synthetic Golden fixtures, negative tests and verify-m3 coverage. Continue remaining
+    M3 KEEP rows; do not transition to AUDITOR before the complete M3 scope is covered.
