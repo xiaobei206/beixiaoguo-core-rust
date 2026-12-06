@@ -171,12 +171,11 @@ fn rejects_over_limit_rows_invalid_rows_and_mismatched_identity() {
 fn enforces_depth_limit_and_allows_later_null_to_reset_overflow()
 -> Result<(), Box<dyn std::error::Error>> {
     let protocol = V103CatalogProtocol::default();
-    let row = format!(
-        r#"{{"video_data":{{"series_id_str":"{FIRST_ID}","series_title":"Depth"}},"unknown":}}"#
-    );
     for (arrays, expected) in [(63, true), (64, false)] {
         let nested = format!("{}null{}", "[".repeat(arrays), "]".repeat(arrays));
-        let row = row.replace("unknown":}", &format!("unknown":{nested}}}"));
+        let row = format!(
+            r#"{{"video_data":{{"series_id_str":"{FIRST_ID}","series_title":"Depth"}},"unknown":{nested}}}"#
+        );
         let body = format!(r#"{{"code":0,"data":{{"{FIRST_ID}":{row}}}}}"#);
         assert_eq!(
             protocol.parse_series_batch_response(200, body.as_bytes()).is_ok(),

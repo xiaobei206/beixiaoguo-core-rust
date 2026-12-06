@@ -952,11 +952,8 @@ fn verify_m3_series_batch(
         return Err("M3 series-batch sparse result ordering mismatch".into());
     }
 
-    let request = protocol.build_series_batch_request(
-        profile,
-        &plan.chunks[0],
-        1_796_382_733_456,
-    )?;
+    let request =
+        protocol.build_series_batch_request(profile, &plan.chunks[0], 1_796_382_733_456)?;
     let request_body = request
         .body
         .as_deref()

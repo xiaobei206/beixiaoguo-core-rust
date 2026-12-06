@@ -24,8 +24,7 @@ pub use catalog::{
     CatalogNovel, CatalogRankBoard, CatalogRankChange, CatalogRankContent, CatalogRankGroup,
     CatalogRankItem, CatalogRankPage, CatalogRankRowsOptions, CatalogSecondaryInfo,
     CatalogSeriesBatchPlan, CatalogSeriesDetail, CatalogSeriesRecommendations,
-    CatalogShortRankCursor,
-    CatalogShortRankItem, CatalogShortRankOptions, CatalogShortRankPage,
+    CatalogShortRankCursor, CatalogShortRankItem, CatalogShortRankOptions, CatalogShortRankPage,
     CatalogShortRankResolvedOptions, CatalogShortRankResponse, CatalogSuggestion,
     V103CatalogProtocol,
 };

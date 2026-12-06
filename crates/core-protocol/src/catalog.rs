@@ -2259,8 +2259,8 @@ impl V103CatalogProtocol {
     ) -> Result<BTreeMap<String, CatalogSeriesDetail>, CoreError> {
         check_response(status_code, body, "catalog.series_batch.parse")?;
         preflight_series_batch_response(body)?;
-        let envelope: SeriesBatchEnvelope = serde_json::from_slice(body)
-            .map_err(|_| protocol("catalog.series_batch.decode"))?;
+        let envelope: SeriesBatchEnvelope =
+            serde_json::from_slice(body).map_err(|_| protocol("catalog.series_batch.decode"))?;
         let code = wire_string(envelope.code.as_ref())?;
         if !code.is_empty() && code != "0" {
             return Err(protocol("catalog.series_batch.service_code"));
