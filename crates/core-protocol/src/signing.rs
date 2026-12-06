@@ -49,22 +49,68 @@ impl<B: SignatureBackend> V103Signer<B> {
 
     pub fn family_for(method: &str, path: &str) -> Option<SigningFamily> {
         match (method, path) {
-            ("GET", "/reading/bookapi/search/tab/v")
-            | ("GET", "/reading/bookapi/search/suggest/v")
-            | ("GET", "/reading/bookapi/search/cue/v")
-            | ("GET", "/reading/bookapi/rank/cell/v") => Some(SigningFamily::Legacy),
-            ("GET", "/reading/bookapi/search/suggest/v3") => Some(SigningFamily::MobileSignV3),
-            ("POST", "/novel/player/video_detail/v1/")
-            | ("POST", "/novel/player/multi_video_detail/player/v1")
+            ("GET", "/reading/bookapi/video_tab/video_model/v1/")
             | ("POST", "/novel/player/video_model/v1/")
             | ("POST", "/novel/player/multi_video_model/v1/")
-            | ("POST", "/novel/player/multi_video_model/player/v1/") => {
-                Some(SigningFamily::PlaybackV5)
-            }
+            | ("POST", "/novel/player/multi_video_model/player/v1/")
+            => Some(SigningFamily::PlaybackV5),
+            ("GET", "/reading/bookapi/search/suggest/v1/")
+            => Some(SigningFamily::MobileSignV3),
+            ("GET",
+                "/reading/bookapi/search/tab/v"
+                | "/reading/bookapi/search/cue/v1/"
+                | "/reading/bookapi/plan/v1/"
+                | "/reading/bookapi/bookmall/cell/change/v1/"
+                | "/reading/bookapi/discover/tab/v1/"
+                | "/reading/user/subscribe/list/v1/"
+                | "/reading/bookapi/new_category/front/v1/"
+                | "/reading/bookapi/new_category/landing/v1/"
+                | "/reading/bookapi/person/profile/v1/"
+            ) => Some(SigningFamily::Legacy),
+            ("POST", "/novel/player/album_detail/v1/")
+            | ("POST", "/reading/distribution/category/landpage/v1/")
+            => Some(SigningFamily::Legacy),
             _ => None,
         }
     }
 
+    /// Resolves the Go Core's endpoint-scoped signing family from the complete
+    /// method and URL. Shared POST routes select Legacy or Playback V5 based
+    /// on whether the caller supplied a ts candidate.
+    pub fn family_for_request(method: &str, url: &str) -> Option<SigningFamily> {
+        let (path, query) = split_url_path_query(url)?;
+        let method = method.to_ascii_uppercase();
+
+        if method == "POST"
+            && (path == "/novel/player/video_detail/v1/"
+                || path == "/novel/player/multi_video_detail/player/v1")
+        {
+            return Some(if query_has_key(query, "ts") {
+                SigningFamily::Legacy
+            } else {
+                SigningFamily::PlaybackV5
+            });
+        }
+
+        if method == "GET" && path == "/reading/bookapi/bookmall/cell/change/v1/" {
+            let short_rank = query_has_pair(query, "cell_id", "7470092475068071998")
+                && !query_has_key(query, "ts");
+            return Some(if short_rank {
+                SigningFamily::PlaybackV5
+            } else {
+                SigningFamily::Legacy
+            });
+        }
+
+        if method == "POST" && is_person_works_path(path) {
+            return Some(SigningFamily::Legacy);
+        }
+        if method == "POST" && is_danmaku_path(path) {
+            return Some(SigningFamily::PlaybackV5);
+        }
+
+        Self::family_for(&method, path)
+    }
     pub fn sign(
         &self,
         input: &SigningInput,
@@ -72,6 +118,11 @@ impl<B: SignatureBackend> V103Signer<B> {
     ) -> Result<Signature, CoreError> {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "signer.sign"));
+        }
+        let routed_family = Self::family_for_request(&input.method, &input.url)
+            .ok_or_else(|| CoreError::new(ErrorCode::SignatureInvalid, "signer.route"))?;
+        if routed_family != input.family {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.family"));
         }
         validate_timestamp_query(input.family, &input.url)?;
         self.backend.sign(input, cancel)
@@ -183,6 +234,48 @@ fn same_target(original: &str, signed: &str) -> bool {
     target(original).is_some() && target(original) == target(signed)
 }
 
+
+fn split_url_path_query(url: &str) -> Option<(&str, &str)> {
+    let (_, remainder) = url.split_once("://")?;
+    let path_offset = remainder.find('/')?;
+    let path_and_query = &remainder[path_offset..];
+    let (path, query) = path_and_query.split_once('?').unwrap_or((path_and_query, ""));
+    if path.is_empty() || path.contains('#') || url.contains('#') {
+        return None;
+    }
+    Some((path, query))
+}
+
+fn query_has_key(query: &str, expected: &str) -> bool {
+    query.split('&').any(|part| {
+        let (key, _) = part.split_once('=').unwrap_or((part, ""));
+        key == expected
+    })
+}
+
+fn query_has_pair(query: &str, expected_key: &str, expected_value: &str) -> bool {
+    query.split('&').any(|part| {
+        let Some((key, value)) = part.split_once('=') else {
+            return false;
+        };
+        key == expected_key && value == expected_value
+    })
+}
+
+fn is_person_works_path(path: &str) -> bool {
+    const PREFIX: &str = "/novel/commentapi/user/profile/";
+    const SUFFIX: &str = "/v1";
+    let Some(id) = path.strip_prefix(PREFIX).and_then(|rest| rest.strip_suffix(SUFFIX)) else {
+        return false;
+    };
+    !id.is_empty() && id.len() <= 128 && id.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn is_danmaku_path(path: &str) -> bool {
+    path.starts_with("/reading/danmaku/")
+        || path.starts_with("/novel/danmaku/")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,4 +315,86 @@ mod tests {
             .is_err()
         );
     }
+    struct NoopBackend;
+
+    impl SignatureBackend for NoopBackend {
+        fn sign(
+            &self,
+            input: &SigningInput,
+            _cancel: &CancellationToken,
+        ) -> Result<Signature, CoreError> {
+            Ok(Signature {
+                url: input.url.clone(),
+                headers: Vec::new(),
+            })
+        }
+    }
+
+    #[test]
+    fn maps_go_v103_endpoint_signing_families() {
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/search/suggest/v1/?q=a"
+            ),
+            Some(SigningFamily::MobileSignV3)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/search/cue/v1/?ts=1&_rticket=1000"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&_rticket=2000"
+            ),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "GET",
+                "https://api.example.invalid/reading/bookapi/bookmall/cell/change/v1/?cell_id=7470092475068071998&ts=1&_rticket=1000"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "POST",
+                "https://api.example.invalid/novel/player/video_detail/v1/?_rticket=2000"
+            ),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "POST",
+                "https://api.example.invalid/novel/player/video_detail/v1/?ts=1&_rticket=1000"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "POST",
+                "https://api.example.invalid/novel/commentapi/user/profile/12345/v1?ts=1&_rticket=1000"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "POST",
+                "https://api.example.invalid/reading/danmaku/list/v1/?_rticket=2000"
+            ),
+            Some(SigningFamily::PlaybackV5)
+        );
+        assert_eq!(
+            V103Signer::<NoopBackend>::family_for_request(
+                "POST",
+                "https://api.example.invalid/not-allowlisted/?_rticket=2000"
+            ),
+            None
+        );
+    }
+
 }
