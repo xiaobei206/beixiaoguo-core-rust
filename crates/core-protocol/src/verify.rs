@@ -2,6 +2,7 @@
 
 use std::error::Error;
 use std::fs;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::Value;
@@ -382,8 +383,138 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("M3 new-releases request must use the v1.0.3 signing path".into());
     }
 
+
+    let category_front_body = fs::read(directory.join("category_front_response.json"))?;
+    let category_front_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("category_front_expected.json"),
+    )?)?;
+    let category_front = protocol.parse_category_front_response(200, &category_front_body)?;
+    if serde_json::to_value(category_front)? != category_front_expected {
+        return Err("M3 category-front fixture does not match its Golden response".into());
+    }
+    let category_front_request =
+        protocol.build_category_front_request(&profile, "68", 1_796_382_733_456, 130)?;
+    let front_order = [
+        "category_id=68",
+        "count=20",
+        "offset=0",
+        "user_is_login=0",
+    ];
+    let front_positions = front_order
+        .iter()
+        .map(|part| category_front_request.url.find(part))
+        .collect::<Vec<_>>();
+    if !category_front_request.signed
+        || !category_front_request.url.contains(CATEGORY_FRONT_PATH)
+        || front_positions.iter().any(Option::is_none)
+        || !front_positions.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err("M3 category-front request route/order mismatch".into());
+    }
+
+    let category_landing_body = fs::read(directory.join("category_landing_response.json"))?;
+    let category_landing_expected: Value = serde_json::from_str(&fs::read_to_string(
+        directory.join("category_landing_expected.json"),
+    )?)?;
+    let (category_landing, category_next_offset) =
+        protocol.parse_category_landing_response(200, &category_landing_body)?;
+    if serde_json::to_value(category_landing)? != category_landing_expected
+        || category_next_offset != 20
+    {
+        return Err("M3 category-landing fixture or next offset mismatch".into());
+    }
+    let category_filters = BTreeMap::from([
+        ("book_status".to_owned(), "0".to_owned()),
+        ("sort_by".to_owned(), "76".to_owned()),
+        ("sub_category".to_owned(), "515".to_owned()),
+        ("word_type".to_owned(), "1".to_owned()),
+    ]);
+    let category_landing_request = protocol.build_category_landing_request(
+        &profile,
+        "68",
+        "1",
+        &category_filters,
+        20,
+        1_796_382_733_456,
+        131,
+    )?;
+    let landing_order = [
+        "category_id=68",
+        "query_gender=1",
+        "book_status=0",
+        "sort_by=76",
+        "sub_category_id=515",
+        "word_number=1",
+        "count=20",
+        "offset=20",
+        "user_is_login=0",
+    ];
+    let landing_positions = landing_order
+        .iter()
+        .map(|part| category_landing_request.url.find(part))
+        .collect::<Vec<_>>();
+    if !category_landing_request.signed
+        || !category_landing_request.url.contains(CATEGORY_LANDING_PATH)
+        || landing_positions.iter().any(Option::is_none)
+        || !landing_positions.windows(2).all(|pair| pair[0] < pair[1])
+    {
+        return Err("M3 category-landing request route/order mismatch".into());
+    }
+    let all_tab_request = protocol.build_category_landing_request(
+        &profile,
+        "68",
+        "8",
+        &BTreeMap::new(),
+        0,
+        1_796_382_733_456,
+        132,
+    )?;
+    if all_tab_request.url.contains("query_gender=") {
+        return Err("M3 all-category tab must omit query_gender".into());
+    }
+    let category_cursor = V103CatalogProtocol::encode_category_landing_cursor(
+        "68",
+        "1",
+        &category_filters,
+        category_next_offset,
+    )?;
+    let decoded_category_cursor =
+        V103CatalogProtocol::decode_category_landing_cursor(&category_cursor)?;
+    if decoded_category_cursor
+        != Some((
+            "68".to_owned(),
+            "1".to_owned(),
+            category_filters.clone(),
+            20,
+        ))
+    {
+        return Err("M3 category cursor did not round-trip".into());
+    }
+    let resolved_category = V103CatalogProtocol::resolve_category_landing_options(
+        "68",
+        &CatalogCategoryLandingOptions {
+            tab: String::new(),
+            filters: BTreeMap::new(),
+            cursor: category_cursor.clone(),
+        },
+    )?;
+    if resolved_category != ("1".to_owned(), category_filters.clone(), 20) {
+        return Err("M3 category cursor binding did not restore its selection".into());
+    }
+    if V103CatalogProtocol::resolve_category_landing_options(
+        "69",
+        &CatalogCategoryLandingOptions {
+            cursor: category_cursor.clone(),
+            ..CatalogCategoryLandingOptions::default()
+        },
+    )
+    .is_ok()
+    {
+        return Err("M3 category cursor accepted a mismatched category".into());
+    }
+
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search and new-releases Golden responses, bounded routes and paging."
+        "M3 verification passed: synthetic search, suggestions, cues, album, series-seasons, series-recommendations, hot-search, new-releases and category Golden responses, bounded routes and paging."
     );
     Ok(())
 }
