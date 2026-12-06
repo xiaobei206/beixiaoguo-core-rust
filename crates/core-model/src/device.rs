@@ -372,6 +372,29 @@ mod tests {
     }
 
     #[test]
+    fn rejects_created_at_that_is_go_zero_with_nonzero_offset() {
+        let profile: Result<DeviceProfile, _> = serde_json::from_str(
+            r#"{
+                "schema_version": 1,
+                "device": {
+                    "brand": "Synthetic", "model": "Model-X", "os_version": "17",
+                    "os_api": 35, "build": "BUILD.123", "resolution": "2400*1080",
+                    "dpi": 420, "channel": "demo"
+                },
+                "cdid": "synthetic-cdid", "openudid": "synthetic-openudid",
+                "clientudid": "synthetic-clientudid", "oaid": "synthetic-oaid",
+                "req_id": "synthetic-request-id",
+                "created_at": "0001-01-01T01:00:00+01:00"
+            }"#,
+        );
+        assert!(profile.is_ok());
+        if let Ok(profile) = profile {
+            assert!(profile.created_at.is_zero());
+            assert!(profile.validate().is_err());
+        }
+    }
+
+    #[test]
     fn registration_debug_redacts_ids_and_guest_state() {
         let result = RegistrationResult {
             device_id: "sensitive-device-id".to_owned(),
