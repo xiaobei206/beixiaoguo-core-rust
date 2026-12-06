@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 33
+root_attempt_count: 36
 strategy_switch_count: 1
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 0
 
 automation_policy:
@@ -33,8 +33,8 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: e50b9590ddcbc9d06cb91717f14e1ba1f04e2a2d
-patch_sha: e50b9590ddcbc9d06cb91717f14e1ba1f04e2a2d
+code_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
+patch_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
@@ -45,8 +45,8 @@ latest_audit_report:
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress10.md
-  handoff_commit_sha: c89cc9519bb094510fd3cc06d0068fc3e51115e7
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress12.md
+  handoff_commit_sha: bf1c610f68164aa981ef256caf7356336882e543
   next_role: DEVELOPER
   next_mode: BUILD
 
@@ -1734,14 +1734,14 @@ current_work_item:
   current_m3_audit_sha: null
 
 current_m3_developer_progress:
-  status: PARTIAL_IMPLEMENTATION_CI_GREEN
+  status: PARTIAL_IMPLEMENTATION_CI_PENDING
   role: DEVELOPER
   mode: BUILD
   work_item_id: M3-PROTOCOL-API-PARITY-001
   failure_group_id: M3-PROTOCOL-API-PARITY-001
   base_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   candidate_branch: rotator/m3-catalog-api-parity-20261206
-  candidate_code_sha: e50b9590ddcbc9d06cb91717f14e1ba1f04e2a2d
+  candidate_code_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
   pull_request: 3
   completed_vertical_slice:
     - catalog_search_request_and_response
@@ -1753,6 +1753,8 @@ current_m3_developer_progress:
     - series_seasons_request_and_response
     - bounded_series_seasons_pagination_and_limit_tests
     - panic_free_series_seasons_tests
+    - series_recommendations_request_and_response
+    - bounded_recommendation_aggregate_and_cell_fallback_tests
   previous_ci_failure:
     workflow: Rust Fast CI
     run_id: 47694098452
@@ -1908,16 +1910,35 @@ current_m3_developer_progress:
       test: success
       dependency_license_and_advisory: success
     note: Exact candidate head; partial M3 CI only, not milestone acceptance.
+  latest_candidate_ci:
+    workflow: Rust Fast CI
+    run_id: 47696961834
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47696961834
+    event: pull_request
+    head_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
+    status: in_progress
+    conclusion: null
+    previous_failed_attempts:
+      - run_id: 47696698200
+        head_sha: a094b850be16da3e4cd05fa29b72b5f115cf36eb
+        failed_step: Test
+        cause: incomplete synthetic invalid row was skipped before count validation; Golden expected an empty optional description that serializes omitted
+        resolution_sha: 123803d30819c0b015b0d6791517f54f83b5fee0
+      - run_id: 47696624489
+        head_sha: 583f8bbe1f07e2a5106d5f381c06938debd47f7b
+        failed_step: Format
+        cause: one remaining rustfmt assertion layout
+        resolution_sha: a094b850be16da3e4cd05fa29b72b5f115cf36eb
   acceptance_status: PARTIAL; FULL_M3_PENDING
   audit_sha: null
   next_role: DEVELOPER
   next_task: >-
-    Continue DEVELOPER M3 implementation with fixture-backed HotSearch (PM-CATALOG-010), then
-    catalog album, series detail, category, discovery, new releases, person, rank, recommendations,
-    series batch, short filters and short rank. Search, suggestions, cues and series-seasons are
-    partial slices only; every remaining KEEP row requires per-method Golden/Fake Server/error/paging evidence.
+    Verify exact-head CI run 47696961834 for 123803d30819c0b015b0d6791517f54f83b5fee0.
+    If green, continue fixture-backed M3 HotSearch (PM-CATALOG-010), album, series detail,
+    category, discovery, new releases, person, rank, series batch, short-filter and short-rank APIs.
+    Do not declare M3 accepted before all KEEP contracts and exact-head CI evidence are complete.
   counters:
-    root_attempt_count: 33
+    root_attempt_count: 36
     strategy_switch_count: 1
     infra_failure_count: 1
     same_root_failure_streak: 1
