@@ -9,8 +9,8 @@ use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
 };
-use serde::de::DeserializeOwned;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 fn read_fixture<T: DeserializeOwned>(directory: &Path, name: &str) -> Result<T, Box<dyn Error>> {
