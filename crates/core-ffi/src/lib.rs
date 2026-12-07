@@ -86,7 +86,6 @@ impl ApiError {
 pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 struct Client {
-    device: DeviceDescriptor,
     profile: Mutex<Option<DeviceProfile>>,
     runtime: Runtime,
     timeout_ms: AtomicU64,
@@ -259,9 +258,8 @@ fn create_client(device_json: &str, profile_json: &str) -> ApiResult<Value> {
         )
     })?;
 
-    let (device, profile) = if profile_json.is_empty() {
-        let profile = new_anonymous_profile(input_device.clone())?;
-        (input_device, Some(profile))
+    let profile = if profile_json.is_empty() {
+        Some(new_anonymous_profile(input_device)?)
     } else {
         let profile: DeviceProfile = serde_json::from_str(profile_json).map_err(|_| {
             ApiError::new(
@@ -273,7 +271,7 @@ fn create_client(device_json: &str, profile_json: &str) -> ApiResult<Value> {
             ApiError::new("profile_invalid", "The saved profile failed validation.")
         })?;
         // As in the source contract, a restored profile's embedded descriptor is authoritative.
-        (profile.device.clone(), Some(profile))
+        Some(profile)
     };
 
     let runtime = Runtime::new(RuntimeLimits::default(), 8).map_err(|_| {
@@ -284,7 +282,6 @@ fn create_client(device_json: &str, profile_json: &str) -> ApiResult<Value> {
     })?;
     let handle = allocate_handle()?;
     let client = Arc::new(Client {
-        device,
         profile: Mutex::new(profile),
         runtime,
         timeout_ms: AtomicU64::new(DEFAULT_TIMEOUT_MS),
