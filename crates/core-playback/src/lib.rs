@@ -1633,7 +1633,11 @@ mod tests {
                 "missing Go JSON field {field}"
             );
         }
-        assert!(!candidate_stream_json.as_object().is_some_and(|o| o.contains_key("dash")));
+        assert!(
+            !candidate_stream_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("dash"))
+        );
         assert!(!candidate_stream_json.to_string().contains("key_material"));
         assert!(!candidate_stream_json.to_string().contains(encoded_key));
 
@@ -1650,7 +1654,11 @@ mod tests {
         let candidate_json = serde_json::to_value(&candidate)?;
         assert_eq!(candidate_json["episode_id"], "episode-json-001");
         assert_eq!(candidate_json["streams"].as_array().map(Vec::len), Some(1));
-        assert!(!candidate_json.as_object().is_some_and(|o| o.contains_key("fallback_api")));
+        assert!(
+            !candidate_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("fallback_api"))
+        );
         assert!(!candidate_json.to_string().contains(fallback_api));
         assert!(!candidate_json.to_string().contains(encoded_key));
         let candidate_debug = format!("{candidate:?}");
@@ -1676,7 +1684,11 @@ mod tests {
         let stream_json = serde_json::to_value(&stream)?;
         assert_eq!(stream_json["protected"], true);
         assert_eq!(stream_json["url"], "https://media.invalid/video.mp4");
-        assert!(!stream_json.as_object().is_some_and(|o| o.contains_key("key_material")));
+        assert!(
+            !stream_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("key_material"))
+        );
         assert!(!stream_json.to_string().contains(encoded_key));
         let stream_debug = format!("{stream:?}");
         assert!(!stream_debug.contains("https://media.invalid/video.mp4"));
@@ -1694,11 +1706,31 @@ mod tests {
         let playback_json = serde_json::to_value(&playback)?;
         assert_eq!(playback_json["episode_id"], "episode-json-001");
         assert_eq!(playback_json["streams"].as_array().map(Vec::len), Some(1));
-        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("video_id")));
-        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("media_type")));
-        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("duration_seconds")));
-        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("expires_at")));
-        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("audio_url")));
+        assert!(
+            !playback_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("video_id"))
+        );
+        assert!(
+            !playback_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("media_type"))
+        );
+        assert!(
+            !playback_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("duration_seconds"))
+        );
+        assert!(
+            !playback_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("expires_at"))
+        );
+        assert!(
+            !playback_json
+                .as_object()
+                .is_some_and(|o| o.contains_key("audio_url"))
+        );
         assert!(!playback_json.to_string().contains(encoded_key));
         let playback_debug = format!("{playback:?}");
         assert!(!playback_debug.contains("https://media.invalid/video.mp4"));
