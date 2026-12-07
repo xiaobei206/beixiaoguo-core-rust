@@ -12,8 +12,8 @@ use crate::{
     parse_v103_playback_response_outcome,
 };
 use core_model::{DeviceDescriptor, DeviceProfile};
-use flate2::write::GzEncoder;
 use flate2::Compression;
+use flate2::write::GzEncoder;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
