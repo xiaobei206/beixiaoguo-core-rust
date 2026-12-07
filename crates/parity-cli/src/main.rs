@@ -223,7 +223,9 @@ fn verify_v103_request_contract() -> Result<(), Box<dyn Error>> {
     )?;
     if dynamic.method != "POST"
         || dynamic.signing != PlaybackSigningMode::V5
-        || !dynamic.url.contains("/novel/player/multi_video_model/player/v1/")
+        || !dynamic
+            .url
+            .contains("/novel/player/multi_video_model/player/v1/")
         || dynamic.body.is_empty()
         || dynamic.headers.get("Content-Encoding").map(String::as_str) != Some("gzip")
     {
