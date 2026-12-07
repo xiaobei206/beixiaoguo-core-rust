@@ -7027,3 +7027,96 @@ reviewer_live_readback_2026_12_07:
     branch and open PR. Do not force-update/repoint refs and do not create M5 until
     the repository contains only main, rotator-state and at most one active Milestone
     branch.
+
+
+latest_rotator_turn_verification:
+  purpose: REVIEWER_LIVE_READBACK_AND_GOVERNANCE_HANDOFF
+  live_readback:
+    main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+    rotator_state_head_before_write: c603ae5620d35d680c283866df1adc2e2fc541df
+    state_blob_before_write: e18f1381282b3ff968ba30d6669fbd7a73ca9503
+    pr4:
+      state: closed
+      merged: true
+      merged_at_utc: "2026-12-07T05:14:35Z"
+      head_ref: rotator/m4-playback-drm-20261206
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+  exact_sha_ci_readback:
+    code_candidate:
+      sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      workflow: Rust Fast CI
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      required_steps_conclusion: success
+    reviewed_pr_head:
+      sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      workflow: Rust Fast CI
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      required_steps_conclusion: success
+    merge_commit:
+      sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+      workflow: Rust Fast CI
+      run_id: 47754815380
+      job_id: 146415662662
+      head_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+      status: completed
+      conclusion: success
+    lockfile_reconciliation:
+      sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      workflow: Rust Fast CI
+      run_id: 47754837935
+      job_id: 146415892753
+      head_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      event: workflow_dispatch
+      status: completed
+      conclusion: success
+  m4_disposition:
+    technical_acceptance: COMPLETE
+    remaining_m4_implementation_or_keep_gap: NONE_RECORDED
+    independent_auditor_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    independent_reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    acceptance_ledger_blob_sha_on_main: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+    parity_matrix_blob_sha_on_main: 216db9974e58ad077259e1c22a5770d43518dc91
+    retained_non_m4_gates: [PM-CATALOG-017_M6_KEEP, global_PM-FIXTURE-029_PENDING_FIXTURE_AUDIT, AUD-M0-002_pre_release_rights_gate, production_Legacy_signer_absent, host_CSPRNG_wiring_unproven]
+    evidence_limit: synthetic_offline_only_no_live_upstream_or_physical_device_claim
+  live_branch_inventory:
+    verified_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+    verified_branch_count: 8
+    permanent_branches: [main, rotator-state]
+    non_permanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    open_pr_count: 0
+    pr1_state: CLOSED_UNMERGED
+    pr1_branch_head: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    pr1_audited_unique_commits: 4
+    safe_delete_ref_capability: NOT_EXPOSED_BY_AVAILABLE_GITHUB_TOOLS
+    mutation_performed: NONE
+    prohibition: NEVER_EMULATE_DELETE_WITH_FORCE_UPDATE_OR_REF_REPOINT
+  reviewer_result:
+    m4: ACCEPTED_AND_ALREADY_MERGED; DO_NOT_REOPEN_OR_CREATE_REPLACEMENT
+    governance_item: ROTATOR-OPS-P2-001
+    governance_status: OPEN_HARD_BLOCK_BEFORE_M5_BRANCH_CREATION
+    next_role: REVIEWER
+    next_task: >-
+      Obtain an authorized genuine GitHub DELETE-ref capability. Immediately before
+      each deletion, re-fetch that exact branch and associated PR state. Remove only
+      the six non-permanent refs after verifying their disposition; then re-query all
+      branch refs and open PRs. Only when the live layout is main + rotator-state +
+      at most one active Milestone branch may the next role become DEVELOPER for
+      one batched M5 work item. If no genuine DELETE-ref operation is available,
+      leave refs untouched and keep M5 blocked.
