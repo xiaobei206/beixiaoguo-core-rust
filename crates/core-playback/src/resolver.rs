@@ -6,7 +6,7 @@
 
 use crate::identity::CancellationToken;
 use crate::{
-    Playback, PlaybackAttempt, PlaybackCapabilities, PlaybackDiagnostics, PlaybackError,
+    Playback, PlaybackAttempt, PlaybackDiagnostics, PlaybackError,
     PlaybackFailureKind, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
     PlaybackOptions, PlaybackResolution, PlaybackRoute, PlaybackSelection, PlaybackSigningMode,
     RequestBudget, build_playback, fallback_codec_variants,
@@ -209,6 +209,17 @@ struct FallbackOutcome {
     selection: Option<PlaybackSelection>,
     attempts: Vec<PlaybackAttempt>,
     failure: Option<PlaybackResolveFailure>,
+}
+
+struct FallbackResolveContext<'b, P: PlaybackProfile> {
+    route: PlaybackRoute,
+    fallback_api: &'b str,
+    episode_id: &'b str,
+    profile: &'b P,
+    options: &'b PlaybackOptions,
+    now_unix_millis: u64,
+    cancellation: &'b CancellationToken,
+    remaining: usize,
 }
 
 /// Stateless route driver. Request budgets and identity caches are supplied by
@@ -575,16 +586,16 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
 
             if !candidate.fallback_api.is_empty() && fallback_remaining > 0 {
                 result.resolution.diagnostics.fallback_used = true;
-                let fallback = self.resolve_fallback(
+                let fallback = self.resolve_fallback(FallbackResolveContext {
                     route,
-                    &candidate.fallback_api,
+                    fallback_api: &candidate.fallback_api,
                     episode_id,
-                    &profile,
+                    profile: &profile,
                     options,
                     now_unix_millis,
                     cancellation,
-                    fallback_remaining,
-                );
+                    remaining: fallback_remaining,
+                });
                 fallback_remaining = fallback_remaining.saturating_sub(fallback.attempts.len());
                 result
                     .resolution
@@ -845,15 +856,18 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
 
     fn resolve_fallback(
         &self,
-        route: PlaybackRoute,
-        fallback_api: &str,
-        episode_id: &str,
-        profile: &P,
-        options: &PlaybackOptions,
-        now_unix_millis: u64,
-        cancellation: &CancellationToken,
-        remaining: usize,
+        context: FallbackResolveContext<'_, P>,
     ) -> FallbackOutcome {
+        let FallbackResolveContext {
+            route,
+            fallback_api,
+            episode_id,
+            profile,
+            options,
+            now_unix_millis,
+            cancellation,
+            remaining,
+        } = context;
         let mut outcome = FallbackOutcome {
             playback: None,
             selection: None,
@@ -1389,6 +1403,7 @@ mod tests {
         PlaybackRoute, PlaybackSigningMode, PlaybackStreamCandidate, RequestBudget,
     };
     use std::sync::Mutex;
+    use std::time::Instant;
 
     #[derive(Clone, Default)]
     struct Profile {
