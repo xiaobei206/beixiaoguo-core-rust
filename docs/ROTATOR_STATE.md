@@ -5904,3 +5904,60 @@ latest_execution:
   next_role: REVIEWER
   next_mode: GOVERNANCE_CLEANUP
   next_task: Obtain a genuinely authorized safe DELETE-ref capability; re-fetch each candidate ref and PR state immediately before each deletion; delete only proven candidates; re-query inventory and unblock M5 only at main + rotator-state + at most one active Milestone branch.
+
+reviewer_live_recheck_2026_12_06:
+  verified_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+  verified_rotator_state_parent_sha: 77f9b35020d8fbdefc6d165ac78016ee243becb0
+  m4:
+    pr_number: 4
+    current_state: CLOSED_MERGED
+    current_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    code_sha_ci:
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha_exact: true
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      all_required_steps_success: true
+    pr_head_ci:
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha_exact: true
+      conclusion: success
+      all_required_steps_success: true
+    acceptance_ledger: docs/PARITY_ACCEPTANCE.md contains final M4 acceptance row
+    auditor_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    remaining_m4_scoped_keep_gap: NONE_IDENTIFIED
+  branch_inventory:
+    branch_ref_count: 8
+    open_pr_count: 0
+    non_permanent_refs: 6
+    exact_tree_or_ancestry_rechecks:
+      - ref: rotator/m2-go-compat-transport-20261206
+        sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+        evidence: tree_identical_to_PR2_merge_09389e7eba680838db6587e457ea9b970df9bbb4
+      - ref: rotator/m2-go-parity-fixes-20261206
+        sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+        evidence: direct_parent_of_PR2_merge_09389e7eba680838db6587e457ea9b970df9bbb4
+      - ref: rotator-m2-payload-staging
+        sha: bfe3a1dd9a4709091c02caded254eef028930a6a
+        evidence: ancestor_of_rotator_m2_go_parity_fixes; compare_ahead_23_behind_0
+      - ref: rotator/m3-catalog-api-parity-20261206
+        sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+        evidence: tree_identical_to_PR3_merge_cb43301f2655d391210a92c4b8a24c63e6bcb60f
+      - ref: rotator/m4-playback-drm-20261206
+        sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+        evidence: 159_file_tree; compared_with_PR4_merge_128ba6b04a6b4670dd7f1124cc34d68a74ac9e06, only_five_historical_policy_prompt_document_blobs_differ; no_code_or_fixture_path_difference
+      - ref: rotator/m2-transport-hardening-20261206
+        sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+        evidence: PR1_closed_unmerged; four_unique_commits independently_audited_obsolete_redundant; preserve_until_authorized_safe_delete
+    open_pr1: CLOSED_UNMERGED
+    safe_delete_ref_capability: UNAVAILABLE_IN_CONNECTED_GITHUB_TOOLSET
+    destructive_ref_actions_performed: false
+    update_ref_must_not_be_used_as_delete_substitute: true
+  disposition: M4_ALREADY_ACCEPTED_AND_MERGED; GOVERNANCE_CLEANUP_STILL_BLOCKS_M5
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: Obtain a genuine authorized DELETE-ref capability; immediately re-fetch each exact candidate ref and PR state before deletion; delete only reviewed candidates; re-query branches and open PRs; hand off to DEVELOPER for batched M5 only when only main and rotator-state remain (or at most one active Milestone branch).
