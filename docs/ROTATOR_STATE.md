@@ -454,3 +454,136 @@ latest_developer_checkpoint:
   merge_authorized: false
   release_authorized: false
   next_role: REVIEWER
+
+ 
+latest_reviewer_final_checkpoint:
+  completed_at: 2026-12-07
+  role: REVIEWER
+  decision: MERGE
+  milestone: M6
+  work_item_id: M6-RUNTIME-RPC-001
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  pr_state: CLOSED_MERGED
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+  reviewed_pr_head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+  merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+  merge_main_head_verified: true
+  pr_head_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+  merge_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+  exact_code_ci:
+    workflow: Rust Fast CI
+    run_id: 47881968944
+    job_id: 146848818914
+    head_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+    status: completed
+    conclusion: success
+    tests_passed: 225
+    tests_failed: 0
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47888299062
+    job_id: 146871307394
+    head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+    status: completed
+    conclusion: success
+    tests_passed: 225
+    tests_failed: 0
+    required_steps: [panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory]
+    cargo_deny: advisories=ok; bans=ok; licenses=ok; sources=ok
+  merge_sha_push_ci: NOT_RETURNED
+  merge_and_pr_head_tree_identical: true
+  audit_report:
+    path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-5ac534a.md
+    blob_sha: 34db97115b3cd2a571c250a3ea034460622413c0
+    decision: AUDIT_PASS_WITH_P2_FOLLOW_UP
+    p0: 0
+    p1: 0
+    p2: 1
+    accepted_follow_up: AUD-M6-007
+  prior_reviewer_return:
+    path: reviews/M6-RUNTIME-RPC-001-2026-12-07-reviewer-return-07d0.md
+    blob_sha: f8483eb2dd6cd2e46c44dc970d154f2ab7923bb6
+    finding: REV-M6-001
+    final_status: CLOSED_VERIFIED
+  final_reviewer_report:
+    path: reviews/M6-RUNTIME-RPC-001-2026-12-07-reviewer-final.md
+    blob_sha: 3981a47774fadf9837a713c5a4789ac792480bdc
+  final_acceptance_ledger:
+    path: docs/PARITY_ACCEPTANCE.md
+    blob_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+    commit_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  retained_KEEP: [PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017]
+  accepted_m8_follow_up:
+    id: AUD-M6-007
+    disposition: ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+    owner: Rotator DEVELOPER
+    target: M8 before final M8 acceptance
+    verification: case-insensitive allowlist; ignore empty/oversized/control-character/semicolon values without clearing previous values or failing valid response; synthetic mixed-case/invalid/preservation/non-allowlisted tests; verify-m8; exact-SHA full CI; independent Auditor and Reviewer closure
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  release_authorized: false
+
+latest_m7_reviewer_handoff:
+  path: handoffs/M7-FFI-MOBILE-001-2026-12-07-reviewer-to-developer.md
+  blob_sha: 2a904555f8227d60550772f288780fa16ce00391
+  next_role: DEVELOPER
+
+active_work_item:
+  milestone: M7
+  work_item_id: M7-FFI-MOBILE-001
+  failure_group_id: M7-FFI-MOBILE-001
+  status: READY_FOR_DEVELOPER
+  role: DEVELOPER
+  mode: BATCH_BUILD
+  branch: rotator/m7-ffi-mobile-bindings-20261207
+  branch_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  pr_number: null
+  pr_state: NOT_CREATED
+  allowed_crates: [core-ffi, parity-cli]
+  allowed_paths:
+    - crates/core-ffi/**
+    - bindings/**
+    - crates/parity-cli/**
+    - fixtures/m7/**
+    - .github/workflows/mobile-bindings-ci.yml
+  shared_write_allowlist: [Cargo.toml, Cargo.lock, docs/PARITY_ACCEPTANCE.md]
+  required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  baselines:
+    roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+    go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+    parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+    parity_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+    root_cargo_toml_sha: b1b9f7826959ab0d9ff332534c0f1996397667d5
+    mobile_bindings_workflow_sha: 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03
+  scope_note: >-
+    The single-file Mobile Bindings CI change is authorized because the current
+    ubuntu-latest job gates the iOS XCFramework step on runner.os == macOS, making it
+    unreachable. This is not permission to change other workflow files.
+  acceptance:
+    - Stable C ABI and exported symbol/header audit.
+    - Pointer/length/UTF-8 validation, ownership, bxg_free_string and handle safety.
+    - Panic containment at C/JNI boundary; thread/reentrancy and close/cancel semantics.
+    - Android JNI/Kotlin and iOS Swift façades cover all PM-MOBILE APIs and preserve JSON.
+    - Version/update manifest validation, ABI/platform/length/SHA-256 verification.
+    - Android AAR and iOS 15.0 XCFramework builds plus smoke tests.
+    - Synthetic fixtures and parity-cli verify-m7.
+    - Exact-SHA Rust Fast CI and Mobile Bindings CI.
+    - MIT-only dependency/license/provenance; no copied Go source/tests/fixtures; no lvguo GPL source access.
+  local_rust_toolchain: UNAVAILABLE_CI_ONLY
+  background_worker: NONE
+  next_role: DEVELOPER
+  merge_authorized: false
+  release_authorized: false
+
+branch_cleanup:
+  status: CLEANUP_DEFERRED
+  ref: rotator/m6-runtime-rpc-20261207
+  sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+  related_pr: 6
+  related_pr_state: CLOSED_MERGED
+  deletion_attempted: false
+  blocks_next_milestone: false
