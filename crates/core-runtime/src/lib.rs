@@ -2668,7 +2668,7 @@ mod tests {
         assert!(fresh.store_region_src.is_empty());
         assert_eq!(fresh.last_device_heartbeat_at, 0);
         assert_eq!(fresh.last_device_heartbeat_attempt_at, 0);
-        assert_ne!(fresh.created_at, rejected.created_at);
+        assert_eq!(fresh.created_at.as_str(), "2026-12-04T10:11:12.345Z");
         assert!(fresh.registered_at.is_zero());
         assert_eq!(fresh.cdid.len(), 36);
         assert_eq!(fresh.clientudid.len(), 36);
@@ -3124,6 +3124,7 @@ mod tests {
                     .contains(&format!("req_id={}", submitted.request_id))
             );
             assert_ne!(result.profile.cdid, profile.cdid);
+            assert!(!result.profile.registered_at.is_zero());
             assert_eq!(lifecycle.stats()?, (1, 0, 2, 1));
         }
         Ok(())
