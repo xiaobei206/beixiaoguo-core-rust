@@ -58,7 +58,7 @@
 
 | ID | 能力 | 标签 | 阶段 | 独立验收 | 状态 |
 |---|---|---|---|---|---|
-| RU-001 | CENC/MP4 的有界元数据解析、分块 AES-CTR、任意 Byte Range 与随机 Seek；零媒体落盘 | UPGRADE | M5 | 合成加密样本逐字节对账、非零 offset/分块边界/溢出/内存预算测试 | VERIFIED — code_sha `fdabe1771221a6404d69f6b14a2b04a84c2f4559`; PR #5 prior HEAD `3f0a32926214f9afa0ddb3310c61d029544416bb`; Rust Fast CI #47806518079 (198/0); AUDIT P0/P1/P2=0 |
+| RU-001 | CENC/MP4 的有界元数据解析、分块 AES-CTR、任意 Byte Range 与随机 Seek；零媒体落盘 | UPGRADE | M5 | 合成加密样本逐字节对账、非零 offset/分块边界/溢出/内存预算测试 | VERIFIED — code_sha `fdabe1771221a6404d69f6b14a2b04a84c2f4559`; final PR #5 HEAD `c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e`; squash merge/main SHA `923e9e81f14373d7ed035da2237f1690dc63cd9d`; exact Rust Fast CI: code #47806518079, final PR HEAD #47818298210, merged main push #47818545712 and workflow_dispatch #47818572768 (all success); AUDIT P0/P1/P2=0 |
 | RU-002 | 统一生命周期、有界并发/取消、容量受限缓存与窗口预加载 | UPGRADE | M6 | 断连/取消/并发饱和/资源回收集成测试 | PLANNED |
 | RU-003 | 本地 HTTP RPC 与媒体 Range 端点 | UPGRADE | M6 | 206/416/Content-Range/断连和绑定地址安全测试 | PLANNED |
 | RU-004 | C-ABI/JNI、C 头文件、Swift/Kotlin 轻 SDK 与 AAR/XCFramework | UPGRADE | M7 | 符号表、ABI/所有权/panic 边界、iOS 15 target、Android AAR 校验 | PLANNED |
