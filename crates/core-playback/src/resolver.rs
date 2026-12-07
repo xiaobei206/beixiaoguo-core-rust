@@ -136,7 +136,7 @@ pub trait PlaybackProtocol<P: PlaybackProfile>: Send + Sync {
         status_code: u16,
         body: &[u8],
         episode_id: &str,
-    ) -> Result<crate::PlaybackCandidate, PlaybackError>;
+    ) -> crate::PlaybackParseOutcome;
 
     fn build_fallback_request(
         &self,
@@ -519,14 +519,59 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                     }
                 }
 
+                let partial_fallback_api = route_outcome
+                    .0
+                    .candidate
+                    .as_ref()
+                    .map(|candidate| candidate.fallback_api.clone())
+                    .unwrap_or_default();
+                let mut partial_fallback_attempted = false;
+                if !partial_fallback_api.is_empty() && fallback_remaining > 0 {
+                    partial_fallback_attempted = true;
+                    result.resolution.diagnostics.fallback_used = true;
+                    let fallback = self.resolve_fallback(FallbackResolveContext {
+                        route,
+                        fallback_api: &partial_fallback_api,
+                        episode_id,
+                        profile: &profile,
+                        options,
+                        now_unix_millis,
+                        cancellation,
+                        remaining: fallback_remaining,
+                    });
+                    fallback_remaining =
+                        fallback_remaining.saturating_sub(fallback.attempts.len());
+                    result
+                        .resolution
+                        .diagnostics
+                        .attempts
+                        .extend(fallback.attempts);
+                    if let (Some(playback), Some(selection)) =
+                        (fallback.playback, fallback.selection)
+                    {
+                        self.complete_success(&mut result, playback, selection, route, true);
+                        self.finish(&mut result, used_at_start);
+                        return result;
+                    }
+                    if let Some(fallback_failure) = fallback.failure {
+                        last_failure = fallback_failure.clone();
+                        if !may_advance(fallback_failure.kind) {
+                            break;
+                        }
+                    }
+                }
+
                 if let Some(retry_failure) = route_outcome.0.failure.take() {
-                    last_failure = retry_failure.clone();
+                    if !partial_fallback_attempted {
+                        last_failure = retry_failure.clone();
+                    }
                     if route == PlaybackRoute::MultiV5
                         && retry_failure.kind == PlaybackFailureKind::RouteUnavailable
                     {
                         multi_endpoint_unavailable = true;
                     }
                     if !may_advance(retry_failure.kind) {
+                        last_failure = retry_failure;
                         break;
                     }
                     continue;
@@ -789,13 +834,14 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 );
             }
 
-            match self.protocol.parse_playback_response(
+            let parsed = self.protocol.parse_playback_response(
                 route,
                 response.status_code,
                 &response.body,
                 episode_id,
-            ) {
-                Ok(candidate) => {
+            );
+            match (parsed.candidate, parsed.error) {
+                (Some(candidate), None) => {
                     diagnostics.push(attempt_record(
                         route,
                         attempt,
@@ -813,7 +859,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                         diagnostics,
                     );
                 }
-                Err(error) => {
+                (candidate, Some(error)) => {
                     let kind = error_kind(error, "parse");
                     diagnostics.push(attempt_record(
                         route,
@@ -826,9 +872,32 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                     ));
                     return (
                         RouteOutcome {
-                            candidate: None,
+                            candidate,
                             failure: Some(failure(
                                 kind,
+                                Some(route),
+                                "parse",
+                                response.status_code,
+                            )),
+                        },
+                        diagnostics,
+                    );
+                }
+                (None, None) => {
+                    diagnostics.push(attempt_record(
+                        route,
+                        attempt,
+                        "parse",
+                        Some(PlaybackFailureKind::Protocol),
+                        response.status_code,
+                        false,
+                        0,
+                    ));
+                    return (
+                        RouteOutcome {
+                            candidate: None,
+                            failure: Some(failure(
+                                PlaybackFailureKind::Protocol,
                                 Some(route),
                                 "parse",
                                 response.status_code,
@@ -1453,15 +1522,24 @@ mod tests {
             _status_code: u16,
             body: &[u8],
             episode_id: &str,
-        ) -> Result<PlaybackCandidate, PlaybackError> {
+        ) -> crate::PlaybackParseOutcome {
             if body == b"device-rejected" {
-                return Err(PlaybackError::DeviceRejected);
+                return crate::PlaybackParseOutcome::failure(PlaybackError::DeviceRejected, None);
             }
             if body == b"invalid" {
-                return Err(PlaybackError::InvalidResponse);
+                return crate::PlaybackParseOutcome::failure(PlaybackError::InvalidResponse, None);
+            }
+            if body == b"invalid-with-fallback" {
+                return crate::PlaybackParseOutcome::failure(
+                    PlaybackError::InvalidResponse,
+                    Some(PlaybackCandidate {
+                        fallback_api: "https://api.fqnovel.com/fallback?token=synthetic".to_owned(),
+                        ..PlaybackCandidate::default()
+                    }),
+                );
             }
             let codec = if body == b"hevc" { "hevc" } else { "h264" };
-            Ok(PlaybackCandidate {
+            crate::PlaybackParseOutcome::success(PlaybackCandidate {
                 episode_id: episode_id.to_owned(),
                 fallback_api: if codec == "hevc" {
                     "https://api.fqnovel.com/fallback?token=synthetic".to_owned()
@@ -1502,7 +1580,12 @@ mod tests {
             body: &[u8],
             episode_id: &str,
         ) -> Result<PlaybackCandidate, PlaybackError> {
-            self.parse_playback_response(route, status_code, body, episode_id)
+            let parsed = self.parse_playback_response(route, status_code, body, episode_id);
+            match (parsed.candidate, parsed.error) {
+                (Some(candidate), None) => Ok(candidate),
+                (_, Some(error)) => Err(error),
+                (None, None) => Err(PlaybackError::InvalidResponse),
+            }
         }
 
         fn is_route_unavailable(&self, _route: PlaybackRoute, status_code: u16) -> bool {
@@ -1599,6 +1682,40 @@ mod tests {
     }
 
     #[test]
+    fn partial_candidate_fallback_runs_after_primary_parse_failure()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: b"invalid-with-fallback".to_vec(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"fallback".to_vec(),
+            },
+        ]);
+        let budget = RequestBudget::new(4)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-fallback",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert!(result.failure.is_none());
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::VideoTab)
+        );
+        assert!(result.resolution.diagnostics.fallback_used);
+        assert_eq!(result.resolution.diagnostics.requests, 2);
+        assert!(result.resolution.playback.is_some());
+        Ok(())
+    }
+
+    #[test]
     fn route_404_without_adapter_evidence_is_terminal() -> Result<(), Box<dyn std::error::Error>> {
         struct ConservativeProtocol(FakeProtocol);
         impl PlaybackProtocol<Profile> for ConservativeProtocol {
@@ -1622,7 +1739,7 @@ mod tests {
                 status: u16,
                 body: &[u8],
                 episode: &str,
-            ) -> Result<PlaybackCandidate, PlaybackError> {
+            ) -> crate::PlaybackParseOutcome {
                 self.0.parse_playback_response(route, status, body, episode)
             }
             fn build_fallback_request(
