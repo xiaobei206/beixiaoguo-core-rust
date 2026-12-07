@@ -2,12 +2,12 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: BUILD
+role: AUDITOR
+mode: AUDIT
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 78
+root_attempt_count: 82
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,30 +33,30 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
-patch_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
+code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+patch_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
 audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
 
-reviewer_disposition: M2_ACCEPTED; M3_DEVELOPER_CONTINUES
+reviewer_disposition: M2_ACCEPTED; M3_CANDIDATE_CI_GREEN_AWAITING_AUDIT
 latest_audit_report:
   path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
   candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress26.md
-  handoff_commit_sha: 0ae86d20cf0cc2e00bb6e4e0ae2c97c3dfde1b25
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress27.md
+  handoff_commit_sha: 5fa7777a1f50873b16b0676cd8a9ce4ae6b23e85
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47718726113
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47718726113
+  run_id: 47725274052
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47725274052
   event: pull_request
-  head_sha: df99f1c56594fb4021d68b79d484c1f8ce23e875
+  head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
   status: completed
   conclusion: success
-  job_id: 146301063732
+  job_id: 146321991569
   pr_number: 3
   pr_state: open
   pr_draft: true
@@ -67,11 +67,13 @@ current_ci_evidence:
     - Build
     - Test
     - Dependency license and advisory checks
+    - Post Run Swatinem/rust-cache@v2
+    - Post Run actions/checkout@v4
   skipped_step: Report M0 seed state
   note: >-
-    Exact-head Rust Fast CI verified the current candidate df99f1c56594fb4021d68b79d484c1f8ce23e875.
-    Person and short-filter protocol fixtures and verification compile and pass; this is candidate CI
-    only, not a main merge, independent audit, or M3 acceptance result.
+    Exact-head Rust Fast CI verified candidate 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12. Danmaku
+    request, parser, bounded cursor, empty-page and service-error synthetic fixtures pass along with
+    prior M3 candidates. CI is candidate-only, not main merge, independent audit, or M3 acceptance.
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -1712,9 +1714,11 @@ current_work_item:
   required_ci_workflows:
     - Rust Fast CI
   next_task: >-
-    Continue the source-backed DEVELOPER/BUILD work with New Releases / public release calendar.
-    Implement the pinned Go request/parser contract, synthetic fixtures, bounds, and date-bound opaque cursor.
-    Preserve every M3 KEEP and do not read lvguo-core. Do not request AUDITOR until all M3 KEEP rows are complete.
+    Independently audit the complete M3 candidate at 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12 against
+    every M3 KEEP row and pinned Go Core, and verify Rust Fast CI run 47725274052 has the exact candidate
+    head SHA. The PM-DANMAKU-022 matrix describes core-model/core-protocol while M3 Roadmap allows only
+    core-protocol/parity-cli; assess that scope boundary independently. AUDITOR must not modify production code.
+    Keep PR #3 open/draft; preserve all counters and keep AUD-M0-002 as a pre-Release gate.
   previous_milestone_ci_sha: 09389e7eba680838db6587e457ea9b970df9bbb4
   current_m3_code_sha: ae566879b0b219559be77d7112a451db539f1bcf
   current_m3_audit_sha: null
@@ -2803,3 +2807,49 @@ developer_progress26:
   note: >-
     Keep all previous counters and evidence. Do not merge PR #3 or self-audit.
     Continue M3 against pinned Go Core only; AUD-M0-002 remains a mandatory pre-Release gate.
+
+
+developer_progress27:
+  role: DEVELOPER
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  root_attempt_count: 82
+  strategy_switch_count: 4
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  last_deep_replan_at_root_attempt_count: 50
+  completed_work:
+    - PM-DANMAKU-022: bounded V5 comment-list request construction, response parsing, d1 cursor codec and identity binding.
+    - Added synthetic populated-page, empty-page, and service-error Golden fixtures.
+    - Hooked verify_m3_danmaku into parity-cli verify-m3.
+    - Exact-head Rust Fast CI run 47725274052 succeeded on 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12; Format, Clippy, Build, Test, license/advisory and release policy all passed.
+  failures_and_fixes:
+    - run_47724783426, head 04fd919fdbdd352ee73e51f3c2dfb3caf4900bce: Format; applied exact rustfmt output blocks.
+    - run_47724899658, head 38f560fb01f5a33c9588bcd7852fc01de9503819: Clippy type mismatch on comment_id mapper; fixed conversion closure and grouped options.
+    - run_47725023424, head b1b505bd65e9fbcbd55e64dc02aa34c1730ec2dd: Format after grouped request/parser signature refactor; applied CI rustfmt output.
+    - run_47725106160, head d949a2302764e996877f1947e934381e8fe75eba: Clippy manual-div-ceil; used usize::div_ceil.
+  audit_and_acceptance:
+    m3_technical_acceptance: IMPLEMENTED_CANDIDATE_CI_GREEN_AUDIT_PENDING
+    auditor: NEXT
+    reviewer: NOT_STARTED
+    audit_sha: null
+    reviewed_sha: null
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  scope_note: >-
+    Candidate production changes stay inside the active M3 allowed paths. PM-DANMAKU-022's matrix target
+    mentions core-model/core-protocol, while the M3 Roadmap scope and state allow core-protocol/parity-cli.
+    Danmaku DTOs currently live in core-protocol; the independent AUDITOR must assess this boundary without
+    treating this developer note as an audit decision or modifying production code.
+  next_role: AUDITOR
+  next_mode: AUDIT
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Compare all M3 KEEP rows and pinned Go Core contracts against candidate SHA 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12.
+    Confirm exact-head CI run 47725274052, inspect fixture verification and cursor boundaries, write an independent
+    audit report on rotator-state, then hand off to REVIEWER or DEVELOPER according to findings. Do not merge PR #3.
