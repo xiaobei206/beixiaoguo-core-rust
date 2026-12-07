@@ -21,9 +21,7 @@ use core_protocol::{
     V103CatalogProtocol,
     verify::{verify_m2, verify_m3},
 };
-use core_runtime::{
-    PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeLimits, catalog_series_batch_budget,
-};
+use core_runtime::{PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeLimits};
 use rpc_http::{RangeError, parse_single_range};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -742,7 +740,7 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
     let protocol = V103CatalogProtocol::default();
     let ids = vec!["7100000000000201".to_owned(), "7100000000000202".to_owned()];
     let plan = protocol.resolve_series_batch_plan(&ids, 0)?;
-    let mut batch_budget = catalog_series_batch_budget(&plan)?;
+    let mut batch_budget = plan.request_budget_tracker()?;
     if batch_budget.limit() != 10 {
         return Err(io::Error::other("PM-CATALOG-017 default budget mismatch").into());
     }

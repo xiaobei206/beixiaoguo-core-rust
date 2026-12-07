@@ -276,6 +276,7 @@ name = "rpc-http"
 version = "0.1.0"
 dependencies = [
  "core-runtime",
+ "getrandom",
  "serde_json",
 ]
 

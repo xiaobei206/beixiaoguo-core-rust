@@ -668,14 +668,6 @@ fn lock_unpoison<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     }
 }
 
-/// Creates the single operation-wide batch budget from the validated plan.
-/// Do not construct a new tracker for each chunk or fallback.
-pub fn catalog_series_batch_budget(
-    plan: &CatalogSeriesBatchPlan,
-) -> Result<CatalogSeriesBatchRequestBudget, CoreError> {
-    plan.request_budget_tracker()
-}
-
 /// Adapter lifecycle contract. Implementations must make close idempotent,
 /// stop admitting new socket work and actively close pooled/in-flight I/O so
 /// cancellation can unwind operations promptly.
@@ -690,7 +682,23 @@ pub struct CoreOperation<'a, T: ManagedRoundTripper> {
     lease: OperationLease,
 }
 
-impl<T: ManagedRoundTripper> CoreOperation<'_, T> {
+impl<'runtime, T: ManagedRoundTripper> CoreOperation<'runtime, T> {
+    /// Starts the sole request-budget owner for one Catalog SeriesBatch call.
+    /// Reuse it for device preflight, every chunk and both fallback layers.
+    pub fn begin_catalog_series_batch<'operation>(
+        &'operation self,
+        plan: &CatalogSeriesBatchPlan,
+    ) -> Result<CatalogSeriesBatchOperation<'operation, 'runtime, T>, CoreError> {
+        let request_budget = plan.request_budget_tracker()?;
+        Ok(CatalogSeriesBatchOperation {
+            operation: self,
+            request_budget,
+            completed_chunks: vec![false; plan.chunks.len()],
+            preflight_complete: false,
+            host_fallback_attempted: false,
+        })
+    }
+
     pub fn context(&self) -> OperationContext {
         self.lease.context()
     }
@@ -726,6 +734,123 @@ impl<T: ManagedRoundTripper> CoreOperation<'_, T> {
             context.cancellation_token(),
             context.request_budget(),
         )
+    }
+}
+
+/// A network phase in one SeriesBatch operation. Every attempted exchange,
+/// including retries and fallbacks, consumes the same SeriesBatch budget.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CatalogSeriesBatchPhase {
+    DevicePreflight,
+    BatchChunk(usize),
+    HostFallback,
+    LegacyFallback,
+}
+
+/// Operation-owned SeriesBatch executor. Its non-cloneable budget is private
+/// and it borrows the parent CoreOperation's transport/cancellation scope.
+pub struct CatalogSeriesBatchOperation<'operation, 'runtime, T: ManagedRoundTripper> {
+    operation: &'operation CoreOperation<'runtime, T>,
+    request_budget: CatalogSeriesBatchRequestBudget,
+    completed_chunks: Vec<bool>,
+    preflight_complete: bool,
+    host_fallback_attempted: bool,
+}
+
+impl<T: ManagedRoundTripper> CatalogSeriesBatchOperation<'_, '_, T> {
+    pub fn request_budget_used(&self) -> usize {
+        self.request_budget.used()
+    }
+
+    pub fn request_budget_remaining(&self) -> usize {
+        self.request_budget.remaining()
+    }
+
+    fn consume_phase(&mut self, phase: CatalogSeriesBatchPhase) -> Result<(), CoreError> {
+        match phase {
+            CatalogSeriesBatchPhase::DevicePreflight => {
+                if self.preflight_complete {
+                    return Err(CoreError::new(
+                        ErrorCode::InvalidArgument,
+                        "runtime.series_batch.preflight_repeated",
+                    ));
+                }
+            }
+            CatalogSeriesBatchPhase::BatchChunk(index) => {
+                let Some(completed) = self.completed_chunks.get(index) else {
+                    return Err(CoreError::new(
+                        ErrorCode::InvalidArgument,
+                        "runtime.series_batch.chunk_index",
+                    ));
+                };
+                if !self.preflight_complete || *completed {
+                    return Err(CoreError::new(
+                        ErrorCode::InvalidArgument,
+                        "runtime.series_batch.chunk_state",
+                    ));
+                }
+            }
+            CatalogSeriesBatchPhase::HostFallback => {
+                if !self.preflight_complete {
+                    return Err(CoreError::new(
+                        ErrorCode::InvalidArgument,
+                        "runtime.series_batch.fallback_before_preflight",
+                    ));
+                }
+            }
+            CatalogSeriesBatchPhase::LegacyFallback => {
+                if !self.host_fallback_attempted {
+                    return Err(CoreError::new(
+                        ErrorCode::InvalidArgument,
+                        "runtime.series_batch.legacy_before_host_fallback",
+                    ));
+                }
+            }
+        }
+        self.request_budget.try_consume_request()?;
+        if matches!(phase, CatalogSeriesBatchPhase::HostFallback) {
+            self.host_fallback_attempted = true;
+        }
+        Ok(())
+    }
+
+    fn mark_phase_succeeded(&mut self, phase: CatalogSeriesBatchPhase) {
+        match phase {
+            CatalogSeriesBatchPhase::DevicePreflight => self.preflight_complete = true,
+            CatalogSeriesBatchPhase::BatchChunk(index) => {
+                if let Some(completed) = self.completed_chunks.get_mut(index) {
+                    *completed = true;
+                }
+            }
+            CatalogSeriesBatchPhase::HostFallback | CatalogSeriesBatchPhase::LegacyFallback => {}
+        }
+    }
+
+    /// Consume the batch budget before calling the RoundTripper. Failed
+    /// exchanges still count as attempts; exhausted phases never send.
+    pub fn execute(
+        &mut self,
+        phase: CatalogSeriesBatchPhase,
+        request: &HttpRequest,
+        redirect_policy: RedirectPolicy,
+    ) -> Result<HttpResponse, CoreError> {
+        self.consume_phase(phase)?;
+        let response = self.operation.execute(request, redirect_policy)?;
+        self.mark_phase_succeeded(phase);
+        Ok(response)
+    }
+
+    /// Signed exchanges share the same phase counter and parent operation budget.
+    pub fn execute_signed<B: SignatureBackend>(
+        &mut self,
+        phase: CatalogSeriesBatchPhase,
+        signer: &V103Signer<B>,
+        input: &SigningInput,
+    ) -> Result<HttpResponse, CoreError> {
+        self.consume_phase(phase)?;
+        let response = self.operation.execute_signed(signer, input)?;
+        self.mark_phase_succeeded(phase);
+        Ok(response)
     }
 }
 
@@ -821,8 +946,8 @@ impl<T: ManagedRoundTripper> CoreRuntime<T> {
 #[cfg(test)]
 mod tests {
     use super::{
-        PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError, RuntimeLimits,
-        catalog_series_batch_budget,
+        CatalogSeriesBatchPhase, PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError,
+        RuntimeLimits,
     };
     use core_protocol::V103CatalogProtocol;
     use std::time::Duration;
@@ -1089,18 +1214,80 @@ mod tests {
     }
 
     #[test]
-    fn m6_batch_budget_preserves_catalog_series_batch_keep()
+    fn m6_series_batch_budget_is_shared_by_preflight_chunks_and_fallbacks()
     -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::sync::Arc;
+
         let protocol = V103CatalogProtocol::default();
-        let ids = vec!["7100000000000201".to_owned(), "7100000000000202".to_owned()];
-        let plan = protocol.resolve_series_batch_plan(&ids, 0)?;
-        let mut tracker = catalog_series_batch_budget(&plan)?;
-        assert_eq!(tracker.limit(), 10);
-        for _ in 0..10 {
-            tracker.try_consume_request()?;
-        }
-        assert_eq!(tracker.remaining(), 0);
-        assert!(tracker.try_consume_request().is_err());
+        let ids = (1..=11)
+            .map(|index| format!("71000000000002{index:02}"))
+            .collect::<Vec<_>>();
+        let mut plan = protocol.resolve_series_batch_plan(&ids, 0)?;
+        assert_eq!(plan.chunks.len(), 2);
+        plan.request_budget = 4;
+
+        let calls = Arc::new(AtomicUsize::new(0));
+        let transport = Arc::new(FakeTransport {
+            calls: Arc::clone(&calls),
+            closed: Arc::new(AtomicBool::new(false)),
+        });
+        let runtime = super::CoreRuntime::new(
+            transport,
+            core_model::CoreConfig {
+                request_budget: 8,
+                ..core_model::CoreConfig::default()
+            },
+            RuntimeLimits::default(),
+        )?;
+        let operation = runtime.begin_operation()?;
+        let mut batch = operation.begin_catalog_series_batch(&plan)?;
+        let request = core_protocol::HttpRequest {
+            method: "GET".to_owned(),
+            url: "https://synthetic.invalid/series-batch-phase".to_owned(),
+            headers: Vec::new(),
+            body: None,
+            signed: false,
+        };
+
+        batch.execute(
+            CatalogSeriesBatchPhase::DevicePreflight,
+            &request,
+            core_protocol::RedirectPolicy::Deny,
+        )?;
+        batch.execute(
+            CatalogSeriesBatchPhase::BatchChunk(0),
+            &request,
+            core_protocol::RedirectPolicy::Deny,
+        )?;
+        batch.execute(
+            CatalogSeriesBatchPhase::BatchChunk(1),
+            &request,
+            core_protocol::RedirectPolicy::Deny,
+        )?;
+        batch.execute(
+            CatalogSeriesBatchPhase::HostFallback,
+            &request,
+            core_protocol::RedirectPolicy::Deny,
+        )?;
+
+        assert_eq!(batch.request_budget_used(), 4);
+        assert_eq!(batch.request_budget_remaining(), 0);
+        assert_eq!(calls.load(Ordering::Acquire), 4);
+        assert!(
+            batch
+                .execute(
+                    CatalogSeriesBatchPhase::LegacyFallback,
+                    &request,
+                    core_protocol::RedirectPolicy::Deny,
+                )
+                .is_err()
+        );
+        assert_eq!(
+            calls.load(Ordering::Acquire),
+            4,
+            "exhausted legacy fallback must not reach the transport"
+        );
         Ok(())
     }
 }

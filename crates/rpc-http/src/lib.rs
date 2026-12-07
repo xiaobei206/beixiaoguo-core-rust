@@ -88,6 +88,7 @@ pub enum RpcError {
     InvalidAddress,
     InvalidOptions,
     InvalidRequest,
+    CapabilityUnavailable,
     NotFound,
     Runtime(RuntimeError),
     WorkerPanicked,
@@ -101,6 +102,7 @@ impl Display for RpcError {
             Self::InvalidAddress => formatter.write_str("RPC must bind to a loopback address"),
             Self::InvalidOptions => formatter.write_str("RPC server limits are invalid"),
             Self::InvalidRequest => formatter.write_str("RPC request is invalid"),
+            Self::CapabilityUnavailable => formatter.write_str("RPC capability generation failed"),
             Self::NotFound => formatter.write_str("media resource was not found"),
             Self::Runtime(error) => write!(formatter, "runtime rejected RPC operation: {error}"),
             Self::WorkerPanicked => formatter.write_str("RPC connection worker panicked"),
@@ -192,6 +194,7 @@ pub fn parse_single_range(
 pub struct RpcServer {
     listener: TcpListener,
     options: RpcServerOptions,
+    capability: [u8; 32],
 }
 
 impl RpcServer {
@@ -204,7 +207,20 @@ impl RpcServer {
         }
         let listener = TcpListener::bind(address)?;
         listener.set_nonblocking(true)?;
-        Ok(Self { listener, options })
+        let mut capability = [0_u8; 32];
+        getrandom::getrandom(&mut capability)
+            .map_err(|_| RpcError::CapabilityUnavailable)?;
+        Ok(Self {
+            listener,
+            options,
+            capability,
+        })
+    }
+
+    /// Native-host bootstrap handoff. Keep this bearer capability in native
+    /// host memory only; never log it, persist it, or expose it to web content.
+    pub fn capability_for_native_host(&self) -> String {
+        encode_hex(&self.capability)
     }
 
     pub fn local_addr(&self) -> Result<SocketAddr, RpcError> {
@@ -221,6 +237,8 @@ impl RpcServer {
         stop: &AtomicBool,
     ) -> Result<(), RpcError> {
         let listener = self.listener.try_clone()?;
+        let bind_address = listener.local_addr()?;
+        let capability = self.capability;
         let mut workers: Vec<(JoinHandle<()>, OperationContext)> = Vec::new();
         let mut worker_failed = false;
         let mut accept_error: Option<io::Error> = None;
@@ -252,6 +270,8 @@ impl RpcServer {
                                         source,
                                         options,
                                         runtime_worker,
+                                        capability,
+                                        bind_address,
                                     );
                                 });
                             match result {
@@ -305,6 +325,69 @@ struct HttpRequest {
     path: String,
     headers: std::collections::HashMap<String, String>,
     body: Vec<u8>,
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+        encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    }
+    encoded
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    let mut difference = left.len() ^ right.len();
+    for index in 0..left.len().max(right.len()) {
+        difference |= usize::from(
+            left.get(index).copied().unwrap_or(0) ^ right.get(index).copied().unwrap_or(0),
+        );
+    }
+    difference == 0
+}
+
+fn allowed_host(value: &str, bind_address: SocketAddr) -> bool {
+    value.eq_ignore_ascii_case("localhost")
+        || value.eq_ignore_ascii_case(&format!("localhost:{}", bind_address.port()))
+        || value.eq_ignore_ascii_case(&bind_address.to_string())
+}
+
+fn allowed_origin(value: &str, bind_address: SocketAddr) -> bool {
+    value.eq_ignore_ascii_case(&format!("http://localhost:{}", bind_address.port()))
+        || value.eq_ignore_ascii_case(&format!("http://{}", bind_address))
+}
+
+fn request_origin_is_allowed(
+    headers: &std::collections::HashMap<String, String>,
+    bind_address: SocketAddr,
+) -> bool {
+    match headers.get("origin") {
+        Some(origin) => allowed_origin(origin, bind_address),
+        None => !["sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "referer"]
+            .iter()
+            .any(|name| headers.contains_key(*name)),
+    }
+}
+
+fn has_valid_capability(
+    headers: &std::collections::HashMap<String, String>,
+    expected: &[u8; 32],
+) -> bool {
+    let Some(provided) = headers.get("x-bxg-capability") else {
+        return false;
+    };
+    constant_time_eq(provided.as_bytes(), encode_hex(expected).as_bytes())
+}
+
+fn authorize_host_and_origin(
+    headers: &std::collections::HashMap<String, String>,
+    bind_address: SocketAddr,
+) -> bool {
+    headers
+        .get("host")
+        .is_some_and(|host| allowed_host(host, bind_address))
+        && request_origin_is_allowed(headers, bind_address)
 }
 
 fn find_header_end(bytes: &[u8]) -> Option<usize> {
@@ -426,6 +509,8 @@ fn handle_connection(
     source: Arc<dyn MediaSource>,
     options: RpcServerOptions,
     runtime: Runtime,
+    capability: [u8; 32],
+    bind_address: SocketAddr,
 ) -> Result<(), RpcError> {
     let request = match read_request(&mut stream, &context, &options) {
         Ok(request) => request,
@@ -439,10 +524,27 @@ fn handle_connection(
         return Ok(());
     }
 
+    if !authorize_host_and_origin(&request.headers, bind_address) {
+        write_error(&mut stream, 403, "forbidden_host_or_origin", None)?;
+        return Ok(());
+    }
     if request.method == "GET" && request.path == "/healthz" {
         return write_json(&mut stream, 200, json!({"ok": true}));
     }
+    if !has_valid_capability(&request.headers, &capability) {
+        write_error(&mut stream, 401, "capability_required", None)?;
+        return Ok(());
+    }
     if request.method == "POST" && request.path == "/v1/rpc" {
+        let is_json = request
+            .headers
+            .get("content-type")
+            .and_then(|value| value.split(';').next())
+            .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"));
+        if !is_json {
+            write_error(&mut stream, 415, "application_json_required", None)?;
+            return Ok(());
+        }
         return handle_control_rpc(&mut stream, &request, &runtime);
     }
     if request.method == "GET" && request.path.starts_with("/v1/media/") {
@@ -718,9 +820,12 @@ fn write_response_head(
         202 => "Accepted",
         206 => "Partial Content",
         400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
         413 => "Payload Too Large",
+        415 => "Unsupported Media Type",
         416 => "Range Not Satisfiable",
         429 => "Too Many Requests",
         500 => "Internal Server Error",
@@ -847,11 +952,16 @@ mod tests {
         }
     }
 
-    fn fetch_range(address: SocketAddr, range: &'static str) -> io::Result<Vec<u8>> {
+    fn fetch_range(
+        address: SocketAddr,
+        range: &'static str,
+        capability: &str,
+    ) -> io::Result<Vec<u8>> {
         let mut client = TcpStream::connect(address)?;
         write!(
             client,
-            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nRange: {}\r\n\r\n",
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: {}\r\n\r\n",
+            capability,
             range
         )?;
         let mut response = Vec::new();
@@ -933,6 +1043,7 @@ mod tests {
             RpcServerOptions::default(),
         )?;
         let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
         let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_server = Arc::clone(&stop);
@@ -942,9 +1053,11 @@ mod tests {
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
-        client.write_all(
-            b"GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nRange: bytes=2-5\r\n\r\n",
-        )?;
+        let media_request = format!(
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=2-5\r\n\r\n",
+            capability
+        );
+        client.write_all(media_request.as_bytes())?;
         let mut response = Vec::new();
         client.read_to_end(&mut response)?;
         let text = String::from_utf8(response)?;
@@ -967,6 +1080,7 @@ mod tests {
             RpcServerOptions::default(),
         )?;
         let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
         let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_server = Arc::clone(&stop);
@@ -979,7 +1093,8 @@ mod tests {
         let mut client = TcpStream::connect(address)?;
         write!(
             client,
-            "POST /v1/rpc HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\n\r\n",
+            "POST /v1/rpc HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+            capability,
             body.len()
         )?;
         client.write_all(body)?;
@@ -1003,6 +1118,7 @@ mod tests {
             RpcServerOptions::default(),
         )?;
         let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
         let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_server = Arc::clone(&stop);
@@ -1011,8 +1127,10 @@ mod tests {
         let worker =
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
-        let first = thread::spawn(move || fetch_range(address, "bytes=0-1"));
-        let second = thread::spawn(move || fetch_range(address, "bytes=8-9"));
+        let first_capability = capability.clone();
+        let second_capability = capability.clone();
+        let first = thread::spawn(move || fetch_range(address, "bytes=0-1", &first_capability));
+        let second = thread::spawn(move || fetch_range(address, "bytes=8-9", &second_capability));
         let first_response = first
             .join()
             .map_err(|_| std::io::Error::other("first range client panicked"))??;
@@ -1101,6 +1219,7 @@ mod tests {
         };
         let server = RpcServer::bind(SocketAddr::from(([127, 0, 0, 1], 0)), options)?;
         let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
         let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_server = Arc::clone(&stop);
@@ -1110,7 +1229,11 @@ mod tests {
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
-        client.write_all(b"GET /v1/media/large HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
+        let media_request = format!(
+            "GET /v1/media/large HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\n\r\n",
+            capability
+        );
+        client.write_all(media_request.as_bytes())?;
         for _ in 0..100 {
             if runtime.active_operations() == 1 {
                 break;
@@ -1141,6 +1264,7 @@ mod tests {
             RpcServerOptions::default(),
         )?;
         let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
         let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_server = Arc::clone(&stop);
@@ -1150,9 +1274,11 @@ mod tests {
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
-        client.write_all(
-            b"GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nRange: bytes=0-1,4-5\r\n\r\n",
-        )?;
+        let media_request = format!(
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=0-1,4-5\r\n\r\n",
+            capability
+        );
+        client.write_all(media_request.as_bytes())?;
         let mut response = Vec::new();
         client.read_to_end(&mut response)?;
         let text = String::from_utf8(response)?;
@@ -1171,6 +1297,7 @@ mod tests {
             RpcServerOptions::default(),
         )?;
         let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
         let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_server = Arc::clone(&stop);
@@ -1180,9 +1307,11 @@ mod tests {
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
-        client.write_all(
-            b"GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nRange: bytes=20-30\r\n\r\n",
-        )?;
+        let media_request = format!(
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=20-30\r\n\r\n",
+            capability
+        );
+        client.write_all(media_request.as_bytes())?;
         let mut response = Vec::new();
         client.read_to_end(&mut response)?;
         let text = String::from_utf8(response)?;
@@ -1193,4 +1322,111 @@ mod tests {
         worker.join().map_err(|_| "RPC accept loop panicked")??;
         Ok(())
     }
+    fn rpc_post(
+        address: SocketAddr,
+        host: &str,
+        capability: Option<&str>,
+        origin: Option<&str>,
+        fetch_site: Option<&str>,
+        content_type: &str,
+        body: &[u8],
+    ) -> io::Result<String> {
+        let mut request = format!(
+            "POST /v1/rpc HTTP/1.1\r\nHost: {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n",
+            host,
+            content_type,
+            body.len()
+        );
+        if let Some(capability) = capability {
+            request.push_str(&format!("X-BXG-Capability: {}\r\n", capability));
+        }
+        if let Some(origin) = origin {
+            request.push_str(&format!("Origin: {}\r\n", origin));
+        }
+        if let Some(fetch_site) = fetch_site {
+            request.push_str(&format!("Sec-Fetch-Site: {}\r\n", fetch_site));
+        }
+        request.push_str("\r\n");
+        let mut client = TcpStream::connect(address)?;
+        client.write_all(request.as_bytes())?;
+        client.write_all(body)?;
+        let mut response = Vec::new();
+        client.read_to_end(&mut response)?;
+        String::from_utf8(response)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    }
+
+    #[test]
+    fn rpc_requires_capability_trusted_origin_host_and_json_before_mutation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let server = RpcServer::bind(
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            RpcServerOptions::default(),
+        )?;
+        let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
+        let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_server = Arc::clone(&stop);
+        let runtime_server = runtime.clone();
+        let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
+        let body = br#"{"method":"prefetch.enqueue","key":"auth-regression","estimated_bytes":1,"priority":1}"#;
+
+        let unauthenticated =
+            rpc_post(address, "localhost", None, None, None, "application/json", body)?;
+        assert!(unauthenticated.contains("HTTP/1.1 401 Unauthorized"));
+        assert_eq!(runtime.prefetch_stats().queued, 0);
+
+        let foreign_origin = rpc_post(
+            address, "localhost", Some(&capability), Some("http://evil.example"),
+            None, "application/json", body,
+        )?;
+        assert!(foreign_origin.contains("HTTP/1.1 403 Forbidden"));
+        assert_eq!(runtime.prefetch_stats().queued, 0);
+
+        let missing_browser_origin = rpc_post(
+            address, "localhost", Some(&capability), None,
+            Some("cross-site"), "application/json", body,
+        )?;
+        assert!(missing_browser_origin.contains("HTTP/1.1 403 Forbidden"));
+        assert_eq!(runtime.prefetch_stats().queued, 0);
+
+        let forged_host = rpc_post(
+            address, "evil.example", Some(&capability), None,
+            None, "application/json", body,
+        )?;
+        assert!(forged_host.contains("HTTP/1.1 403 Forbidden"));
+        assert_eq!(runtime.prefetch_stats().queued, 0);
+
+        let wrong_content_type = rpc_post(
+            address, "localhost", Some(&capability), None,
+            None, "text/plain", body,
+        )?;
+        assert!(wrong_content_type.contains("HTTP/1.1 415 Unsupported Media Type"));
+        assert_eq!(runtime.prefetch_stats().queued, 0);
+
+        let unauthenticated_media = {
+            let mut client = TcpStream::connect(address)?;
+            client.write_all(b"GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
+            let mut response = Vec::new();
+            client.read_to_end(&mut response)?;
+            String::from_utf8(response)?
+        };
+        assert!(unauthenticated_media.contains("HTTP/1.1 401 Unauthorized"));
+
+        let authorized_native = rpc_post(
+            address, "localhost", Some(&capability), None,
+            None, "application/json; charset=utf-8", body,
+        )?;
+        assert!(authorized_native.contains("HTTP/1.1 202 Accepted"));
+        assert_eq!(runtime.prefetch_stats().queued, 1);
+
+        stop.store(true, Ordering::Release);
+        worker.join().map_err(|_| std::io::Error::other("RPC accept loop panicked"))??;
+        assert_eq!(runtime.active_operations(), 0);
+        Ok(())
+    }
+
 }
