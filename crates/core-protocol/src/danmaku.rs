@@ -195,14 +195,15 @@ impl V103CatalogProtocol {
     pub fn build_danmaku_request(
         &self,
         profile: &DeviceProfile,
-        series_id: &str,
-        episode_id: &str,
-        start_ms: i64,
-        duration_ms: i64,
-        page_size: usize,
-        service_cursor: &str,
+        options: &DanmakuResolvedOptions,
         timestamp_ms: u64,
     ) -> Result<HttpRequest, CoreError> {
+        let series_id = options.series_id.as_str();
+        let episode_id = options.episode_id.as_str();
+        let start_ms = options.start_ms;
+        let duration_ms = options.duration_ms;
+        let page_size = options.page_size;
+        let service_cursor = options.service_cursor.as_str();
         if !valid_id(series_id)
             || !valid_id(episode_id)
             || start_ms < 0
@@ -347,12 +348,13 @@ impl V103CatalogProtocol {
         &self,
         status: u16,
         body: &[u8],
-        series_id: &str,
-        episode_id: &str,
-        duration_ms: i64,
-        current_start_ms: i64,
-        page_size: usize,
+        options: &DanmakuResolvedOptions,
     ) -> Result<DanmakuPage, CoreError> {
+        let series_id = options.series_id.as_str();
+        let episode_id = options.episode_id.as_str();
+        let duration_ms = options.duration_ms;
+        let current_start_ms = options.start_ms;
+        let page_size = options.page_size;
         if !(200..300).contains(&status) {
             return Err(CoreError::new(
                 ErrorCode::HttpStatus,
@@ -465,7 +467,7 @@ impl V103CatalogProtocol {
             }
             let id = comment
                 .get("comment_id")
-                .map(wire_string)
+                .map(|value| wire_string(Some(value)))
                 .transpose()?
                 .unwrap_or_default();
             if id.len() > MAX_ID || id.chars().any(char::is_control) {
@@ -540,18 +542,18 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
     let series = "7100000000000101";
     let episode = "7200000000000201";
     let duration = 91_000;
+    let base_options = DanmakuResolvedOptions {
+        series_id: series.to_owned(),
+        episode_id: episode.to_owned(),
+        duration_ms: duration,
+        start_ms: 0,
+        page_size: DEFAULT_PAGE_SIZE,
+        service_cursor: String::new(),
+    };
     let response = std::fs::read(directory.join("danmaku_response.json"))?;
     let expected: Value =
         serde_json::from_slice(&std::fs::read(directory.join("danmaku_expected.json"))?)?;
-    let page = protocol.parse_danmaku_response(
-        200,
-        &response,
-        series,
-        episode,
-        duration,
-        0,
-        DEFAULT_PAGE_SIZE,
-    )?;
+    let page = protocol.parse_danmaku_response(200, &response, &base_options)?;
     if serde_json::to_value(page)? != expected {
         return Err("Danmaku Golden response mismatch".into());
     }
@@ -560,36 +562,32 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
     let empty_expected: Value = serde_json::from_slice(&std::fs::read(
         directory.join("danmaku_empty_expected.json"),
     )?)?;
-    let empty = protocol.parse_danmaku_response(
-        200,
-        &empty_body,
-        series,
-        episode,
-        duration,
-        30_000,
-        DEFAULT_PAGE_SIZE,
-    )?;
+    let empty_options = DanmakuResolvedOptions {
+        start_ms: 30_000,
+        ..base_options.clone()
+    };
+    let empty = protocol.parse_danmaku_response(200, &empty_body, &empty_options)?;
     if serde_json::to_value(empty)? != empty_expected {
         return Err("Danmaku empty-page Golden mismatch".into());
     }
     let bad = std::fs::read(directory.join("danmaku_service_error_response.json"))?;
     if protocol
-        .parse_danmaku_response(200, &bad, series, episode, duration, 0, DEFAULT_PAGE_SIZE)
+        .parse_danmaku_response(200, &bad, &base_options)
         .is_ok()
     {
         return Err("Danmaku service error fixture was accepted".into());
     }
 
-    let request = protocol.build_danmaku_request(
-        &profile,
-        series,
-        episode,
-        30_000,
-        duration,
-        DEFAULT_PAGE_SIZE,
-        r#"{"end_offset_time":30000}"#,
-        1_796_292_672_000,
-    )?;
+    let request_options = DanmakuResolvedOptions {
+        series_id: series.to_owned(),
+        episode_id: episode.to_owned(),
+        duration_ms: duration,
+        start_ms: 30_000,
+        page_size: DEFAULT_PAGE_SIZE,
+        service_cursor: r#"{"end_offset_time":30000}"#.to_owned(),
+    };
+    let request =
+        protocol.build_danmaku_request(&profile, &request_options, 1_796_292_672_000)?;
     let parsed = parse_absolute_url(&request.url)
         .ok_or_else(|| std::io::Error::other("Danmaku URL invalid"))?;
     let query = parse_query(&parsed.query);
@@ -689,15 +687,7 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
     huge.push_str("]}}");
     if protocol
-        .parse_danmaku_response(
-            200,
-            huge.as_bytes(),
-            series,
-            episode,
-            duration,
-            0,
-            DEFAULT_PAGE_SIZE,
-        )
+        .parse_danmaku_response(200, huge.as_bytes(), &base_options)
         .is_ok()
     {
         return Err("Oversized Danmaku rows were accepted".into());
