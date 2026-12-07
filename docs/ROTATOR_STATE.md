@@ -1,13 +1,13 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_READY_FOR_DEVELOPER
+status: M6_CANDIDATE_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M6_RUNTIME_RPC_BATCHED_IMPLEMENTATION
+mode: M6_RUST_FAST_CI_FAILURE_REPAIR
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
-root_attempt_count: 123
+root_attempt_count: 125
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
@@ -23,35 +23,35 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 remains complete at PR #4 merge SHA 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
-    M5 is complete: maintainer-authorized RU-001 is VERIFIED in docs/PARITY_MATRIX.md;
-    PR #5 was merged at exact reviewed head c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e to main merge SHA 923e9e81f14373d7ed035da2237f1690dc63cd9d.
-    Code SHA fdabe1771221a6404d69f6b14a2b04a84c2f4559 passed Rust Fast CI #47806518079/job 146585737144 (198/0);
-    PR-head SHA c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e passed #47818298210/job 146625984194 (198/0);
-    exact merge SHA 923e9e81f14373d7ed035da2237f1690dc63cd9d passed post-merge push #47818545712/job 146626820527
-    and workflow_dispatch #47818572768/job 146627274677 (each 198/0; all required steps success).
-    Final append-only acceptance reconciliation is on main docs-only commit ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc.
-    The merged M5 branch ref still exists. Recursive tree comparison shows 164 paths on
-    each side and only docs/PARITY_MATRIX.md plus docs/PARITY_ACCEPTANCE.md differ;
-    all code/fixture paths match. Safe deletion cannot be executed: the available
-    GitHub actions expose only GET fetch and update-ref movement, not DELETE-ref;
-    repository delete_branch_on_merge is false. Do not emulate deletion by force-moving
-    the ref. Do not create M6 branch until cleanup restores main + rotator-state only.
-    PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains pending global Fixture
+    M4 PR #4 is already CLOSED/MERGED at reviewed PR HEAD
+    3f3c41b9422679f897fb4e181ab6d907602f35e8, merge SHA
+    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. Exact code and PR-head CI
+    runs 47753015330 and 47753147625 succeeded.
+    M5 PR #5 is already CLOSED/MERGED at reviewed PR HEAD
+    c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e, merge SHA
+    923e9e81f14373d7ed035da2237f1690dc63cd9d. Exact code, PR-head,
+    merged-main and dispatch runs 47806518079, 47818298210, 47818545712,
+    47818572768 all succeeded.
+    Live inventory at 2026-12-07T13:30Z contained only main and rotator-state;
+    the M5 branch ref was absent. Its cleanup actor/time is unknown and is not
+    claimed by this execution. M6 branch was then created from main SHA
+    ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc.
+    Do not reopen M4 or M5 and do not create substitute milestone branches.
+    PM-CATALOG-017 remains KEEP; PM-FIXTURE-029 remains pending global fixture
     audit; AUD-M0-002 remains mandatory before public Release. No live-upstream,
     production DRM, real media, physical-device or playback claim is made.
 
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-code_sha: null
+code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
 patch_sha: null
-acceptance_doc_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
-candidate_pr_head_sha: null
-candidate_ci_run_id: null
-candidate_ci_job_id: null
-candidate_ci_conclusion: null
-exact_pr_head_ci_run_id: null
-exact_pr_head_ci_job_id: null
-exact_pr_head_ci_conclusion: null
+acceptance_doc_sha: 5ddde9a8b3d2cea12a0f9f3a14f200722d2437f6
+candidate_pr_head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+candidate_ci_run_id: 47843882363
+candidate_ci_job_id: 146714381793
+candidate_ci_conclusion: IN_PROGRESS
+exact_pr_head_ci_run_id: 47843882363
+exact_pr_head_ci_job_id: 146714381793
+exact_pr_head_ci_conclusion: IN_PROGRESS
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
@@ -8350,3 +8350,48 @@ live_checkpoint_2026_12_07_m6_handoff:
     rotator-state. No local Rust preflight is claimed.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+# M6 CI repair checkpoint — 2026-12-07
+
+m6_ci_repair_checkpoint:
+  work_item_id: M6-RUNTIME-RPC-001
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  atomic_candidate_commit: 0b97bd8c6c874d556fd8074941dec70691df116e
+  formatting_repair_commit: 6e597fd93b3c3733977de9bcd316701c50bcbaa1
+  current_candidate_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  current_pr_head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  ci_attempts:
+    - sha: 0b97bd8c6c874d556fd8074941dec70691df116e
+      run_id: 47842770130
+      failure_root: FORMAT_RUSTFMT
+      repaired_by: 6e597fd93b3c3733977de9bcd316701c50bcbaa1
+    - sha: 6e597fd93b3c3733977de9bcd316701c50bcbaa1
+      run_id: 47843264321
+      job_id: 146712221136
+      format_clippy_build: SUCCESS
+      tests: 1_FAILED_OTHERS_PASSED
+      failure_root: RPC_SATURATION_TEST_EXPECTED_EOF_BUT_PEER_RESET_AFTER_REJECT_BEFORE_REQUEST_CONSUMPTION
+      repaired_by: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+    - sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+      run_id: 47843882363
+      job_id: 146714381793
+      status: IN_PROGRESS
+  repair_strategy: >-
+    Applied CI rustfmt diff to all three Rust source files in one correction batch.
+    Second failure is a distinct TCP test assertion root cause, not a repeated
+    formatter failure. Corrected the test to require the complete 503 response
+    body even when the peer reports reset on a connection rejected before its
+    request bytes are consumed. No KEEP, workflow, resource bound or gate was
+    weakened.
+  local_toolchain: cargo_rustc_rustfmt_unavailable
+  next_role: DEVELOPER
+  next_task: >-
+    Verify run 47843882363 is completed on exact PR HEAD
+    71f50e9ce660a0d07f69a0ce71215c8864c5f70c. Repair any remaining ordinary
+    engineering failure in one batch. Only after every required CI step passes,
+    reconcile the acceptance ledger and hand the exact SHA to an independent
+    AUDITOR; do not self-audit or self-review.
+  background_worker: NONE
