@@ -600,7 +600,7 @@ mod tests {
             .map_err(|_| std::io::Error::other("waiter worker panicked"))??;
 
         assert_eq!(owner_result, Err(PlaybackIdentityError::Canceled));
-        assert_eq!(waiter_result.0.device_id(), "shared-after-owner-cancel");
+        assert_eq!(waiter_result.0.device_id(), "device-shared-after-owner-cancel");
         assert_eq!(cache.cached(Instant::now()), Some(waiter_result));
         Ok(())
     }
