@@ -424,8 +424,8 @@ fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::{
-        lock_unpoisoned, CancellationToken, PlaybackIdentity, PlaybackIdentityCache,
-        PlaybackIdentityError, MAX_TTL,
+        CancellationToken, MAX_TTL, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
+        lock_unpoisoned,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, mpsc};
@@ -726,8 +726,8 @@ mod tests {
     }
 
     #[test]
-    fn waiter_cancellation_does_not_abort_shared_refresh()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn waiter_cancellation_does_not_abort_shared_refresh() -> Result<(), Box<dyn std::error::Error>>
+    {
         let cache = Arc::new(PlaybackIdentityCache::new(Duration::from_secs(60))?);
         let refresh_calls = Arc::new(AtomicUsize::new(0));
         let (started_tx, started_rx) = mpsc::channel();
@@ -735,25 +735,30 @@ mod tests {
         let owner_cache = Arc::clone(&cache);
         let owner_calls = Arc::clone(&refresh_calls);
         let owner = thread::spawn(move || {
-            owner_cache.get(false, Instant::now(), &CancellationToken::new(), |refresh_cancel| {
-                owner_calls.fetch_add(1, Ordering::Relaxed);
-                started_tx
-                    .send(())
-                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
-                loop {
-                    if refresh_cancel.is_cancelled() {
-                        return Err(PlaybackIdentityError::Canceled);
-                    }
-                    match release_rx.recv_timeout(Duration::from_millis(10)) {
-                        Ok(()) => break,
-                        Err(mpsc::RecvTimeoutError::Timeout) => {}
-                        Err(mpsc::RecvTimeoutError::Disconnected) => {
-                            return Err(PlaybackIdentityError::RefreshFailed);
+            owner_cache.get(
+                false,
+                Instant::now(),
+                &CancellationToken::new(),
+                |refresh_cancel| {
+                    owner_calls.fetch_add(1, Ordering::Relaxed);
+                    started_tx
+                        .send(())
+                        .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                    loop {
+                        if refresh_cancel.is_cancelled() {
+                            return Err(PlaybackIdentityError::Canceled);
+                        }
+                        match release_rx.recv_timeout(Duration::from_millis(10)) {
+                            Ok(()) => break,
+                            Err(mpsc::RecvTimeoutError::Timeout) => {}
+                            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                                return Err(PlaybackIdentityError::RefreshFailed);
+                            }
                         }
                     }
-                }
-                identity("waiter-shared")
-            })
+                    identity("waiter-shared")
+                },
+            )
         });
         started_rx.recv()?;
 
@@ -769,7 +774,9 @@ mod tests {
         let waiter_calls = Arc::clone(&refresh_calls);
         let (waiter_started_tx, waiter_started_rx) = mpsc::channel();
         let waiter = thread::spawn(move || {
-            waiter_started_tx.send(()).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+            waiter_started_tx
+                .send(())
+                .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
             waiter_cache.get(false, Instant::now(), &worker_cancel, |_| {
                 waiter_calls.fetch_add(1, Ordering::Relaxed);
                 identity("unexpected-waiter-refresh")
@@ -799,5 +806,4 @@ mod tests {
         assert_eq!(cache.cached(Instant::now()), Some(owner_result));
         Ok(())
     }
-
 }
