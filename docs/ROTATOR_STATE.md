@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_CANDIDATE_READY_FOR_AUDIT
-role: AUDITOR
-mode: AUDIT_M5_REMEDIATION_CANDIDATE
+status: M5_AUDIT_RETURN_TO_DEVELOPER
+role: DEVELOPER
+mode: PATCH_M5_AUDIT_FINDING_BATCH
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
@@ -33,8 +33,7 @@ automation_policy:
     Build, Test and dependency license/advisory checks; 197 passed, 0 failed; cargo-deny
     advisories/bans/licenses/sources all ok. Initial SHA 2e7395508ce27481a72f6b671712acbb4e8926f0
     failed Format only and was repaired in code SHA a9b4f15ba59f7c8f7f3a0887177277fbea5793ce. Local cargo/rustc/rustfmt
-    were unavailable. Next role is independent AUDITOR; do not self-audit, approve, or
-    merge. Main's RU-001 row in docs/PARITY_MATRIX.md remains PLANNED because this
+    were unavailable. Independent re-audit returned AUD-M5-004 P2 to DEVELOPER; keep PR #5 Draft and unmerged. Main's RU-001 row in docs/PARITY_MATRIX.md remains PLANNED because this
     path is not in the M5 allowed_paths/shared_write_allowlist; this node did not
     bypass that limit. Auditor must disposition the matrix/status gap as an open
     acceptance gate. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains pending
@@ -57,24 +56,24 @@ audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_AUDIT
+reviewer_disposition: PENDING_REAUDIT_AFTER_DEVELOPER_FIX
 latest_audit_report:
-  path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md
-  report_blob_sha: ab09a765cd63bd3ee6866666070a5de10d8ae6a6
+  path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-a9b4f15.md
+  report_blob_sha: 74c0d12b750c57eafc0e3bd7914e72f04b2aa931
   report_commit_sha: null
-  candidate_code_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
-  candidate_pr_head_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+  candidate_code_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+  candidate_pr_head_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
   decision: AUDIT_RETURN_TO_DEVELOPER
   p0: 0
-  p1: 1
-  p2: 2
+  p1: 0
+  p2: 1
   next_role: DEVELOPER
   atomic_commit_note: >-
-    Audit report and state are committed atomically. Resolve the containing
-    commit from the live rotator-state branch HEAD after this write.
+    Audit report, Developer handoff and state are committed atomically. Resolve the
+    containing commit from the live rotator-state branch HEAD after this write.
 latest_handoff:
-  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor.md
-  handoff_blob_sha: 7eaac40ccec1da72c300b913ef7887563dd95931
+  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-reauditor-to-developer.md
+  handoff_blob_sha: 49cc521b2b0f75dd477b02126370080c4f465daf
   handoff_commit_sha: null
   committed_with_state: true
   atomic_commit_note: >-
@@ -112,13 +111,13 @@ latest_candidate_evidence:
   parity_matrix_path: docs/PARITY_MATRIX.md
   parity_matrix_path_authorized_for_m5: false
   parity_matrix_gate: OPEN_REVIEW_REQUIRED
-  decision: PENDING_INDEPENDENT_AUDIT
-  p0: null
-  p1: null
-  p2: null
+  decision: AUDIT_RETURN_TO_DEVELOPER
+  p0: 0
+  p1: 0
+  p2: 1
   current_pr_number: 5
   current_pr_state: OPEN_DRAFT
-  next_role: AUDITOR
+  next_role: DEVELOPER
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
@@ -7907,3 +7906,13 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Audit report: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md, blob ab09a765cd63bd3ee6866666070a5de10d8ae6a6; decision AUDIT_RETURN_TO_DEVELOPER, P0=0/P1=1/P2=2. Auditor did not change production code, approve or merge.
 - Handoff: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-developer.md, blob 27ee1ed11e675720f8a3ec0f02d57aaa92bed5c5. Next role DEVELOPER; keep the same M5 PR and branch, remediate all three findings in one batch.
 - Current role changes from AUDITOR to DEVELOPER. No failure counters were reset; no new CI failure was recorded. M4 PR #4 is already closed/merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06 and was not altered.
+
+
+## Live independent re-audit — 2026-12-07 (AUDITOR → DEVELOPER)
+
+- Live refs immediately before this write: main=e5c99a51d8f09bd0754a489dc82150191d47773b; rotator-state prior HEAD=9d4fcac1896deddacf9d51f6ba1509851cd8eb71; M5 PR #5 remains OPEN/DRAFT at exact HEAD 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a. PR #4 is closed and merged; do not reopen or replace it.
+- Exact code CI run 47802671448/job 146572493769 and exact PR-head CI run 47803595461/job 146575650917 both completed/success with matching head_sha and all required steps successful; each reports 197 passed / 0 failed.
+- AUD-M5-001, AUD-M5-002 and AUD-M5-003 are closed by the current candidate's preflight/tests and independent vector re-computation. New AUD-M5-004 is P2: verify-m5 can vacuously pass its range and parser structural checks when relevant Fixture arrays are emptied. Decision AUDIT_RETURN_TO_DEVELOPER, P0=0/P1=0/P2=1. See audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-a9b4f15.md; next role is DEVELOPER via handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-reauditor-to-developer.md.
+- RU-001 in main docs/PARITY_MATRIX.md remains PLANNED, outside M5 write authorization. This acceptance gate remains open; do not edit the matrix or declare M5 fully accepted/merge-ready without authorized disposition.
+- Historical counters unchanged: root_attempt_count=122, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. Local Rust toolchain unavailable; no local test claims. Keep PM-CATALOG-017 (M6 KEEP), PM-FIXTURE-029 (global Fixture audit pending), and AUD-M0-002 (mandatory pre-Release rights gate).
+- Next role: DEVELOPER. Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246.
