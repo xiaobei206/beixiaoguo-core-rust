@@ -13,6 +13,8 @@ members = [
     "crates/core-model",
     "crates/core-protocol",
     "crates/core-playback",
+    "crates/core-runtime",
+    "crates/rpc-http",
     "crates/parity-cli",
 ]
 resolver = "2"
