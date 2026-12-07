@@ -11,9 +11,9 @@ pub mod v103_transport;
 pub use identity::{
     CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
 };
-pub use passport_identity::{PassportEntropy, PassportMiniReelIdentityProvider};
 #[cfg(not(target_arch = "wasm32"))]
 pub use passport_identity::SystemPassportEntropy;
+pub use passport_identity::{PassportEntropy, PassportMiniReelIdentityProvider};
 pub use resolver::{
     PlaybackIdentityProvider, PlaybackProfile, PlaybackProtocol, PlaybackRequest,
     PlaybackResolveFailure, PlaybackResolveResult, PlaybackResolver, PlaybackResponse,
