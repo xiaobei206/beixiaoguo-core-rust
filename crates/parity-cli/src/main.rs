@@ -248,7 +248,9 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
         read_fixture(directory, "playback_stream_json_nulls_expected.json")?;
     let stream_null: PlaybackStream = serde_json::from_slice(&stream_null_body)?;
     if serde_json::to_value(&stream_null)? != stream_null_expected {
-        return Err(io::Error::other("Go playback stream null/omitempty DTO contract mismatch").into());
+        return Err(
+            io::Error::other("Go playback stream null/omitempty DTO contract mismatch").into(),
+        );
     }
 
     let body = fs::read(directory.join("dynamic_dash_response.json"))?;

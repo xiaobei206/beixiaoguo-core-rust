@@ -81,7 +81,6 @@ fn cli_verifies_explicit_m3_fixture_directory() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 #[test]
 fn cli_verifies_default_m4_fixture_directory() -> Result<(), Box<dyn Error>> {
     let output = cli().arg("verify-m4").output()?;
