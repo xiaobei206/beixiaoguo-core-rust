@@ -6635,3 +6635,15 @@ This invocation re-read live refs, M4 PR #4, the exact code-candidate and PR-hea
 - Next role remains REVIEWER / GOVERNANCE_CLEANUP. Do not create M5, do not alter M4 history, and do not claim background execution.
 - Historical counters unchanged: root_attempt_count=119, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. This is a read-only revalidation plus state checkpoint, not an engineering failure.
 - No background process is running or claimed.
+
+## Reviewer live revalidation checkpoint — 2026-12-07
+
+- Re-fetched live refs before this checkpoint: `main` = `e5c99a51d8f09bd0754a489dc82150191d47773b`; `rotator-state` prior head = `015463555aafada40f6a35bc40cbbde9e9704b45`.
+- PR #4 is `CLOSED` / `MERGED`; head `3f3c41b9422679f897fb4e181ab6d907602f35e8`; merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. No M4 implementation work remains open in the live PR.
+- Re-fetched exact SHA Actions evidence: code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`, Rust Fast CI run `47753015330` / job `146409991525`, exact `head_sha`, completed/success; reviewed PR head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, run `47753147625` / job `146410400520`, exact `head_sha`, completed/success; merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`, post-merge run `47754815380` / job `146415662662`, exact `head_sha`, completed/success. Each job's panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps completed successfully.
+- Re-fetched `docs/PARITY_MATRIX.md` and `docs/PARITY_ACCEPTANCE.md` from current main. The append-only M4 final Reviewer row is present and preserves PM-CATALOG-017 as an M6 KEEP, global PM-FIXTURE-029 as PENDING_FIXTURE_AUDIT, and AUD-M0-002 as a mandatory pre-Release rights gate.
+- Live inventory: exactly 8 branch refs (the two permanent branches plus six non-permanent refs); open PR list is empty. This still violates the two-permanent-branches-only prerequisite for creating M5.
+- Capability check: the connected GitHub tool surface exposes GET-only repository fetch, file deletion, branch creation, and ref movement, but no authorized branch/ref DELETE operation. File deletion is not branch deletion; `update_ref` is not a safe substitute. No destructive workaround, force update, or ref repoint was attempted.
+- Disposition unchanged: `ROTATOR-OPS-P2-001` remains unresolved; M5 branch creation remains blocked. Do not create M5 until an authorized genuine safe DELETE-ref capability is available and the live branch/PR inventory is rechecked after cleanup.
+- Current role / next role: `REVIEWER`; mode `GOVERNANCE_CLEANUP`; milestone `M4`; work item `ROTATOR-OPS-P2-001`. Next task: obtain/use an authorized safe branch/ref deletion capability; immediately before each deletion, re-fetch the exact ref and related PR state, remove only the already-audited candidates, then inventory all refs and open PRs again. Only then hand off to DEVELOPER for one batched M5 work item.
+- This checkpoint is read-only with respect to application code; no engineering failure counter was incremented and no background execution is claimed.
