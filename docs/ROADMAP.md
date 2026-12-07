@@ -19,6 +19,23 @@ M1–M8 可在当前阶段必要时受控修改：Cargo.toml（只添加本阶�
 | M7 | core-ffi, bindings/, parity-cli | C-ABI、cbindgen 头文件、JNI、Swift/Kotlin 轻量 SDK、版本与更新 Manifest/校验接口、AAR/XCFramework | C ABI/符号表/所有权/panic 边界测试；Android AAR 和 iOS 15.0 XCFramework + 冒烟构建成功 |
 | M8 | 全仓受控审计 | 全域安全、并发、性能、依赖/license、来源权利、API/ABI、文档与 Release Candidate；只修复已发现问题和完善发布流程 | 全部 P0/P1 关闭、KEEP 全覆盖、Fast/Mobile CI 精确 SHA 全绿、Release 预检通过，进入 RELEASE_CANDIDATE |
 
+
+## M4 深度重规划与垂直工作切片（root_attempt_count 首次达到 100）
+
+M4 仍严格属于 `core-playback` 与 `parity-cli`；本拆分不扩大允许 Crate，不改变 M4 退出标准，不把 CI 通过当作业务验收，也不改变任何 KEEP。Go Core 兼容基线固定为 `xiaobei206/beixiaoguo-core@b4e4685d1f41246b2d418c68322853c4b88a3541`。lvguo-core 仅允许 M0 clean-room 技术参考，本阶段禁止读取或复制。MIT-only 继续生效。
+
+由于 M4 连续出现多轮单体解析/路由实现与逐段格式修补造成的构建回归，执行路线改为按模块边界推进，每个垂直切片先完成完整失败证据收集，再一次性修复该切片并以精确 SHA 等待 CI 完成：
+
+1. **M4A — 播放模型、选流与媒体响应解析**：补齐播放/流候选模型、设备能力选流、Dynamic/DASH 响应解析、每条受保护流的独立 KeyMaterial 关联、密钥派生及 Debug/序列化脱敏。使用纯合成 Fixture；不得出现真实账号、Cookie、身份值或生产 DRM 密文。
+2. **M4B — 播放身份生命周期**：与持久化目录设备画像隔离；实现 TTL、generation、single-flight 刷新、失效/关闭和迟到结果防发布。明确区分单个调用方取消、共享刷新取消及 cache invalidate/close，并用并发回归测试验证。
+3. **M4C — 通用播放路由协调器**：独立维护路线顺序、每路线尝试上限、单一不可重置请求预算、响应体上限、错误分类、降级条件、fallback 上限与诊断。认证/限流/服务端/超时/取消等终止性错误不得静默降级。
+4. **M4D — V103 协议适配器**：独立验证 VideoTab、SingleV5、DynamicV5、MultiV5、NoSceneMultiV5、Legacy 的请求方法、路径、Query、Gzip body、headers、origin failover 与 fallback URL 语义。必须核验与 M2 `core-protocol` 签名器/Transport 的真实接线；没有明确可验证的签名后端时，Legacy 保持禁用，不得用 mock 成功冒充。
+5. **M4E — 端到端 parity 与验收闭环**：用脱敏 Golden Fixture 和 Fake Transport 覆盖真实 V103 adapter → resolver → parser → selection → diagnostics 全链路；执行 `parity-cli verify-m4`、全 KEEP 对账和精确候选 SHA CI。完成后交给独立 AUDITOR，再由 REVIEWER 独立核验；未审计前不得进入 M5。
+
+当前候选已有 M4A/M4B/M4C 的主体实现与 V103 adapter 原型；这只表示实现进度，不表示 M4D/M4E 完成或 M4 技术验收通过。后续执行必须逐项验证、修复和留证，不得跳过 M2 签名接线、身份取消并发语义或独立审计。
+
+本次深度重规划保留既有 failure_group_id 与累计失败计数：`root_attempt_count=100` 时记录重规划点，之后从原累计值继续递增；下一次重规划门槛为 150。策略切换和失败 streak 只按永久 `ROTATOR_AUTOMATION_POLICY.md` 更新。
+
 ## 每阶段的通用退出条件
 1. 当前阶段代码与测试有精确 code_sha；所有适用 CI 必须在该 SHA 上 completed/success。
 2. AUDITOR 审计同一 SHA，报告列出 P0/P1/P2 和证据。REVIEWER 独立复核。
