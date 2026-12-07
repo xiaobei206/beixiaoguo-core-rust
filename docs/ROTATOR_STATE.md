@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
@@ -37,9 +37,9 @@ code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
 patch_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
 audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
-reviewed_sha: null
+reviewed_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
 
-reviewer_disposition: PENDING_INDEPENDENT_REVIEWER_DECISION
+reviewer_disposition: RETURN_TO_DEVELOPER
 latest_audit_report:
   path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-e494157.md
   report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -47,7 +47,7 @@ latest_audit_report:
   result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
 latest_handoff:
   path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-reviewer-handoff.md
-  handoff_commit_sha: 0f178fe23ae554e4a7e0f692628fbae57348cc25
+  handoff_commit_sha: 3c240661feeaad3868c89919c741751c6c2b2ef8
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -108,29 +108,45 @@ current_m3_auditor_evidence:
   next_role: REVIEWER
 
 current_m3_reviewer_evidence:
-  decision: PENDING_INDEPENDENT_REVIEWER_DECISION
-  prior_decision: RETURN_TO_DEVELOPER
-  prior_reviewed_candidate_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-  current_candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  decision: RETURN_TO_DEVELOPER
+  reviewed_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  reviewed_candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  pr_number: 3
+  pr_head_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
   audit_report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
-  audit_result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+  reviewer_report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-return-e494157.md
+  reviewer_report_commit_sha: bfe206dbfeef62bf5354b1d41134ad65b926c0dd
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47727272070
+    head_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+    status: completed
+    conclusion: success
+    job_id: 146328315875
+    tests_passed: 113
+    tests_failed: 0
   findings:
     P0: 0
     P1: 0
     P2: 3
-    open:
+    accepted_m6_gate:
       - AUD-M3-003
+    returned_for_fix:
       - AUD-M3-005
       - AUD-M3-006
-  candidate_branch: rotator/m3-catalog-api-parity-20261206
-  candidate_branch_head_after_docs: 6eb5ff55729f952850e3c1d150b3f802b99141f9
-  pr_number: 3
-  pr_state: open
-  pr_draft: true
-  pr_head_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
+  m3_acceptance: BLOCKED_PENDING_P2_REMEDIATION
   merge_authorized: false
-  m3_acceptance: PENDING_REVIEWER_DECISION
-  next_role_after_audit: REVIEWER
+  next_role: DEVELOPER
+  next_mode: PATCH
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    On the existing PR #3 branch, make malformed Danmaku comment_id conversion failures skip only that row,
+    matching the pinned Go Core behavior. Add a synthetic fixture with a malformed ID and a valid adjacent row,
+    and extend verify_m3_danmaku to prove the valid row remains. Correct the stale verify_m3 doc comment without
+    weakening any verifier. Run full fmt/clippy/build/test and parity-cli verify-m3; push a new candidate code SHA,
+    verify exact-head Rust Fast CI, refresh the PR description, and hand the new exact SHA to AUDITOR. Keep PR #3
+    draft/unmerged. Preserve AUD-M3-003 as the PM-CATALOG-017 M6 KEEP gate and keep AUD-M0-002 as a mandatory
+    pre-Release source-rights gate.
 
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
@@ -3038,3 +3054,41 @@ auditor_reaudit_2026_12_06_e494157:
     Independently verify exact candidate code SHA, the AUDITOR report and the live PR/CI evidence.
     Decide whether the three P2 follow-ups are acceptable for M3 progression; retain PM-CATALOG-017
     as an M6 KEEP gate. Do not merge PR #3 unless all independent Reviewer gates are satisfied.
+
+
+reviewer_return_2026_12_06_e494157:
+  completed_role: REVIEWER
+  decision: RETURN_TO_DEVELOPER
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  pr_number: 3
+  pr_head_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
+  audit_report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
+  reviewer_report_commit_sha: bfe206dbfeef62bf5354b1d41134ad65b926c0dd
+  exact_ci_run: 47727272070
+  exact_ci_head_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  exact_ci_conclusion: success
+  findings:
+    P0: 0
+    P1: 0
+    P2: 3
+    accepted_m6_gate:
+      - AUD-M3-003
+    returned_for_fix:
+      - AUD-M3-005
+      - AUD-M3-006
+  counters_preserved:
+    root_attempt_count: 83
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: PATCH
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  handoff_path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-to-developer.md
+  handoff_commit_sha: 3c240661feeaad3868c89919c741751c6c2b2ef8
+  note: >-
+    PM-CATALOG-017 remains a KEEP and is explicitly gated for M6 end-to-end execution-budget wiring.
+    AUD-M3-005 is a demonstrated Danmaku KEEP parity mismatch and must be fixed before M3 advances.
+    AUD-M3-006 is a stale verifier comment to correct in the same patch. PR #3 remains draft/unmerged.
