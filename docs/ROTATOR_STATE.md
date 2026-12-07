@@ -1,12 +1,12 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M4_ACCEPTED_PR1_CLOSED_GOVERNANCE_CLEANUP_BLOCKED_M5
-role: REVIEWER
-mode: GOVERNANCE_CLEANUP
-milestone: M4
-work_item_id: ROTATOR-OPS-P2-001
-failure_group_id: ROTATOR-OPS-P2-001
+status: M5_READY_FOR_BATCHED_IMPLEMENTATION
+role: DEVELOPER
+mode: IMPLEMENT_M5_BATCH
+milestone: M5
+work_item_id: M5-MEDIA-CENC-RANGE-001
+failure_group_id: M5-MEDIA-CENC-RANGE-001
 root_attempt_count: 119
 strategy_switch_count: 9
 infra_failure_count: 1
@@ -23,40 +23,38 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 is merged and independently accepted. Code SHA
+    M4 is already independently audited and accepted. Code SHA
     36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA Rust Fast CI
     #47753015330 / job 146409991525 (187 passed, 0 failed). Reviewed PR #4 HEAD
     3f3c41b9422679f897fb4e181ab6d907602f35e8 passed exact-head CI #47753147625 /
-    job 146410400520 (187 passed, 0 failed); required panic/unsafe, Format, Clippy,
-    Build, Test and dependency license/advisory steps all succeeded. Auditor report
-    7404234c9ecece985c79b48abe5decd4f5ff9265 reports AUDIT_PASS_WITH_P2_FOLLOW_UPS,
-    with M4-scoped P0/P1/P2 = 0; independent Reviewer report
-    d248b914ad3fe7b73b15baaece7a9589f6f93ff3 approves the exact reviewed head.
-    PR #4 was squash-merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
-    Exact merge CI #47754815380 / job 146415662662 passed; lockfile-reconciliation
-    SHA 6909d726887ec2860bd75f3ee8322996a22a0bcd passed #47754837935 /
-    job 146415892753. Current main e5c99a51d8f09bd0754a489dc82150191d47773b is a
-    docs-only append of the final acceptance row and does not need a new Rust CI run.
-    M4 ledger history is preserved; PM-CATALOG-017 remains an M6 KEEP, global
-    PM-FIXTURE-029 remains pending, and AUD-M0-002 remains a mandatory pre-Release
-    rights gate. Production Legacy signing and host CSPRNG wiring remain unproven.
-    ROTATOR-OPS-P2-001 is accepted only for M4 merge and remains a hard block before
-    any M5 branch creation. Multiple stale refs remain, and draft PR #1's four unique commits have now been independently audited as obsolete/redundant; the Reviewer closed PR #1 unmerged and retained its branch pending safe deletion. The available connector exposes
-    no safe delete-ref operation; no stale Milestone/staging refs were deleted or rewritten; rotator-state was amended only to persist this state/handoff.
+    job 146410400520; PR #4 merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
+    Merge CI #47754815380 / job 146415662662 passed; lockfile reconciliation SHA
+    6909d726887ec2860bd75f3ee8322996a22a0bcd passed #47754837935 / job
+    146415892753. Current main e5c99a51d8f09bd0754a489dc82150191d47773b is the
+    docs-only final acceptance append. A later live ref inventory showed only
+    main and rotator-state, with zero open PRs; this node did not delete or
+    repoint refs, and the actor that removed the earlier stale refs is unknown.
+    The M5 branch rotator/m5-media-cenc-range-20261207 has now been created from
+    that exact main SHA. M5 is the active batched work item; no M5 code candidate,
+    CI, Auditor report or Reviewer approval exists yet. PM-CATALOG-017 remains
+    an M6 KEEP; global PM-FIXTURE-029 remains pending; AUD-M0-002 remains a
+    mandatory pre-Release source-rights gate. Production Legacy signing and
+    app-host CSPRNG wiring remain unproven; do not imply live-service or device
+    playback verification from M4's synthetic/offline evidence.
 
-base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
-code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
-patch_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
-audit_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
-previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
-reviewed_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+code_sha: null
+patch_sha: null
+audit_sha: null
+previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+reviewed_sha: null
 
-reviewer_disposition: APPROVED_M4_MERGE_WITH_GOVERNANCE_P2_GATE
+reviewer_disposition: M4_ACCEPTED_M5_DEVELOPER_HANDOFF
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 latest_handoff:
-  path: reviews/ROTATOR-OPS-P2-001-PR1-reviewer-2026-12-07.md
+  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-reviewer-to-developer.md
   handoff_commit_sha: null
   committed_with_state: true
 
@@ -92,55 +90,37 @@ merge_evidence:
   post_merge_reconciliation_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
 branch_governance:
   id: ROTATOR-OPS-P2-001
-  disposition: M4_MERGE_ACCEPTED_GOVERNANCE_REMAINS_OPEN
-  resolved: false
-  m5_branch_creation_blocked: true
+  disposition: RESOLVED_LIVE_BRANCH_INVARIANT_RESTORED
+  resolved: true
+  m5_branch_creation_blocked: false
   read_only_inventory_completed: true
   main_tree_head: e5c99a51d8f09bd0754a489dc82150191d47773b
-  live_branch_count: 8
+  live_branch_count: 3
   permanent_branches: [main, rotator-state]
+  active_m5_ref: rotator/m5-media-cenc-range-20261207
+  active_m5_ref_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
   live_open_pr_count: 0
-  open_pr1:
-    state: CLOSED_UNMERGED
-    head_ref: rotator/m2-transport-hardening-20261206
-    audit_status: AUDIT_REJECT_PR1_OBSOLETE_REDUNDANT_WITH_P1_FINDINGS
-    audited_head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
-    audit_report: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
-    audit_report_commit_sha: 06beb2b2da6d3b209e1b5c89047fef5a040bcdb7
-    p1_findings: 2
-    reviewer_disposition: CLOSED_AS_OBSOLETE_REDUNDANT
-    head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
-    unique_commits_vs_merged_m2_branch:
-      - 28265a85457252118166e196cda5f091c9246f6f
-      - c83618f69f6c9bf0c4966c3565a4f7ed55a1196d
-      - 7c43f343bc1d80f5099d97423068c55b85f8549d
-      - 498998106d8d5ac44b4c2c1d4151dfd4060efcce
-    disposition: CLOSED_UNMERGED_BRANCH_RETAINED_PENDING_SAFE_DELETE
-    unique_scope: crates/core-protocol/src/device.rs; crates/core-protocol/src/transport.rs
-    compare_main: diverged_4_ahead_15_behind
-    compare_merged_m2_branch: PR1_branch_behind_4_commits_not_redundant
-  merged_stale_ref_candidates_pending_authorized_delete:
+  retired_refs_not_found_in_latest_live_inventory:
     - rotator/m2-go-compat-transport-20261206
     - rotator/m2-go-parity-fixes-20261206
-    - rotator-m2-payload-staging
+    - rotator/m2-transport-hardening-20261206
     - rotator/m3-catalog-api-parity-20261206
     - rotator/m4-playback-drm-20261206
-  m4_branch_tree_head: 3f3c41b9422679f897fb4e181ab6d907602f35e8
-  m4_branch_tree_diff: same 159 tracked paths as main; seven documentation/lockfile blobs differ; zero code-path blob differences
-  m2_pr2: merged_at_main_sha_09389e7eba680838db6587e457ea9b970df9bbb4
-  m3_pr3: merged_at_main_sha_cb43301f2655d391210a92c4b8a24c63e6bcb60f
-  m4_pr4: merged_at_main_sha_128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    - rotator-m2-payload-staging
+  pr1:
+    state: CLOSED_UNMERGED
+    audited_head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    reviewer_disposition: CLOSED_AS_OBSOLETE_REDUNDANT
+    branch_ref_present_in_latest_inventory: false
   safe_delete_ref_tool_available: false
-  safe_delete_ref_attempted: false
-  pr1_branch_disposition: OBSOLETE_REDUNDANT_CLOSED_UNMERGED_PENDING_SAFE_DELETE
+  node_ref_mutations_for_cleanup: NONE
   note: >-
-    Five refs are merged/ancestor deletion candidates. PR #1 is also closed unmerged
-    after the independent Auditor and Reviewer determined its four unique commits are
-    obsolete/redundant and contain no remaining M2 KEEP to port. Its branch ref remains
-    retained only because no authorized DELETE-ref operation is available. Never
-    emulate deletion with force-updates or ref repointing. M5 remains blocked until
-    authorized cleanup removes the six non-permanent refs and a fresh inventory confirms
-    the two-permanent-plus-at-most-one-active-branch invariant.
+    An earlier live inventory observed eight refs; a later repeated live API read
+    observed only main and rotator-state and zero open PRs. This node did not delete
+    or repoint any old ref and cannot attribute their disappearance to a particular
+    actor. The branch invariant was rechecked before creating the single active M5
+    branch from exact main HEAD. The live inventory is now main + rotator-state +
+    rotator/m5-media-cenc-range-20261207; no stale branch ref or open PR is listed.
 last_live_reviewer_recheck:
   checked_on_utc: 2026-12-07
   main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
@@ -185,14 +165,23 @@ last_live_reviewer_recheck:
     contains only main, rotator-state and at most one active Milestone branch.
 
 next_task: >-
-  REVIEWER: obtain/use an authorized safe DELETE-ref capability. Immediately before each
-  deletion, re-fetch the exact branch ref and relevant PR state. The five merged/ancestor
-  refs and the PR #1 branch (closed unmerged, independently reviewed as obsolete/redundant)
-  are candidates; delete only with a genuine authorized DELETE-ref operation. If no such
-  capability is available, leave all refs untouched and keep M5 blocked. Never emulate
-  deletion with force-updates or ref repointing. After cleanup, re-query every branch and
-  open PR; only when the inventory is main + rotator-state + at most one active Milestone
-  branch may the next role become DEVELOPER for one batched M5 work item.
+  DEVELOPER: execute M5-MEDIA-CENC-RANGE-001 as one complete batched milestone on
+  rotator/m5-media-cenc-range-20261207, whose starting HEAD is the exact current main SHA
+  e5c99a51d8f09bd0754a489dc82150191d47773b. Scope is core-media + parity-cli and
+  fixtures/m5, plus the shared Cargo.toml/Cargo.lock/docs/PARITY_ACCEPTANCE.md
+  allowlist only. Inspect current architecture and complete relevant API/KEEP
+  inventory before implementation; implement robust MP4 box parsing, CENC AES-CTR,
+  chunked decryption, arbitrary Byte Range and random Seek. Add independently
+  authored synthetic encrypted sample vectors, byte-exact tests at non-zero offsets
+  and AES block/chunk boundaries, overflow/invalid-box/short-read cases, bounded
+  memory tests and zero-media-disk assertions. Add a real verify-m5 CLI path and
+  append acceptance evidence only when supported by exact SHA evidence. Preserve all
+  existing KEEP and MIT-only license policy. Batch all source/tests/fixtures/verifier/
+  ledger changes into one code-bearing candidate commit after full static review.
+  The current execution environment has git but no cargo/rustc, so do not claim local
+  Rust preflight; document the limitation and rely on exact candidate CI only after
+  the full batch is ready. Then hand the exact candidate to an independent AUDITOR;
+  do not self-audit or merge.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -438,12 +427,12 @@ ci_evidence:
     resolution_sha: dab91c5b333481443a3abc4815652ef610ec1872
 
 allowed_crates:
-  - core-playback
+  - core-media
   - parity-cli
 allowed_paths:
-  - crates/core-playback/**
+  - crates/core-media/**
   - crates/parity-cli/**
-  - fixtures/m4/**
+  - fixtures/m5/**
 shared_write_allowlist:
   - Cargo.toml
   - Cargo.lock
@@ -7794,3 +7783,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Live branch inventory: 8 refs total, 4 PRs total, 0 open PRs. The two permanent refs are `main` and `rotator-state`; six non-permanent refs remain. Branch comparisons were refreshed; obsolete/merged-looking histories must still be deleted only through an authorized safe DELETE-ref operation, never via force-update or ref repointing.
 - The available GitHub connector exposes no safe branch/ref deletion operation. No branch deletion, force-update, ref repointing, code edit, replacement branch, or replacement PR was attempted. Therefore the branch invariant is still not restored and M5 branch creation remains blocked.
 - M4 is already accepted and merged; no new M4 candidate can safely be pushed to the closed PR. The next actionable role remains REVIEWER in GOVERNANCE_CLEANUP. Re-fetch the exact ref and linked PR immediately before each permitted deletion if a genuine authorized DELETE-ref capability becomes available; preserve unique unmerged work, then re-inventory all refs/PRs. Start one batched M5 work item only after the live inventory proves exactly `main`, `rotator-state`, and at most one legitimate active Milestone branch.
+
+
+## Live execution transition — 2026-12-07 (Reviewer → Developer, M5)
+
+- M4 was already accepted/merged before this transition: PR #4 head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, merge `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`, exact code/head/merge CI runs `47753015330` / `47753147625` / `47754815380` all completed successfully; final independent Auditor and Reviewer reports are recorded above.
+- Repeated live branch and PR inventory: exactly `main` + `rotator-state`, zero open PRs. Earlier stale refs are not returned by the latest branch endpoint. This session did not delete/repoint refs; the actor for their disappearance is unknown. The branch invariant is restored based on current live inventory, not an inferred deletion event.
+- Created the single active M5 branch `rotator/m5-media-cenc-range-20261207` from exact main SHA `e5c99a51d8f09bd0754a489dc82150191d47773b`. Current branch inventory after creation is the two permanent branches plus this one M5 branch.
+- Current role: DEVELOPER. Current work item/failure group: `M5-MEDIA-CENC-RANGE-001`. Allowed crates: `core-media`, `parity-cli`; allowed paths: `crates/core-media/**`, `crates/parity-cli/**`, `fixtures/m5/**`, with shared write allowlist `Cargo.toml`, `Cargo.lock`, `docs/PARITY_ACCEPTANCE.md`.
+- M5 code candidate, candidate CI, independent audit and Reviewer decision are all pending. Do not create a PR before the complete one-commit implementation batch and static diff review. The current container lacks `cargo` and `rustc`; no local Rust test claim is made.
