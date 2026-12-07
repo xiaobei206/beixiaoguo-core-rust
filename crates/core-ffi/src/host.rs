@@ -6,14 +6,14 @@
 
 use std::ffi::c_void;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 use core_runtime::ManagedRoundTripper;
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RoundTripper, Signature, SignatureBackend,
-    SigningFamily, SigningInput, TransportLimits,
+    RegistrationEnvelopeEncoder, SigningFamily, SigningInput, TransportLimits,
 };
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +49,8 @@ pub struct BxgHostCallbacks {
     pub context: *mut c_void,
     pub exchange: Option<BxgHostJsonCallback>,
     pub sign: Option<BxgHostJsonCallback>,
+    /// Optional implementation for registration/heartbeat envelope encoding and X-SS-STUB.
+    pub registration_encode: Option<BxgHostJsonCallback>,
     pub cancel_all: Option<BxgHostVoidCallback>,
     pub close: Option<BxgHostVoidCallback>,
 }
@@ -60,6 +62,7 @@ pub struct CallbackHost {
     context: *mut c_void,
     exchange: Option<BxgHostJsonCallback>,
     sign: Option<BxgHostJsonCallback>,
+    registration_encode: Option<BxgHostJsonCallback>,
     cancel_all: Option<BxgHostVoidCallback>,
     close: Option<BxgHostVoidCallback>,
     closed: Arc<AtomicBool>,
@@ -84,6 +87,7 @@ impl CallbackHost {
             context: callbacks.context,
             exchange: callbacks.exchange,
             sign: callbacks.sign,
+            registration_encode: callbacks.registration_encode,
             cancel_all: callbacks.cancel_all,
             close: callbacks.close,
             closed: Arc::new(AtomicBool::new(false)),
@@ -146,6 +150,15 @@ impl CallbackHost {
         self.call(self.sign, input, MAX_SIGNING_OUTPUT_BYTES, "host.sign")
     }
 
+    pub fn encode_registration(&self, input: &str) -> Result<String, CoreError> {
+        self.call(
+            self.registration_encode,
+            input,
+            2 * 1024 * 1024,
+            "host.registration_encode",
+        )
+    }
+
     pub fn cancel_all(&self) {
         if !self.closed.load(Ordering::Acquire) {
             if let Some(callback) = self.cancel_all {
@@ -180,14 +193,117 @@ fn callback_error(code: i32, operation: &'static str) -> CoreError {
 pub struct CallbackRoundTripper {
     host: Option<Arc<CallbackHost>>,
     closed: Arc<AtomicBool>,
+    timeout_ms: Arc<AtomicU64>,
 }
 
 impl CallbackRoundTripper {
-    pub fn new(host: Option<Arc<CallbackHost>>) -> Self {
+    pub fn new(host: Option<Arc<CallbackHost>>, timeout_ms: Arc<AtomicU64>) -> Self {
         Self {
             host,
             closed: Arc::new(AtomicBool::new(false)),
+            timeout_ms,
         }
+    }
+}
+
+#[derive(Serialize)]
+struct HostRegistrationEncodeRequest<'a> {
+    operation: &'static str,
+    generated_at_unix_ms: i64,
+    profile: &'a DeviceProfile,
+}
+
+#[derive(Serialize)]
+struct HostRegistrationStubRequest<'a> {
+    operation: &'static str,
+    body_base64: &'a str,
+}
+
+#[derive(Deserialize)]
+struct HostRegistrationEncodeResponse {
+    #[serde(default)]
+    body_base64: String,
+}
+
+#[derive(Deserialize)]
+struct HostRegistrationStubResponse {
+    x_ss_stub: String,
+}
+
+/// Injects the registration-envelope and X-SS-STUB implementation. The callback
+/// returns encoded request material only; it must not manufacture final API results.
+#[derive(Clone)]
+pub struct CallbackRegistrationEncoder {
+    host: Arc<CallbackHost>,
+}
+
+impl CallbackRegistrationEncoder {
+    pub fn new(host: Arc<CallbackHost>) -> Self {
+        Self { host }
+    }
+
+    fn encode_body(
+        &self,
+        operation: &'static str,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError> {
+        let input = HostRegistrationEncodeRequest {
+            operation,
+            generated_at_unix_ms,
+            profile,
+        };
+        let source = serde_json::to_string(&input)
+            .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration.serialize"))?;
+        let response = self.host.encode_registration(&ascii_json(&source))?;
+        let parsed: HostRegistrationEncodeResponse = serde_json::from_str(&response)
+            .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "host.registration.response"))?;
+        let body = base64_decode_bounded(
+            &parsed.body_base64,
+            1024 * 1024,
+            "host.registration.body",
+        )?;
+        if body.is_empty() {
+            return Err(CoreError::new(ErrorCode::DeviceRegistration, "host.registration.empty"));
+        }
+        Ok(body)
+    }
+}
+
+impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
+    fn encode_registration(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError> {
+        self.encode_body("encode_registration", profile, generated_at_unix_ms)
+    }
+
+    fn encode_heartbeat(
+        &self,
+        profile: &DeviceProfile,
+        generated_at_unix_ms: i64,
+    ) -> Result<Vec<u8>, CoreError> {
+        self.encode_body("encode_heartbeat", profile, generated_at_unix_ms)
+    }
+
+    fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError> {
+        let body_base64 = base64_encode(body);
+        let input = HostRegistrationStubRequest {
+            operation: "x_ss_stub",
+            body_base64: &body_base64,
+        };
+        let source = serde_json::to_string(&input)
+            .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration_stub.serialize"))?;
+        let response = self.host.encode_registration(&ascii_json(&source))?;
+        let parsed: HostRegistrationStubResponse = serde_json::from_str(&response)
+            .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "host.registration_stub.response"))?;
+        if parsed.x_ss_stub.len() != 32
+            || !parsed.x_ss_stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
+        {
+            return Err(CoreError::new(ErrorCode::DeviceRegistration, "host.registration_stub.invalid"));
+        }
+        Ok(parsed.x_ss_stub)
     }
 }
 
@@ -249,7 +365,10 @@ impl RoundTripper for CallbackRoundTripper {
             .saturating_duration_since(Instant::now())
             .as_millis();
         let remaining_ms = u64::try_from(remaining_ms).unwrap_or(u64::MAX);
-        let timeout_ms = limits.request_timeout_ms.min(remaining_ms);
+        let timeout_ms = limits
+            .request_timeout_ms
+            .min(remaining_ms)
+            .min(self.timeout_ms.load(Ordering::Acquire));
         if timeout_ms == 0 {
             return Err(CoreError::new(ErrorCode::Timeout, "host.exchange"));
         }

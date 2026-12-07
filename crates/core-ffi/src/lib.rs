@@ -11,6 +11,8 @@ pub mod ffi;
 #[allow(unsafe_code)]
 pub mod host;
 
+mod client_ops;
+
 pub mod verify;
 
 use std::collections::HashMap;
@@ -93,7 +95,10 @@ struct Client {
     profile: Mutex<Option<DeviceProfile>>,
     runtime: CoreRuntime<CallbackRoundTripper>,
     host: Option<Arc<CallbackHost>>,
-    timeout_ms: AtomicU64,
+    timeout_ms: Arc<AtomicU64>,
+    lifecycle_lock: Mutex<()>,
+    activated_identity: Mutex<Option<(String, String)>>,
+    last_active_check_ms: AtomicU64,
     closed: AtomicBool,
 }
 
@@ -121,6 +126,10 @@ impl Client {
     fn dispatch(&self, operation: &str, args: Value) -> ApiResult<Value> {
         if self.closed.load(Ordering::Acquire) {
             return Err(ApiError::new("closed", "Client is closed."));
+        }
+
+        if let Some(result) = self.dispatch_typed(operation, &args) {
+            return result;
         }
 
         match operation {
@@ -153,7 +162,10 @@ impl Client {
                 }
                 self.runtime.runtime().cancel_all();
                 self.runtime.runtime().cancel_prefetch();
+                let _lifecycle = lock_unpoison(&self.lifecycle_lock);
                 *lock_unpoison(&self.profile) = None;
+                *lock_unpoison(&self.activated_identity) = None;
+                self.last_active_check_ms.store(0, Ordering::Release);
                 Ok(Value::String(String::new()))
             }
             "ReplaceDeviceProfile" => Ok(Value::String(self.replace_profile()?)),
@@ -297,15 +309,23 @@ fn create_client(
         .map(CallbackHost::new)
         .transpose()
         .map_err(api_error_from_core)?;
-    let transport = Arc::new(CallbackRoundTripper::new(host.clone()));
-    let runtime = CoreRuntime::new(transport, CoreConfig::default(), RuntimeLimits::default())
+    let timeout_ms = Arc::new(AtomicU64::new(DEFAULT_TIMEOUT_MS));
+    let transport = Arc::new(CallbackRoundTripper::new(host.clone(), Arc::clone(&timeout_ms)));
+    let config = CoreConfig {
+        request_timeout_ms: MAX_TIMEOUT_MS as i64,
+        ..CoreConfig::default()
+    };
+    let runtime = CoreRuntime::new(transport, config, RuntimeLimits::default())
         .map_err(api_error_from_core)?;
     let handle = allocate_handle()?;
     let client = Arc::new(Client {
         profile: Mutex::new(profile),
         runtime,
         host,
-        timeout_ms: AtomicU64::new(DEFAULT_TIMEOUT_MS),
+        timeout_ms,
+        lifecycle_lock: Mutex::new(()),
+        activated_identity: Mutex::new(None),
+        last_active_check_ms: AtomicU64::new(0),
         closed: AtomicBool::new(false),
     });
     lock_unpoison(clients()).insert(handle, client);
