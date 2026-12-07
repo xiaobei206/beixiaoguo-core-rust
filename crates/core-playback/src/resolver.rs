@@ -6,10 +6,10 @@
 
 use crate::identity::CancellationToken;
 use crate::{
-    Playback, PlaybackAttempt, PlaybackDiagnostics, PlaybackError,
-    PlaybackFailureKind, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
-    PlaybackOptions, PlaybackResolution, PlaybackRoute, PlaybackSelection, PlaybackSigningMode,
-    RequestBudget, build_playback, fallback_codec_variants,
+    Playback, PlaybackAttempt, PlaybackDiagnostics, PlaybackError, PlaybackFailureKind,
+    PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError, PlaybackOptions,
+    PlaybackResolution, PlaybackRoute, PlaybackSelection, PlaybackSigningMode, RequestBudget,
+    build_playback, fallback_codec_variants,
 };
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
@@ -854,10 +854,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
         )
     }
 
-    fn resolve_fallback(
-        &self,
-        context: FallbackResolveContext<'_, P>,
-    ) -> FallbackOutcome {
+    fn resolve_fallback(&self, context: FallbackResolveContext<'_, P>) -> FallbackOutcome {
         let FallbackResolveContext {
             route,
             fallback_api,
