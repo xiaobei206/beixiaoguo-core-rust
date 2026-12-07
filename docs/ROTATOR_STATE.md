@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_CI_GREEN_AUDIT_PENDING
-role: AUDITOR
-mode: AUDIT_M5_CANDIDATE
+status: M5_AUDIT_RETURN_TO_DEVELOPER
+role: DEVELOPER
+mode: PATCH_M5_AUDIT_FINDINGS
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
@@ -49,18 +49,33 @@ candidate_ci_conclusion: success
 exact_pr_head_ci_run_id: 47800473950
 exact_pr_head_ci_job_id: 146564926667
 exact_pr_head_ci_conclusion: success
-audit_sha: null
+audit_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_M5_AUDIT
+reviewer_disposition: NOT_REACHED_AUDIT_RETURN_TO_DEVELOPER
 latest_audit_report:
-  path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
-  report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+  path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md
+  report_blob_sha: ab09a765cd63bd3ee6866666070a5de10d8ae6a6
+  report_commit_sha: null
+  candidate_code_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
+  candidate_pr_head_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+  decision: AUDIT_RETURN_TO_DEVELOPER
+  p0: 0
+  p1: 1
+  p2: 2
+  next_role: DEVELOPER
+  atomic_commit_note: >-
+    Audit report and state are committed atomically. Resolve the containing
+    commit from the live rotator-state branch HEAD after this write.
 latest_handoff:
-  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor.md
+  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-developer.md
+  handoff_blob_sha: 27ee1ed11e675720f8a3ec0f02d57aaa92bed5c5
   handoff_commit_sha: null
   committed_with_state: true
+  atomic_commit_note: >-
+    Handoff and state are committed atomically; resolve the containing commit
+    from the live rotator-state branch HEAD after this write.
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
@@ -171,24 +186,18 @@ last_live_reviewer_recheck:
     deletion through force-update/ref repointing. Keep M5 blocked until a fresh inventory
     contains only main, rotator-state and at most one active Milestone branch.
 
+
 next_task: >-
-  AUDITOR: independently audit M5-MEDIA-CENC-RANGE-001 at PR #5 current HEAD
-  69d5a803e12c9eed1d93afb4d376a10db7e6d274, with code-bearing implementation SHA 4cf596ab978900fed3a21f717a70a52ef1f5d6a6. Verify the live PR
-  remains open Draft, base main e5c99a51d8f09bd0754a489dc82150191d47773b, and that current-head run
-  47800473950/job 146564926667 and code-SHA run 47800211579/job 146564003868
-  both match their exact SHA and completed/success. Inspect the complete PR diff,
-  including Cargo manifests/lock, core-media parser/CENC implementation, CLI,
-  synthetic fixture/provenance, and acceptance-ledger/governance append. Reconcile
-  M5 RU-001/KEEP scope and check checked arithmetic, MP4 box/parent limits,
-  8/16-byte IV and AES-CTR byte offsets, arbitrary Byte Range/random Seek,
-  chunk cap and no media filesystem usage, test completeness, verifier behavior,
-  MIT-only/license/advisory evidence, and fixture clean-room provenance. Report
-  concrete P0/P1/P2 findings with file/line evidence to
-  audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md and persist the report SHA
-  plus next role. If a blocking defect exists, return to DEVELOPER with exact
-  grouped remediation; do not edit the candidate as Auditor. Do not self-review,
-  approve or merge. Only after an independent audit decision may REVIEWER assess
-  the exact live PR head. Keep PM-CATALOG-017, PM-FIXTURE-029 and AUD-M0-002 gates.
+  DEVELOPER: on the existing M5 PR #5 branch, batch remediation for AUD-M5-001
+  (P1: preflight byte-range and AES counter overflow before mutation; add checked
+  overflow tests), AUD-M5-002 (P2: independently generated 8-byte CENC IV byte
+  oracle and random-seek/range coverage), and AUD-M5-003 (P2: positive extended-size,
+  size-zero, UUID and meta FullBox parser tests plus source-size/parent-bound tests).
+  Preserve every KEEP and the current PR/branch. Perform one complete preflight,
+  one atomic code/test/fixture/verifier/doc batch, then verify the new exact code SHA
+  and PR-head SHA CI and hand the candidate to an independent AUDITOR. No self-review,
+  approval or merge. Keep PM-CATALOG-017 as M6 KEEP, PM-FIXTURE-029 pending global
+  audit, and AUD-M0-002 as mandatory before public Release.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -7835,3 +7844,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - PR-head/documentation SHA `69d5a803e12c9eed1d93afb4d376a10db7e6d274`: exact Rust Fast CI run `47800473950`, job `146564926667`, completed/success, same `head_sha`; all required steps passed. `docs/PARITY_ACCEPTANCE.md` blob is `3ce02aff1ab12c795e33fe3d30275b70ec4a4aa6`. The ledger row records CI evidence only; Auditor and Reviewer remain PENDING.
 - Earlier failures are preserved: candidate `665fe558fd721da97364ebaf533246e9779eb94c` failed Format (run `47799609827`); candidate `50647ab3747984680abae6827807495b1aaa62f8` passed Format but failed Clippy `too_many_arguments` (run `47799988349`). A separate API-level `DecryptRequest` refactor fixed the Clippy issue; the later exact code and PR-head CI are both green. Current same-root failure streak is 0; historical counters retained.
 - Current role is AUDITOR. No audit has been performed by the Developer and no merge/approval is claimed. See `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor.md` for the independent checklist and the exact diff/evidence.
+
+
+## M5 independent audit return — 2026-12-07
+
+- Live PR #5 remains OPEN/DRAFT at head 69d5a803e12c9eed1d93afb4d376a10db7e6d274; code SHA 4cf596ab978900fed3a21f717a70a52ef1f5d6a6. Both exact CI runs remain completed/success: #47800211579/job 146564003868 and #47800473950/job 146564926667; logs show all required steps passed and 194 tests passed, 0 failed.
+- Independent vector recheck: the 143-byte 16-byte-IV sample ciphertext matches Python cryptography AES-128-CTR exactly. Local Rust toolchain was unavailable; no local cargo/fmt/clippy/build/test result is claimed.
+- Audit report: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md, blob ab09a765cd63bd3ee6866666070a5de10d8ae6a6; decision AUDIT_RETURN_TO_DEVELOPER, P0=0/P1=1/P2=2. Auditor did not change production code, approve or merge.
+- Handoff: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-developer.md, blob 27ee1ed11e675720f8a3ec0f02d57aaa92bed5c5. Next role DEVELOPER; keep the same M5 PR and branch, remediate all three findings in one batch.
+- Current role changes from AUDITOR to DEVELOPER. No failure counters were reset; no new CI failure was recorded. M4 PR #4 is already closed/merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06 and was not altered.
