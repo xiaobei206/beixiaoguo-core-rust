@@ -351,12 +351,15 @@ mod tests {
     use crate::resolver::PlaybackProtocol;
     use crate::v103::V103DeviceMetadata;
     use crate::{
-        PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackResolver, PlaybackRoute,
-        RequestBudget, V103PlaybackProfile,
+        PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError, PlaybackIdentityProvider,
+        PlaybackOptions, PlaybackProfile, PlaybackRequest, PlaybackResolver, PlaybackRoute,
+        PlaybackSigningMode, RequestBudget, V103PlaybackProfile,
     };
     use core_protocol::{HttpResponse, Signature};
     use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Mutex;
+    use std::time::Duration;
 
     #[derive(Clone, Default)]
     struct TestProfile {
@@ -893,6 +896,163 @@ mod tests {
             .lock()
             .map_err(|_| std::io::Error::other("scripted signing lock"))?;
         assert_eq!(signed.len(), 4);
+        Ok(())
+    }
+
+
+    struct SyntheticPassportProvider {
+        calls: AtomicUsize,
+    }
+
+    impl PlaybackIdentityProvider<TestProfile> for SyntheticPassportProvider {
+        fn refresh_playback_identity(
+            &self,
+            _profile: &TestProfile,
+            _cancellation: &CancellationToken,
+            exchange: &mut dyn FnMut(PlaybackRequest) -> Result<crate::PlaybackResponse, PlaybackError>,
+        ) -> Result<PlaybackIdentity, PlaybackIdentityError> {
+            let generation = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
+            let request = PlaybackRequest::new(
+                "POST",
+                "https://passport.fixture.invalid/service/2/device_register/",
+                PlaybackSigningMode::PreSigned,
+            );
+            let response = exchange(request).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+            if !(200..300).contains(&response.status_code) {
+                return Err(PlaybackIdentityError::HttpStatus(response.status_code));
+            }
+            let suffix = generation.to_string();
+            PlaybackIdentity::new(
+                &format!("passport-device-{suffix}"),
+                &format!("passport-install-{suffix}"),
+                &format!("passport-cdid-{suffix}"),
+                &format!("passport-open-{suffix}"),
+                &format!("passport-client-{suffix}"),
+                &format!("passport-egdi-{suffix}"),
+            )
+        }
+    }
+
+    #[test]
+    fn m4e_identity_rotation_reaches_the_same_route_then_selects_and_derives()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let responses = Arc::new(Mutex::new(VecDeque::from([
+            (200, b"synthetic registration one".to_vec()),
+            (200, br#"{"code":110001,"data":{}}"#.to_vec()),
+            (200, b"synthetic registration two".to_vec()),
+            (200, include_bytes!("../../../fixtures/m4/dynamic_dash_response.json").to_vec()),
+        ])));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(ScriptedRoundTripper {
+                responses,
+                requests: Arc::clone(&requests),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&signing_inputs),
+                rewrite_path: false,
+            }),
+        );
+        let protocol = crate::V103PlaybackProtocol::new();
+        let budget = RequestBudget::new(8)?;
+        let cache = PlaybackIdentityCache::new(Duration::from_secs(2 * 60 * 60))?;
+        let provider = SyntheticPassportProvider { calls: AtomicUsize::new(0) };
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&provider, &cache)
+            .with_max_response_bytes(64 * 1024);
+        let result = resolver.resolve(
+            &profile,
+            "episode-m4-identity",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+
+        assert!(result.failure.is_none(), "identity e2e failure: {:?}", result.failure);
+        assert_eq!(result.resolution.diagnostics.selected_route, Some(PlaybackRoute::VideoTab));
+        assert_eq!(result.resolution.diagnostics.requests, 4);
+        assert_eq!(budget.used(), 4);
+        assert_eq!(provider.calls.load(Ordering::Acquire), 2);
+        assert_eq!(cache.cached(Instant::now()).map(|value| value.1), Some(2));
+        assert_eq!(profile.metadata.device_id, "transport-device");
+        let playback = result.resolution.playback.as_ref().ok_or("identity e2e omitted playback")?;
+        assert!(playback.all_streams_protected());
+        let selection = result.resolution.selection.as_ref().ok_or("identity e2e omitted selection")?;
+        assert!(selection.key_material().is_some());
+        assert_eq!(selection.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
+
+        let sent = requests.lock().map_err(|_| std::io::Error::other("identity HTTP log"))?;
+        assert_eq!(sent.len(), 4);
+        assert_eq!(sent[0].0.method, "POST");
+        assert!(sent[0].0.url.contains("/service/2/device_register/"));
+        assert_eq!(sent[1].0.method, "GET");
+        assert!(sent[1].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert_eq!(sent[2].0.method, "POST");
+        assert!(sent[2].0.url.contains("/service/2/device_register/"));
+        assert_eq!(sent[3].0.method, "GET");
+        assert!(sent[3].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+
+        let signed = signing_inputs.lock().map_err(|_| std::io::Error::other("identity signing log"))?;
+        assert_eq!(signed.len(), 2);
+        assert_eq!(signed[0].profile.device_id, "passport-device-1");
+        assert_eq!(signed[1].profile.device_id, "passport-device-2");
+        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
+            attempt.stage == "identity_refresh" && attempt.failure.is_none()
+        }));
+        Ok(())
+    }
+
+    #[test]
+    fn m4e_identity_refresh_http_failure_is_terminal_and_redacted()
+    -> Result<(), Box<dyn std::error::Error>> {
+        const SENTINEL: &[u8] = b"SENSITIVE-SYNTHETIC-IDENTITY-BODY-DO-NOT-LOG";
+        let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let responses = Arc::new(Mutex::new(VecDeque::from([
+            (200, b"synthetic registration one".to_vec()),
+            (200, br#"{"code":110001,"data":{}}"#.to_vec()),
+            (503, SENTINEL.to_vec()),
+        ])));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(ScriptedRoundTripper {
+                responses,
+                requests: Arc::clone(&requests),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&signing_inputs),
+                rewrite_path: false,
+            }),
+        );
+        let protocol = crate::V103PlaybackProtocol::new();
+        let budget = RequestBudget::new(8)?;
+        let cache = PlaybackIdentityCache::new(Duration::from_secs(2 * 60 * 60))?;
+        let provider = SyntheticPassportProvider { calls: AtomicUsize::new(0) };
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&provider, &cache);
+        let result = resolver.resolve(
+            &profile(),
+            "episode-m4-identity-refresh-failure",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+
+        assert_eq!(result.failure.as_ref().map(|failure| failure.kind),
+            Some(crate::PlaybackFailureKind::DeviceRejected));
+        assert_eq!(result.resolution.diagnostics.requests, 3);
+        assert_eq!(budget.used(), 3);
+        let refresh = result.resolution.diagnostics.attempts.iter()
+            .find(|attempt| attempt.stage == "identity_refresh")
+            .ok_or("missing identity refresh failure diagnostic")?;
+        assert_eq!(refresh.failure, Some(crate::PlaybackFailureKind::Server));
+        assert_eq!(refresh.http_status, 503);
+        assert_eq!(cache.cached(Instant::now()).map(|value| value.1), Some(1));
+        assert_eq!(signing_inputs.lock().map_err(|_| std::io::Error::other("sign log"))?.len(), 1);
+        let debug = format!("{result:?}");
+        assert!(!debug.contains(std::str::from_utf8(SENTINEL)?));
+        assert_eq!(requests.lock().map_err(|_| std::io::Error::other("request log"))?.len(), 3);
         Ok(())
     }
 

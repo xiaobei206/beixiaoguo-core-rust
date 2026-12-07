@@ -22,6 +22,7 @@ pub enum PlaybackIdentityError {
     Invalidated,
     Canceled,
     RefreshFailed,
+    HttpStatus(u16),
 }
 
 impl Display for PlaybackIdentityError {
@@ -34,8 +35,13 @@ impl Display for PlaybackIdentityError {
             Self::Invalidated => "invalidated",
             Self::Canceled => "canceled",
             Self::RefreshFailed => "refresh_failed",
+            Self::HttpStatus(_) => "http_status",
         };
-        formatter.write_str(code)
+        if let Self::HttpStatus(status) = self {
+            write!(formatter, "http_status_{status}")
+        } else {
+            formatter.write_str(code)
+        }
     }
 }
 

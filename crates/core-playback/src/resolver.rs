@@ -349,7 +349,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                             attempt: 0,
                             stage: "identity".to_owned(),
                             failure: Some(kind),
-                            http_status: 0,
+                            http_status: identity_error_http_status(error),
                             fallback: false,
                             variant: 0,
                         });
@@ -502,7 +502,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                                     0,
                                     "identity_refresh",
                                     Some(kind),
-                                    0,
+                                    identity_error_http_status(error),
                                     false,
                                     0,
                                 ));
@@ -1419,6 +1419,14 @@ fn identity_error_kind(error: PlaybackIdentityError) -> PlaybackFailureKind {
         | PlaybackIdentityError::InvalidIdentity
         | PlaybackIdentityError::TtlOutOfRange
         | PlaybackIdentityError::RefreshFailed => PlaybackFailureKind::DevicePrecondition,
+        PlaybackIdentityError::HttpStatus(status) => status_kind(status, false),
+    }
+}
+
+fn identity_error_http_status(error: PlaybackIdentityError) -> u16 {
+    match error {
+        PlaybackIdentityError::HttpStatus(status) => status,
+        _ => 0,
     }
 }
 
