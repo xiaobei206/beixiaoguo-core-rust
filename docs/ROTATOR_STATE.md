@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
@@ -35,18 +35,18 @@ automation_policy:
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
 code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
 patch_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-audit_sha: null
+audit_sha: 294df2b75ce90476435ac143e136450573494cda
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
 
-reviewer_disposition: M2_ACCEPTED; M3_CANDIDATE_CI_GREEN_AWAITING_AUDIT
+reviewer_disposition: M3_AUDIT_FINDINGS_P1_OPEN_AWAITING_INDEPENDENT_REVIEWER
 latest_audit_report:
-  path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
-  report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
-  candidate_code_sha: 84fb767622a58e5e8148bd8b24518a0b54e469ed
+  path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
+  report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
+  candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-progress27.md
-  handoff_commit_sha: 5fa7777a1f50873b16b0676cd8a9ce4ae6b23e85
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-handoff.md
+  handoff_commit_sha: 294df2b75ce90476435ac143e136450573494cda
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -74,6 +74,26 @@ current_ci_evidence:
     Exact-head Rust Fast CI verified candidate 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12. Danmaku
     request, parser, bounded cursor, empty-page and service-error synthetic fixtures pass along with
     prior M3 candidates. CI is candidate-only, not main merge, independent audit, or M3 acceptance.
+current_m3_auditor_evidence:
+  report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
+  report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
+  candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  result: AUDIT_FINDINGS_OPEN_PENDING_REVIEWER
+  P0: 0
+  P1: 2
+  P2: 2
+  open:
+    - AUD-M3-001
+    - AUD-M3-002
+    - AUD-M3-003
+    - AUD-M3-004
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47725274052
+    head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+    status: completed
+    conclusion: success
+  next_role: REVIEWER
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
