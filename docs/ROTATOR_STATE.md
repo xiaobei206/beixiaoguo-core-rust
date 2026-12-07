@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_HANDOFF_READY_BLOCKED_SAFE_REF_CLEANUP
-role: REVIEWER
-mode: POST_M5_MERGE_M6_GOVERNANCE_HANDOFF
+status: M6_READY_FOR_DEVELOPER
+role: DEVELOPER
+mode: M6_RUNTIME_RPC_BATCHED_IMPLEMENTATION
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -56,7 +56,7 @@ audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M5_APPROVED_MERGED; M6_BLOCKED_SAFE_M5_REF_CLEANUP
+reviewer_disposition: M5_APPROVED_MERGED; M6_BRANCH_GOVERNANCE_VERIFIED
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -8282,3 +8282,71 @@ post_m5_merge_checkpoint:
     same_root_failure_streak: 0
   background_worker: NONE
 
+
+
+# Live Rotator checkpoint — 2026-12-07 (M4/M5 merged; M6 branch gate cleared)
+
+live_checkpoint_2026_12_07_m6_handoff:
+  checked_at_utc: "2026-12-07T13:30:00Z"
+  role: REVIEWER
+  result: M4_AND_M5_ALREADY_ACCEPTED_MERGED; M6_READY
+  live_refs:
+    main: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+    rotator_state_before_checkpoint: 5b28283b3d86457c04c0375519c9b2dc9948f386
+    branch_inventory: [main, rotator-state]
+    open_prs: []
+    m5_branch: NOT_FOUND_IN_LIVE_BRANCH_INVENTORY
+    cleanup_actor_or_timestamp: UNKNOWN_NOT_CLAIMED
+  m4:
+    pr_number: 4
+    pr_state: CLOSED_MERGED
+    branch: rotator/m4-playback-drm-20261206
+    branch_state: ABSENT
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    final_pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    exact_code_ci: {workflow: Rust Fast CI, run_id: 47753015330, conclusion: success}
+    exact_pr_head_ci: {workflow: Rust Fast CI, run_id: 47753147625, job_id: 146410400520, head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8, conclusion: success}
+    disposition: ALREADY_COMPLETE_NO_REOPEN_NO_REPLACEMENT
+  m5:
+    pr_number: 5
+    pr_state: CLOSED_MERGED
+    final_pr_head_sha: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
+    merge_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+    disposition: ALREADY_COMPLETE
+  governance:
+    required_permanent_branches: [main, rotator-state]
+    live_permanent_branch_count: 2
+    active_milestone_branch_count: 0
+    cleanup_gate: CLEARED_BY_LIVE_INVENTORY
+    no_ref_mutation_performed_by_this_reviewer: true
+  m6_handoff:
+    work_item_id: M6-RUNTIME-RPC-001
+    branch_to_create: rotator/m6-runtime-rpc-20261207
+    base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+    allowed_crates: [crates/core-runtime/**, crates/rpc-http/**, crates/parity-cli/**]
+    allowed_paths: [fixtures/m6/**]
+    shared_write_allowlist: [Cargo.toml, Cargo.lock, docs/PARITY_ACCEPTANCE.md]
+    upgrade_items: [RU-002, RU-003]
+    required_keep: [PM-CATALOG-017]
+    retained_gates: [PM-FIXTURE-029_PENDING_GLOBAL_FIXTURE_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE]
+    next_role: DEVELOPER
+    next_task: >-
+      Create only rotator/m6-runtime-rpc-20261207 from the live main SHA above.
+      Inventory M6 KEEP gaps, implement RU-002/RU-003 and PM-CATALOG-017-preserving
+      integration in one complete batch. Use the existing dependency set where
+      practical; the local Cargo/Rust toolchain is unavailable. Run one full static
+      review, atomically commit all candidate paths, then obtain exact-head CI before
+      handing the complete candidate to an independent AUDITOR. Do not self-review.
+  counters_preserved:
+    root_attempt_count: 123
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+  background_worker: NONE
+  claim_boundary: >-
+    This checkpoint does not claim that this invocation deleted the M5 ref or that
+    M4 remains open. The live repository read already contained only main and
+    rotator-state. No local Rust preflight is claimed.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
