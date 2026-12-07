@@ -5111,3 +5111,117 @@ current_m4_reviewer_decision_2026_12_07_36acb16:
     head; append the final M4 acceptance row with code SHA 36acb166f3c40148f941440d512a6366c7cdbd56,
     reviewed PR head, exact CI runs, audit/reviewer report references and actual merge SHA.
     Do not create an M5 branch until ROTATOR-OPS-P2-001 is resolved through authorized ref management.
+
+
+current_m4_postmerge_verification_2026_12_07:
+  completed_role: REVIEWER
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  status: MERGED_TECHNICALLY_ACCEPTED_M5_BLOCKED_BY_ROTATOR_OPS_P2_001
+  reviewer_report:
+    path: reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md
+    commit_sha: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    decision: APPROVE_M4_MERGE
+  audit_report:
+    path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
+    commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    decision: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+    m4_scoped_findings: {p0: 0, p1: 0, p2: 0}
+  merge:
+    pr_number: 4
+    pr_state: closed
+    merged: true
+    reviewed_pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    main_tree_sha_at_merge: 71459fb86fa506a96cda56e46c74e1768df898ce
+    merge_method: squash
+  exact_ci:
+    code_candidate:
+      sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      run_id: 47753015330
+      job_id: 146409991525
+      conclusion: success
+      tests_passed: 187
+      tests_failed: 0
+    reviewed_pr_head:
+      sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      run_id: 47753147625
+      job_id: 146410400520
+      conclusion: success
+      tests_passed: 187
+      tests_failed: 0
+    merge_sha:
+      sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+      run_id: 47754815380
+      job_id: 146415662662
+      conclusion: success
+      tests_passed: 187
+      tests_failed: 0
+    post_merge_lockfile_reconciliation:
+      sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      changed_path: Cargo.lock
+      run_id: 47754837935
+      job_id: 146415892753
+      conclusion: success
+      tests_passed: 187
+      tests_failed: 0
+    current_main_head:
+      sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+      parent_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      changed_path: docs/PARITY_ACCEPTANCE.md
+      ci_note: >-
+        Docs-only append of the final M4 acceptance row. Rust CI evidence remains bound to
+        merge SHA 128ba..., lockfile-reconciliation SHA 6909..., and their exact successful runs.
+  acceptance_ledger:
+    path: docs/PARITY_ACCEPTANCE.md
+    blob_sha: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+    main_commit_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+    final_m4_row_appended: true
+    prior_history_preserved: true
+  branch_governance:
+    id: ROTATOR-OPS-P2-001
+    disposition: ACCEPTED_AS_NON_BLOCKING_FOR_M4_MERGE
+    resolved: false
+    m5_branch_creation_blocked: true
+    current_branches:
+      - main: e5c99a51d8f09bd0754a489dc82150191d47773b
+      - rotator-state: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+      - rotator/m2-go-compat-transport-20261206: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+      - rotator/m2-go-parity-fixes-20261206: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+      - rotator/m2-transport-hardening-20261206: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+      - rotator/m3-catalog-api-parity-20261206: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+      - rotator/m4-playback-drm-20261206: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      - rotator-m2-payload-staging: bfe3a1dd9a4709091c02caded254eef028930a6a
+    open_pull_requests:
+      - number: 1
+        title: M2: harden transport redirects and device fixture constructor
+        draft: true
+        head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+        unique_commits_ahead_of_current_main: 4
+        unique_paths: [crates/core-protocol/src/device.rs, crates/core-protocol/src/transport.rs]
+    safe_delete_ref_tool_available: false
+    mutation_performed: false
+    next_action: >-
+      Obtain authorized GitHub ref-management capability. Review PR #1's unique transport
+      hardening commits and preserve needed work; safely remove only redundant refs, close
+      or retain PR #1 deliberately, re-query branch and open-PR lists. Do not create any M5
+      branch until the required two-permanent-plus-one-active layout is restored.
+  retained_gates:
+    - PM-CATALOG-017 remains M6 KEEP.
+    - PM-FIXTURE-029 remains globally PENDING_FIXTURE_AUDIT.
+    - AUD-M0-002 remains mandatory before public Release.
+    - Production Legacy signer absent and gated.
+    - Android/iOS default-phone OS CSPRNG wiring remains unproven.
+    - Synthetic/offline CI only; no live-upstream/physical-device playback claim.
+  counters:
+    root_attempt_count: 119
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  next_task: >-
+    Continue repository-governance cleanup as REVIEWER. No M5 branch or PR may be created
+    until ROTATOR-OPS-P2-001 is resolved with authorized safe ref management. Do not claim
+    stale refs have been removed; no deletion capability is exposed by the current connector.
