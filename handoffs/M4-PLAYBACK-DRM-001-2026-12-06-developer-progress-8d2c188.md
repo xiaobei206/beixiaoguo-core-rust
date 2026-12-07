@@ -109,3 +109,10 @@
 - This is one new formatting root after #244 green: root_attempt_count=92, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; marker100 / next150 preserved.
 - Corrective commit 3e1b8a073959019c3d47f365c143ec8adafc62d4 (parent 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331) applies the three exact rustfmt changes. It does not alter behavior.
 - Added fallback integration + explicit verify-m2/verify-m3 CLI tests are retained. Poll exact-head CI for 3e1b8a073959019c3d47f365c143ec8adafc62d4 and inspect all checks; previous #244 pass is not valid for this candidate.
+
+## M4E fallback/CLI exact-head CI green — 2026-12-06
+
+- Rust Fast CI run #246 (47738896750) completed success on exact head SHA 3e1b8a073959019c3d47f365c143ec8adafc62d4; job 146365269572 success.
+- Every required workflow step passed: panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory; post-job cleanup passed. Test output: 17 + 44 + 74 + 10 + 4 + 4 + 7 = 160 passed, zero failed. The newly added fallback integration and parity CLI M2/M3 verifier tests were included in the passing test suites. No Actions artifact was emitted.
+- Failure root from #245 was formatting only and is now closed by exact-head success. Monotonic counters remain root_attempt_count=92, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1, marker100 / next150.
+- M4E remains open: concrete V103 terminal-status integration coverage (401/429/5xx must not downgrade), all route × response/error evidence, and full PM-PLAYBACK-023/024/025 reconciliation. The integration and verifier tests passing does not itself mean M4 is accepted. Continue DEVELOPER work; independent AUDITOR then REVIEWER required, no merge or release.
