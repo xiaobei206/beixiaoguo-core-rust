@@ -2184,51 +2184,56 @@ mod tests {
                 .push(request.clone());
 
             let response = if request.url.contains("/service/2/device_register/") {
-                let attempt = self.registration_calls.fetch_add(1, Ordering::AcqRel);
-                let (device_id, install_id) = if attempt == 0 {
-                    ("7100000000000101", "7200000000000202")
+                let heartbeat_body = super::lock_unpoison(&self.heartbeat_body).take();
+                if let Some(body) = heartbeat_body {
+                    core_protocol::HttpResponse {
+                        status: 200,
+                        final_url: request.url.clone(),
+                        headers: vec![
+                            (
+                                "Set-Cookie".to_owned(),
+                                "ttreq=heartbeat-ttreq; Path=/".to_owned(),
+                            ),
+                            (
+                                "Set-Cookie".to_owned(),
+                                "store-region=heartbeat-region; Path=/".to_owned(),
+                            ),
+                            (
+                                "Set-Cookie".to_owned(),
+                                "store-region-src=heartbeat-source; Path=/".to_owned(),
+                            ),
+                            (
+                                "Set-Cookie".to_owned(),
+                                "unrelated=must-not-persist; Path=/".to_owned(),
+                            ),
+                        ],
+                        body,
+                    }
                 } else {
-                    ("7100000000000102", "7200000000000203")
-                };
-                core_protocol::HttpResponse {
-                    status: 200,
-                    final_url: request.url.clone(),
-                    headers: vec![
-                        ("Set-Cookie".to_owned(), "ttreq=synthetic-ttreq; Path=/".to_owned()),
-                        ("Set-Cookie".to_owned(), "store-region=synthetic-region; Path=/".to_owned()),
-                        ("Set-Cookie".to_owned(), "store-region-src=synthetic-source; Path=/".to_owned()),
-                        ("Set-Cookie".to_owned(), "unrelated=must-not-persist; Path=/".to_owned()),
-                    ],
-                    body: format!(r#"{{"code":0,"device_id_str":"{device_id}","install_id_str":"{install_id}","klink_egdi":"synthetic-egdi"}}"#).into_bytes(),
+                    let attempt = self.registration_calls.fetch_add(1, Ordering::AcqRel);
+                    let (device_id, install_id) = if attempt == 0 {
+                        ("7100000000000101", "7200000000000202")
+                    } else {
+                        ("7100000000000102", "7200000000000203")
+                    };
+                    core_protocol::HttpResponse {
+                        status: 200,
+                        final_url: request.url.clone(),
+                        headers: vec![
+                            ("Set-Cookie".to_owned(), "ttreq=synthetic-ttreq; Path=/".to_owned()),
+                            ("Set-Cookie".to_owned(), "store-region=synthetic-region; Path=/".to_owned()),
+                            ("Set-Cookie".to_owned(), "store-region-src=synthetic-source; Path=/".to_owned()),
+                            ("Set-Cookie".to_owned(), "unrelated=must-not-persist; Path=/".to_owned()),
+                        ],
+                        body: format!(r#"{{"code":0,"device_id_str":"{device_id}","install_id_str":"{install_id}","klink_egdi":"synthetic-egdi"}}"#).into_bytes(),
+                    }
                 }
             } else if request.url.contains("/service/2/app_alert_check/") {
-                let body = super::lock_unpoison(&self.heartbeat_body)
-                    .clone()
-                    .unwrap_or_else(|| {
-                        br#"{"code":0,"device_id_str":"7100000000000011","install_id_str":"7200000000000022","klink_egdi":"synthetic-heartbeat-egdi"}"#.to_vec()
-                    });
                 core_protocol::HttpResponse {
                     status: 200,
                     final_url: request.url.clone(),
-                    headers: vec![
-                        (
-                            "Set-Cookie".to_owned(),
-                            "ttreq=heartbeat-ttreq; Path=/".to_owned(),
-                        ),
-                        (
-                            "Set-Cookie".to_owned(),
-                            "store-region=heartbeat-region; Path=/".to_owned(),
-                        ),
-                        (
-                            "Set-Cookie".to_owned(),
-                            "store-region-src=heartbeat-source; Path=/".to_owned(),
-                        ),
-                        (
-                            "Set-Cookie".to_owned(),
-                            "unrelated=must-not-persist; Path=/".to_owned(),
-                        ),
-                    ],
-                    body,
+                    headers: Vec::new(),
+                    body: br#"{"success":true}"#.to_vec(),
                 }
             } else if request
                 .url
@@ -3246,7 +3251,9 @@ mod tests {
         let protocol = V103CatalogProtocol::default();
         let ids = vec!["7100000000000201".to_owned()];
         let plan = protocol.resolve_series_batch_plan(&ids, 4)?;
-        let transport = Arc::new(SeriesBatchFakeTransport::new());
+        let transport = Arc::new(SeriesBatchFakeTransport::with_heartbeat_body(
+            br#"{"code":0,"device_id_str":"7100000000000011","install_id_str":"7200000000000022","klink_egdi":"synthetic-heartbeat-egdi"}"#.to_vec(),
+        ));
         let runtime = super::CoreRuntime::new(
             Arc::clone(&transport),
             core_model::CoreConfig {
