@@ -815,7 +815,7 @@ mod tests {
         );
         assert_eq!(result.resolution.diagnostics.requests, 4);
         assert_eq!(result.resolution.diagnostics.request_budget, 16);
-        assert_eq!(result.resolution.diagnostics.attempts.len(), 4);
+        assert_eq!(result.resolution.diagnostics.attempts.len(), 5);
         assert!(!result.resolution.diagnostics.fallback_used);
 
         let playback = result
@@ -841,8 +841,18 @@ mod tests {
             .diagnostics
             .attempts
             .iter()
+            .filter(|attempt| attempt.stage != "complete")
             .map(|attempt| attempt.route)
             .collect();
+        assert_eq!(
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .last()
+                .map(|attempt| attempt.stage.as_str()),
+            Some("complete")
+        );
         assert_eq!(
             attempt_routes,
             vec![
