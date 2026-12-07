@@ -735,8 +735,10 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err(io::Error::other("M6 prefetch completion mismatch").into());
     }
 
-    // PM-CATALOG-017 remains a KEEP: nested batch, host fallback and legacy
-    // fallback phases share this one non-resettable operation budget.
+    // PM-CATALOG-017 remains a KEEP. This protocol-level plan tracker is a
+    // finite budget primitive; the real preflight/chunk/API-backup/legacy-fallback
+    // orchestration is exercised by core-runtime's SeriesBatch Fake-RoundTripper
+    // integration tests, not by manually replaying synthetic phase labels here.
     let protocol = V103CatalogProtocol::default();
     let ids = vec!["7100000000000201".to_owned(), "7100000000000202".to_owned()];
     let plan = protocol.resolve_series_batch_plan(&ids, 0)?;
@@ -794,7 +796,7 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
 
     println!(
-        "M6 verification passed: bounded lifecycle/cache/prefetch, PM-CATALOG-017 shared budget and HTTP byte-range fixtures."
+        "M6 verification passed: bounded lifecycle/cache/prefetch, SeriesBatch plan budget primitive and HTTP byte-range fixtures."
     );
     Ok(())
 }
