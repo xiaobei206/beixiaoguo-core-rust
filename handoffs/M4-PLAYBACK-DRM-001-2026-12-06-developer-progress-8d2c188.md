@@ -38,3 +38,12 @@
 2. Once Rust Fast CI passes on the exact candidate, independently verify all required M4 tests/fixture paths and close M4E gaps before updating the PR description and handing the precise candidate to **AUDITOR**.
 3. DEVELOPER must not self-audit, create an audit report, approve, merge or release. AUD-M0-002 still blocks public release.
 
+
+
+## Exact-head CI checkpoint — 2026-12-06
+
+- Rust Fast CI run #239 (`47737304983`) completed **success** on exact head `8d2c1889f323506a63a29b7d2dc7b941f9e92aa2`; job `146360238839` completed success.
+- Verified successful steps: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory checks and post-job cleanup. The conditional “Report M0 seed state” step was skipped.
+- Test output recorded 155 passed / 0 failed across suites (17 + 41 + 74 + 10 + 4 + 2 + 7). No workflow artifacts were emitted.
+- This closes the latest same-root formatting streak: cumulative `root_attempt_count=87` remains preserved; `same_root_failure_streak=0`; `strategy_switch_count=4`; `infra_failure_count=1`; last deep-replan marker remains 100 (next threshold 150).
+- Exact-head CI green is necessary but not sufficient. M4E end-to-end Go-baseline parity, full KEEP matrix and independent AUDITOR + REVIEWER remain outstanding. Keep PR #4 draft and unmerged.
