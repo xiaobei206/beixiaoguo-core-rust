@@ -8732,3 +8732,90 @@ m6_governance_docs_pr_head_ci_update:
   background_worker: NONE
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+# Independent AUDITOR re-audit — M6 PR #6 head 2f40479 — 2026-12-07
+
+m6_independent_reaudit_2026_12_07:
+  completed_role: AUDITOR
+  milestone: M6
+  work_item_id: M6-RUNTIME-RPC-001
+  failure_group_id: M6-RUNTIME-RPC-001
+  status: M6_RETURNED_TO_DEVELOPER_P1_BLOCKER
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  next_role: DEVELOPER
+  next_mode: M6_REMEDIATION_BATCH
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+  candidate_pr_head_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+  audited_prompt_blob_sha: 60bee295e18a076f401788c90c80f93950c7ab39
+  audited_policy_blob_sha: 7abe17a94f0edc66fc6abc398fbe319468063e87
+  audited_matrix_blob_sha: 15db973b9444214b438559ad6d33265fcc03b909
+  audited_acceptance_blob_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
+  audited_fixture_provenance_blob_sha: b8ac45e1bd56157fe5916c0999f18fc7aeb83c40
+  code_ci:
+    workflow: Rust Fast CI
+    run_id: 47852549594
+    job_id: 146744769408
+    head_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+    status: completed
+    conclusion: success
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47855729892
+    job_id: 146756043614
+    head_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+    status: completed
+    conclusion: success
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    tests_passed: 216
+    tests_failed: 0
+    cargo_deny: {advisories: ok, bans: ok, licenses: ok, sources: ok}
+  findings:
+    P0: 0
+    P1: 1
+    open_p1: [AUD-M6-001]
+    P2: 2
+    open_p2: [AUD-M6-004, AUD-M6-005]
+    verified_fixed: [AUD-M6-002, AUD-M6-003]
+  latest_audit_report:
+    path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-2f40479.md
+    blob_sha: a096cb9303e42d26269625da9bde3be5d62e96af
+    commit_sha: 882eb2c7faa942f3db0669a349e5a662a19e7adb
+  latest_handoff:
+    path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-2f40479.md
+    blob_sha: f12a5d6f6eac079ea81fdadaa160c0e22199e275
+    commit_sha: 75331acb732f39db6b6f4228447e5ab97cd0b0bb
+  historical_counters_preserved:
+    root_attempt_count: 126
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  reviewer_disposition: NOT_READY_FOR_REVIEWER
+  merge_authorized: false
+  release_authorized: false
+  retained_gates:
+    PM-CLIENT-001: KEEP
+    PM-CLIENT-002: KEEP
+    PM-CATALOG-017: KEEP
+    PM-FIXTURE-029: PENDING_GLOBAL_AUDIT
+    AUD-M0-002: MANDATORY_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  next_task: >-
+    On the existing M6 branch and PR #6, fix AUD-M6-001 by wiring the real SeriesBatch
+    request-building/parsing/preflight/chunk/fallback path through one non-resettable
+    operation-owned budget, including phase/order enforcement and a Fake-RoundTripper
+    integration test of that actual flow. In the same remediation batch, fix AUD-M6-004
+    by using docs/PARITY_MATRIX.md and docs/PARITY_ACCEPTANCE.md in the prompt, and fix
+    AUD-M6-005 by removing the stale "current 95" counter statement from policy. Do not
+    modify KEEP scope or historical counters. After one complete batch/atomic candidate
+    commit, verify the exact new PR-head CI and return for independent AUDITOR re-audit.
+  background_worker: NONE
+  current_branch_inventory: [main, rotator-state, rotator/m6-runtime-rpc-20261207]
+  branch_cleanup: NOT_REQUIRED; current active M6 branch is open/unmerged
+  local_rust_preflight: NOT_CLAIMED
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
