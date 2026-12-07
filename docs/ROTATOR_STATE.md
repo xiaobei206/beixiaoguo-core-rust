@@ -46,7 +46,7 @@ candidate_pr_state: NOT_CREATED
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_developer_code_sha: null
-candidate_developer_status: M7_NOT_STARTED
+candidate_developer_status: M7_PREFLIGHT_RESEARCH_COMPLETE_IMPLEMENTATION_PENDING
 
 previous_m6_code_ci:
   workflow: Rust Fast CI
