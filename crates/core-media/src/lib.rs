@@ -228,7 +228,17 @@ impl CencCipher {
         if bytes.is_empty() {
             return Ok(());
         }
+        // Preflight the full half-open byte range and its last counter block before
+        // mutating the caller's buffer. Errors must never leave a partially transformed
+        // buffer, including when the final block would exhaust the 128-bit counter.
+        let len = u64::try_from(bytes.len()).map_err(|_| MediaError::CounterOverflow)?;
+        let end = offset.checked_add(len).ok_or(MediaError::CounterOverflow)?;
+        let last_offset = end.checked_sub(1).ok_or(MediaError::CounterOverflow)?;
         let initial = u128::from_be_bytes(self.initial_counter);
+        let last_block = u128::from(last_offset / AES_BLOCK_BYTES as u64);
+        initial
+            .checked_add(last_block)
+            .ok_or(MediaError::CounterOverflow)?;
         let mut counter = initial
             .checked_add(u128::from(offset / AES_BLOCK_BYTES as u64))
             .ok_or(MediaError::CounterOverflow)?;
@@ -624,4 +634,134 @@ mod tests {
         ));
         Ok(())
     }
+
+    #[test]
+    fn ctr_counter_and_offset_overflow_are_rejected_before_mutation() -> Result<(), Box<dyn Error>> {
+        let exhausted = CencCipher::new(&KEY, &[0xff; 16])?;
+
+        let mut seventeen = vec![0x5a; 17];
+        let original = seventeen.clone();
+        assert!(matches!(
+            exhausted.apply_at(0, &mut seventeen),
+            Err(MediaError::CounterOverflow)
+        ));
+        assert_eq!(seventeen, original, "counter exhaustion must be detected before XOR");
+
+        // The final byte of the final counter block is valid; no unused next counter is needed.
+        let mut final_byte = [0xa5];
+        exhausted.apply_at(15, &mut final_byte)?;
+
+        let mut crosses_counter = [0x33, 0x44];
+        let original_crosses = crosses_counter;
+        assert!(matches!(
+            exhausted.apply_at(15, &mut crosses_counter),
+            Err(MediaError::CounterOverflow)
+        ));
+        assert_eq!(crosses_counter, original_crosses);
+
+        let regular = CencCipher::new(&KEY, &IV)?;
+        let mut unrepresentable_range = [0x11, 0x22];
+        let original_range = unrepresentable_range;
+        assert!(matches!(
+            regular.apply_at(u64::MAX - 1, &mut unrepresentable_range),
+            Err(MediaError::CounterOverflow)
+        ));
+        assert_eq!(unrepresentable_range, original_range);
+        Ok(())
+    }
+
+    #[test]
+    fn parser_covers_extended_zero_uuid_meta_and_source_bounds() -> Result<(), Box<dyn Error>> {
+        let extended = unhex("00000001667265650000000000000014aabbccdd")?;
+        let parsed = parse_box_tree(&extended, &MediaLimits::default())?;
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].kind, *b"free");
+        assert_eq!(parsed[0].offset, 0);
+        assert_eq!(parsed[0].size, 20);
+        assert_eq!(parsed[0].header_size, 16);
+        assert_eq!(parsed[0].payload_range, 16..20);
+        assert!(parsed[0].children.is_empty());
+
+        let size_zero = unhex("000000006672656501020304")?;
+        let parsed = parse_box_tree(&size_zero, &MediaLimits::default())?;
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].kind, *b"free");
+        assert_eq!(parsed[0].size, 12);
+        assert_eq!(parsed[0].header_size, 8);
+        assert_eq!(parsed[0].payload_range, 8..12);
+
+        let uuid = unhex("0000001975756964000102030405060708090a0b0c0d0e0faa")?;
+        let parsed = parse_box_tree(&uuid, &MediaLimits::default())?;
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].kind, *b"uuid");
+        assert_eq!(parsed[0].size, 25);
+        assert_eq!(parsed[0].header_size, 24);
+        assert_eq!(parsed[0].payload_range, 24..25);
+
+        let extended_uuid =
+            unhex("00000001757569640000000000000021000102030405060708090a0b0c0d0e0faa")?;
+        let parsed = parse_box_tree(&extended_uuid, &MediaLimits::default())?;
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].kind, *b"uuid");
+        assert_eq!(parsed[0].size, 33);
+        assert_eq!(parsed[0].header_size, 32);
+        assert_eq!(parsed[0].payload_range, 32..33);
+
+        let meta = unhex("000000186d657461000000000000000c6672656501020304")?;
+        let parsed = parse_box_tree(&meta, &MediaLimits::default())?;
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].kind, *b"meta");
+        assert_eq!(parsed[0].size, 24);
+        assert_eq!(parsed[0].header_size, 8);
+        assert_eq!(parsed[0].payload_range, 8..24);
+        assert_eq!(parsed[0].children.len(), 1);
+        assert_eq!(parsed[0].children[0].kind, *b"free");
+        assert_eq!(parsed[0].children[0].offset, 12);
+        assert_eq!(parsed[0].children[0].size, 12);
+        assert_eq!(parsed[0].children[0].payload_range, 20..24);
+
+        let capped = MediaLimits {
+            max_source_bytes: extended.len() - 1,
+            ..MediaLimits::default()
+        };
+        assert!(matches!(
+            parse_box_tree(&extended, &capped),
+            Err(MediaError::LimitExceeded(_))
+        ));
+
+        let parent_overrun = unhex("000000106d6f6f760000000c66726565")?;
+        assert!(matches!(
+            parse_box_tree(&parent_overrun, &MediaLimits::default()),
+            Err(MediaError::InvalidBox(_))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn decrypt_rejects_source_end_overflow_without_writing() -> Result<(), Box<dyn Error>> {
+        let mut source = Cursor::new(vec![0u8; 4]);
+        let mut output = Vec::new();
+        assert!(matches!(
+            decrypt_range(
+                &mut source,
+                &mut output,
+                &KEY,
+                &IV,
+                DecryptRequest {
+                    source_offset: u64::MAX - 1,
+                    sample_len: 2,
+                    range: 0..1,
+                    chunk_size: 16,
+                }
+            ),
+            Err(MediaError::OutOfBounds)
+        ));
+        assert!(output.is_empty());
+        assert!(matches!(
+            CencReader::new(Cursor::new(vec![0u8; 4]), &KEY, &IV, u64::MAX - 1, 2, 16),
+            Err(MediaError::OutOfBounds)
+        ));
+        Ok(())
+    }
+
 }

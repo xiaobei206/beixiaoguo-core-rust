@@ -434,6 +434,120 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
             return Err(io::Error::other("random-seek plaintext mismatch").into());
         }
     }
+    // Independently generated 8-byte CENC IV oracle. The expected ciphertext was
+    // produced outside this Rust implementation using AES-128-CTR with IV || 0^64.
+    let eight: Value = read_fixture(directory, "cenc_8byte_iv.json")?;
+    let key8: [u8; 16] = decode_hex(
+        eight["key_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV key"))?,
+    )?
+    .try_into()
+    .map_err(|_| io::Error::other("8-byte-IV AES key must be 16 bytes"))?;
+    let iv8 = decode_hex(
+        eight["iv_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte CENC IV"))?,
+    )?;
+    if iv8.len() != 8 {
+        return Err(io::Error::other("8-byte-IV oracle must contain exactly 8 IV bytes").into());
+    }
+    let plain8 = decode_hex(
+        eight["plaintext_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV plaintext"))?,
+    )?;
+    let encrypted8 = decode_hex(
+        eight["ciphertext_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV ciphertext"))?,
+    )?;
+    let source8 = decode_hex(
+        eight["source_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV source"))?,
+    )?;
+    let prefix8 = decode_hex(
+        eight["source_prefix_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV prefix"))?,
+    )?;
+    let suffix8 = decode_hex(
+        eight["source_suffix_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV suffix"))?,
+    )?;
+    let offset8 = eight["source_offset"]
+        .as_u64()
+        .ok_or_else(|| io::Error::other("missing 8-byte-IV source offset"))?;
+    let expected_source_len8 = offset8
+        .checked_add(encrypted8.len() as u64)
+        .and_then(|n| n.checked_add(suffix8.len() as u64))
+        .ok_or_else(|| io::Error::other("8-byte-IV source length overflow"))?;
+    let start8 = usize::try_from(offset8)
+        .map_err(|_| io::Error::other("8-byte-IV source offset does not fit platform"))?;
+    let end8 = start8
+        .checked_add(encrypted8.len())
+        .ok_or_else(|| io::Error::other("8-byte-IV source range overflow"))?;
+    if plain8.len() != encrypted8.len()
+        || offset8 != prefix8.len() as u64
+        || source8.len() as u64 != expected_source_len8
+        || source8.get(..start8) != Some(prefix8.as_slice())
+        || source8.get(start8..end8) != Some(encrypted8.as_slice())
+        || source8.get(end8..) != Some(suffix8.as_slice())
+    {
+        return Err(io::Error::other("8-byte-IV synthetic vector layout mismatch").into());
+    }
+    let ranges8 = eight["test_ranges"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("8-byte-IV test_ranges must be an array"))?;
+    for row in ranges8 {
+        let start = row["start"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other("8-byte-IV range start missing"))?;
+        let finish = row["end"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other("8-byte-IV range end missing"))?;
+        if start > finish || finish > plain8.len() as u64 {
+            return Err(io::Error::other("8-byte-IV range outside sample").into());
+        }
+        let a = usize::try_from(start)
+            .map_err(|_| io::Error::other("8-byte-IV range start overflow"))?;
+        let b = usize::try_from(finish)
+            .map_err(|_| io::Error::other("8-byte-IV range end overflow"))?;
+        let mut range_source = Cursor::new(source8.clone());
+        let mut actual = Vec::new();
+        let count = decrypt_range(
+            &mut range_source,
+            &mut actual,
+            &key8,
+            &iv8,
+            DecryptRequest {
+                source_offset: offset8,
+                sample_len: plain8.len() as u64,
+                range: start..finish,
+                chunk_size: 13,
+            },
+        )?;
+        if count != finish - start || actual != plain8[a..b] {
+            return Err(io::Error::other("8-byte-IV AES-CTR byte-range mismatch").into());
+        }
+        let mut seek_reader = CencReader::new(
+            Cursor::new(source8.clone()),
+            &key8,
+            &iv8,
+            offset8,
+            plain8.len() as u64,
+            11,
+        )?;
+        seek_reader.seek(SeekFrom::Start(start))?;
+        let mut random = vec![0u8; b - a];
+        seek_reader.read_exact(&mut random)?;
+        if random != plain8[a..b] {
+            return Err(io::Error::other("8-byte-IV random-seek plaintext mismatch").into());
+        }
+    }
+
     let boxes = decode_hex(
         sample["boxes_hex"]
             .as_str()
