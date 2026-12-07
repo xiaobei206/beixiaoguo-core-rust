@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
+role: DEVELOPER
+mode: PATCH
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
@@ -39,14 +39,14 @@ audit_sha: 294df2b75ce90476435ac143e136450573494cda
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
 
-reviewer_disposition: M3_AUDIT_FINDINGS_P1_OPEN_AWAITING_INDEPENDENT_REVIEWER
+reviewer_disposition: RETURN_TO_DEVELOPER_P1_REMEDIATION_REQUIRED
 latest_audit_report:
   path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
   report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
   candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-handoff.md
-  handoff_commit_sha: 294df2b75ce90476435ac143e136450573494cda
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-return.md
+  handoff_commit_sha: 468023e78e5dc9c39c18dd4798aed5a701e10981
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -78,7 +78,7 @@ current_m3_auditor_evidence:
   report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
   report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
   candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-  result: AUDIT_FINDINGS_OPEN_PENDING_REVIEWER
+  result: AUDIT_FINDINGS_OPEN_REVIEWER_CONFIRMED
   P0: 0
   P1: 2
   P2: 2
@@ -94,6 +94,44 @@ current_m3_auditor_evidence:
     status: completed
     conclusion: success
   next_role: REVIEWER
+
+current_m3_reviewer_evidence:
+  decision: RETURN_TO_DEVELOPER
+  reviewed_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  compare:
+    ahead_by: 82
+    behind_by: 0
+    changed_paths: 74
+    allowed_path_scope_verified: true
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47725274052
+    head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+    status: completed
+    conclusion: success
+    job_id: 146321991569
+    tests_passed: 113
+    tests_failed: 0
+  audit_report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
+  findings:
+    P0: 0
+    P1: 2
+    P2: 2
+    open:
+      - AUD-M3-001
+      - AUD-M3-002
+      - AUD-M3-003
+      - AUD-M3-004
+  merge_authorized: false
+  m3_acceptance: NOT_APPROVED
+  next_role: DEVELOPER
+  next_mode: PATCH
+
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
   report_commit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
@@ -2873,3 +2911,28 @@ developer_progress27:
     Compare all M3 KEEP rows and pinned Go Core contracts against candidate SHA 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12.
     Confirm exact-head CI run 47725274052, inspect fixture verification and cursor boundaries, write an independent
     audit report on rotator-state, then hand off to REVIEWER or DEVELOPER according to findings. Do not merge PR #3.
+
+
+reviewer_return_2026_12_06:
+  completed_role: REVIEWER
+  decision: RETURN_TO_DEVELOPER
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  pr_number: 3
+  audit_report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
+  ci_run_id: 47725274052
+  ci_head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  ci_conclusion: success
+  findings:
+    P0: 0
+    P1: 2
+    P2: 2
+  next_role: DEVELOPER
+  next_mode: PATCH
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Fix AUD-M3-001 with Go-compatible malformed Danmaku typed-row/text rejection and negative
+    synthetic fixtures verified by verify-m3. Append exact-SHA M3 evidence to docs/PARITY_ACCEPTANCE.md.
+    Explicitly implement PM-CATALOG-017's shared total request budget or record it as an M6 owning-layer
+    gate without weakening the KEEP. Refresh PR #3 description, run exact-head CI, and return to AUDITOR.
+    Keep PR #3 draft/unmerged; no M3 acceptance or merge is authorized.
