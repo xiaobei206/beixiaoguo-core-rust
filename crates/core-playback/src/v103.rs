@@ -6,28 +6,24 @@
 //! explicitly supplied signer so an unimplemented legacy algorithm is never
 //! silently presented as a valid signature.
 
+use crate::resolver::{PlaybackProfile, PlaybackProtocol, PlaybackResponse};
 use crate::{
-    parse_v103_playback_response_outcome, PlaybackError, PlaybackIdentity, PlaybackParseOutcome,
-    PlaybackRequest, PlaybackRoute, PlaybackSigningMode,
+    PlaybackError, PlaybackIdentity, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute,
+    PlaybackSigningMode, parse_v103_playback_response_outcome,
 };
-use crate::resolver::{
-    PlaybackProfile, PlaybackProtocol, PlaybackResponse,
-};
-use flate2::write::GzEncoder;
 use flate2::Compression;
-use serde_json::{json, Value};
+use flate2::write::GzEncoder;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
 use std::io::Write;
 
 pub const V103_PLAYBACK_VERSION_CODE: &str = "74332";
 pub const V103_PLAYBACK_VERSION_NAME: &str = "7.4.3.32";
-pub const V103_PLAYBACK_DEFAULT_API_ORIGIN: &str =
-    "https://api5-normal-sinfonlinea.fqnovel.com";
+pub const V103_PLAYBACK_DEFAULT_API_ORIGIN: &str = "https://api5-normal-sinfonlinea.fqnovel.com";
 pub const V103_PLAYBACK_LEGACY_PATH: &str = "/novel/player/video_model/v1/";
 pub const V103_PLAYBACK_DYNAMIC_PATH: &str = "/novel/player/multi_video_model/player/v1/";
-pub const V103_PLAYBACK_VIDEO_TAB_PATH: &str =
-    "/reading/bookapi/video_tab/video_model/v1/";
+pub const V103_PLAYBACK_VIDEO_TAB_PATH: &str = "/reading/bookapi/video_tab/video_model/v1/";
 const V103_PLAYBACK_SINGLE_PATH: &str = "/novel/player/video_model/v1/";
 const V103_PLAYBACK_MULTI_PATH: &str = "/novel/player/multi_video_model/v1/";
 const MAX_REPRESENTATIONS: usize = 32;
@@ -207,38 +203,51 @@ impl<'a> V103PlaybackProtocol<'a> {
                 origin = origins
                     .get(attempt as usize - 1)
                     .ok_or(PlaybackError::InvalidArgument)?;
-                ( "GET", V103_PLAYBACK_VIDEO_TAB_PATH, Vec::new() )
+                ("GET", V103_PLAYBACK_VIDEO_TAB_PATH, Vec::new())
             }
             PlaybackRoute::SingleV5 => {
                 if attempt == 0 || attempt > 2 {
                     return Err(PlaybackError::InvalidArgument);
                 }
-                ("POST", V103_PLAYBACK_SINGLE_PATH, gzip_json(&single_body(
-                    episode_id,
-                    self.effective_content_type(),
-                    self.device_level,
-                )?)?)
+                (
+                    "POST",
+                    V103_PLAYBACK_SINGLE_PATH,
+                    gzip_json(&single_body(
+                        episode_id,
+                        self.effective_content_type(),
+                        self.device_level,
+                    )?)?,
+                )
             }
             PlaybackRoute::DynamicV5 => {
                 if attempt != 1 {
                     return Err(PlaybackError::InvalidArgument);
                 }
-                ("POST", V103_PLAYBACK_DYNAMIC_PATH, gzip_json(&dynamic_body(episode_id)?)?)
+                (
+                    "POST",
+                    V103_PLAYBACK_DYNAMIC_PATH,
+                    gzip_json(&dynamic_body(episode_id)?)?,
+                )
             }
             PlaybackRoute::MultiV5 => {
                 if attempt == 0 || attempt > 2 {
                     return Err(PlaybackError::InvalidArgument);
                 }
-                ("POST", V103_PLAYBACK_MULTI_PATH, gzip_json(&multi_body(
-                    episode_id,
-                    self.effective_content_type(),
-                )?)?)
+                (
+                    "POST",
+                    V103_PLAYBACK_MULTI_PATH,
+                    gzip_json(&multi_body(episode_id, self.effective_content_type())?)?,
+                )
             }
             PlaybackRoute::NoSceneMultiV5 => {
                 if attempt != 1 || self.effective_content_type() != 1 {
                     return Err(PlaybackError::InvalidArgument);
                 }
-                ("POST", V103_PLAYBACK_MULTI_PATH, gzip_json(&no_scene_multi_body(episode_id)?)?)
+                (
+                    "POST",
+                    V103_PLAYBACK_MULTI_PATH,
+                    gzip_json(&no_scene_multi_body(episode_id)?)?,
+                )
             }
             PlaybackRoute::Legacy => return Err(PlaybackError::InvalidArgument),
         };
@@ -258,12 +267,7 @@ impl<'a> V103PlaybackProtocol<'a> {
                 ("from_video_id".to_owned(), String::new()),
             ]);
         }
-        let url = format!(
-            "{}{}?{}",
-            origin,
-            path,
-            encode_query(&query)
-        );
+        let url = format!("{}{}?{}", origin, path, encode_query(&query));
         let mut request = PlaybackRequest::new(method, &url, PlaybackSigningMode::V5);
         request.body = body;
         request.headers = v5_headers(metadata, now_unix_millis, method == "POST");
@@ -291,7 +295,11 @@ impl<P: V103PlaybackProfile> PlaybackProtocol<P> for V103PlaybackProtocol<'_> {
             PlaybackRoute::SingleV5 | PlaybackRoute::MultiV5 => 2,
             PlaybackRoute::DynamicV5 => 1,
             PlaybackRoute::NoSceneMultiV5 => {
-                if self.effective_content_type() == 1 { 1 } else { 0 }
+                if self.effective_content_type() == 1 {
+                    1
+                } else {
+                    0
+                }
             }
             PlaybackRoute::Legacy => u8::from(self.legacy_signer.is_some()),
         }
@@ -328,7 +336,9 @@ impl<P: V103PlaybackProfile> PlaybackProtocol<P> for V103PlaybackProtocol<'_> {
             "POST",
             &format!(
                 "{}{}?{}",
-                self.origins()?.last().ok_or(PlaybackError::InvalidArgument)?,
+                self.origins()?
+                    .last()
+                    .ok_or(PlaybackError::InvalidArgument)?,
                 V103_PLAYBACK_LEGACY_PATH,
                 encode_query(&query)
             ),
@@ -370,16 +380,15 @@ impl<P: V103PlaybackProfile> PlaybackProtocol<P> for V103PlaybackProtocol<'_> {
         if !valid_fallback_url(fallback_url) {
             return Err(PlaybackError::InvalidArgument);
         }
-        let mut request =
-            PlaybackRequest::new("GET", fallback_url, PlaybackSigningMode::PreSigned);
+        let mut request = PlaybackRequest::new("GET", fallback_url, PlaybackSigningMode::PreSigned);
         let mut headers = BTreeMap::new();
         headers.insert("Accept".to_owned(), "application/json".to_owned());
-        headers.insert(
-            "User-Agent".to_owned(),
-            playback_user_agent(metadata),
-        );
+        headers.insert("User-Agent".to_owned(), playback_user_agent(metadata));
         if !metadata.store_region.is_empty() {
-            headers.insert("x-tt-store-region".to_owned(), metadata.store_region.clone());
+            headers.insert(
+                "x-tt-store-region".to_owned(),
+                metadata.store_region.clone(),
+            );
         }
         if !metadata.store_region_src.is_empty() {
             headers.insert(
@@ -426,11 +435,10 @@ fn validate_metadata(metadata: &V103DeviceMetadata) -> Result<(), PlaybackError>
         &metadata.open_udid,
         &metadata.client_udid,
     ];
-    if required.iter().any(|value| {
-        value.is_empty()
-            || value.len() > 256
-            || value.chars().any(char::is_control)
-    }) || metadata.egdi.len() > 4096
+    if required
+        .iter()
+        .any(|value| value.is_empty() || value.len() > 256 || value.chars().any(char::is_control))
+        || metadata.egdi.len() > 4096
         || metadata.egdi.contains(';')
         || metadata.egdi.chars().any(char::is_control)
         || metadata.guest_cookie.len() > 16 * 1024
@@ -562,7 +570,9 @@ fn gzip_json(raw: &[u8]) -> Result<Vec<u8>, PlaybackError> {
         return Err(PlaybackError::InvalidArgument);
     }
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-    encoder.write_all(raw).map_err(|_| PlaybackError::InvalidResponse)?;
+    encoder
+        .write_all(raw)
+        .map_err(|_| PlaybackError::InvalidResponse)?;
     encoder.finish().map_err(|_| PlaybackError::InvalidResponse)
 }
 
@@ -647,13 +657,13 @@ fn v5_headers(
         "application/json; charset=utf-8,application/x-protobuf".to_owned(),
     );
     headers.insert("User-Agent".to_owned(), playback_user_agent(metadata));
-    headers.insert(
-        "x-ss-req-ticket".to_owned(),
-        now_unix_millis.to_string(),
-    );
+    headers.insert("x-ss-req-ticket".to_owned(), now_unix_millis.to_string());
     headers.insert("sdk-version".to_owned(), "2".to_owned());
     headers.insert("passport-sdk-version".to_owned(), "5051452".to_owned());
-    headers.insert("x-vc-bdturing-sdk-version".to_owned(), "4.0.3.cn".to_owned());
+    headers.insert(
+        "x-vc-bdturing-sdk-version".to_owned(),
+        "4.0.3.cn".to_owned(),
+    );
     headers.insert("x-xs-from-web".to_owned(), "0".to_owned());
     if has_body {
         headers.insert(
@@ -666,7 +676,10 @@ fn v5_headers(
         headers.insert("Cookie".to_owned(), metadata.guest_cookie.clone());
     }
     if !metadata.store_region.is_empty() {
-        headers.insert("x-tt-store-region".to_owned(), metadata.store_region.clone());
+        headers.insert(
+            "x-tt-store-region".to_owned(),
+            metadata.store_region.clone(),
+        );
     }
     if !metadata.store_region_src.is_empty() {
         headers.insert(
@@ -723,9 +736,7 @@ fn valid_fallback_url(raw: &str) -> bool {
 fn encode_query(pairs: &[(String, String)]) -> String {
     pairs
         .iter()
-        .map(|(key, value)| {
-            format!("{}={}", percent_encode(key), percent_encode(value))
-        })
+        .map(|(key, value)| format!("{}={}", percent_encode(key), percent_encode(value)))
         .collect::<Vec<_>>()
         .join("&")
 }
@@ -745,7 +756,10 @@ fn percent_encode(value: &str) -> String {
     output
 }
 
-fn parse_fallback_outcome(body: &[u8], episode_id: &str) -> Result<crate::PlaybackCandidate, PlaybackError> {
+fn parse_fallback_outcome(
+    body: &[u8],
+    episode_id: &str,
+) -> Result<crate::PlaybackCandidate, PlaybackError> {
     if body.is_empty() || body.len() > 4 * 1024 * 1024 {
         return Err(PlaybackError::InvalidResponse);
     }
@@ -860,14 +874,17 @@ mod tests {
         let protocol = V103PlaybackProtocol::new();
         let profile = profile();
         let counts = PlaybackRoute::ORDER.map(|route| protocol.max_route_attempts(route, &profile));
-        assert_eq!(PlaybackRoute::ORDER, [
-            PlaybackRoute::VideoTab,
-            PlaybackRoute::SingleV5,
-            PlaybackRoute::DynamicV5,
-            PlaybackRoute::MultiV5,
-            PlaybackRoute::NoSceneMultiV5,
-            PlaybackRoute::Legacy,
-        ]);
+        assert_eq!(
+            PlaybackRoute::ORDER,
+            [
+                PlaybackRoute::VideoTab,
+                PlaybackRoute::SingleV5,
+                PlaybackRoute::DynamicV5,
+                PlaybackRoute::MultiV5,
+                PlaybackRoute::NoSceneMultiV5,
+                PlaybackRoute::Legacy,
+            ]
+        );
         assert_eq!(counts, [2, 2, 1, 2, 1, 0]);
         assert_eq!(
             V103PlaybackProtocol::new()
@@ -884,14 +901,23 @@ mod tests {
     }
 
     #[test]
-    fn video_tab_get_has_empty_signing_body_and_host_failover() -> Result<(), Box<dyn std::error::Error>> {
+    fn video_tab_get_has_empty_signing_body_and_host_failover()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103PlaybackProtocol::new();
         let profile = profile();
         let first = protocol.build_playback_request(
-            PlaybackRoute::VideoTab, "episode-1", 1, &profile, 1_800_000_000_000
+            PlaybackRoute::VideoTab,
+            "episode-1",
+            1,
+            &profile,
+            1_800_000_000_000,
         )?;
         let second = protocol.build_playback_request(
-            PlaybackRoute::VideoTab, "episode-1", 2, &profile, 1_800_000_000_000
+            PlaybackRoute::VideoTab,
+            "episode-1",
+            2,
+            &profile,
+            1_800_000_000_000,
         )?;
         assert_eq!(first.method, "GET");
         assert!(first.body.is_empty());
@@ -910,23 +936,46 @@ mod tests {
         let profile = profile();
         for (route, expected_path, predicate) in [
             (PlaybackRoute::SingleV5, V103_PLAYBACK_SINGLE_PATH, "single"),
-            (PlaybackRoute::DynamicV5, V103_PLAYBACK_DYNAMIC_PATH, "dynamic"),
+            (
+                PlaybackRoute::DynamicV5,
+                V103_PLAYBACK_DYNAMIC_PATH,
+                "dynamic",
+            ),
             (PlaybackRoute::MultiV5, V103_PLAYBACK_MULTI_PATH, "multi"),
-            (PlaybackRoute::NoSceneMultiV5, V103_PLAYBACK_MULTI_PATH, "no_scene"),
+            (
+                PlaybackRoute::NoSceneMultiV5,
+                V103_PLAYBACK_MULTI_PATH,
+                "no_scene",
+            ),
         ] {
             let request = protocol.build_playback_request(
-                route, "episode-2", 1, &profile, 1_800_000_000_000
+                route,
+                "episode-2",
+                1,
+                &profile,
+                1_800_000_000_000,
             )?;
             assert!(request.url.contains(expected_path));
             assert_eq!(request.method, "POST");
             assert_eq!(request.signing, PlaybackSigningMode::V5);
-            assert_eq!(request.headers.get("Content-Encoding").map(String::as_str), Some("gzip"));
+            assert_eq!(
+                request.headers.get("Content-Encoding").map(String::as_str),
+                Some("gzip")
+            );
             let body = gunzip(&request.body)?;
             let value: Value = serde_json::from_slice(&body)?;
             match predicate {
                 "single" => {
-                    assert_eq!(value.get("video_id").and_then(Value::as_str), Some("episode-2"));
-                    assert_eq!(value.pointer("/biz_param/device_level").and_then(Value::as_u64), Some(3));
+                    assert_eq!(
+                        value.get("video_id").and_then(Value::as_str),
+                        Some("episode-2")
+                    );
+                    assert_eq!(
+                        value
+                            .pointer("/biz_param/device_level")
+                            .and_then(Value::as_u64),
+                        Some(3)
+                    );
                 }
                 "dynamic" => {
                     assert!(value.get("dr_scene").is_some());
@@ -939,7 +988,10 @@ mod tests {
                 }
                 "no_scene" => {
                     assert!(value.get("dr_scene").is_none());
-                    assert_eq!(value.get("video_id").and_then(Value::as_str), Some("episode-2"));
+                    assert_eq!(
+                        value.get("video_id").and_then(Value::as_str),
+                        Some("episode-2")
+                    );
                     assert_eq!(value.get("content_type").and_then(Value::as_i64), Some(1));
                 }
                 _ => {
@@ -965,13 +1017,24 @@ mod tests {
     }
 
     #[test]
-    fn legacy_route_requires_explicit_presigning_backend() -> Result<(), Box<dyn std::error::Error>> {
+    fn legacy_route_requires_explicit_presigning_backend() -> Result<(), Box<dyn std::error::Error>>
+    {
         let profile = profile();
-        assert_eq!(V103PlaybackProtocol::new().max_route_attempts(PlaybackRoute::Legacy, &profile), 0);
+        assert_eq!(
+            V103PlaybackProtocol::new().max_route_attempts(PlaybackRoute::Legacy, &profile),
+            0
+        );
         let protocol = V103PlaybackProtocol::new().with_legacy_signer(&FakeLegacySigner);
-        assert_eq!(protocol.max_route_attempts(PlaybackRoute::Legacy, &profile), 1);
+        assert_eq!(
+            protocol.max_route_attempts(PlaybackRoute::Legacy, &profile),
+            1
+        );
         let request = protocol.build_playback_request(
-            PlaybackRoute::Legacy, "episode-3", 1, &profile, 1_800_000_000_000
+            PlaybackRoute::Legacy,
+            "episode-3",
+            1,
+            &profile,
+            1_800_000_000_000,
         )?;
         assert_eq!(request.signing, PlaybackSigningMode::PreSigned);
         assert!(request.url.contains("signature=synthetic"));
@@ -979,14 +1042,19 @@ mod tests {
     }
 
     #[test]
-    fn request_and_metadata_debug_redact_identity_and_cookie() -> Result<(), Box<dyn std::error::Error>> {
+    fn request_and_metadata_debug_redact_identity_and_cookie()
+    -> Result<(), Box<dyn std::error::Error>> {
         let profile = profile();
         let debug = format!("{:?}", profile.metadata);
         assert!(!debug.contains("synthetic-device"));
         assert!(!debug.contains("synthetic-install"));
         assert!(!debug.contains("session=synthetic"));
         let request = V103PlaybackProtocol::new().build_playback_request(
-            PlaybackRoute::VideoTab, "episode-4", 1, &profile, 1_800_000_000_000
+            PlaybackRoute::VideoTab,
+            "episode-4",
+            1,
+            &profile,
+            1_800_000_000_000,
         )?;
         let request_debug = format!("{request:?}");
         assert!(!request_debug.contains("synthetic-device"));
