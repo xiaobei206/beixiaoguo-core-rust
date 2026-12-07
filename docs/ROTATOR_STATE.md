@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_AUDIT_PENDING
-role: AUDITOR
-mode: M6_INDEPENDENT_AUDIT
+status: M6_AUDIT_RETURNED
+role: DEVELOPER
+mode: M6_REMEDIATION_BATCH
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -52,11 +52,11 @@ candidate_ci_conclusion: success
 exact_pr_head_ci_run_id: 47845011043
 exact_pr_head_ci_job_id: 146718365276
 exact_pr_head_ci_conclusion: success
-audit_sha: null
+audit_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M6_EXACT_FINAL_HEAD_CI_PASS; INDEPENDENT_AUDIT_PENDING
+reviewer_disposition: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS; P0=0; P1=2; P2=1
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -71,14 +71,14 @@ latest_audit_report:
   atomic_commit_note: >-
     Audit report, Reviewer handoff and state are committed atomically. Resolve the
     containing commit from the live rotator-state branch HEAD after this write.latest_handoff:
-  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-reviewer-fdabe177.md
-  handoff_blob_sha: d50061bbe758ee28e1d0c471e89fc9b6b4e12307
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-3af2991.md
+  handoff_blob_sha: bdc7865a940fc367682fb275c43ec26e2dc0cd3b
   handoff_commit_sha: null
   committed_with_state: true
+  next_role: DEVELOPER
   atomic_commit_note: >-
-    Handoff and state are committed atomically; resolve the containing commit
-    from the live rotator-state branch HEAD after this write.
-
+    Handoff and state are committed atomically; resolve handoff_commit_sha from
+    this rotator-state checkpoint commit.
 latest_candidate_evidence:
   milestone: M5
   work_item_id: M5-MEDIA-CENC-RANGE-001
@@ -8417,8 +8417,8 @@ m6_final_doc_head_ci_checkpoint:
   exact_final_pr_head_ci:
     run_id: 47845011043
     job_id: 146718365276
-    status: in_progress
-    conclusion: null
+    status: completed
+    conclusion: success
     head_sha: 3af2991693a6ccf01702133025272fad62596cf2
   next_role: DEVELOPER
   next_task: Verify exact final PR-head run 47844333578. If successful, hand the exact final diff and CI evidence to an independent AUDITOR; do not self-audit, self-approve, or merge.
@@ -8485,3 +8485,69 @@ m6_acceptance_ledger_fix:
   next_role: DEVELOPER
   next_task: Verify exact run 47845011043 on current PR head 3af2991693a6ccf01702133025272fad62596cf2; after all required steps complete successfully, update the Auditor handoff and atomically checkpoint state before handing to AUDITOR.
   background_worker: NONE
+
+
+
+# M6 independent Auditor return checkpoint — 2026-12-07
+
+m6_auditor_return_2026_12_07:
+  completed_role: AUDITOR
+  next_role: DEVELOPER
+  mode: M6_REMEDIATION_BATCH
+  work_item_id: M6-RUNTIME-RPC-001
+  failure_group_id: M6-RUNTIME-RPC-001
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  final_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
+  report_path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-3af2991.md
+  report_blob_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
+  handoff_path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-3af2991.md
+  handoff_blob_sha: bdc7865a940fc367682fb275c43ec26e2dc0cd3b
+  exact_ci:
+    workflow: Rust Fast CI
+    code_run_id: 47843882363
+    code_job_id: 146714381793
+    code_head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+    final_pr_head_run_id: 47845011043
+    final_pr_head_job_id: 146718365276
+    final_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
+    status: completed
+    conclusion: success
+    tests_passed: 215
+    tests_failed: 0
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  findings:
+    AUD-M6-001: P1_PM-CATALOG-017_OPERATION_WIDE_BUDGET_NOT_WIRED
+    AUD-M6-002: P1_LOOPBACK_RPC_MISSING_REQUEST_CAPABILITY_ORIGIN_HOST_VALIDATION
+    AUD-M6-003: P2_M6_FIXTURE_PROVENANCE_MISSING_PER_FILE_SHA256
+    P0: 0
+    P1: 2
+    P2: 1
+  disposition: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS
+  merge_authorized: false
+  reviewer_handoff_authorized: false
+  counters_preserved:
+    root_attempt_count: 125
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  retained_gates:
+    PM_CLIENT_001: KEEP
+    PM_CLIENT_002: KEEP
+    PM_CATALOG_017: KEEP
+    PM_FIXTURE_029: PENDING_GLOBAL_FIXTURE_AUDIT
+    AUD_M0_002: MANDATORY_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  next_task: >-
+    On the same M6 branch and PR #6, implement a single non-resettable
+    SeriesBatch operation budget across preflight/chunks/fallback with aggregate
+    Fake-RoundTripper proof; protect loopback RPC with per-instance capability
+    and Host/Origin/Content-Type validation with no-mutation security tests;
+    complete per-file fixture provenance. One batched remediation, one atomic
+    candidate commit, exact-head CI, then independent AUDITOR re-audit.
+  background_worker: NONE
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
