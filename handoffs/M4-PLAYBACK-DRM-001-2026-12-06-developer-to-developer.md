@@ -111,3 +111,15 @@ Current repair after #214 changes the Option branch to `code.as_i64()?.to_string
 ```
 
 - Next action: continue DEVELOPER work only while rotator-state keeps this role; inspect the exact latest CI head and close any compile/clippy/test failures, then update evidence and hand off to the role prescribed by rotator-state. Preserve MIT-only licensing and all KEEP items.
+
+
+## Developer checkpoint — 2026-12-06
+
+- Role: DEVELOPER (re-read from rotator-state before this checkpoint).
+- Main SHA: `4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4`; M4 branch SHA after the latest V103 transport test change: `37197eb33e1543c9103f3d993cc66da0b477664b`.
+- PR #4 head: `37197eb33e1543c9103f3d993cc66da0b477664b`.
+- Latest run for exact branch SHA: #47737108791 in_progress/pending.
+- Added two transport regression tests: pre-cancelled operation short-circuits before signer/HTTP; oversized response is rejected at Core HttpClient boundary and the requested bound is forwarded.
+- Existing V103 transport adapter covers V5 signing, body Some(empty) versus outbound None, gzip POST exact signing/transmission bytes, signature target restriction, duplicate/unsafe signature header rejection, redirect denial, concurrency bound, request deadline and response bound. Legacy remains explicitly injected only.
+- M4 remains unaccepted pending exact-head CI green, independent audit, and reviewer acceptance. Do not merge on the basis of this developer checkpoint.
+- Failure accounting: `root_attempt_count=85`, `same_root_failure_streak=1`; last run checkpoint `47737108791`.
