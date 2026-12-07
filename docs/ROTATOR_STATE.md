@@ -23,27 +23,28 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 remains on existing PR #4 and branch rotator/m4-playback-drm-20261206.
-    Candidate 48032030d08a8264f098a217929d9503d0819d6c fixed the audit gaps in a single
-    code-bearing commit, followed by formatting-only fix 97bd323e3814c613ca01bb943e52ae4600d059b1.
-    Exact CI #47752839288 / job 146409418358 passed Format, Clippy and Build, then failed
-    one core-playback E2E assertion because the newly added B-origin 404 + A-origin
-    success path correctly signs three playback requests while the test still expected
-    two. New candidate 36acb166f3c40148f941440d512a6366c7cdbd56 updates the expectation to three and asserts both
-    post-refresh origin attempts use the same registered device_id/cdid. Exact-SHA CI for
-    this new commit is not visible yet. Do not reuse historical or earlier failure/green
-    runs as proof for the current SHA. Local cargo/rustc are unavailable here. Keep role
-    DEVELOPER / VERIFY_CI until current candidate and later PR-head CI pass. Then commit
-    exact candidate evidence, transition to independent AUDITOR, then a separate REVIEWER.
-    Do not merge or start M5 earlier. All evidence remains synthetic/offline; PM-CATALOG-017
-    stays an M6 KEEP, global PM-FIXTURE-029 and pre-Release AUD-M0-002 stay open. Native
-    CSPRNG app-host wiring and production Legacy signer remain unproven; no live service or
-    physical playback is claimed. Obsolete refs/draft PR #1 remain unresolved because safe
-    delete-ref is unavailable.
+    M4 remains on the existing PR #4 / branch rotator/m4-playback-drm-20261206.
+    Code-bearing SHA 36acb166f3c40148f941440d512a6366c7cdbd56 passed exact-SHA Rust Fast CI run 47753015330 / job
+    146409991525, head_sha exact, completed/success: release panic/unsafe policy,
+    Format, Clippy, Build, Test and dependency license/advisory steps passed; test totals
+    were 187 passed / 0 failed (core-model 17, core-playback 69, core-protocol 74,
+    series-batch 10, series-detail 4, parity-cli unit 4, CLI integration 9). A docs-only
+    follow-up PR head 3f3c41b9422679f897fb4e181ab6d907602f35e8 adds the M4 candidate evidence row with proper table
+    headings and fixes the presentation of the already-appended final M3 Reviewer row
+    without changing historical evidence. Exact PR-head CI for 3f3c41b9422679f897fb4e181ab6d907602f35e8 is not visible
+    yet; only code SHA 36acb166f3c40148f941440d512a6366c7cdbd56 has a verified green run. Remain DEVELOPER / VERIFY_CI
+    until current PR-head CI is independently fetched, exact-head matched and green.
+    Then append a rotator-state handoff and switch to an independent AUDITOR, followed
+    by a separate REVIEWER. PR #4 remains draft, unmerged and technically unaccepted;
+    do not merge or begin M5 before both roles pass. Local cargo/rustc unavailable, so
+    no local preflight claim. Synthetic/offline only. PM-CATALOG-017 remains M6 KEEP;
+    global PM-FIXTURE-029 and pre-Release AUD-M0-002 remain open. Native CSPRNG app-host
+    wiring / production Legacy signing unproven; no live-service or physical-playback
+    claim. Obsolete refs/draft PR #1 remain unresolved because no safe delete-ref tool.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
 code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
-patch_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+patch_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
 audit_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
@@ -4792,3 +4793,66 @@ current_m4_test_recovery_2026_12_07_36acb16:
     its historical evidence; run and verify CI on that docs-updated PR head too. Only then
     hand M4 to an independent AUDITOR, then separate REVIEWER. No self-audit, merge, new
     branch, or M5 before approvals.
+
+
+current_m4_exact_code_ci_green_pr_head_pending_2026_12_07_3f3c41:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VERIFY_CI
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+  exact_code_ci:
+    run_id: 47753015330
+    job_id: 146409991525
+    head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    event: pull_request
+    status: completed
+    conclusion: success
+    release_panic_unsafe_policy: success
+    format: success
+    clippy: success
+    build: success
+    test: success
+    dependency_license_advisory: success
+    test_counts:
+      core_model: 17
+      core_playback: 69
+      core_protocol: 74
+      series_batch: 10
+      series_detail: 4
+      parity_cli_unit: 4
+      cli_integration: 9
+      passed: 187
+      failed: 0
+  docs_only_acceptance_ledger_commit:
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    changed_path: docs/PARITY_ACCEPTANCE.md
+    adds_valid_m3_table_header: true
+    preserves_prior_m3_and_m4_historical_rows: true
+    appends_m4_candidate_row_without_claiming_audit_or_reviewer_pass: true
+    exact_pr_head_ci:
+      run_id: null
+      status: NOT_YET_VISIBLE
+      conclusion: PENDING
+  independent_audit:
+    status: PENDING
+    reviewer: PENDING
+    merge_authorized: false
+  counters:
+    root_attempt_count: 116
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  next_task: >-
+    Fetch live Actions/check-run evidence for exact PR head 3f3c41b9422679f897fb4e181ab6d907602f35e8. If it does not
+    yet exist, re-query current GitHub status during this execution rather than
+    substituting run 47753015330, whose SHA is the prior code candidate. If exact PR-head
+    CI passes, hand to a fresh independent AUDITOR with the full current diff, live main,
+    exact source checkpoint, KEEP matrix, test and provenance evidence. Do not self-audit,
+    mark M4 accepted, merge, or start M5 before a separate Reviewer also accepts.
