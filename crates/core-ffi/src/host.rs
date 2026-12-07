@@ -4,8 +4,6 @@
 //! callbacks must not manufacture final catalog/playback operation results. The host owns
 //! the opaque context for the full client lifetime and must make callbacks thread-safe.
 
-#![allow(unsafe_code)]
-
 use std::ffi::c_void;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

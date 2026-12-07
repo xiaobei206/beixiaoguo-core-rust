@@ -19,8 +19,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::host::{BxgHostCallbacks, CallbackHost, CallbackRoundTripper};
-use core_model::{CoreError, DeviceDescriptor, DeviceProfile, GoTime};
-use core_runtime::{CoreConfig, CoreRuntime, RuntimeLimits};
+use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
+use core_runtime::{CoreRuntime, RuntimeLimits};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -361,8 +361,8 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     };
 
     client.closed.store(true, Ordering::Release);
-    client.runtime.cancel_all();
-    client.runtime.cancel_prefetch();
+    client.runtime.runtime().cancel_all();
+    client.runtime.runtime().cancel_prefetch();
     let grace = Duration::from_millis(u64::from(grace_ms.min(30_000)));
     if !client.runtime.close(grace) {
         return Err(ApiError::new(
