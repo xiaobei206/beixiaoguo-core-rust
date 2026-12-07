@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_AUDIT_PENDING
-role: AUDITOR
-mode: M6_INDEPENDENT_AUDIT
+status: M6_FINAL_ACCEPTANCE_ROW_CI_IN_PROGRESS
+role: DEVELOPER
+mode: M6_FINAL_ACCEPTANCE_LEDGER_CI_VERIFY
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -44,19 +44,19 @@ automation_policy:
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
 code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
 patch_sha: null
-acceptance_doc_sha: 1ca51f26520ff46d2212c12fe80aadeab61c56a5
-candidate_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
-candidate_ci_run_id: 47843882363
-candidate_ci_job_id: 146714381793
-candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: 47844333578
-exact_pr_head_ci_job_id: 146715964897
-exact_pr_head_ci_conclusion: success
+acceptance_doc_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
+candidate_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
+candidate_ci_run_id: 47845011043
+candidate_ci_job_id: 146718365276
+candidate_ci_conclusion: IN_PROGRESS
+exact_pr_head_ci_run_id: 47845011043
+exact_pr_head_ci_job_id: 146718365276
+exact_pr_head_ci_conclusion: IN_PROGRESS
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M6_EXACT_HEAD_CI_PASS; INDEPENDENT_AUDIT_PENDING
+reviewer_disposition: M6_CODE_CI_PASS; FINAL_PR_HEAD_CI_IN_PROGRESS
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -8462,4 +8462,26 @@ m6_auditor_handoff:
     merge. Return any actionable findings to DEVELOPER on the same branch; only a
     separate REVIEWER may accept and merge after an audit pass.
   no_self_audit: true
+  background_worker: NONE
+
+
+# M6 acceptance-ledger correction checkpoint — 2026-12-07
+
+m6_acceptance_ledger_fix:
+  previous_final_pr_head: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+  corrected_final_pr_head: 3af2991693a6ccf01702133025272fad62596cf2
+  acceptance_doc_blob_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
+  correction: >-
+    Corrected a duplicated REVIEWER cell in the M6 acceptance row. Verified the
+    row now has exactly eight cells matching the eight-column table header.
+    No implementation code, KEEP disposition, gate, or workflow was changed.
+  exact_pr_head_ci:
+    run_id: 47845011043
+    job_id: 146718365276
+    status: in_progress
+    conclusion: null
+    head_sha: 3af2991693a6ccf01702133025272fad62596cf2
+  role: DEVELOPER
+  next_role: DEVELOPER
+  next_task: Verify exact run 47845011043 on current PR head 3af2991693a6ccf01702133025272fad62596cf2; after all required steps complete successfully, update the Auditor handoff and atomically checkpoint state before handing to AUDITOR.
   background_worker: NONE
