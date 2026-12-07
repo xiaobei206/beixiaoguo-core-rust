@@ -10,9 +10,9 @@ use core_model::{
     ErrorCode, RegistrationResult,
 };
 use core_playback::{
-    PlaybackCandidate, PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackProtocol, PlaybackRoute,
-    PlaybackSigningMode, V103DeviceMetadata, V103PlaybackProfile, V103PlaybackProtocol,
-    build_playback, parse_v103_playback_response,
+    PlaybackCandidate, PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackProtocol,
+    PlaybackRoute, PlaybackSigningMode, V103DeviceMetadata, V103PlaybackProfile,
+    V103PlaybackProtocol, build_playback, parse_v103_playback_response,
 };
 use core_protocol::verify::{verify_m2, verify_m3};
 use serde::Serialize;
@@ -282,7 +282,9 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
         .into());
     }
 
-    println!("M4 verification passed: Go null/omitempty DTO contract, Dynamic/DASH, per-stream Spade key and redaction fixtures.");
+    println!(
+        "M4 verification passed: Go null/omitempty DTO contract, Dynamic/DASH, per-stream Spade key and redaction fixtures."
+    );
     Ok(())
 }
 

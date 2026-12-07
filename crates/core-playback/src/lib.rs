@@ -304,31 +304,79 @@ impl Debug for PlaybackDerivedKey {
 
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct PlaybackStreamCandidate {
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub definition: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub quality: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub codec: String,
-    #[serde(default, skip_serializing_if = "is_zero_i32", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i32",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub width: i32,
-    #[serde(default, skip_serializing_if = "is_zero_i32", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i32",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub height: i32,
-    #[serde(default, skip_serializing_if = "is_zero_i64", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i64",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub bitrate: i64,
-    #[serde(default, skip_serializing_if = "is_zero_i64", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i64",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub size: i64,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub url: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub backup_url: String,
-    #[serde(default, skip_serializing_if = "is_false", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub hls: bool,
-    #[serde(default, skip_serializing_if = "is_false", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub dash: bool,
     #[serde(default, deserialize_with = "deserialize_null_default")]
     pub protected: bool,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub encryption: String,
     #[serde(skip)]
     key_material: PlaybackKeyMaterial,
@@ -365,21 +413,49 @@ impl Debug for PlaybackStreamCandidate {
 
 #[derive(Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct PlaybackCandidate {
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub episode_id: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub video_id: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub media_type: String,
-    #[serde(default, skip_serializing_if = "is_zero_i32", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i32",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub duration_seconds: i32,
-    #[serde(default, skip_serializing_if = "is_zero_i64", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i64",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub expires_at: i64,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub audio_url: String,
     #[serde(skip)]
     pub fallback_api: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub streams: Vec<PlaybackStreamCandidate>,
 }
 
@@ -396,31 +472,79 @@ impl Debug for PlaybackCandidate {
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct PlaybackStream {
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub definition: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub quality: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub codec: String,
-    #[serde(default, skip_serializing_if = "is_zero_i32", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i32",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub width: i32,
-    #[serde(default, skip_serializing_if = "is_zero_i32", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i32",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub height: i32,
-    #[serde(default, skip_serializing_if = "is_zero_i64", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i64",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub bitrate: i64,
-    #[serde(default, skip_serializing_if = "is_zero_i64", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero_i64",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub size: i64,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub url: String,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub backup_url: String,
-    #[serde(default, skip_serializing_if = "is_false", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub hls: bool,
-    #[serde(default, skip_serializing_if = "is_false", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "is_false",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub dash: bool,
     #[serde(default, deserialize_with = "deserialize_null_default")]
     pub protected: bool,
-    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "deserialize_null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "String::is_empty",
+        deserialize_with = "deserialize_null_default"
+    )]
     pub encryption: String,
     #[serde(skip)]
     key_material: PlaybackKeyMaterial,
@@ -1769,8 +1893,14 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let raw = fixture_text()?;
         let mut candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-keys")?;
-        let first = candidate.streams.first().cloned().ok_or("fixture omitted protected stream")?;
-        let first_encoded = first.key_material().map(PlaybackKeyMaterial::encoded)
+        let first = candidate
+            .streams
+            .first()
+            .cloned()
+            .ok_or("fixture omitted protected stream")?;
+        let first_encoded = first
+            .key_material()
+            .map(PlaybackKeyMaterial::encoded)
             .ok_or("fixture omitted first stream key")?;
         let second_material = PlaybackKeyMaterial::new("YWJjZGVmZ2hpamts")?;
         let second_encoded = second_material.encoded();
@@ -1784,7 +1914,8 @@ mod tests {
             protected: true,
             encryption: "spade".to_owned(),
             ..PlaybackStreamCandidate::default()
-        }.with_key_material(second_material);
+        }
+        .with_key_material(second_material);
         candidate.streams = vec![first, second];
 
         let playback = build_playback(candidate, "episode-m4-keys", 1_800_000_000)?;
@@ -1796,16 +1927,28 @@ mod tests {
             quality: "480p".to_owned(),
             ..PlaybackOptions::default()
         })?;
-        assert_eq!(first_selection.key_material().map(|item| item.encoded()), Some(first_encoded));
-        assert_eq!(second_selection.key_material().map(|item| item.encoded()), Some(second_encoded));
+        assert_eq!(
+            first_selection.key_material().map(|item| item.encoded()),
+            Some(first_encoded)
+        );
+        assert_eq!(
+            second_selection.key_material().map(|item| item.encoded()),
+            Some(second_encoded)
+        );
         assert_ne!(
             first_selection.key_material().map(|item| item.encoded()),
             second_selection.key_material().map(|item| item.encoded())
         );
-        assert_eq!(first_selection.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
+        assert_eq!(
+            first_selection.derive_content_key()?.hex(),
+            "0123456789abcdef0123456789abcdef"
+        );
         // The second envelope is valid opaque material but not a Spade test vector.
         // It must fail independently rather than borrow stream one's derivation.
-        assert_eq!(second_selection.derive_content_key(), Err(PlaybackError::InvalidKeyMaterial));
+        assert_eq!(
+            second_selection.derive_content_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        );
         let serialized = serde_json::to_string(&playback)?;
         assert!(!serialized.contains(&first_encoded));
         assert!(!serialized.contains(&second_encoded));
@@ -1840,7 +1983,10 @@ mod tests {
         assert!(candidate.streams[0].definition.is_empty());
         assert!(candidate.streams[0].url.is_empty());
         let encoded = serde_json::to_value(candidate)?;
-        assert_eq!(encoded, serde_json::json!({"streams": [{"protected": false}]}));
+        assert_eq!(
+            encoded,
+            serde_json::json!({"streams": [{"protected": false}]})
+        );
         assert!(!encoded.to_string().contains("SENSITIVE-SYNTHETIC"));
         Ok(())
     }
@@ -1849,7 +1995,7 @@ mod tests {
     fn playback_stream_null_values_decode_to_go_zero_values()
     -> Result<(), Box<dyn std::error::Error>> {
         let stream: super::PlaybackStream = serde_json::from_str(
-            r#"{"definition":null,"quality":null,"codec":null,"width":null,"height":null,"bitrate":null,"size":null,"url":null,"backup_url":null,"hls":null,"dash":null,"protected":null,"encryption":null}"#
+            r#"{"definition":null,"quality":null,"codec":null,"width":null,"height":null,"bitrate":null,"size":null,"url":null,"backup_url":null,"hls":null,"dash":null,"protected":null,"encryption":null}"#,
         )?;
         assert!(stream.definition.is_empty());
         assert!(stream.url.is_empty());
