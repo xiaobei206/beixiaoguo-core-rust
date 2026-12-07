@@ -2,12 +2,12 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 82
+root_attempt_count: 83
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,30 +33,30 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-patch_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-audit_sha: 294df2b75ce90476435ac143e136450573494cda
+code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+patch_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
+audit_sha: null
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER_P1_REMEDIATION_REQUIRED
+reviewer_disposition: PENDING_INDEPENDENT_REAUDIT
 latest_audit_report:
   path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
   report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
   candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-return.md
-  handoff_commit_sha: 468023e78e5dc9c39c18dd4798aed5a701e10981
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-patch-reaudit-handoff.md
+  handoff_commit_sha: c3e2d0b4dae4fa6e0bcbe9053048f739a75f33de
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47725274052
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47725274052
+  run_id: 47727272070
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47727272070
   event: pull_request
-  head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  code_head_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
   status: completed
   conclusion: success
-  job_id: 146321991569
+  job_id: 146328315875
   pr_number: 3
   pr_state: open
   pr_draft: true
@@ -70,67 +70,56 @@ current_ci_evidence:
     - Post Run Swatinem/rust-cache@v2
     - Post Run actions/checkout@v4
   skipped_step: Report M0 seed state
+  tests:
+    core_model: 17
+    core_protocol: 74
+    series_batch: 10
+    series_detail: 4
+    parity_cli_unit: 1
+    cli_integration: 7
+    passed: 113
+    failed: 0
   note: >-
-    Exact-head Rust Fast CI verified candidate 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12. Danmaku
-    request, parser, bounded cursor, empty-page and service-error synthetic fixtures pass along with
-    prior M3 candidates. CI is candidate-only, not main merge, independent audit, or M3 acceptance.
-current_m3_auditor_evidence:
-  report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
-  report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
-  candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-  result: AUDIT_FINDINGS_OPEN_REVIEWER_CONFIRMED
-  P0: 0
-  P1: 2
-  P2: 2
-  open:
-    - AUD-M3-001
-    - AUD-M3-002
-    - AUD-M3-003
-    - AUD-M3-004
-  exact_ci:
-    workflow: Rust Fast CI
-    run_id: 47725274052
-    head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-    status: completed
-    conclusion: success
-  next_role: REVIEWER
+    Exact code SHA CI is complete and green. The M3 verifier unit test and default/explicit fixture-directory
+    CLI integration tests passed. CI is a synthetic/offline candidate check only, not merged-main CI,
+    independent audit, live-upstream acceptance or physical-device verification.
 
-current_m3_reviewer_evidence:
-  decision: RETURN_TO_DEVELOPER
-  reviewed_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-  candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-  candidate_branch: rotator/m3-catalog-api-parity-20261206
-  pr_number: 3
-  pr_state: open
-  pr_draft: true
-  compare:
-    ahead_by: 82
-    behind_by: 0
-    changed_paths: 74
-    allowed_path_scope_verified: true
-  exact_ci:
-    workflow: Rust Fast CI
-    run_id: 47725274052
-    head_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-    status: completed
-    conclusion: success
-    job_id: 146321991569
-    tests_passed: 113
-    tests_failed: 0
-  audit_report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
-  findings:
+current_m3_auditor_evidence:
+  result: PENDING_INDEPENDENT_REAUDIT_OF_REMEDIATED_CANDIDATE
+  candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  previous_report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
+  previous_report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
+  previous_report_candidate_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  previous_findings:
     P0: 0
     P1: 2
     P2: 2
-    open:
+    ids:
       - AUD-M3-001
       - AUD-M3-002
       - AUD-M3-003
       - AUD-M3-004
+  remediation_submitted:
+    - AUD-M3-001: strict row/nested typed object/text validation and six synthetic negative fixtures, with null-row positive compatibility fixture.
+    - AUD-M3-002: exact-SHA M3 row appended to docs/PARITY_ACCEPTANCE.md; Auditor must independently confirm.
+    - AUD-M3-003: remains open as PM-CATALOG-017 M6 integration gate; KEEP unchanged.
+    - AUD-M3-004: PR #3 title/body refreshed to current candidate and CI.
+  next_role: AUDITOR
+
+current_m3_reviewer_evidence:
+  decision: NOT_YET_REVIEWED_AFTER_DEVELOPER_PATCH
+  prior_decision: RETURN_TO_DEVELOPER
+  prior_reviewed_candidate_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  current_candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  candidate_branch: rotator/m3-catalog-api-parity-20261206
+  candidate_branch_head_after_docs: 6eb5ff55729f952850e3c1d150b3f802b99141f9
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  pr_head_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
   merge_authorized: false
-  m3_acceptance: NOT_APPROVED
-  next_role: DEVELOPER
-  next_mode: PATCH
+  m3_acceptance: PENDING_AUDIT_AND_REVIEWER
+  next_role_after_audit: REVIEWER_IF_NO_P0_P1
 
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
@@ -2936,3 +2925,56 @@ reviewer_return_2026_12_06:
     Explicitly implement PM-CATALOG-017's shared total request budget or record it as an M6 owning-layer
     gate without weakening the KEEP. Refresh PR #3 description, run exact-head CI, and return to AUDITOR.
     Keep PR #3 draft/unmerged; no M3 acceptance or merge is authorized.
+
+
+developer_patch_progress28:
+  completed_role: DEVELOPER
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  acceptance_docs_commit_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
+  state_handoff_commit_sha: c3e2d0b4dae4fa6e0bcbe9053048f739a75f33de
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  root_attempt_count: 83
+  strategy_switch_count: 4
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  last_deep_replan_at_root_attempt_count: 50
+  completed_work:
+    - AUD-M3-001 remediation submitted with strict typed-row/nested-struct/text validation and six negative synthetic fixtures.
+    - Positive Danmaku fixture includes a null row to preserve Go-compatible null-row skip.
+    - M3 acceptance row appended; PM-CATALOG-017 explicitly retained as an M6 execution-budget gate.
+    - PR #3 description updated to accurate M3 scope and exact CI evidence.
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47727272070
+    job_id: 146328315875
+    head_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+    status: completed
+    conclusion: success
+    tests_passed: 113
+    tests_failed: 0
+  failures_and_fixes:
+    - run_47726986131: formatting-only failure on intermediate code SHA 776f7f8fdccd8010fe2444b749391adc43b469af; counted as root attempt 83.
+    - Fixed rustfmt output in 946513c9385ba1afeee5c9ce29c3ce5096259b32; exact CI 47727102294 passed.
+    - Strengthened Go-compatible text-type validation before offset filtering in c8abf051cdfa467bf1ee7f678a64a6e3ef2c7475; exact CI 47727184619 passed.
+    - Strengthened the malformed-text fixture to omit offset in e494157210bd8e0a579ad11c6e8aa82c1140bafb; its exact CI 47727272070 passed.
+  audit_and_acceptance:
+    auditor: PENDING_INDEPENDENT_REAUDIT
+    reviewer: PENDING_AFTER_AUDIT
+    audit_sha: null
+    reviewed_sha: null
+    AUD-M3-003: OPEN_M6_KEEP_FOLLOW_UP
+    AUD-M0-002: OPEN_PRE_RELEASE_RIGHTS_GATE
+  next_role: AUDITOR
+  next_mode: AUDIT
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Independently audit exact candidate code SHA e494157210bd8e0a579ad11c6e8aa82c1140bafb,
+    the 80-path compare (including allowed shared parity acceptance append), exact-head CI run
+    47727272070, Go-compatible Danmaku typed decoding and the appended M3 acceptance entry.
+    Do not modify production code/tests. Keep PR #3 open/draft/unmerged and preserve PM-CATALOG-017
+    as an M6 gate. Then hand off to REVIEWER or DEVELOPER according to evidence.
