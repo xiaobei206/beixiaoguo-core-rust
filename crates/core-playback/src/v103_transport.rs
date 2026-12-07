@@ -133,6 +133,7 @@ impl<T: RoundTripper, B: SignatureBackend> PlaybackTransport for V103PlaybackTra
             return Err(PlaybackError::Canceled);
         }
         if max_response_bytes == 0
+            || request.request_timeout_ms == Some(0)
             || request.body.len() > self.config.max_request_body_bytes
             || signing_target(&request.url).is_none()
             || !matches!(request.method.as_str(), "GET" | "POST")
@@ -198,7 +199,10 @@ impl<T: RoundTripper, B: SignatureBackend> PlaybackTransport for V103PlaybackTra
         };
 
         let limits = TransportLimits {
-            request_timeout_ms: self.config.request_timeout_ms,
+            request_timeout_ms: request
+                .request_timeout_ms
+                .unwrap_or(self.config.request_timeout_ms)
+                .min(self.config.request_timeout_ms),
             max_response_body_bytes: max_response_bytes.min(4 * 1024 * 1024),
             max_request_body_bytes: self.config.max_request_body_bytes,
             max_concurrent_requests: self.config.max_concurrent_requests,
@@ -690,6 +694,51 @@ mod tests {
             http_requests
                 .lock()
                 .map_err(|_| std::io::Error::other("http lock"))?
+                .is_empty()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn zero_request_timeout_is_rejected_before_signing_or_http()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let mut request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::VideoTab,
+            "episode-transport-zero-timeout",
+            1,
+            &profile,
+            1_800_000_000_000,
+        )?;
+        request.request_timeout_ms = Some(0);
+        let inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&requests),
+                status: 200,
+                body: Vec::new(),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&inputs),
+                rewrite_path: false,
+            }),
+        );
+
+        assert_eq!(
+            transport.execute(&request, &CancellationToken::new(), 4096),
+            Err(PlaybackError::InvalidArgument)
+        );
+        assert!(
+            inputs
+                .lock()
+                .map_err(|_| std::io::Error::other("signing lock"))?
+                .is_empty()
+        );
+        assert!(
+            requests
+                .lock()
+                .map_err(|_| std::io::Error::other("HTTP lock"))?
                 .is_empty()
         );
         Ok(())
@@ -1212,6 +1261,8 @@ mod tests {
         assert_eq!(sent[1].0.method, "GET");
         assert!(sent[1].0.url.contains("/service/2/app_alert_check/"));
         assert!(sent[1].0.body.is_none());
+        assert_eq!(sent[0].1.request_timeout_ms, 15_000);
+        assert_eq!(sent[1].1.request_timeout_ms, 4_000);
         assert_eq!(sent[2].0.method, "GET");
         assert!(
             sent[2]
@@ -1223,6 +1274,7 @@ mod tests {
         assert!(sent[3].0.url.contains("/service/2/device_register/"));
         assert_eq!(sent[4].0.method, "GET");
         assert!(sent[4].0.url.contains("/service/2/app_alert_check/"));
+        assert_eq!(sent[4].1.request_timeout_ms, 4_000);
         assert_eq!(sent[5].0.method, "GET");
         assert!(
             sent[5]

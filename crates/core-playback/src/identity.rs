@@ -5,7 +5,7 @@
 //! invalidation or close.
 
 use std::fmt::{self, Debug, Display, Formatter};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 const MAX_ID_FIELD_BYTES: usize = 256;
@@ -156,25 +156,70 @@ impl Debug for PlaybackIdentity {
     }
 }
 
-/// Wrapper over Core cancellation so identity, signing and HTTP share one token.
-#[derive(Clone, Default)]
-pub struct CancellationToken(core_protocol::CancellationToken);
+struct CancellationInner {
+    signal: core_protocol::CancellationToken,
+    children: Mutex<Vec<Weak<CancellationInner>>>,
+}
+
+/// Wrapper over Core cancellation with parent-linked child tokens. Identity
+/// refresh can be canceled by either its owner operation or cache invalidation,
+/// without allowing the child to cancel the caller's operation token.
+#[derive(Clone)]
+pub struct CancellationToken(Arc<CancellationInner>);
+
+impl Default for CancellationToken {
+    fn default() -> Self {
+        Self(Arc::new(CancellationInner {
+            signal: core_protocol::CancellationToken::default(),
+            children: Mutex::new(Vec::new()),
+        }))
+    }
+}
 
 impl CancellationToken {
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Creates an independently cancelable token that also observes parent
+    /// cancellation. Parent cancellation propagates to all descendants.
+    fn child_of(parent: &Self) -> Self {
+        let child = Self::new();
+        let mut children = lock_unpoisoned(&parent.0.children);
+        if parent.0.signal.is_cancelled() {
+            child.cancel();
+        } else {
+            children.retain(|item| item.strong_count() > 0);
+            children.push(Arc::downgrade(&child.0));
+        }
+        child
+    }
+
     pub fn cancel(&self) {
-        self.0.cancel();
+        cancel_with_descendants(&self.0);
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.is_cancelled()
+        self.0.signal.is_cancelled()
     }
 
     pub(crate) fn protocol_token(&self) -> core_protocol::CancellationToken {
-        self.0.clone()
+        self.0.signal.clone()
+    }
+}
+
+fn cancel_with_descendants(inner: &Arc<CancellationInner>) {
+    let children = {
+        let mut registered = lock_unpoisoned(&inner.children);
+        inner.signal.cancel();
+        registered.retain(|item| item.strong_count() > 0);
+        registered
+            .iter()
+            .filter_map(Weak::upgrade)
+            .collect::<Vec<_>>()
+    };
+    for child in children {
+        cancel_with_descendants(&child);
     }
 }
 
@@ -303,7 +348,12 @@ impl PlaybackIdentityCache {
             if let Some(in_flight) = state.refresh.as_ref() {
                 (Arc::clone(in_flight), false)
             } else {
-                let next = Arc::new(RefreshFlight::new(CancellationToken::new()));
+                // Match Go's context.WithCancel(ctx): owner cancellation
+                // propagates into this child, while cache invalidation can
+                // cancel it without canceling the caller's whole operation.
+                let next = Arc::new(RefreshFlight::new(CancellationToken::child_of(
+                    caller_cancel,
+                )));
                 state.refresh = Some(Arc::clone(&next));
                 (next, true)
             }
@@ -450,6 +500,26 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
+    #[test]
+    fn child_cancellation_isolated_and_parent_cancellation_propagates() {
+        let parent = CancellationToken::new();
+        let child = CancellationToken::child_of(&parent);
+        let grandchild = CancellationToken::child_of(&child);
+
+        child.cancel();
+        assert!(child.is_cancelled());
+        assert!(grandchild.is_cancelled());
+        assert!(!parent.is_cancelled());
+
+        let parent = CancellationToken::new();
+        let child = CancellationToken::child_of(&parent);
+        let grandchild = CancellationToken::child_of(&child);
+        parent.cancel();
+        assert!(parent.is_cancelled());
+        assert!(child.is_cancelled());
+        assert!(grandchild.is_cancelled());
+    }
+
     fn identity(suffix: &str) -> Result<PlaybackIdentity, PlaybackIdentityError> {
         PlaybackIdentity::new(
             &format!("device-{suffix}"),
@@ -567,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn owner_cancellation_does_not_abort_shared_identity_refresh()
+    fn owner_cancellation_prevents_late_identity_publication()
     -> Result<(), Box<dyn std::error::Error>> {
         let cache = Arc::new(PlaybackIdentityCache::new(Duration::from_secs(60))?);
         let owner_cancel = CancellationToken::new();
@@ -576,50 +646,34 @@ mod tests {
         let (release_tx, release_rx) = mpsc::channel();
         let owner_cache = Arc::clone(&cache);
         let owner = thread::spawn(move || {
-            owner_cache.get(false, Instant::now(), &worker_cancel, |cache_cancel| {
+            owner_cache.get(false, Instant::now(), &worker_cancel, |_cache_cancel| {
                 started_tx
                     .send(())
                     .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
-                loop {
-                    if cache_cancel.is_cancelled() {
-                        return Err(PlaybackIdentityError::Canceled);
-                    }
-                    match release_rx.recv_timeout(Duration::from_millis(10)) {
-                        Ok(()) => break,
-                        Err(mpsc::RecvTimeoutError::Timeout) => {}
-                        Err(mpsc::RecvTimeoutError::Disconnected) => {
-                            return Err(PlaybackIdentityError::RefreshFailed);
-                        }
-                    }
-                }
-                identity("shared-after-owner-cancel")
+                // Simulate a provider that ignores cancellation and returns late.
+                release_rx
+                    .recv()
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                identity("late-after-owner-cancel")
             })
         });
         started_rx.recv()?;
-
-        let waiter_cache = Arc::clone(&cache);
-        let waiter = thread::spawn(move || {
-            waiter_cache.get(false, Instant::now(), &CancellationToken::new(), |_| {
-                identity("unexpected-second-refresh")
-            })
-        });
-
         owner_cancel.cancel();
-        let _ = release_tx.send(());
+        release_tx
+            .send(())
+            .map_err(|_| std::io::Error::other("release canceled owner refresh"))?;
 
         let owner_result = owner
             .join()
             .map_err(|_| std::io::Error::other("owner worker panicked"))?;
-        let waiter_result = waiter
-            .join()
-            .map_err(|_| std::io::Error::other("waiter worker panicked"))??;
-
         assert_eq!(owner_result, Err(PlaybackIdentityError::Canceled));
-        assert_eq!(
-            waiter_result.0.device_id(),
-            "device-shared-after-owner-cancel"
-        );
-        assert_eq!(cache.cached(Instant::now()), Some(waiter_result));
+        assert_eq!(cache.cached(Instant::now()), None);
+
+        let recovered = cache.get(false, Instant::now(), &CancellationToken::new(), |_| {
+            identity("recovered-after-cancel")
+        })?;
+        assert_eq!(recovered.1, 1);
+        assert_eq!(recovered.0.device_id(), "device-recovered-after-cancel");
         Ok(())
     }
 

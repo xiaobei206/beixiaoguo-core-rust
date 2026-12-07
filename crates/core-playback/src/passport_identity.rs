@@ -29,6 +29,7 @@ const APP_VERSION_NAME: &str = "7.4.3.32";
 const APP_PACKAGE: &str = "com.phoenix.read";
 const APP_NAME: &str = "phoenix";
 const APP_DISPLAY_NAME: &str = "红果免费短剧";
+const ACTIVATION_TIMEOUT_MS: u64 = 4_000;
 const MAX_PLAINTEXT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_COMPRESSED_BYTES: usize = 15 * 1024 * 1024;
 const MAX_ENVELOPE_BYTES: usize = 16 * 1024 * 1024;
@@ -422,6 +423,7 @@ fn build_activation_request(
         ("User-Agent".to_owned(), user_agent(metadata)),
         ("Accept".to_owned(), "application/json".to_owned()),
     ]);
+    request.request_timeout_ms = Some(ACTIVATION_TIMEOUT_MS);
     Ok(request)
 }
 
@@ -979,6 +981,7 @@ mod tests {
         assert_eq!(requests[1].method, "GET");
         assert!(requests[1].url.contains(ACTIVATE_PATH));
         assert!(requests[1].body.is_empty());
+        assert_eq!(requests[1].request_timeout_ms, Some(ACTIVATION_TIMEOUT_MS));
         assert!(!format!("{identity:?}").contains("123456789"));
         Ok(())
     }
@@ -1012,6 +1015,7 @@ mod tests {
         assert_eq!(requests.len(), 2);
         assert!(requests[0].url.contains(REGISTER_PATH));
         assert!(requests[1].url.contains(ACTIVATE_PATH));
+        assert_eq!(requests[1].request_timeout_ms, Some(ACTIVATION_TIMEOUT_MS));
         Ok(())
     }
 }

@@ -39,6 +39,8 @@ pub struct PlaybackRequest {
     pub signing_body_override: Option<Vec<u8>>,
     /// Transient V103 signing profile; intentionally excluded from Debug output.
     pub(crate) signing_profile: Option<core_model::DeviceProfile>,
+    /// Optional per-request deadline override, capped by the transport configuration.
+    pub(crate) request_timeout_ms: Option<u64>,
 }
 
 impl PlaybackRequest {
@@ -51,6 +53,7 @@ impl PlaybackRequest {
             signing,
             signing_body_override: None,
             signing_profile: None,
+            request_timeout_ms: None,
         }
     }
 
@@ -65,6 +68,7 @@ impl PlaybackRequest {
             || !valid_https_url(&self.url)
             || self.url.len() > MAX_REQUEST_URL_BYTES
             || self.body.len() > MAX_REQUEST_BODY_BYTES
+            || self.request_timeout_ms == Some(0)
             || self.headers.len() > 64
             || self.headers.iter().any(|(name, value)| {
                 name.is_empty()
