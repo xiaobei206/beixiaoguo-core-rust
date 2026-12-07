@@ -215,20 +215,24 @@ fn lock_unpoison<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn allocate_handle() -> ApiResult<u64> {
-    NEXT_HANDLE
-        .try_update(Ordering::AcqRel, Ordering::Acquire, |next| {
-            if next == 0 || next == u64::MAX {
-                None
-            } else {
-                Some(next + 1)
-            }
-        })
-        .map_err(|_| {
-            ApiError::new(
+    let mut current = NEXT_HANDLE.load(Ordering::Acquire);
+    loop {
+        if current == 0 || current == u64::MAX {
+            return Err(ApiError::new(
                 "handle_exhausted",
                 "No additional client handles can be allocated.",
-            )
-        })
+            ));
+        }
+        match NEXT_HANDLE.compare_exchange_weak(
+            current,
+            current + 1,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => return Ok(current),
+            Err(actual) => current = actual,
+        }
+    }
 }
 
 fn lookup_client(handle: u64) -> ApiResult<Arc<Client>> {
