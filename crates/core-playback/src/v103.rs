@@ -1225,15 +1225,25 @@ mod tests {
         assert!(!request_debug.contains("session=synthetic"));
         Ok(())
     }
-#[test]
+
+    #[test]
     fn dynamic_dash_resolves_through_its_own_v103_route_end_to_end()
     -> Result<(), Box<dyn std::error::Error>> {
         let profile = profile();
         let protocol = V103PlaybackProtocol::new();
         let transport = SequenceTransport::new(vec![
-            PlaybackResponse { status_code: 404, body: Vec::new() },
-            PlaybackResponse { status_code: 404, body: Vec::new() },
-            PlaybackResponse { status_code: 404, body: Vec::new() },
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
             PlaybackResponse {
                 status_code: 200,
                 body: include_bytes!("../../../fixtures/m4/dynamic_dash_response.json").to_vec(),
@@ -1242,20 +1252,37 @@ mod tests {
         let budget = RequestBudget::new(8)?;
         let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
         let result = resolver.resolve(
-            &profile, "episode-m4-001", &PlaybackOptions::default(),
-            1_800_000_000_000, &CancellationToken::new(),
+            &profile,
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
         );
-        assert!(result.failure.is_none(), "Dynamic E2E failure: {:?}", result.failure);
-        assert_eq!(result.resolution.diagnostics.selected_route, Some(PlaybackRoute::DynamicV5));
+        assert!(
+            result.failure.is_none(),
+            "Dynamic E2E failure: {:?}",
+            result.failure
+        );
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::DynamicV5)
+        );
         assert_eq!(result.resolution.diagnostics.requests, 4);
-        let selected = result.resolution.selection.as_ref().ok_or("missing Dynamic selection")?;
+        let selected = result
+            .resolution
+            .selection
+            .as_ref()
+            .ok_or("missing Dynamic selection")?;
         assert!(selected.stream.protected && selected.stream.dash);
         let requests = transport.requests()?;
         assert_eq!(requests.len(), 4);
         let dynamic = requests.last().ok_or("missing Dynamic HTTP request")?;
         assert_eq!(dynamic.method, "POST");
         assert!(dynamic.url.contains(V103_PLAYBACK_DYNAMIC_PATH));
-        assert_eq!(dynamic.headers.get("Content-Encoding").map(String::as_str), Some("gzip"));
+        assert_eq!(
+            dynamic.headers.get("Content-Encoding").map(String::as_str),
+            Some("gzip")
+        );
         Ok(())
     }
 
@@ -1269,25 +1296,63 @@ mod tests {
             (500u16, crate::PlaybackFailureKind::Server),
             (503u16, crate::PlaybackFailureKind::Server),
         ];
-        let unavailable = PlaybackResponse { status_code: 404, body: Vec::new() };
-        let empty = PlaybackResponse { status_code: 200, body: Vec::new() };
+        let unavailable = PlaybackResponse {
+            status_code: 404,
+            body: Vec::new(),
+        };
+        let empty = PlaybackResponse {
+            status_code: 200,
+            body: Vec::new(),
+        };
         let route_cases = vec![
             (PlaybackRoute::VideoTab, 1, vec![]),
-            (PlaybackRoute::SingleV5, 1, vec![unavailable.clone(), unavailable.clone()]),
-            (PlaybackRoute::DynamicV5, 1, vec![
-                unavailable.clone(), unavailable.clone(), unavailable.clone(),
-            ]),
-            (PlaybackRoute::MultiV5, 1, vec![
-                unavailable.clone(), unavailable.clone(), unavailable.clone(), unavailable.clone(),
-            ]),
-            (PlaybackRoute::NoSceneMultiV5, 1, vec![
-                unavailable.clone(), unavailable.clone(), unavailable.clone(), unavailable.clone(),
-                empty.clone(), empty.clone(),
-            ]),
-            (PlaybackRoute::Legacy, 2, vec![
-                unavailable.clone(), unavailable.clone(), unavailable.clone(),
-                unavailable.clone(), unavailable.clone(),
-            ]),
+            (
+                PlaybackRoute::SingleV5,
+                1,
+                vec![unavailable.clone(), unavailable.clone()],
+            ),
+            (
+                PlaybackRoute::DynamicV5,
+                1,
+                vec![
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                ],
+            ),
+            (
+                PlaybackRoute::MultiV5,
+                1,
+                vec![
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                ],
+            ),
+            (
+                PlaybackRoute::NoSceneMultiV5,
+                1,
+                vec![
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    empty.clone(),
+                    empty.clone(),
+                ],
+            ),
+            (
+                PlaybackRoute::Legacy,
+                2,
+                vec![
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                    unavailable.clone(),
+                ],
+            ),
         ];
         for (route, content_type, prefix) in route_cases {
             for (status, expected_kind) in terminal_cases {
@@ -1296,31 +1361,49 @@ mod tests {
                     .with_content_type(content_type)
                     .with_legacy_signer(&FakeLegacySigner);
                 let mut responses = prefix.clone();
-                responses.push(PlaybackResponse { status_code: status, body: Vec::new() });
+                responses.push(PlaybackResponse {
+                    status_code: status,
+                    body: Vec::new(),
+                });
                 let transport = SequenceTransport::new(responses);
                 let budget = RequestBudget::new(16)?;
                 let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
                 let result = resolver.resolve(
-                    &profile, "episode-m4-terminal-matrix", &PlaybackOptions::default(),
-                    1_800_000_000_000, &CancellationToken::new(),
+                    &profile,
+                    "episode-m4-terminal-matrix",
+                    &PlaybackOptions::default(),
+                    1_800_000_000_000,
+                    &CancellationToken::new(),
                 );
                 assert_eq!(
                     result.failure.as_ref().map(|failure| failure.kind),
                     Some(expected_kind),
-                    "route {:?} status {} failure {:?}", route, status, result.failure
+                    "route {:?} status {} failure {:?}",
+                    route,
+                    status,
+                    result.failure
                 );
                 assert_eq!(
-                    result.resolution.diagnostics.attempts.last().map(|attempt| attempt.route),
+                    result
+                        .resolution
+                        .diagnostics
+                        .attempts
+                        .last()
+                        .map(|attempt| attempt.route),
                     Some(Some(route)),
-                    "route {:?} status {} last attempt {:?}", route, status,
+                    "route {:?} status {} last attempt {:?}",
+                    route,
+                    status,
                     result.resolution.diagnostics.attempts.last()
                 );
                 assert_eq!(result.resolution.diagnostics.selected_route, None);
                 assert!(!result.resolution.diagnostics.fallback_used);
-                assert_eq!(result.resolution.diagnostics.requests, (prefix.len() + 1) as u32);
+                assert_eq!(
+                    result.resolution.diagnostics.requests,
+                    (prefix.len() + 1) as u32
+                );
             }
         }
         Ok(())
     }
-
 }

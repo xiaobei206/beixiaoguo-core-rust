@@ -65,7 +65,9 @@ pub struct PassportMiniReelIdentityProvider<E: PassportEntropy> {
 #[cfg(not(target_arch = "wasm32"))]
 impl PassportMiniReelIdentityProvider<SystemPassportEntropy> {
     /// Creates the production provider backed by the operating system CSPRNG.
-    pub fn system() -> Self { Self::new(SystemPassportEntropy) }
+    pub fn system() -> Self {
+        Self::new(SystemPassportEntropy)
+    }
 }
 
 impl<E: PassportEntropy> PassportMiniReelIdentityProvider<E> {
@@ -154,7 +156,9 @@ struct EphemeralIds {
 
 impl Drop for EphemeralIds {
     fn drop(&mut self) {
-        self.cdid.zeroize(); self.open_udid.zeroize(); self.client_udid.zeroize();
+        self.cdid.zeroize();
+        self.open_udid.zeroize();
+        self.client_udid.zeroize();
     }
 }
 
@@ -186,7 +190,9 @@ struct Registration {
 
 impl Drop for Registration {
     fn drop(&mut self) {
-        self.device_id.zeroize(); self.install_id.zeroize(); self.egdi.zeroize();
+        self.device_id.zeroize();
+        self.install_id.zeroize();
+        self.egdi.zeroize();
     }
 }
 
@@ -513,7 +519,8 @@ fn encrypt_tt_data(plaintext: &[u8], seed: &[u8]) -> Result<Vec<u8>, PlaybackIde
     gzip.write_all(plaintext)
         .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
     let mut compressed = Zeroizing::new(
-        gzip.finish().map_err(|_| PlaybackIdentityError::RefreshFailed)?,
+        gzip.finish()
+            .map_err(|_| PlaybackIdentityError::RefreshFailed)?,
     );
     if compressed.len() >= 10 {
         compressed[..10].copy_from_slice(&[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0]);
@@ -953,8 +960,16 @@ mod tests {
             Some(APP_PACKAGE)
         );
         assert_eq!(header.get("req_id"), header.get("clientudid"));
-        assert_eq!(header.get("device_category").and_then(Value::as_str), Some("phone"));
-        assert_eq!(header.pointer("/custom/is_android_pad").and_then(Value::as_i64), Some(0));
+        assert_eq!(
+            header.get("device_category").and_then(Value::as_str),
+            Some("phone")
+        );
+        assert_eq!(
+            header
+                .pointer("/custom/is_android_pad")
+                .and_then(Value::as_i64),
+            Some(0)
+        );
         assert!(requests[0].url.contains("dragon_device_type=phone"));
         assert!(requests[0].url.contains("is_android_pad_screen=0"));
         assert_eq!(
@@ -967,7 +982,8 @@ mod tests {
         assert!(!format!("{identity:?}").contains("123456789"));
         Ok(())
     }
-#[test]
+
+    #[test]
     fn passport_activation_timeout_is_best_effort_after_registration()
     -> Result<(), Box<dyn std::error::Error>> {
         let provider = PassportMiniReelIdentityProvider::new(FixtureEntropy);
@@ -998,5 +1014,4 @@ mod tests {
         assert!(requests[1].url.contains(ACTIVATE_PATH));
         Ok(())
     }
-
 }

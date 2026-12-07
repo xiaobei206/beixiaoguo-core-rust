@@ -243,7 +243,9 @@ pub struct PlaybackKeyMaterial {
 }
 
 impl Drop for PlaybackKeyMaterial {
-    fn drop(&mut self) { self.encoded.zeroize(); }
+    fn drop(&mut self) {
+        self.encoded.zeroize();
+    }
 }
 
 impl PlaybackKeyMaterial {
@@ -290,7 +292,10 @@ pub struct PlaybackDerivedKey {
 }
 
 impl Drop for PlaybackDerivedKey {
-    fn drop(&mut self) { self.hex.zeroize(); self.version.zeroize(); }
+    fn drop(&mut self) {
+        self.hex.zeroize();
+        self.version.zeroize();
+    }
 }
 
 impl PlaybackDerivedKey {
@@ -1678,9 +1683,19 @@ mod tests {
     #[test]
     fn invalid_material_and_invalid_representation_are_rejected() {
         for invalid in [
-            "not base64!", "YQ==", "AAA", "A===", "AA=A", "AAAA====", "AB==", "AAB=",
+            "not base64!",
+            "YQ==",
+            "AAA",
+            "A===",
+            "AA=A",
+            "AAAA====",
+            "AB==",
+            "AAB=",
         ] {
-            assert!(PlaybackKeyMaterial::new(invalid).is_err(), "accepted {invalid:?}");
+            assert!(
+                PlaybackKeyMaterial::new(invalid).is_err(),
+                "accepted {invalid:?}"
+            );
         }
         assert!(PlaybackKeyMaterial::new(&"A".repeat(MAX_KEY_ENCODED + 4)).is_err());
         assert!(PlaybackKeyMaterial::new(&"A".repeat(21_848)).is_err());
@@ -2063,13 +2078,16 @@ mod tests {
         Ok(())
     }
 
-
     #[test]
     fn drm_key_material_never_bleeds_between_stream_selections()
     -> Result<(), Box<dyn std::error::Error>> {
         let raw = fixture_text()?;
         let mut candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
-        let mut unprotected = candidate.streams.first().ok_or("fixture has no stream")?.clone();
+        let mut unprotected = candidate
+            .streams
+            .first()
+            .ok_or("fixture has no stream")?
+            .clone();
         candidate.streams[0].codec = "h265".to_owned();
         candidate.streams[0].definition = "1080p".to_owned();
         unprotected.codec = "h264".to_owned();
@@ -2089,7 +2107,10 @@ mod tests {
         let clear = playback.select(&clear_options)?;
         assert_eq!(clear.stream.codec, "h264");
         assert!(clear.key_material().is_none());
-        assert_eq!(clear.derive_content_key(), Err(PlaybackError::InvalidKeyMaterial));
+        assert_eq!(
+            clear.derive_content_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        );
 
         let protected_options = PlaybackOptions {
             capabilities: PlaybackCapabilities {
@@ -2101,7 +2122,10 @@ mod tests {
         let protected = playback.select(&protected_options)?;
         assert_eq!(protected.stream.codec, "h265");
         assert!(protected.key_material().is_some());
-        assert_eq!(protected.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
+        assert_eq!(
+            protected.derive_content_key()?.hex(),
+            "0123456789abcdef0123456789abcdef"
+        );
         Ok(())
     }
 

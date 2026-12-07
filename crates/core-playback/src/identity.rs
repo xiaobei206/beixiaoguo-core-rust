@@ -824,7 +824,8 @@ mod tests {
         assert_eq!(cache.cached(Instant::now()), Some(owner_result));
         Ok(())
     }
-#[test]
+
+    #[test]
     fn late_non_cooperative_refresh_cannot_replace_post_invalidation_generation()
     -> Result<(), Box<dyn std::error::Error>> {
         let cache = Arc::new(PlaybackIdentityCache::new(Duration::from_secs(60))?);
@@ -833,8 +834,12 @@ mod tests {
         let worker_cache = Arc::clone(&cache);
         let worker = thread::spawn(move || {
             worker_cache.get(false, Instant::now(), &CancellationToken::new(), |_| {
-                started_tx.send(()).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
-                release_rx.recv().map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                started_tx
+                    .send(())
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                release_rx
+                    .recv()
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
                 // Deliberately ignore cancellation; invalidation must still win.
                 identity("stale-provider-result")
             })
@@ -845,11 +850,14 @@ mod tests {
             identity("newer-generation")
         })?;
         assert_eq!(replacement.0.device_id(), "device-newer-generation");
-        release_tx.send(()).map_err(|_| std::io::Error::other("release stale refresh"))?;
-        let stale = worker.join().map_err(|_| std::io::Error::other("stale worker panicked"))?;
+        release_tx
+            .send(())
+            .map_err(|_| std::io::Error::other("release stale refresh"))?;
+        let stale = worker
+            .join()
+            .map_err(|_| std::io::Error::other("stale worker panicked"))?;
         assert_eq!(stale, Err(PlaybackIdentityError::Invalidated));
         assert_eq!(cache.cached(Instant::now()), Some(replacement));
         Ok(())
     }
-
 }
