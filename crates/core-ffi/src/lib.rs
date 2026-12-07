@@ -377,7 +377,28 @@ fn new_anonymous_profile(device: DeviceDescriptor) -> ApiResult<DeviceProfile> {
         )
     })?;
     let cdid = uuid_v4(&random[0..16]).ok_or_else(|| {
-        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
+        ApiError::new(
+            "entropy_unavailable",
+            "Secure profile identity could not be represented.",
+        )
+    })?;
+    let clientudid = uuid_v4(&random[24..40]).ok_or_else(|| {
+        ApiError::new(
+            "entropy_unavailable",
+            "Secure profile identity could not be represented.",
+        )
+    })?;
+    let oaid = uuid_v4(&random[40..56]).ok_or_else(|| {
+        ApiError::new(
+            "entropy_unavailable",
+            "Secure profile identity could not be represented.",
+        )
+    })?;
+    let request_id = uuid_v4(&random[56..72]).ok_or_else(|| {
+        ApiError::new(
+            "entropy_unavailable",
+            "Secure profile identity could not be represented.",
+        )
     })?;
     let clientudid = uuid_v4(&random[24..40]).ok_or_else(|| {
         ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
@@ -652,13 +673,13 @@ mod tests {
         for key in ["cdid", "clientudid", "oaid", "req_id"] {
             assert_uuid_v4(profile[key].as_str().ok_or("missing profile UUID")?);
         }
-        let openudid = profile["openudid"]
-            .as_str()
-            .ok_or("missing openudid")?;
+        let openudid = profile["openudid"].as_str().ok_or("missing openudid")?;
         assert_eq!(openudid.len(), 16);
-        assert!(openudid
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
+        assert!(
+            openudid
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        );
         let closed = invoke_close(handle, 100);
         assert!(closed.is_ok());
         Ok(())
@@ -672,7 +693,9 @@ mod tests {
         let before = invoke_call(handle, "ProfileJSON", "{}")?;
 
         let replacement = invoke_call(handle, "ReplaceDeviceProfile", "{}");
-        let error = replacement.err().ok_or("replacement must not fake registration success")?;
+        let error = replacement
+            .err()
+            .ok_or("replacement must not fake registration success")?;
         assert_eq!(error.code, "capability_unavailable");
 
         let after = invoke_call(handle, "ProfileJSON", "{}")?;
