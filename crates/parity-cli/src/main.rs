@@ -329,6 +329,71 @@ fn collect_box_kinds(boxes: &[BoxInfo], all: &mut Vec<String>) -> Result<(), Box
     }
     Ok(())
 }
+const M5_SAMPLE_REQUIRED_RANGES: [(u64, u64); 7] = [
+    (0, 143),
+    (0, 1),
+    (1, 15),
+    (15, 17),
+    (16, 48),
+    (31, 143),
+    (7, 51),
+];
+
+const M5_EIGHT_BYTE_IV_REQUIRED_RANGES: [(u64, u64); 7] = [
+    (0, 108),
+    (3, 18),
+    (15, 17),
+    (16, 48),
+    (29, 77),
+    (91, 108),
+    (7, 42),
+];
+
+fn require_m5_ranges(
+    fixture: &Value,
+    sample_len: usize,
+    expected: &[(u64, u64)],
+    label: &str,
+) -> Result<Vec<(u64, u64)>, Box<dyn Error>> {
+    let rows = fixture["test_ranges"]
+        .as_array()
+        .ok_or_else(|| io::Error::other(format!("{label} test_ranges must be an array")))?;
+    if rows.is_empty() || rows.len() != expected.len() {
+        return Err(io::Error::other(format!("{label} range coverage is incomplete")).into());
+    }
+    let sample_len = u64::try_from(sample_len)
+        .map_err(|_| io::Error::other(format!("{label} sample length overflow")))?;
+    let mut parsed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let start = row["start"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other(format!("{label} range start missing")))?;
+        let finish = row["end"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other(format!("{label} range end missing")))?;
+        if start >= finish || finish > sample_len {
+            return Err(io::Error::other(format!("{label} range outside sample")).into());
+        }
+        parsed.push((start, finish));
+    }
+    if parsed.as_slice() != expected {
+        return Err(io::Error::other(format!("{label} range coverage contract mismatch")).into());
+    }
+    if !parsed.contains(&(0, sample_len)) {
+        return Err(io::Error::other(format!("{label} full-sample range is missing")).into());
+    }
+    if !parsed.iter().any(|(start, _)| *start % 16 != 0) {
+        return Err(io::Error::other(format!("{label} non-aligned range is missing")).into());
+    }
+    if !parsed
+        .iter()
+        .any(|(start, finish)| *start / 16 != (*finish - 1) / 16)
+    {
+        return Err(io::Error::other(format!("{label} AES-block-crossing range is missing")).into());
+    }
+    Ok(parsed)
+}
+
 pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     let sample: Value = read_fixture(directory, "encrypted_sample.json")?;
     let key: [u8; 16] = decode_hex(
@@ -380,26 +445,23 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     let end = at
         .checked_add(encrypted.len())
         .ok_or_else(|| io::Error::other("range overflow"))?;
-    if plain.len() != encrypted.len()
+    if plain.is_empty()
+        || encrypted.is_empty()
+        || source.is_empty()
+        || plain.len() != encrypted.len()
         || offset != prefix_len as u64
         || source.len() as u64 != expected_len
         || source.get(at..end) != Some(encrypted.as_slice())
     {
         return Err(io::Error::other("synthetic encrypted sample layout mismatch").into());
     }
-    let ranges = sample["test_ranges"]
-        .as_array()
-        .ok_or_else(|| io::Error::other("test_ranges must be an array"))?;
-    for row in ranges {
-        let start = row["start"]
-            .as_u64()
-            .ok_or_else(|| io::Error::other("range start missing"))?;
-        let finish = row["end"]
-            .as_u64()
-            .ok_or_else(|| io::Error::other("range end missing"))?;
-        if start > finish || finish > plain.len() as u64 {
-            return Err(io::Error::other("range outside sample").into());
-        }
+    let ranges = require_m5_ranges(
+        &sample,
+        plain.len(),
+        &M5_SAMPLE_REQUIRED_RANGES,
+        "16-byte-IV",
+    )?;
+    for (start, finish) in ranges {
         let a = usize::try_from(start).map_err(|_| io::Error::other("range start overflow"))?;
         let b = usize::try_from(finish).map_err(|_| io::Error::other("range end overflow"))?;
         let mut source_reader = Cursor::new(source.clone());
@@ -489,7 +551,10 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     let end8 = start8
         .checked_add(encrypted8.len())
         .ok_or_else(|| io::Error::other("8-byte-IV source range overflow"))?;
-    if plain8.len() != encrypted8.len()
+    if plain8.is_empty()
+        || encrypted8.is_empty()
+        || source8.is_empty()
+        || plain8.len() != encrypted8.len()
         || offset8 != prefix8.len() as u64
         || source8.len() as u64 != expected_source_len8
         || source8.get(..start8) != Some(prefix8.as_slice())
@@ -498,19 +563,13 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     {
         return Err(io::Error::other("8-byte-IV synthetic vector layout mismatch").into());
     }
-    let ranges8 = eight["test_ranges"]
-        .as_array()
-        .ok_or_else(|| io::Error::other("8-byte-IV test_ranges must be an array"))?;
-    for row in ranges8 {
-        let start = row["start"]
-            .as_u64()
-            .ok_or_else(|| io::Error::other("8-byte-IV range start missing"))?;
-        let finish = row["end"]
-            .as_u64()
-            .ok_or_else(|| io::Error::other("8-byte-IV range end missing"))?;
-        if start > finish || finish > plain8.len() as u64 {
-            return Err(io::Error::other("8-byte-IV range outside sample").into());
-        }
+    let ranges8 = require_m5_ranges(
+        &eight,
+        plain8.len(),
+        &M5_EIGHT_BYTE_IV_REQUIRED_RANGES,
+        "8-byte-IV",
+    )?;
+    for (start, finish) in ranges8 {
         let a = usize::try_from(start)
             .map_err(|_| io::Error::other("8-byte-IV range start overflow"))?;
         let b = usize::try_from(finish)
@@ -553,8 +612,23 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
             .as_str()
             .ok_or_else(|| io::Error::other("missing boxes"))?,
     )?;
+    if boxes.is_empty() {
+        return Err(io::Error::other("MP4 box fixture must not be empty").into());
+    }
     let tree = parse_box_tree(&boxes, &MediaLimits::default())?;
+    if tree.is_empty() {
+        return Err(io::Error::other("MP4 box parser produced an empty tree").into());
+    }
     let expected_top: Vec<String> = serde_json::from_value(sample["expected_top_level"].clone())?;
+    if expected_top.len() < 2
+        || !["ftyp", "moov"].iter().all(|required| {
+            expected_top
+                .iter()
+                .any(|kind| kind.as_str() == *required)
+        })
+    {
+        return Err(io::Error::other("MP4 expected top-level assertions are incomplete").into());
+    }
     let got_top: Vec<String> = tree
         .iter()
         .map(|b| box_kind_name(&b.kind).map(str::to_owned))
@@ -565,6 +639,15 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     let mut all = Vec::new();
     collect_box_kinds(&tree, &mut all)?;
     let expected_nested: Vec<String> = serde_json::from_value(sample["expected_nested"].clone())?;
+    if expected_nested.len() < 4
+        || !["mvhd", "trak", "mdia", "hdlr"].iter().all(|required| {
+            expected_nested
+                .iter()
+                .any(|kind| kind.as_str() == *required)
+        })
+    {
+        return Err(io::Error::other("MP4 expected nested assertions are incomplete").into());
+    }
     if expected_nested.iter().any(|kind| !all.contains(kind)) {
         return Err(io::Error::other("nested MP4 FourCC not parsed").into());
     }
@@ -636,6 +719,35 @@ mod tests {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
         let result = verify_m3(&directory);
         assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn m5_range_verifier_rejects_empty_missing_and_undersized_coverage() {
+        use super::{M5_SAMPLE_REQUIRED_RANGES, require_m5_ranges};
+        use serde_json::json;
+
+        let complete = json!({
+            "test_ranges": M5_SAMPLE_REQUIRED_RANGES
+                .iter()
+                .map(|(start, finish)| json!({"start": start, "end": finish}))
+                .collect::<Vec<_>>()
+        });
+        assert!(
+            require_m5_ranges(&complete, 143, &M5_SAMPLE_REQUIRED_RANGES, "test").is_ok()
+        );
+
+        let empty = json!({"test_ranges": []});
+        let missing = json!({});
+        let undersized = json!({"test_ranges": [{"start": 0, "end": 143}]});
+        for (label, fixture) in [
+            ("empty", empty),
+            ("missing", missing),
+            ("undersized", undersized),
+        ] {
+            let result =
+                require_m5_ranges(&fixture, 143, &M5_SAMPLE_REQUIRED_RANGES, label);
+            assert!(result.is_err(), "{label} range coverage unexpectedly passed");
+        }
     }
 
     #[test]
