@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
@@ -23,35 +23,37 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 code candidate 36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA Rust Fast CI run 47753015330 /
-    job 146409991525: completed/success, head SHA exact, release panic/unsafe policy,
-    Format, Clippy, Build, Test and dependency license/advisory all passed; 187 passed /
-    0 failed. The ledger-only follow-up changed PR #4 head to 3f3c41b9422679f897fb4e181ab6d907602f35e8; exact current PR-head
-    CI run 47753147625 / job 146410400520 is also completed/success with exact head SHA,
-    all required steps passed, and 187 passed / 0 failed. The historical M3 Reviewer row
-    now has a dedicated Markdown table header and the M4 candidate row records both
-    evidence scopes; previous historical rows were not rewritten. Full M4 P1/P2 remediation
-    remains pending independent audit and separate Reviewer acceptance. Next role AUDITOR
-    / AUDIT on existing PR #4 only. Do not treat this handoff as audit acceptance, do not
-    merge or begin M5. Synthetic/offline only; PM-CATALOG-017 remains an M6 KEEP, global
-    PM-FIXTURE-029 remains pending, and AUD-M0-002 remains mandatory pre-public-release.
-    Native Android/iOS app-host CSPRNG wiring and production Legacy signing are unproven;
-    no live service or physical playback is claimed. Obsolete refs/draft PR #1 remain
-    unresolved because no safe delete-ref connector is available.
+    M4 code SHA 36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA
+    Rust Fast CI #47753015330 / job 146409991525 (187 passed, 0 failed). Current PR #4
+    HEAD 3f3c41b9422679f897fb4e181ab6d907602f35e8 independently passed exact-head CI
+    #47753147625 / job 146410400520 (187 passed, 0 failed); required release panic/unsafe,
+    Format, Clippy, Build, Test and dependency license/advisory steps are green. Independent
+    audit report audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md is committed at 7404234c9ecece985c79b48abe5decd4f5ff9265. Decision:
+    AUDIT_PASS_WITH_P2_FOLLOW_UPS for M4 code; M4-scoped P0/P1/P2 findings are zero.
+    AUD-M4-001..004 are verified fixed; all seven fixture SHA-256 values match. One
+    pre-existing repository-governance P2 remains: branch/ref layout is not clean, and
+    obsolete M2 draft PR #1 has four unique commits relative to live main, so it was
+    preserved rather than closed/deleted. Reviewer must decide whether this blocks PR #4
+    merge; repository maintainer owns safe cleanup before M5 branch activation. PR #4
+    remains draft/open; no merge or M5 is authorized before separate Reviewer acceptance.
+    PM-CATALOG-017 remains an M6 KEEP, global PM-FIXTURE-029 remains pending, and
+    AUD-M0-002 remains a mandatory pre-public-release rights gate. Production Legacy
+    signing and Android/iOS app-host CSPRNG wiring remain unproven; no live service or
+    physical playback is claimed. No local Rust toolchain was available in this run.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
 code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
 patch_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
-audit_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+audit_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
 
-reviewer_disposition: PENDING_FRESH_INDEPENDENT_AUDITOR
+reviewer_disposition: PENDING_FRESH_INDEPENDENT_REVIEWER
 latest_audit_report:
-  path: audits/M4-PLAYBACK-DRM-001-2026-12-06-audit-c041719.md
-  report_commit_sha: 10b1749e59aa4fa99d9b2db2f72d92b24ac1b2fa
+  path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
+  report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 latest_handoff:
-  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-auditor-to-developer-c041719.md
+  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-auditor-to-reviewer-36acb16.md
   handoff_commit_sha: null
   committed_with_state: true
 
@@ -4960,3 +4962,80 @@ current_m4_handoff_to_independent_auditor_2026_12_07:
     Return findings in an append-only audit report on rotator-state. If any finding remains,
     send back to DEVELOPER on the same PR #4 branch; only AUDIT_PASS may transition to a
     separate independent REVIEWER. Do not mark M4 accepted, merge or start M5 before both.
+
+
+current_m4_independent_reaudit_2026_12_06_36acb16:
+  completed_role: AUDITOR
+  next_role: REVIEWER
+  next_mode: REVIEW
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  state_head_at_audit_start: 62f69fd8b69fa95b7355d4ca61e2e645966f8268
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+  pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+  audit_result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+  m4_scoped_findings:
+    p0: 0
+    p1: 0
+    p2: 0
+  inherited_repository_governance_p2:
+    id: ROTATOR-OPS-P2-001
+    summary: >-
+      The remote branch layout exceeds the intended clean two-permanent-plus-one-active
+      shape. Superseded M2 draft PR #1 remains open; its branch compares as four unique
+      commits ahead of current main with device.rs and transport.rs changes, so it was
+      preserved. No safe delete-ref connector is available.
+    owner: repository maintainer / Reviewer
+    target: before M5 branch creation
+    method: >-
+      Review the four unique PR #1 commits; decide which work must be preserved; only then
+      close/retain PR #1 and delete refs proven to have no unique work through an authorized
+      GitHub ref-management interface. Re-query branch and open-PR lists. Reviewer must
+      explicitly decide whether this gate blocks merging PR #4.
+  audit_report:
+    path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
+    report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+  exact_ci:
+    code_run_id: 47753015330
+    code_job_id: 146409991525
+    code_head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    code_conclusion: success
+    code_tests_passed: 187
+    code_tests_failed: 0
+    pr_head_run_id: 47753147625
+    pr_head_job_id: 146410400520
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    pr_head_conclusion: success
+    pr_head_tests_passed: 187
+    pr_head_tests_failed: 0
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    required_steps_result: all_success
+  remediations_verified:
+    AUD-M4-001: VideoTab retains bounded two-origin retry after identity refresh; E2E B-origin 404 then A-origin 200, refreshed identity reused.
+    AUD-M4-002: M3 final Reviewer evidence appended to acceptance ledger without rewriting historical rows.
+    AUD-M4-003: owner cancellation publication boundary has defined state-lock decision and deterministic race regression; waiter/invalidate/close/late-result tests remain.
+    AUD-M4-004: per-file provenance added; all seven listed SHA-256 hashes independently recomputed and matched exact fixture UTF-8 content.
+  retained_gates:
+    - PM-CATALOG-017 remains an M6 KEEP.
+    - Global PM-FIXTURE-029 remains PENDING_FIXTURE_AUDIT.
+    - AUD-M0-002 rights/relicense audit remains mandatory before public Release.
+    - Legacy production signing and Android/iOS app-host CSPRNG wiring remain unproven.
+    - CI is synthetic/offline only; no live-upstream or physical-device playback claim.
+  local_preflight:
+    result: NOT_RUN
+    reason: cargo and rustc are unavailable in the execution container; exact SHA-matched Actions evidence was checked instead.
+  merge_authorized: false
+  next_task: >-
+    As REVIEWER, independently re-read live main, rotator-state and PR #4; verify report
+    audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md, code SHA 36acb166f3c40148f941440d512a6366c7cdbd56, current head
+    3f3c41b9422679f897fb4e181ab6d907602f35e8, exact CI runs 47753015330 and 47753147625,
+    and the M4 acceptance ledger. Make an explicit disposition on ROTATOR-OPS-P2-001;
+    do not silently claim branch hygiene is clean. Only after a separate Reviewer decision
+    may PR #4 be merged. Then verify live main's merge SHA and clean the next-work branch
+    layout safely before creating M5. Preserve PM-CATALOG-017, PM-FIXTURE-029 and
+    AUD-M0-002 gates; do not mark the project DONE or claim production playback.
