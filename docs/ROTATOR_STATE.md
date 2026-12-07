@@ -5039,3 +5039,75 @@ current_m4_independent_reaudit_2026_12_06_36acb16:
     may PR #4 be merged. Then verify live main's merge SHA and clean the next-work branch
     layout safely before creating M5. Preserve PM-CATALOG-017, PM-FIXTURE-029 and
     AUD-M0-002 gates; do not mark the project DONE or claim production playback.
+
+current_m4_reviewer_decision_2026_12_07_36acb16:
+  completed_role: REVIEWER
+  next_role: REVIEWER
+  next_mode: MERGE_AND_VERIFY
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+  pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+  audit_report:
+    path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
+    commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    decision: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+    m4_scoped_p0: 0
+    m4_scoped_p1: 0
+    m4_scoped_p2: 0
+  reviewer_report:
+    path: reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md
+    decision: APPROVE_M4_MERGE
+    repository_governance_p2: ROTATOR-OPS-P2-001_ACCEPTED_ONLY_AS_PRE_M5_FOLLOW_UP
+  exact_ci:
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    run_id: 47753015330
+    job_id: 146409991525
+    status: completed
+    conclusion: success
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    tests_passed: 187
+    tests_failed: 0
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    pr_head_run_id: 47753147625
+    pr_head_job_id: 146410400520
+    pr_head_status: completed
+    pr_head_conclusion: success
+    pr_head_tests_passed: 187
+    pr_head_tests_failed: 0
+  merge_authorized: true
+  governance_p2:
+    id: ROTATOR-OPS-P2-001
+    disposition: ACCEPTED_AS_NON_BLOCKING_FOR_M4_MERGE
+    owner: repository maintainer / Reviewer
+    target: BEFORE_M5_BRANCH_CREATION
+    condition: >-
+      Review PR #1's four unique commits, preserve any required work, then use authorized
+      GitHub ref management to remove only refs proven redundant; re-query branch refs and
+      open PRs. The available connector has no safe delete-ref operation; no branch/PR was
+      deleted or closed in this review.
+    m5_branch_creation_blocked_until_resolved: true
+  retained_gates:
+    - PM-CATALOG-017 remains an M6 KEEP.
+    - Global PM-FIXTURE-029 remains PENDING_FIXTURE_AUDIT.
+    - AUD-M0-002 remains mandatory before public Release.
+    - Production Legacy signer remains absent and gated.
+    - Android/iOS app-host/default-phone CSPRNG wiring remains unproven.
+    - Synthetic/offline CI only; no live-upstream, account, physical-device or physical-playback claim.
+  counters:
+    root_attempt_count: 118
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  next_task: >-
+    Mark existing PR #4 ready and squash-merge using expected head SHA
+    3f3c41b9422679f897fb4e181ab6d907602f35e8. Verify the returned merge SHA and live main
+    head; append the final M4 acceptance row with code SHA 36acb166f3c40148f941440d512a6366c7cdbd56,
+    reviewed PR head, exact CI runs, audit/reviewer report references and actual merge SHA.
+    Do not create an M5 branch until ROTATOR-OPS-P2-001 is resolved through authorized ref management.
