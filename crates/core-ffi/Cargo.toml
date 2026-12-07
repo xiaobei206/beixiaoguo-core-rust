@@ -11,10 +11,12 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
 core-model = { path = "../core-model" }
+core-playback = { path = "../core-playback" }
 core-runtime = { path = "../core-runtime" }
 getrandom.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

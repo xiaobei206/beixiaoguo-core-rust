@@ -1,8 +1,8 @@
 //! Narrow C-ABI boundary and mobile lifecycle facade.
 //!
-//! Construction is local and inert. This crate does not invent successful
-//! catalog or playback responses: those methods report capability_unavailable
-//! until a concrete transport/signing integration is supplied by the host.
+//! Construction is local and inert. Network operations are composed from the
+//! typed Rust protocols and require host-owned exchange, signing and registration
+//! callbacks; unavailable callbacks fail explicitly rather than returning mock data.
 
 #![deny(unsafe_code)]
 
@@ -22,6 +22,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::host::{BxgHostCallbacks, CallbackHost, CallbackRoundTripper};
 use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
+use core_playback::PlaybackIdentityCache;
 use core_runtime::{CoreRuntime, RuntimeLimits};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -98,6 +99,7 @@ struct Client {
     timeout_ms: Arc<AtomicU64>,
     lifecycle_lock: Mutex<()>,
     activated_identity: Mutex<Option<(String, String)>>,
+    playback_identity_cache: PlaybackIdentityCache,
     last_active_check_ms: AtomicU64,
     closed: AtomicBool,
 }
@@ -110,17 +112,6 @@ impl Client {
         })?;
         serde_json::to_string(profile)
             .map_err(|_| ApiError::new("serialization_error", "Profile serialization failed."))
-    }
-
-    fn replace_profile(&self) -> ApiResult<String> {
-        let _current = lock_unpoison(&self.profile);
-        if self.closed.load(Ordering::Acquire) {
-            return Err(ApiError::new("closed", "Client is closed."));
-        }
-        Err(ApiError::new(
-            "capability_unavailable",
-            "Profile replacement requires registration and activation; the existing profile was preserved.",
-        ))
     }
 
     fn dispatch(&self, operation: &str, args: Value) -> ApiResult<Value> {
@@ -165,10 +156,11 @@ impl Client {
                 let _lifecycle = lock_unpoison(&self.lifecycle_lock);
                 *lock_unpoison(&self.profile) = None;
                 *lock_unpoison(&self.activated_identity) = None;
+                self.playback_identity_cache.invalidate();
                 self.last_active_check_ms.store(0, Ordering::Release);
                 Ok(Value::String(String::new()))
             }
-            "ReplaceDeviceProfile" => Ok(Value::String(self.replace_profile()?)),
+            "ReplaceDeviceProfile" => Ok(Value::String(self.replace_profile_candidate()?)),
             "GetRuntimeDiagnostics" => {
                 let stats = self.runtime.runtime().stats();
                 Ok(json!({
@@ -206,9 +198,9 @@ impl Client {
             _ if PUBLIC_OPERATIONS.contains(&operation) => Err(ApiError::new(
                 "capability_unavailable",
                 if self.host.is_some() {
-                    "The low-level HTTP/signing host adapter is installed, but this operation has not yet been mapped to its typed Rust protocol."
+                    "The public operation has no registered implementation in this Core build."
                 } else {
-                    "This operation requires a low-level host HTTP/signing adapter; use the callback-enabled client constructor."
+                    "This operation requires a host HTTP/signing adapter; use the callback-enabled client constructor."
                 },
             )),
             _ => Err(ApiError::new(
@@ -321,6 +313,8 @@ fn create_client(
     let runtime = CoreRuntime::new(transport, config, RuntimeLimits::default())
         .map_err(api_error_from_core)?;
     let handle = allocate_handle()?;
+    let playback_identity_cache = PlaybackIdentityCache::new(Duration::from_secs(15 * 60))
+        .map_err(|_| ApiError::new("internal_error", "Playback identity cache could not be initialized."))?;
     let client = Arc::new(Client {
         profile: Mutex::new(profile),
         runtime,
@@ -328,6 +322,7 @@ fn create_client(
         timeout_ms,
         lifecycle_lock: Mutex::new(()),
         activated_identity: Mutex::new(None),
+        playback_identity_cache,
         last_active_check_ms: AtomicU64::new(0),
         closed: AtomicBool::new(false),
     });
@@ -384,6 +379,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     };
 
     client.closed.store(true, Ordering::Release);
+    client.playback_identity_cache.invalidate();
     client.runtime.runtime().cancel_all();
     client.runtime.runtime().cancel_prefetch();
     let grace = Duration::from_millis(u64::from(grace_ms.min(30_000)));

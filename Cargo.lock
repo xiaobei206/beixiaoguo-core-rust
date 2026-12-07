@@ -71,10 +71,12 @@ name = "core-ffi"
 version = "0.1.0"
 dependencies = [
  "core-model",
+ "core-playback",
  "core-runtime",
  "getrandom",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

@@ -6,9 +6,49 @@
 #include "beixiaoguo_core.h"
 
 #define MAX_JNI_UTF16_UNITS 65536u
+#define MAX_JNI_UTF8_BYTES 65536u
 
 static const char *INPUT_ERROR =
     "{\"ok\":false,\"error\":{\"code\":\"invalid_argument\",\"message\":\"JNI input is null, too large, or cannot be encoded as UTF-8.\"}}";
+
+/* Advance one UTF-16 code unit (or surrogate pair), rejecting invalid UTF-16
+ * and embedded NUL because the C ABI accepts explicit lengths but this JNI
+ * bridge deliberately passes NUL-terminated buffers to it. */
+static int next_codepoint(const jchar *chars, jsize length, jsize *index,
+                          uint32_t *codepoint) {
+    uint32_t code = chars[*index];
+    if (code == 0u) {
+        return 0;
+    }
+    if (code >= 0xD800u && code <= 0xDBFFu) {
+        if (*index + 1 >= length) {
+            return 0;
+        }
+        uint32_t low = chars[*index + 1];
+        if (low < 0xDC00u || low > 0xDFFFu) {
+            return 0;
+        }
+        code = 0x10000u + ((code - 0xD800u) << 10) + (low - 0xDC00u);
+        ++(*index);
+    } else if (code >= 0xDC00u && code <= 0xDFFFu) {
+        return 0;
+    }
+    *codepoint = code;
+    return 1;
+}
+
+static size_t utf8_width(uint32_t code) {
+    if (code <= 0x7Fu) {
+        return 1u;
+    }
+    if (code <= 0x7FFu) {
+        return 2u;
+    }
+    if (code <= 0xFFFFu) {
+        return 3u;
+    }
+    return 4u;
+}
 
 static char *copy_utf8(JNIEnv *env, jstring value) {
     if (value == NULL) {
@@ -23,36 +63,39 @@ static char *copy_utf8(JNIEnv *env, jstring value) {
         return NULL;
     }
 
-    size_t capacity = (size_t)length * 4u + 1u;
-    char *output = (char *)malloc(capacity);
+    /* Validate the whole UTF-16 input and compute its encoded byte length
+     * before allocating. The Rust C-ABI input cap is also 64 KiB. */
+    size_t utf8_bytes = 0u;
+    for (jsize index = 0; index < length; ++index) {
+        uint32_t code = 0u;
+        if (!next_codepoint(chars, length, &index, &code)) {
+            (*env)->ReleaseStringChars(env, value, chars);
+            return NULL;
+        }
+        size_t width = utf8_width(code);
+        if (width > MAX_JNI_UTF8_BYTES - utf8_bytes) {
+            (*env)->ReleaseStringChars(env, value, chars);
+            return NULL;
+        }
+        utf8_bytes += width;
+    }
+
+    char *output = (char *)malloc(utf8_bytes + 1u);
     if (output == NULL) {
         (*env)->ReleaseStringChars(env, value, chars);
         return NULL;
     }
 
-    size_t out = 0;
+    size_t out = 0u;
     for (jsize index = 0; index < length; ++index) {
-        uint32_t code = chars[index];
-        if (code >= 0xD800u && code <= 0xDBFFu) {
-            if (index + 1 >= length) {
-                free(output);
-                (*env)->ReleaseStringChars(env, value, chars);
-                return NULL;
-            }
-            uint32_t low = chars[index + 1];
-            if (low < 0xDC00u || low > 0xDFFFu) {
-                free(output);
-                (*env)->ReleaseStringChars(env, value, chars);
-                return NULL;
-            }
-            code = 0x10000u + ((code - 0xD800u) << 10) + (low - 0xDC00u);
-            ++index;
-        } else if (code >= 0xDC00u && code <= 0xDFFFu) {
+        uint32_t code = 0u;
+        /* The first pass validated every code unit. Retain a defensive check
+         * so any unexpected failure still frees and releases all resources. */
+        if (!next_codepoint(chars, length, &index, &code)) {
             free(output);
             (*env)->ReleaseStringChars(env, value, chars);
             return NULL;
         }
-
         if (code <= 0x7Fu) {
             output[out++] = (char)code;
         } else if (code <= 0x7FFu) {
@@ -73,7 +116,6 @@ static char *copy_utf8(JNIEnv *env, jstring value) {
     (*env)->ReleaseStringChars(env, value, chars);
     return output;
 }
-
 static jstring response_string(JNIEnv *env, char *response) {
     if (response == NULL) {
         return (*env)->NewStringUTF(env, INPUT_ERROR);

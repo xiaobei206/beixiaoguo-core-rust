@@ -3,15 +3,28 @@
 //! Host callbacks provide only raw HTTP exchange, request signing and registration-envelope
 //! encoding. Parsing, ordering, lifecycle state transitions and response validation remain in Rust.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use core_model::{CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime};
+use core_model::{CatalogPage, CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime};
 use core_runtime::protocol::{
-    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, V103CatalogProtocol,
+    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, SigningInput, V103CatalogProtocol,
     V103DeviceProtocol, V103Signer,
 };
+use core_runtime::protocol::catalog::{
+    CatalogCategoryLandingOptions, CatalogDiscoverOptions, CatalogPersonWorksPage,
+    CatalogRankRowsOptions,
+    CatalogShortFilterOptions, CatalogShortRankOptions,
+};
+use core_runtime::protocol::danmaku::DanmakuOptions;
 use core_runtime::{DeviceLifecycleAction, SeriesBatchDeviceLifecycleHost};
+use core_playback::{
+    CancellationToken as PlaybackCancellationToken, PlaybackCapabilities, PlaybackOptions,
+    PlaybackResolver, RequestBudget as PlaybackRequestBudget, V103DeviceMetadata,
+    V103PlaybackProfile, V103PlaybackProtocol, V103PlaybackTransport, V103TransportConfig,
+    resolver::PlaybackProfile,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -33,9 +46,22 @@ impl Client {
             "SeriesBatch" => Some(self.series_batch(args)),
             "SeriesRecommendations" => Some(self.series_recommendations(args)),
             "SeriesSeasons" => Some(self.series_seasons(args)),
+            "ShortRank" => Some(self.short_rank(args)),
+            "NewReleases" => Some(self.new_releases(args)),
+            "Person" => Some(self.person(args)),
+            "PersonWorks" => Some(self.person_works(args)),
+            "ShortFilterPanel" => Some(self.short_filter_panel(args)),
+            "ShortFilter" => Some(self.short_filter(args)),
+            "CatalogCategories" => Some(self.catalog_categories(args)),
+            "CatalogCategoryLanding" => Some(self.catalog_category_landing(args)),
+            "DiscoverCatalog" => Some(self.discover_catalog(args)),
+            "CatalogRankGroups" => Some(self.catalog_rank_groups()),
+            "CatalogRankRows" => Some(self.catalog_rank_rows(args)),
             "GetSeriesDetail" => Some(self.series_detail(args)),
+            "ListDanmaku" => Some(self.list_danmaku(args)),
             "CatalogAlbum" => Some(self.catalog_album(args)),
             "EnsureActiveDevice" => Some(self.ensure_active_device_operation()),
+            "ResolvePlayback" => Some(self.resolve_playback(args)),
             _ => None,
         }
     }
@@ -109,8 +135,26 @@ impl Client {
         })
     }
 
+    fn argument<'a>(args: &'a Value, name: &str) -> Option<&'a Value> {
+        let alias = match name {
+            "series_ids_json" => "seriesIDsJSON",
+            "options_json" => "optionsJSON",
+            "series_id" => "seriesID",
+            "episode_id" => "episodeID",
+            "user_id" => "userID",
+            "album_id" => "albumID",
+            "category_id" => "categoryID",
+            "filters_json" => "filtersJSON",
+            "cell_id" => "cellID",
+            "start_ms" => "startMS",
+            "page_size" => "pageSize",
+            _ => name,
+        };
+        args.get(name).or_else(|| args.get(alias))
+    }
+
     fn required_string(args: &Value, name: &str) -> ApiResult<String> {
-        args.get(name)
+        Self::argument(args, name)
             .and_then(Value::as_str)
             .map(ToOwned::to_owned)
             .ok_or_else(|| {
@@ -122,7 +166,7 @@ impl Client {
     }
 
     fn optional_string(args: &Value, name: &str) -> String {
-        args.get(name)
+        Self::argument(args, name)
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
@@ -176,7 +220,17 @@ impl Client {
     ) -> ApiResult<()> {
         merge_allowlisted_guest_cookies(profile, &response.headers).map_err(api_error_from_core)?;
         profile.validate().map_err(api_error_from_core)?;
-        *lock_unpoison(&self.profile) = Some(profile.clone());
+        let mut current = lock_unpoison(&self.profile);
+        let unchanged = current.as_ref().is_some_and(|value| {
+            profile_identity_key(value) == profile_identity_key(profile)
+        });
+        if !unchanged {
+            return Err(ApiError::new(
+                "profile_changed",
+                "The active profile changed while this request was in flight.",
+            ));
+        }
+        *current = Some(profile.clone());
         Ok(())
     }
 
@@ -330,7 +384,9 @@ impl Client {
     fn search_catalog(&self, args: &Value) -> ApiResult<Value> {
         let query = Self::required_string(args, "query")?;
         let cursor = Self::optional_string(args, "cursor");
-        let page_size = args.get("page_size").and_then(Value::as_i64).unwrap_or(20);
+        let page_size = Self::argument(args, "page_size")
+            .and_then(Value::as_i64)
+            .unwrap_or(20);
         let options = CatalogSearchOptions {
             query,
             cursor,
@@ -438,6 +494,657 @@ impl Client {
         )
     }
 
+
+    fn short_rank(&self, args: &Value) -> ApiResult<Value> {
+        let options = CatalogShortRankOptions {
+            content: Self::optional_string(args, "content"),
+            board: Self::optional_string(args, "board"),
+            cursor: Self::optional_string(args, "cursor"),
+        };
+        let resolved =
+            V103CatalogProtocol::resolve_short_rank_options(&options).map_err(api_error_from_core)?;
+        self.run_catalog_request(
+            |protocol, profile, timestamp, _nonce| {
+                protocol.build_short_rank_request(profile, &resolved, timestamp)
+            },
+            |protocol, status, body| {
+                let response = protocol.parse_short_rank_response(status, body)?;
+                V103CatalogProtocol::build_short_rank_page(&response, &resolved)
+            },
+        )
+    }
+
+    fn new_releases(&self, args: &Value) -> ApiResult<Value> {
+        let requested_date = Self::optional_string(args, "date").trim().to_owned();
+        let cursor_token = Self::optional_string(args, "cursor");
+        let (date, offset, session) =
+            match V103CatalogProtocol::decode_new_releases_cursor(&cursor_token)
+                .map_err(api_error_from_core)?
+            {
+                Some((bound_date, offset, session)) => {
+                    if !requested_date.is_empty() && requested_date != bound_date {
+                        return Err(ApiError::new(
+                            "invalid_argument",
+                            "The release cursor is bound to a different date.",
+                        ));
+                    }
+                    (bound_date, offset, session)
+                }
+                None => (requested_date, 0, String::new()),
+            };
+        let mut profile = self.ensure_active_profile(false)?;
+        let (timestamp, nonce) = Self::request_clock()?;
+        let protocol = V103CatalogProtocol::default();
+        let request = protocol
+            .build_new_releases_request(&profile, &date, offset, &session, timestamp, nonce)
+            .map_err(api_error_from_core)?;
+        let response = self.exchange_catalog(&mut profile, &request)?;
+        let (mut page, next_offset, next_session) = protocol
+            .parse_new_releases_response(response.status, &response.body)
+            .map_err(api_error_from_core)?;
+        if page.has_more {
+            let cursor_date = if date.is_empty() {
+                page.date.as_str()
+            } else {
+                date.as_str()
+            };
+            page.cursor = V103CatalogProtocol::encode_new_releases_cursor(
+                next_offset,
+                &next_session,
+                cursor_date,
+            )
+            .map_err(api_error_from_core)?;
+        }
+        Self::data_json(&page)
+    }
+
+    fn person(&self, args: &Value) -> ApiResult<Value> {
+        let user_id = Self::required_string(args, "user_id")?;
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_person_profile_request(profile, &user_id, timestamp, nonce)
+            },
+            |protocol, status, body| protocol.parse_person_profile_response(status, body),
+        )
+    }
+
+    fn person_works(&self, args: &Value) -> ApiResult<Value> {
+        let user_id = Self::required_string(args, "user_id")?;
+        let cursor_token = Self::optional_string(args, "cursor");
+        let previous = V103CatalogProtocol::decode_person_works_cursor(&cursor_token)
+            .map_err(api_error_from_core)?;
+        if previous
+            .as_ref()
+            .is_some_and(|cursor| cursor.user_id != user_id)
+        {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "The person-works cursor belongs to a different user.",
+            ));
+        }
+
+        let protocol = V103CatalogProtocol::default();
+        let mut profile = self.ensure_active_profile(false)?;
+        let (tab, upstream_cursor) = if let Some(cursor) = previous.as_ref() {
+            (cursor.tab.clone(), cursor.next_cursor.clone())
+        } else {
+            let (timestamp, nonce) = Self::request_clock()?;
+            let request = protocol
+                .build_person_works_tabs_request(&profile, &user_id, timestamp, nonce)
+                .map_err(api_error_from_core)?;
+            let response = self.exchange_catalog(&mut profile, &request)?;
+            match protocol
+                .parse_person_works_tabs_response(response.status, &response.body)
+                .map_err(api_error_from_core)?
+            {
+                Some(tab) => (tab, String::new()),
+                None => {
+                    return Self::data_json(&CatalogPersonWorksPage {
+                        items: Vec::new(),
+                        has_more: false,
+                        cursor: String::new(),
+                    });
+                }
+            }
+        };
+
+        let (timestamp, nonce) = Self::request_clock()?;
+        let request = protocol
+            .build_person_works_request(
+                &profile,
+                &user_id,
+                &upstream_cursor,
+                &tab,
+                timestamp,
+                nonce,
+            )
+            .map_err(api_error_from_core)?;
+        let response = self.exchange_catalog(&mut profile, &request)?;
+        let result = protocol
+            .parse_person_works_response(response.status, &response.body)
+            .map_err(api_error_from_core)?;
+        let page = V103CatalogProtocol::build_person_works_page(
+            &result,
+            &user_id,
+            previous.as_ref(),
+            &tab,
+        )
+        .map_err(api_error_from_core)?;
+        Self::data_json(&page)
+    }
+
+    fn short_filter_panel(&self, args: &Value) -> ApiResult<Value> {
+        let genre = Self::optional_string(args, "genre");
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_short_filter_panel_request(profile, &genre, timestamp, nonce)
+            },
+            |protocol, status, body| {
+                let result = protocol.parse_short_filter_response(status, body)?;
+                Ok(result.rows)
+            },
+        )
+    }
+
+    fn short_filter(&self, args: &Value) -> ApiResult<Value> {
+        let source = Self::required_string(args, "selections_json")?;
+        let parsed: Value = serde_json::from_str(&source).map_err(|_| {
+            ApiError::new(
+                "invalid_argument",
+                "Short-filter selections must be valid JSON.",
+            )
+        })?;
+        let selections: BTreeMap<String, Vec<String>> = if parsed.is_null() {
+            BTreeMap::new()
+        } else {
+            serde_json::from_value(parsed).map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "Short-filter selections must be a JSON object of string arrays.",
+                )
+            })?
+        };
+        let options = CatalogShortFilterOptions {
+            selections,
+            cursor: Self::optional_string(args, "cursor"),
+        };
+        let resolved =
+            V103CatalogProtocol::resolve_short_filter_options(&options).map_err(api_error_from_core)?;
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_short_filter_request(profile, &resolved, timestamp, nonce)
+            },
+            |protocol, status, body| {
+                let result = protocol.parse_short_filter_response(status, body)?;
+                V103CatalogProtocol::build_short_filter_page(&result, &resolved)
+            },
+        )
+    }
+
+    fn catalog_categories(&self, args: &Value) -> ApiResult<Value> {
+        let category_id = Self::required_string(args, "category_id")?;
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_category_front_request(profile, &category_id, timestamp, nonce)
+            },
+            |protocol, status, body| {
+                let mut result = protocol.parse_category_front_response(status, body)?;
+                result.category_id = category_id.clone();
+                Ok(result)
+            },
+        )
+    }
+
+    fn catalog_category_landing(&self, args: &Value) -> ApiResult<Value> {
+        let category_id = Self::required_string(args, "category_id")?;
+        let tab = Self::optional_string(args, "tab");
+        let cursor = Self::optional_string(args, "cursor");
+        let filters_source = Self::optional_string(args, "filters_json");
+        let filters_value = if filters_source.trim().is_empty() {
+            Value::Object(serde_json::Map::new())
+        } else {
+            serde_json::from_str(&filters_source).map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "Category filters must be valid JSON.",
+                )
+            })?
+        };
+        let filters: BTreeMap<String, String> = if filters_value.is_null() {
+            BTreeMap::new()
+        } else {
+            serde_json::from_value(filters_value).map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "Category filters must be a JSON object of string values.",
+                )
+            })?
+        };
+        let options = CatalogCategoryLandingOptions {
+            tab,
+            filters,
+            cursor,
+        };
+        let resolved =
+            V103CatalogProtocol::resolve_category_landing_options(&category_id, &options)
+                .map_err(api_error_from_core)?;
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_category_landing_request(
+                    profile,
+                    &category_id,
+                    &resolved,
+                    timestamp,
+                    nonce,
+                )
+            },
+            |protocol, status, body| {
+                let (mut page, next_offset) =
+                    protocol.parse_category_landing_response(status, body)?;
+                if page.has_more {
+                    page.cursor = V103CatalogProtocol::encode_category_landing_cursor(
+                        &category_id,
+                        &resolved.tab,
+                        &resolved.filters,
+                        next_offset,
+                    )?;
+                }
+                Ok(page)
+            },
+        )
+    }
+
+    fn discover_catalog(&self, args: &Value) -> ApiResult<Value> {
+        let options = CatalogDiscoverOptions {
+            channel: Self::optional_string(args, "channel"),
+            cursor: Self::optional_string(args, "cursor"),
+        };
+        let protocol = V103CatalogProtocol::default();
+        let resolved =
+            protocol.resolve_discover_options(&options).map_err(api_error_from_core)?;
+        let mut profile = self.ensure_active_profile(false)?;
+
+        if let Some(current) = resolved.continuation.as_ref() {
+            let (timestamp, nonce) = Self::request_clock()?;
+            let request = protocol
+                .build_discover_cell_change_request(&profile, current, timestamp, nonce)
+                .map_err(api_error_from_core)?;
+            let response = self.exchange_catalog(&mut profile, &request)?;
+            let change = protocol
+                .parse_discover_cell_change_response(response.status, &response.body)
+                .map_err(api_error_from_core)?;
+            let page = V103CatalogProtocol::finish_discover_page(
+                &[],
+                current,
+                &change,
+                &resolved.channel.name,
+            )
+            .map_err(api_error_from_core)?;
+            return Self::data_json(&page);
+        }
+
+        let (timestamp, nonce) = Self::request_clock()?;
+        let request = protocol
+            .build_discover_tab_request(&profile, &resolved.channel, timestamp, nonce)
+            .map_err(api_error_from_core)?;
+        let response = self.exchange_catalog(&mut profile, &request)?;
+        let tab = protocol
+            .parse_discover_tab_response(response.status, &response.body, &resolved.channel)
+            .map_err(api_error_from_core)?;
+
+        if let Some(current) = tab.continuation.as_ref() {
+            let (timestamp, nonce) = Self::request_clock()?;
+            let request = protocol
+                .build_discover_cell_change_request(&profile, current, timestamp, nonce)
+                .map_err(api_error_from_core)?;
+            let response = self.exchange_catalog(&mut profile, &request)?;
+            let change = protocol
+                .parse_discover_cell_change_response(response.status, &response.body)
+                .map_err(api_error_from_core)?;
+            let page = V103CatalogProtocol::finish_discover_page(
+                &tab.items,
+                current,
+                &change,
+                &resolved.channel.name,
+            )
+            .map_err(api_error_from_core)?;
+            return Self::data_json(&page);
+        }
+
+        Self::data_json(&CatalogPage {
+            items: Some(tab.items),
+            has_more: false,
+            ..CatalogPage::default()
+        })
+    }
+
+    fn catalog_rank_groups(&self) -> ApiResult<Value> {
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_rank_groups_request(profile, timestamp, nonce)
+            },
+            |protocol, status, body| protocol.parse_rank_groups_response(status, body),
+        )
+    }
+
+    fn catalog_rank_rows(&self, args: &Value) -> ApiResult<Value> {
+        let options = CatalogRankRowsOptions {
+            cell_id: Self::optional_string(args, "cell_id"),
+            offset: Self::argument(args, "offset").and_then(Value::as_i64).unwrap_or(0),
+        };
+        self.run_catalog_request(
+            |protocol, profile, timestamp, nonce| {
+                protocol.build_rank_rows_request(profile, &options, timestamp, nonce)
+            },
+            |protocol, status, body| {
+                protocol.parse_rank_rows_response(status, body, options.offset)
+            },
+        )
+    }
+
+    fn list_danmaku(&self, args: &Value) -> ApiResult<Value> {
+        let series_id = Self::required_string(args, "series_id")?;
+        let episode_id = Self::required_string(args, "episode_id")?;
+        let options = DanmakuOptions {
+            cursor: Self::optional_string(args, "cursor"),
+            start_ms: Self::argument(args, "start_ms").and_then(Value::as_i64).unwrap_or(0),
+            page_size: match Self::argument(args, "page_size").and_then(Value::as_i64) {
+                Some(value) => usize::try_from(value).map_err(|_| {
+                    ApiError::new("invalid_argument", "Danmaku page size is invalid.")
+                })?,
+                None => 0,
+            },
+        };
+        let protocol = V103CatalogProtocol::default();
+        let mut profile = self.ensure_active_profile(false)?;
+        let fallback_duration_ms = if options.cursor.is_empty() {
+            let (timestamp, _) = Self::request_clock()?;
+            let detail_request = protocol
+                .build_series_detail_request(&profile, &series_id, timestamp)
+                .map_err(api_error_from_core)?;
+            let detail_response = self.exchange_catalog(&mut profile, &detail_request)?;
+            let detail = protocol
+                .parse_series_detail_response(detail_response.status, &detail_response.body)
+                .map_err(api_error_from_core)?;
+            let episode = detail
+                .episodes
+                .iter()
+                .find(|episode| episode.id == episode_id)
+                .ok_or_else(|| {
+                    ApiError::new(
+                        "episode_not_found",
+                        "The requested episode was not present in the series detail.",
+                    )
+                })?;
+            if episode.duration_seconds <= 0 {
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "The episode duration is unavailable for a new danmaku cursor.",
+                ));
+            }
+            episode.duration_seconds.checked_mul(1000).ok_or_else(|| {
+                ApiError::new("invalid_argument", "The episode duration exceeds the supported range.")
+            })?
+        } else {
+            1
+        };
+        let resolved = protocol
+            .resolve_danmaku_options(&series_id, &episode_id, fallback_duration_ms, &options)
+            .map_err(api_error_from_core)?;
+        let timestamp = Self::timestamp_ms()?;
+        let request = protocol
+            .build_danmaku_request(&profile, &resolved, timestamp)
+            .map_err(api_error_from_core)?;
+        let response = self.exchange_catalog(&mut profile, &request)?;
+        let page = protocol
+            .parse_danmaku_response(response.status, &response.body, &resolved)
+            .map_err(api_error_from_core)?;
+        Self::data_json(&page)
+    }
+
+    fn resolve_playback(&self, args: &Value) -> ApiResult<Value> {
+        let episode_id = Self::required_string(args, "episode_id")?;
+        let options_source = Self::required_string(args, "options_json")?;
+        let raw_options: Value = serde_json::from_str(&options_source).map_err(|_| {
+            ApiError::new("invalid_argument", "Playback options must be valid JSON.")
+        })?;
+        if !raw_options.is_object() {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Playback options must be a JSON object.",
+            ));
+        }
+        let quality = raw_options
+            .get("quality")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let capabilities = raw_options.get("capabilities").unwrap_or(&raw_options);
+        let decode_codecs = |key: &str| -> ApiResult<Vec<String>> {
+            match capabilities.get(key) {
+                None | Some(Value::Null) => Ok(Vec::new()),
+                Some(Value::Array(items)) if items.len() <= 32 => items
+                    .iter()
+                    .map(|item| {
+                        item.as_str().map(ToOwned::to_owned).ok_or_else(|| {
+                            ApiError::new(
+                                "invalid_argument",
+                                "Playback codec capabilities must be arrays of strings.",
+                            )
+                        })
+                    })
+                    .collect(),
+                _ => Err(ApiError::new(
+                    "invalid_argument",
+                    "Playback codec capabilities must be bounded arrays of strings.",
+                )),
+            }
+        };
+        let playback_options = PlaybackOptions {
+            quality,
+            capabilities: PlaybackCapabilities {
+                supported_codecs: decode_codecs("supported_codecs")?,
+                preferred_codecs: decode_codecs("preferred_codecs")?,
+            },
+        };
+
+        let profile = self.ensure_active_profile(false)?;
+        let host = self.require_host()?;
+        let round_tripper = std::sync::Arc::new(super::CallbackRoundTripper::new(
+            Some(host),
+            std::sync::Arc::clone(&self.timeout_ms),
+        ));
+        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let transport = V103PlaybackTransport::new(round_tripper, signer)
+            .with_config(V103TransportConfig {
+                request_timeout_ms: self.timeout_ms.load(Ordering::Acquire),
+                max_request_body_bytes: 2 * 1024 * 1024,
+                max_concurrent_requests: 4,
+            })
+            .map_err(|_| {
+                ApiError::new("invalid_argument", "The playback transport configuration is invalid.")
+            })?;
+        let protocol = V103PlaybackProtocol::default();
+        let budget = PlaybackRequestBudget::new(24).map_err(|_| {
+            ApiError::new("invalid_argument", "The playback request budget is invalid.")
+        })?;
+        let cancellation = PlaybackCancellationToken::new();
+        let now_ms = Self::timestamp_ms()?;
+        let playback_profile = FfiPlaybackProfile::new(profile);
+        let identity_provider = core_playback::PassportMiniReelIdentityProvider::system();
+        let resolved = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&identity_provider, &self.playback_identity_cache)
+            .with_max_response_bytes(4 * 1024 * 1024)
+            .resolve(
+                &playback_profile,
+                &episode_id,
+                &playback_options,
+                u64::try_from(now_ms).map_err(|_| {
+                    ApiError::new("clock_invalid", "The system clock is invalid.")
+                })?,
+                &cancellation,
+            );
+
+        let playback_value = match resolved.resolution.playback.as_ref() {
+            Some(playback) => serde_json::to_value(playback).map_err(|_| {
+                ApiError::new("serialization_error", "Playback could not be serialized.")
+            })?,
+            None => Value::Null,
+        };
+        let selected_stream_value = match resolved.resolution.selection.as_ref() {
+            Some(selection) => serde_json::to_value(&selection.stream).map_err(|_| {
+                ApiError::new("serialization_error", "The selected stream could not be serialized.")
+            })?,
+            None => Value::Null,
+        };
+        let diagnostics = &resolved.resolution.diagnostics;
+        let attempts = diagnostics
+            .attempts
+            .iter()
+            .map(|attempt| {
+                json!({
+                    "route": attempt.route.as_ref().map(|route| format!("{route:?}")),
+                    "attempt": attempt.attempt,
+                    "stage": attempt.stage,
+                    "failure": attempt.failure.as_ref().map(|failure| format!("{failure:?}")),
+                    "http_status": attempt.http_status,
+                    "fallback": attempt.fallback,
+                    "variant": attempt.variant
+                })
+            })
+            .collect::<Vec<_>>();
+        let failure = resolved.failure.as_ref().map(|failure| {
+            json!({
+                "kind": format!("{:?}", failure.kind),
+                "route": failure.route.as_ref().map(|route| format!("{route:?}")),
+                "stage": failure.stage,
+                "http_status": failure.http_status
+            })
+        });
+        let has_playback = resolved.resolution.playback.is_some();
+        Self::data_json(&json!({
+            "success": has_playback,
+            "playback": playback_value,
+            "selected_stream": selected_stream_value,
+            "diagnostics": {
+                "attempts": attempts,
+                "requests": diagnostics.requests,
+                "request_budget": diagnostics.request_budget,
+                "fallback_used": diagnostics.fallback_used,
+                "selected_route": diagnostics.selected_route.as_ref().map(|route| format!("{route:?}")),
+                "selected_definition": diagnostics.selected_definition,
+                "selected_codec": diagnostics.selected_codec,
+                "capabilities_known": diagnostics.capabilities_known
+            },
+            "protection": {
+                "contains_protected_streams": resolved.resolution.playback.as_ref().is_some_and(|p| p.contains_protected_streams()),
+                "all_streams_protected": resolved.resolution.playback.as_ref().is_some_and(|p| p.all_streams_protected()),
+                "selected_stream_protected": resolved.resolution.selection.as_ref().is_some_and(|s| s.stream.protected)
+            },
+            "failure": failure
+        }))
+    }
+
+    pub(super) fn replace_profile_candidate(&self) -> ApiResult<String> {
+        let original = self.profile_snapshot()?;
+        let host = self.require_host()?;
+        host.cancel_all();
+        self.runtime.runtime().cancel_all();
+        self.runtime.runtime().cancel_prefetch();
+        self.playback_identity_cache.invalidate();
+
+        let mut candidate = super::new_anonymous_profile(original.device.clone())?;
+        let device_protocol = V103DeviceProtocol::with_default_origins(
+            CallbackRegistrationEncoder::new(host),
+        );
+
+        let registration_time = Self::timestamp_ms()?;
+        let registration_request = device_protocol
+            .build_registration_request(&candidate, registration_time)
+            .map_err(api_error_from_core)?;
+        let registration_response = self.unsigned_request(&registration_request)?;
+        if !(200..300).contains(&registration_response.status) {
+            return Err(ApiError::new(
+                "http_status",
+                "Device replacement registration returned a non-success status.",
+            ));
+        }
+        let registration = device_protocol
+            .parse_registration_response(&registration_response)
+            .map_err(api_error_from_core)?;
+        candidate.device_id = registration.device_id;
+        candidate.install_id = registration.install_id;
+        candidate.klink_egdi = registration.klink_egdi;
+        candidate.registered_at = GoTime::parse(
+            super::format_utc_timestamp((registration_time / 1000) as u64),
+        )
+        .map_err(|_| ApiError::new("clock_invalid", "The registration time is invalid."))?;
+        merge_allowlisted_guest_cookies(&mut candidate, &registration_response.headers)
+            .map_err(api_error_from_core)?;
+        candidate.validate().map_err(api_error_from_core)?;
+
+        let activation_time = Self::timestamp_ms()?;
+        let activation_request = device_protocol
+            .build_activation_request(&candidate, activation_time)
+            .map_err(api_error_from_core)?;
+        let activation_response = self.unsigned_request(&activation_request)?;
+        device_protocol
+            .validate_activation_response(&activation_response)
+            .map_err(api_error_from_core)?;
+        merge_allowlisted_guest_cookies(&mut candidate, &activation_response.headers)
+            .map_err(api_error_from_core)?;
+        candidate.validate().map_err(api_error_from_core)?;
+
+        let heartbeat_attempt = Self::timestamp_ms()?;
+        candidate.last_device_heartbeat_attempt_at = heartbeat_attempt;
+        if let Ok(heartbeat_request) =
+            device_protocol.build_heartbeat_request(&candidate, heartbeat_attempt)
+        {
+            if let Ok(heartbeat_response) = self.unsigned_request(&heartbeat_request) {
+                if (200..300).contains(&heartbeat_response.status) {
+                    if let Ok(heartbeat) =
+                        device_protocol.parse_registration_response(&heartbeat_response)
+                    {
+                        if heartbeat.device_id == candidate.device_id
+                            && heartbeat.install_id == candidate.install_id
+                        {
+                            if !heartbeat.klink_egdi.is_empty() {
+                                candidate.klink_egdi = heartbeat.klink_egdi;
+                            }
+                            candidate.last_device_heartbeat_at = heartbeat_attempt;
+                            let _ = merge_allowlisted_guest_cookies(
+                                &mut candidate,
+                                &heartbeat_response.headers,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        candidate.validate().map_err(api_error_from_core)?;
+
+        let now_ms = Self::timestamp_ms()?;
+        let now_ms_u = u64::try_from(now_ms)
+            .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?;
+        let _lifecycle = lock_unpoison(&self.lifecycle_lock);
+        let mut current = lock_unpoison(&self.profile);
+        let unchanged = current.as_ref().is_some_and(|value| {
+            profile_identity_key(value) == profile_identity_key(&original)
+        });
+        if !unchanged {
+            return Err(ApiError::new(
+                "profile_changed",
+                "The profile changed while replacement was being prepared; the previous active profile was preserved.",
+            ));
+        }
+        *current = Some(candidate.clone());
+        let identity = (candidate.device_id.clone(), candidate.install_id.clone());
+        *lock_unpoison(&self.activated_identity) = Some(identity);
+        self.last_active_check_ms.store(now_ms_u, Ordering::Release);
+        Self::data_json(&candidate).map(|value| value.as_str().unwrap_or_default().to_owned())
+    }
+
+
     fn random_uuid() -> ApiResult<String> {
         let mut bytes = [0_u8; 16];
         getrandom::getrandom(&mut bytes).map_err(|_| {
@@ -454,6 +1161,16 @@ impl Client {
         })
     }
 
+    fn exchange_catalog(
+        &self,
+        profile: &mut DeviceProfile,
+        request: &HttpRequest,
+    ) -> ApiResult<HttpResponse> {
+        let response = self.signed_request(profile, request)?;
+        self.commit_response_profile(profile, &response)?;
+        Ok(response)
+    }
+
     fn series_batch(&self, args: &Value) -> ApiResult<Value> {
         let source = Self::required_string(args, "series_ids_json")?;
         let series_ids: Vec<String> = serde_json::from_str(&source).map_err(|_| {
@@ -466,7 +1183,7 @@ impl Client {
         let profile = self.profile_snapshot()?;
         let timestamp = Self::request_clock()?.0;
         let protocol = V103CatalogProtocol::default();
-        let plan = V103CatalogProtocol::resolve_series_batch_plan(
+        let plan = protocol.resolve_series_batch_plan(
             &series_ids,
             SERIES_BATCH_REQUEST_BUDGET,
         )
@@ -494,6 +1211,92 @@ impl Client {
             .map_err(api_error_from_core)?;
         Self::data_json(&result.items)
     }
+}
+
+
+#[derive(Clone)]
+struct FfiPlaybackProfile {
+    profile: DeviceProfile,
+    metadata: V103DeviceMetadata,
+}
+
+impl FfiPlaybackProfile {
+    fn new(profile: DeviceProfile) -> Self {
+        let metadata = playback_metadata(&profile);
+        Self { profile, metadata }
+    }
+}
+
+impl PlaybackProfile for FfiPlaybackProfile {
+    fn with_playback_identity(&self, identity: &core_playback::PlaybackIdentity) -> Self {
+        let mut profile = self.profile.clone();
+        profile.device_id = identity.device_id().to_owned();
+        profile.install_id = identity.install_id().to_owned();
+        profile.cdid = identity.cdid().to_owned();
+        profile.openudid = identity.open_udid().to_owned();
+        profile.clientudid = identity.client_udid().to_owned();
+        profile.klink_egdi = identity.egdi().to_owned();
+        let mut metadata = self.metadata.clone();
+        metadata.device_id = identity.device_id().to_owned();
+        metadata.install_id = identity.install_id().to_owned();
+        metadata.cdid = identity.cdid().to_owned();
+        metadata.open_udid = identity.open_udid().to_owned();
+        metadata.client_udid = identity.client_udid().to_owned();
+        metadata.egdi = identity.egdi().to_owned();
+        Self { profile, metadata }
+    }
+}
+
+impl V103PlaybackProfile for FfiPlaybackProfile {
+    fn v103_device_metadata(&self) -> &V103DeviceMetadata {
+        &self.metadata
+    }
+
+    fn core_signing_profile(&self) -> DeviceProfile {
+        let mut profile = self.profile.clone();
+        profile.device_id = self.metadata.device_id.clone();
+        profile.install_id = self.metadata.install_id.clone();
+        profile.cdid = self.metadata.cdid.clone();
+        profile.openudid = self.metadata.open_udid.clone();
+        profile.clientudid = self.metadata.client_udid.clone();
+        profile.klink_egdi = self.metadata.egdi.clone();
+        profile.store_region = self.metadata.store_region.clone();
+        profile.store_region_src = self.metadata.store_region_src.clone();
+        profile.ttreq = self.metadata.guest_cookie.clone();
+        profile
+    }
+}
+
+fn playback_metadata(profile: &DeviceProfile) -> V103DeviceMetadata {
+    V103DeviceMetadata {
+        device_id: profile.device_id.clone(),
+        install_id: profile.install_id.clone(),
+        cdid: profile.cdid.clone(),
+        open_udid: profile.openudid.clone(),
+        client_udid: profile.clientudid.clone(),
+        egdi: profile.klink_egdi.clone(),
+        channel: profile.device.channel.clone(),
+        resolution: profile.device.resolution.clone(),
+        dpi: u32::try_from(profile.device.dpi).unwrap_or_default(),
+        model: profile.device.model.clone(),
+        brand: profile.device.brand.clone(),
+        os_api: u32::try_from(profile.device.os_api).unwrap_or_default(),
+        os_version: profile.device.os_version.clone(),
+        build: profile.device.build.clone(),
+        rom_version: profile.device.rom_version.clone(),
+        store_region: profile.store_region.clone(),
+        store_region_src: profile.store_region_src.clone(),
+        guest_cookie: profile.ttreq.clone(),
+    }
+}
+
+fn profile_identity_key(profile: &DeviceProfile) -> (String, String, String, String) {
+    (
+        profile.cdid.clone(),
+        profile.device_id.clone(),
+        profile.install_id.clone(),
+        profile.clientudid.clone(),
+    )
 }
 
 impl SeriesBatchDeviceLifecycleHost for Client {
@@ -601,6 +1404,7 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         }
         *lock_unpoison(&self.profile) = Some(replacement.clone());
         *lock_unpoison(&self.activated_identity) = None;
+        self.playback_identity_cache.invalidate();
         self.last_active_check_ms.store(0, Ordering::Release);
         Ok(replacement)
     }
@@ -639,4 +1443,90 @@ fn merge_allowlisted_guest_cookies(
         }
     }
     profile.validate()
+}
+
+
+#[cfg(test)]
+mod mobile_argument_tests {
+    use super::*;
+
+    #[test]
+    fn wrappers_accept_the_documented_camel_case_argument_keys() {
+        let args = json!({
+            "seriesIDsJSON": "[\"1001\",\"1002\"]",
+            "optionsJSON": "{\"query\":\"drama\"}",
+            "seriesID": "1001",
+            "episodeID": "1002",
+            "userID": "42",
+            "albumID": "88",
+            "categoryID": "68",
+            "filtersJSON": "{\"genre\":\"1\"}",
+            "cellID": "9",
+            "startMS": 1234,
+            "pageSize": 20
+        });
+
+        assert_eq!(
+            Client::required_string(&args, "series_ids_json")
+                .ok()
+                .as_deref(),
+            Some("[\"1001\",\"1002\"]")
+        );
+        assert_eq!(
+            Client::required_string(&args, "options_json")
+                .ok()
+                .as_deref(),
+            Some("{\"query\":\"drama\"}")
+        );
+        assert_eq!(
+            Client::required_string(&args, "series_id").ok().as_deref(),
+            Some("1001")
+        );
+        assert_eq!(
+            Client::required_string(&args, "episode_id").ok().as_deref(),
+            Some("1002")
+        );
+        assert_eq!(
+            Client::required_string(&args, "user_id").ok().as_deref(),
+            Some("42")
+        );
+        assert_eq!(
+            Client::required_string(&args, "album_id").ok().as_deref(),
+            Some("88")
+        );
+        assert_eq!(
+            Client::required_string(&args, "category_id").ok().as_deref(),
+            Some("68")
+        );
+        assert_eq!(
+            Client::required_string(&args, "filters_json").ok().as_deref(),
+            Some("{\"genre\":\"1\"}")
+        );
+        assert_eq!(
+            Client::required_string(&args, "cell_id").ok().as_deref(),
+            Some("9")
+        );
+        assert_eq!(
+            Client::argument(&args, "start_ms").and_then(Value::as_i64),
+            Some(1234)
+        );
+        assert_eq!(
+            Client::argument(&args, "page_size").and_then(Value::as_i64),
+            Some(20)
+        );
+    }
+
+    #[test]
+    fn profile_identity_compare_key_changes_when_registered_identity_changes() {
+        let mut original = DeviceProfile::default();
+        original.cdid = "cdid-a".to_owned();
+        original.device_id = "device-a".to_owned();
+        original.install_id = "install-a".to_owned();
+        original.clientudid = "client-a".to_owned();
+
+        let mut replacement = original.clone();
+        replacement.install_id = "install-b".to_owned();
+        assert_ne!(profile_identity_key(&original), profile_identity_key(&replacement));
+        assert_eq!(profile_identity_key(&original), profile_identity_key(&original.clone()));
+    }
 }
