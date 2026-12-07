@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
+code_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: a062c4bfe28acc7aac46c8b49724ff26ae1b16e6
+  handoff_commit_sha: e7dd13de319f7c2f519e2042a7b5330773b6489d
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3245,27 +3245,23 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: completed/success
-  code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
-  run_id: 47739148489
-  job_id: 146366084629
+  status: pending_candidate
+  code_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+  run_id: null
+  job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
-  tests_passed: 161
-  tests_failed: 0
-  verified_steps:
-    - Verify release panic and unsafe policy
-    - Format
-    - Clippy
-    - Build
-    - Test
-    - Dependency license and advisory checks
-  artifact_count: 0
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47739148489
+  pr_head_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+  previous_run_id: 47739148489
+  previous_run_conclusion: success
+  previous_code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
+  previous_tests_passed: 161
+  tests_passed: null
+  tests_failed: null
+  url: null
   note: >-
-    Exact candidate includes fallback API integration and concrete V103 terminal status tests
-    for 401/403/429/500/503. The full PM-PLAYBACK-023/024/025 evidence reconciliation remains open.
+    Current candidate adds Go-parity identity cache TTL/invalid identity and canceled waiter coverage.
+    Await an exact-head run; no previous CI evidence is reused.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3369,8 +3365,8 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47739148489
-last_ci_status: completed/success
+last_ci_run_id: null
+last_ci_status: pending_candidate
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3800,3 +3796,33 @@ current_m4e_developer_checkpoint_2026_12_06_43ff3a0_ci_green:
     last_deep_replan_at_root_attempt_count: 100
     next_deep_replan_at_root_attempt_count: 150
   next_task: match Go playback identity cache invalid TTL/identity and waiter cancellation edge cases with Rust tests; continue KEEP review
+
+current_m4_identity_parity_checkpoint_2026_12_06_b59e82e:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    previous_green_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
+    previous_run_id: 47739148489
+    previous_tests_passed: 161
+    current_head_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+    current_status: pending_candidate
+  parity_tests_added:
+    - rejects_invalid_ttl_and_identity_values
+    - waiter_cancellation_does_not_abort_shared_refresh
+  counters:
+    root_attempt_count: 93
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  next_task: verify exact CI and continue Go-to-Rust identity/route parity matrix; no self-audit or merge
