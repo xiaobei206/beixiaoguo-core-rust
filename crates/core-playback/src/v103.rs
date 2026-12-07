@@ -497,6 +497,7 @@ fn multi_body(episode_id: &str, content_type: i32) -> Result<Vec<u8>, PlaybackEr
     if !valid_content_type(content_type) {
         return Err(PlaybackError::InvalidArgument);
     }
+    let content_type_key = content_type.to_string();
     serde_json::to_vec(&json!({
         "biz_param": {
             "detail_page_version": 0,
@@ -510,7 +511,7 @@ fn multi_body(episode_id: &str, content_type: i32) -> Result<Vec<u8>, PlaybackEr
             "video_platform": 1024,
             "caller_scene": "player"
         },
-        "mixed_video_id_map": { content_type.to_string(): [episode_id] },
+        "mixed_video_id_map": { content_type_key: [episode_id] },
         "dr_scene": "player"
     }))
     .map_err(|_| PlaybackError::InvalidResponse)
@@ -791,13 +792,8 @@ fn parse_fallback_outcome(body: &[u8], episode_id: &str) -> Result<crate::Playba
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        PlaybackCandidate, PlaybackOptions, PlaybackResolveResult, PlaybackResolver,
-        PlaybackTransport,
-    };
     use crate::identity::CancellationToken;
-    use crate::resolver::{PlaybackIdentityProvider, PlaybackProtocol, PlaybackResponse};
-    use std::sync::Mutex;
+    use crate::resolver::PlaybackProtocol;
 
     #[derive(Clone, Default)]
     struct TestProfile {
@@ -946,7 +942,9 @@ mod tests {
                     assert_eq!(value.get("video_id").and_then(Value::as_str), Some("episode-2"));
                     assert_eq!(value.get("content_type").and_then(Value::as_i64), Some(1));
                 }
-                _ => return Err("unexpected route predicate".into()),
+                _ => {
+                    return Err(std::io::Error::other("unexpected route predicate").into());
+                }
             }
         }
         Ok(())
