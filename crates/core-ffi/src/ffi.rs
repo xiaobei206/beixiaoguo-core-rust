@@ -9,6 +9,8 @@ use std::os::raw::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::slice;
 
+use serde_json::Value;
+
 use crate::{
     input_limit, invoke_call, invoke_close, invoke_create, invoke_panic_response, invoke_response,
 };

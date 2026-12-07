@@ -6,7 +6,6 @@
 
 #![deny(unsafe_code)]
 
-#[allow(unsafe_code)]
 pub mod ffi;
 
 pub mod verify;
@@ -217,7 +216,7 @@ fn lock_unpoison<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn allocate_handle() -> ApiResult<u64> {
     NEXT_HANDLE
-        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |next| {
+        .try_update(Ordering::AcqRel, Ordering::Acquire, |next| {
             if next == 0 || next == u64::MAX {
                 None
             } else {
