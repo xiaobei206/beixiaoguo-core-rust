@@ -46,7 +46,7 @@ latest_audit_report:
   candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
   result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-reviewer-handoff.md
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-to-developer.md
   handoff_commit_sha: 3c240661feeaad3868c89919c741751c6c2b2ef8
 
 current_ci_evidence:
