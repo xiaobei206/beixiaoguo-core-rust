@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 88
+root_attempt_count: 89
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 2
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+code_sha: 1700b958e5772e6fc18fe6c8de8cf4ae482037a0
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: bbbf65347d9d92e81298e7d8257280ef0578cffa
+  handoff_commit_sha: 33fff3e5185bdec9c0b6afd9b531dc7088d29f0f
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3246,22 +3246,22 @@ current_ci_evidence:
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
   status: pending_candidate
-  code_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+  code_sha: 1700b958e5772e6fc18fe6c8de8cf4ae482037a0
   run_id: null
   job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: d864facf44dbd730107e9e1310372fa5807f93b8
-  previous_run_id: 47737939563
+  pr_head_sha: 1700b958e5772e6fc18fe6c8de8cf4ae482037a0
+  previous_run_id: 47738074528
   previous_run_conclusion: failure
-  previous_failure: Format rustfmt only; fixed in current candidate
+  previous_failure: Format; one remaining rustfmt function signature brace line fixed
   tests_passed: null
   tests_failed: null
   url: null
   note: >-
-    Exact candidate commit now contains the dynamic MultiV5 content-type map-key expression fix
-    and formatting corrections. Await a workflow run on this exact SHA; never infer green status
-    from the prior candidate.
+    Exact-head CI for the current rustfmt correction is pending. Root failure count and same-root
+    streak remain preserved; switch implementation/validation strategy if the next same-root
+    failure reaches the configured threshold of three.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3365,7 +3365,7 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47737939563
+last_ci_run_id: 47738074528
 last_ci_status: completed/failure
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
@@ -3483,3 +3483,31 @@ current_m4e_developer_checkpoint_2026_12_06_d864fac:
     last_deep_replan_at_root_attempt_count: 100
     next_deep_replan_at_root_attempt_count: 150
   next_task: poll exact SHA CI and continue M4E error/fallback parity tests; do not self-audit or merge
+
+current_m4e_developer_checkpoint_2026_12_06_1700b95:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 1700b958e5772e6fc18fe6c8de8cf4ae482037a0
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    previous_run_id: 47738074528
+    previous_head_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+    previous_conclusion: failure
+    previous_failure_root: Format rustfmt signature brace placement
+    current_head_sha: 1700b958e5772e6fc18fe6c8de8cf4ae482037a0
+    current_status: pending_candidate
+  counters:
+    root_attempt_count: 89
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 2
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  next_task: poll exact SHA CI; if same root fails again, automatically switch route; do not self-audit or merge
