@@ -1,13 +1,13 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_AUDIT_RETURN_TO_DEVELOPER
-role: DEVELOPER
-mode: PATCH_M5_AUDIT_FINDINGS
+status: M5_CANDIDATE_READY_FOR_AUDIT
+role: AUDITOR
+mode: AUDIT_M5_REMEDIATION_CANDIDATE
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
-root_attempt_count: 121
+root_attempt_count: 122
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
@@ -24,36 +24,37 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     M4 is accepted, independently audited/reviewed and merged at PR #4 merge SHA
-    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. M5 is the sole active Milestone
-    branch and Draft PR #5. Code-bearing SHA 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
-    passed exact code-SHA Rust Fast CI #47800211579 / job 146564003868; the latest
-    PR head and acceptance-ledger doc SHA 69d5a803e12c9eed1d93afb4d376a10db7e6d274
-    passed exact-head Rust Fast CI #47800473950 / job 146564926667. Both runs
-    completed successfully with panic/unsafe policy, Format, Clippy, Build, Test
-    and dependency license/advisory checks successful; tests report 194 passed,
-    0 failed. Local cargo/rustc/rustfmt were unavailable, so CI is the validation
-    evidence. The next role is an independent AUDITOR; do not self-audit, approve
-    or merge. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 is pending global
-    fixture audit; AUD-M0-002 remains a mandatory pre-public-Release rights gate.
-    Production Legacy signing and app-host CSPRNG wiring remain unproven, and no
-    live-upstream/physical-device playback claim is made.
+    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. M5 remains the sole active Milestone
+    branch and Draft PR #5. Current code SHA a9b4f15ba59f7c8f7f3a0887177277fbea5793ce passed exact code-SHA
+    Rust Fast CI #47802671448 / job 146572493769; current acceptance-ledger PR HEAD
+    05ab0a08d2272c2dd72f826bd69168bc44233a39 passed exact-head Rust Fast CI #47802864153 / job 146573154726.
+    Both completed successfully with panic/unsafe policy, Format, Clippy, Build, Test,
+    and dependency license/advisory checks successful; 197 passed, 0 failed, and
+    cargo-deny advisories/bans/licenses/sources were all ok. Initial SHA
+    2e7395508ce27481a72f6b671712acbb4e8926f0 failed Format only and was repaired by
+    rustfmt in the current code SHA. Local cargo/rustc/rustfmt were unavailable.
+    The next role is an independent AUDITOR; do not self-audit, approve, or merge.
+    PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 is pending global fixture audit;
+    AUD-M0-002 remains a mandatory pre-public-Release rights gate. Production Legacy
+    signing and app-host CSPRNG wiring remain unproven; no live-upstream/physical-device
+    playback claim is made.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-code_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
-patch_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
-acceptance_doc_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
-candidate_pr_head_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
-candidate_ci_run_id: 47800211579
-candidate_ci_job_id: 146564003868
+code_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+patch_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+acceptance_doc_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
+candidate_pr_head_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
+candidate_ci_run_id: 47802671448
+candidate_ci_job_id: 146572493769
 candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: 47800473950
-exact_pr_head_ci_job_id: 146564926667
+exact_pr_head_ci_run_id: 47802864153
+exact_pr_head_ci_job_id: 146573154726
 exact_pr_head_ci_conclusion: success
-audit_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
+audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: NOT_REACHED_AUDIT_RETURN_TO_DEVELOPER
+reviewer_disposition: PENDING_INDEPENDENT_AUDIT
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md
   report_blob_sha: ab09a765cd63bd3ee6866666070a5de10d8ae6a6
@@ -69,13 +70,42 @@ latest_audit_report:
     Audit report and state are committed atomically. Resolve the containing
     commit from the live rotator-state branch HEAD after this write.
 latest_handoff:
-  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-developer.md
-  handoff_blob_sha: 27ee1ed11e675720f8a3ec0f02d57aaa92bed5c5
+  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor.md
+  handoff_blob_sha: b89ce3a81c2c5b12060bfd75170393e9c07ff54b
   handoff_commit_sha: null
   committed_with_state: true
   atomic_commit_note: >-
     Handoff and state are committed atomically; resolve the containing commit
     from the live rotator-state branch HEAD after this write.
+
+latest_candidate_evidence:
+  milestone: M5
+  work_item_id: M5-MEDIA-CENC-RANGE-001
+  code_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+  code_ci:
+    workflow: Rust Fast CI
+    run_id: 47802671448
+    job_id: 146572493769
+    head_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+    status: completed
+    conclusion: success
+  acceptance_doc_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
+  exact_pr_head_ci:
+    run_id: 47802864153
+    job_id: 146573154726
+    head_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
+    status: completed
+    conclusion: success
+  tests_passed: 197
+  tests_failed: 0
+  required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  decision: PENDING_INDEPENDENT_AUDIT
+  p0: null
+  p1: null
+  p2: null
+  current_pr_number: 5
+  current_pr_state: OPEN_DRAFT
+  next_role: AUDITOR
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
@@ -118,10 +148,10 @@ branch_governance:
   permanent_branches: [main, rotator-state]
   active_m5_ref: rotator/m5-media-cenc-range-20261207
   active_m5_ref_start_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-  active_m5_ref_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+  active_m5_ref_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
   live_open_pr_count: 1
   active_pr_number: 5
-  active_pr_head_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+  active_pr_head_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
   retired_refs_not_found_in_latest_live_inventory:
     - rotator/m2-go-compat-transport-20261206
     - rotator/m2-go-parity-fixes-20261206
@@ -181,23 +211,19 @@ last_live_reviewer_recheck:
     m5_branch_creation: BLOCKED
   next_role: REVIEWER
   next_task: >-
-    Continue governance cleanup with a genuine authorized DELETE-ref capability only.
-    Re-fetch each exact ref and linked PR immediately before deletion. Do not emulate
-    deletion through force-update/ref repointing. Keep M5 blocked until a fresh inventory
-    contains only main, rotator-state and at most one active Milestone branch.
-
-
-next_task: >-
-  DEVELOPER: on the existing M5 PR #5 branch, batch remediation for AUD-M5-001
-  (P1: preflight byte-range and AES counter overflow before mutation; add checked
-  overflow tests), AUD-M5-002 (P2: independently generated 8-byte CENC IV byte
-  oracle and random-seek/range coverage), and AUD-M5-003 (P2: positive extended-size,
-  size-zero, UUID and meta FullBox parser tests plus source-size/parent-bound tests).
-  Preserve every KEEP and the current PR/branch. Perform one complete preflight,
-  one atomic code/test/fixture/verifier/doc batch, then verify the new exact code SHA
-  and PR-head SHA CI and hand the candidate to an independent AUDITOR. No self-review,
-  approval or merge. Keep PM-CATALOG-017 as M6 KEEP, PM-FIXTURE-029 pending global
-  audit, and AUD-M0-002 as mandatory before public Release.
+  AUDITOR: independently audit the complete M5 diff from main/base
+  e5c99a51d8f09bd0754a489dc82150191d47773b through code SHA
+  a9b4f15ba59f7c8f7f3a0887177277fbea5793ce and current PR #5 / acceptance-ledger HEAD 05ab0a08d2272c2dd72f826bd69168bc44233a39.
+  Verify the exact code CI #47802671448 / job 146572493769 and exact PR-head CI
+  #47802864153 / job 146573154726; both were completed/success with all required
+  steps and 197 passed / 0 failed. Re-check AUD-M5-001 counter/range preflight and
+  no-partial-mutation behavior; AUD-M5-002 independently generated 8-byte CENC IV
+  vector and range/random-seek verifier; AUD-M5-003 parser structural/bounds tests;
+  full KEEP/source/license/allowed-path boundaries. Write a new independent audit
+  report and handoff plus state atomically. Do not edit production code, approve,
+  or merge. PR #5 stays Draft/unmerged until REVIEWER separately accepts.
+  Keep PM-CATALOG-017 as M6 KEEP, PM-FIXTURE-029 pending global fixture audit,
+  and AUD-M0-002 mandatory before public Release.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
