@@ -806,8 +806,8 @@ fn parse_fallback_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PlaybackIdentity;
     use crate::resolver::PlaybackProtocol;
+    use crate::PlaybackIdentity;
 
     #[derive(Clone, Default)]
     struct TestProfile {
