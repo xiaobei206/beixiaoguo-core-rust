@@ -7,7 +7,7 @@ mode: VALIDATE
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 104
+root_attempt_count: 105
 strategy_switch_count: 6
 infra_failure_count: 1
 authorization_to_resume: true
@@ -23,24 +23,22 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    Maintainer-authorized automatic recovery remains active. M2/M3 acceptances above are historical.
-    One active milestone branch and one PR are retained: M4 uses PR #4 on
-    rotator/m4-playback-drm-20261206. Candidate 59faa31ab654277d900d1109a57b9339e7c75760 adds
-    an opt-in concrete MiniReel Passport provider, deterministic timestamp/entropy contract,
-    bounded TT-data gzip/SHA512/AES-CBC envelope handling, endpoint Gorgon/Argus headers, response
-    parsing, best-effort activation, typed budget/cancel/size/status diagnostics, and a resolver
-    E2E covering activation HTTP 503 plus VideoTab 110001 identity rotation and protected selection.
-    The immediate prior two candidate failures shared one duplicate manifest dependency root cause;
-    after the second occurrence the preflight strategy switched to include manifest/lockfile contract
-    inspection, the duplicate dependency was removed, and the lockfile direct dependency list was
-    synchronized. Current candidate exact-SHA Rust Fast CI run 47744951482 is in progress.
-    Remaining M4 work includes full source-to-test matrix reconciliation, host CSPRNG/default-phone
-    wiring and activation timeout parity decisions, full DRM edge/lifecycle coverage, acceptance
-    ledger evidence, independent AUDITOR and independent REVIEWER. No live Passport account or
-    upstream network was used. AUD-M0-002 remains a mandatory pre-Release source-rights gate.
+    Maintainer-authorized automatic recovery remains active. M2 and M3 acceptance facts are
+    historical. The single active M4 work item continues on PR #4 / branch
+    rotator/m4-playback-drm-20261206. Candidate a5f538a5c50ff128a094277775efda00e33db87f contains the concrete opt-in
+    MiniReel Passport provider, secure entropy injection interface, deterministic operation
+    timestamp, bounded TT-data/Gorgon/Argus compatibility, identity parsing and typed diagnostics,
+    plus provider unit and resolver E2E coverage. Candidate 59faa31ab654277d900d1109a57b9339e7c75760
+    failed exact Rust Fast CI run 47744951482 at Format with 24 rustfmt hunks across the new Passport
+    module and resolver transport E2E; those exact rustfmt changes were applied as one batch to
+    a5f538a5c50ff128a094277775efda00e33db87f. Exact-SHA Rust Fast CI run 47745106926 for a5f538a5c50ff128a094277775efda00e33db87f is in progress.
+    Remaining M4 KEEP work: complete source-to-test route/error matrix, DRM key lifecycle edge cases,
+    identity cache concurrency/close matrix reconciliation, host CSPRNG/default-phone selection and
+    bounded activation timeout parity; then acceptance evidence, independent AUDITOR and REVIEWER.
+    No live Passport account/upstream network was used. AUD-M0-002 remains mandatory pre-Release.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 59faa31ab654277d900d1109a57b9339e7c75760
+code_sha: a5f538a5c50ff128a094277775efda00e33db87f
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -4282,3 +4280,60 @@ current_m4_passport_provider_checkpoint_2026_12_06_59faa:
     - provider is opt-in and not auto-selected for arbitrary/custom transport profiles
     - no Go source implementation, Go tests or captured credentials were copied into Rust
   next_task: poll exact-SHA run 47744951482; repair ordinary format/compile/clippy/test failures on this same M4 branch, then complete the remaining KEEP reconciliation without self-audit or review.
+
+
+current_m4_passport_rustfmt_checkpoint_2026_12_06_a5f538:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VALIDATE
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  candidate_code_sha: a5f538a5c50ff128a094277775efda00e33db87f
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  exact_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47745106926
+    job_id: 146385002010
+    head_sha: a5f538a5c50ff128a094277775efda00e33db87f
+    status: in_progress
+    conclusion: null
+  prior_exact_head_failure:
+    run_id: 47744951482
+    head_sha: 59faa31ab654277d900d1109a57b9339e7c75760
+    conclusion: failure
+    step: Format
+    rustfmt_hunks: 24
+    failed_files:
+      - crates/core-playback/src/passport_identity.rs
+      - crates/core-playback/src/v103_transport.rs
+  repair:
+    method: apply all rustfmt hunks parsed from the exact Actions job output
+    result: committed atomically as a5f538a5c50ff128a094277775efda00e33db87f
+  counters:
+    root_attempt_count: 105
+    strategy_switch_count: 6
+    same_root_failure_streak: 0
+    infra_failure_count: 1
+  implementation_notes:
+    - provider uses caller-supplied PassportEntropy; no weak or predictable fallback exists
+    - provider is opt-in; host must decide when to attach it to default phone playback
+    - activation is best-effort except cancellation/request-budget exhaustion; per-call separate activation timeout remains open
+    - TT-data decode is capped at 16 MiB envelope and 8 MiB expanded content; transport has its own stricter operation budget/body caps
+  remaining_keep_gaps:
+    - PM-PLAYBACK-023: finish source-to-test reconciliation for all routes, HTTP status classes, malformed/empty responses, fallback and terminal outcomes
+    - PM-PLAYBACK-024/030: test malformed/oversized selected KeyMaterial, clear/protected stream mix, every accessor, derived-key lifecycle and no leakage in every result/debug/JSON/log shape
+    - PM-IDENTITY-025: reconcile singleflight, owner/waiter cancellation, invalidate, close, generation and late-publish behavior; add Passport cancellation/status/budget test rows
+    - integrate platform CSPRNG in Android/iOS host and default-phone-only provider attachment without overriding custom transports
+    - test activation request with separately bounded timeout if parity policy requires exact Go four-second timeout
+    - exact-SHA CI for a5f538a5c50ff128a094277775efda00e33db87f
+    - independent AUDITOR report and independent REVIEWER decision; do not self-review
+    - update PARITY_ACCEPTANCE ledger only after those independent decisions and exact CI
+    - AUD-M0-002 remains mandatory before Release
+  limitations:
+    - no live upstream, real Passport identity, account or physical playback acceptance
+    - no production entropy adapter is currently bundled; host must inject a platform CSPRNG
+    - no Go source body or test source copied into this Rust module
+  next_task: poll Rust Fast CI run 47745106926 on exact SHA a5f538a5c50ff128a094277775efda00e33db87f; fix any ordinary Clippy/build/test failure on this same M4 branch.
