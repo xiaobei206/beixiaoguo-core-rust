@@ -14,8 +14,8 @@ use std::time::Instant;
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 use core_runtime::ManagedRoundTripper;
 use core_runtime::protocol::{
-    CancellationToken, HttpRequest, HttpResponse, RoundTripper, Signature,
-    SignatureBackend, SigningFamily, SigningInput, TransportLimits,
+    CancellationToken, HttpRequest, HttpResponse, RoundTripper, Signature, SignatureBackend,
+    SigningFamily, SigningInput, TransportLimits,
 };
 use serde::{Deserialize, Serialize};
 
@@ -237,11 +237,19 @@ impl RoundTripper for CallbackRoundTripper {
             .ok_or_else(|| CoreError::new(ErrorCode::ProtocolUnavailable, "host.exchange"))?;
         if request.url.len() > 8192
             || request.headers.len() > MAX_HEADER_COUNT
-            || request.body.as_ref().is_some_and(|body| body.len() > limits.max_request_body_bytes)
+            || request
+                .body
+                .as_ref()
+                .is_some_and(|body| body.len() > limits.max_request_body_bytes)
         {
-            return Err(CoreError::new(ErrorCode::InvalidArgument, "host.exchange.request"));
+            return Err(CoreError::new(
+                ErrorCode::InvalidArgument,
+                "host.exchange.request",
+            ));
         }
-        let remaining_ms = deadline.saturating_duration_since(Instant::now()).as_millis();
+        let remaining_ms = deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis();
         let remaining_ms = u64::try_from(remaining_ms).unwrap_or(u64::MAX);
         let timeout_ms = limits.request_timeout_ms.min(remaining_ms);
         if timeout_ms == 0 {
