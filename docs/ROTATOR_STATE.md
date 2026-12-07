@@ -1,13 +1,13 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_AUDIT_RETURNED
+status: M6_PR_HEAD_CI_PENDING
 role: DEVELOPER
 mode: M6_REMEDIATION_BATCH
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
-root_attempt_count: 125
+root_attempt_count: 126
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
@@ -42,21 +42,21 @@ automation_policy:
     production DRM, real media, physical-device or playback claim is made.
 
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
 patch_sha: null
-acceptance_doc_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
-candidate_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
-candidate_ci_run_id: 47843882363
-candidate_ci_job_id: 146714381793
+acceptance_doc_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
+candidate_pr_head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+candidate_ci_run_id: 47852549594
+candidate_ci_job_id: 146744769408
 candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: 47845011043
-exact_pr_head_ci_job_id: 146718365276
-exact_pr_head_ci_conclusion: success
+exact_pr_head_ci_run_id: null
+exact_pr_head_ci_job_id: null
+exact_pr_head_ci_conclusion: NOT_RUN — docs-only PR HEAD
 audit_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS; P0=0; P1=2; P2=1
+reviewer_disposition: AWAITING_INDEPENDENT_REAUDIT; previous audit returned P0=0; P1=2; P2=1
 latest_audit_report:
   path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-3af2991.md
   report_blob_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
@@ -79,29 +79,33 @@ latest_handoff:
 latest_candidate_evidence:
   milestone: M6
   work_item_id: M6-RUNTIME-RPC-001
-  code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
   code_ci:
     workflow: Rust Fast CI
-    run_id: 47843882363
-    job_id: 146714381793
-    head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+    run_id: 47852549594
+    job_id: 146744769408
+    head_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  acceptance_doc_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
+  acceptance_doc_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
   exact_pr_head_ci:
     workflow: Rust Fast CI
-    run_id: 47845011043
-    job_id: 146718365276
-    head_sha: 3af2991693a6ccf01702133025272fad62596cf2
-    status: completed
-    conclusion: success
+    run_id: null
+    job_id: null
+    head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+    status: NOT_TRIGGERED
+    conclusion: null
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  tests_passed: 215
+    note: >-
+      Docs-only acceptance commit did not produce a workflow run in the available
+      GitHub integration. The integration exposes workflow reads and job reruns but
+      no workflow_dispatch write action. Do not reuse the code-SHA run as PR-head CI.
+  tests_passed: 216
   tests_failed: 0
   current_pr_number: 6
   current_pr_state: OPEN_UNMERGED
-  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS
+  decision: CODE_CI_GREEN_AWAITING_EXACT_LEDGER_HEAD_CI_AND_AUDITOR
   p0: 0
   p1: 2
   p2: 1
@@ -7904,6 +7908,78 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Handoff created at `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor-aud-m5-004.md`, commit `27ffbf8ea133a17b80413d6e4c2a8eb7114fd6a5`. AUDITOR must inspect the exact current PR diff and independently decide AUD-M5-004 closure; no Developer self-audit/approval/merge was performed.
 - RU-001 in main `docs/PARITY_MATRIX.md` remains PLANNED and outside M5 write authorization. This is still a blocking governance gate; do not fully accept or merge M5 until authorized disposition exists. Preserve PM-CATALOG-017, PM-FIXTURE-029 and AUD-M0-002 as above.
 - Current role: AUDITOR. Reviewer remains pending and may act only after the independent Auditor's result, with RU-001 still treated as a merge gate.
+
+
+# M6 remediation CI checkpoint — 2026-12-07
+
+m6_remediation:
+  work_item_id: M6-RUNTIME-RPC-001
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  prior_audited_code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  format_failure:
+    candidate_sha: 3cefcaeb8e9bdf39aa78adce838958262da0325c
+    workflow: Rust Fast CI
+    run_id: 47852069841
+    job_id: 146743080008
+    conclusion: failure
+    failed_step: Format
+    root_cause: rustfmt-only import ordering, line wrapping and trailing blank-line corrections
+  successful_code_candidate:
+    code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+    parent_sha: 3cefcaeb8e9bdf39aa78adce838958262da0325c
+    workflow: Rust Fast CI
+    run_id: 47852549594
+    job_id: 146744769408
+    head_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+    status: completed
+    conclusion: success
+    required_steps:
+      release_panic_unsafe_policy: success
+      Format: success
+      Clippy: success
+      Build: success
+      Test: success
+      dependency_license_advisory: success
+    tests_passed: 216
+    tests_failed: 0
+  acceptance_ledger:
+    commit_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+    file_blob_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
+    code_sha_recorded: 5845c7b27df0550b33be0f89200ce65b5c556635
+    auditor: PENDING
+    reviewer: PENDING
+  current_pr_head:
+    sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+    exact_sha_workflow: NOT_TRIGGERED
+    reason: >-
+      The available GitHub integration supports Actions read and rerun operations,
+      but no workflow_dispatch write operation. The ledger-only update did not
+      produce a new Rust Fast CI run. The rust-ci workflow declares workflow_dispatch,
+      but no dispatch can be truthfully claimed from this execution.
+    required_next_action: >-
+      Obtain an authorized Rust Fast CI workflow_dispatch run for exact PR HEAD
+      0cc9df540253065d040dc053cb650bd58c5bfc4b. Verify its head_sha and all required
+      steps; only then hand the exact PR diff to an independent AUDITOR. Do not
+      substitute code SHA CI 47852549594 for final PR-head CI.
+  counters_after_automatic_recovery:
+    root_attempt_count: 126
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  next_role: DEVELOPER
+  merge_authorized: false
+  self_audit_or_self_review: prohibited
+  next_task: >-
+    Complete exact PR-head CI evidence for the documentation-bearing PR #6 HEAD
+    0cc9df540253065d040dc053cb650bd58c5bfc4b. Then request independent AUDITOR
+    re-audit of AUD-M6-001 through AUD-M6-003 against the full live PR diff and
+    the exact code/PR-head CI. After audit, hand to a separate REVIEWER. Merge
+    only after both decisions and a fresh exact PR-head check.
+  background_worker: NONE
+
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 
