@@ -7943,3 +7943,18 @@ Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 - Historical counters unchanged: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. No background worker is running or claimed.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+## Live Rotator execution reconciliation — 2026-12-07 (Reviewer / M4 prompt reconciliation)
+
+This checkpoint records the live state for the current Rotator invocation. It does not modify product code, parity requirements, branch topology, or acceptance status.
+
+- Live refs re-fetched: `main=e5c99a51d8f09bd0754a489dc82150191d47773b`; `rotator-state=754b90b9e0b646fa6087c023cf8603cad682f467`; active branch `rotator/m5-media-cenc-range-20261207=3f0a32926214f9afa0ddb3310c61d029544416bb`. The live inventory has exactly these three branches and exactly one open PR.
+- PR #4 is `CLOSED / MERGED`, head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. The M4 branch is absent. The final M4 Reviewer approval and final acceptance ledger row already exist. Therefore the prompt's instruction to continue an active M4 PR #4 cannot be executed against live GitHub state. Do not reopen PR #4, recreate its branch, or create a replacement.
+- The current sole active work item is M5 `M5-MEDIA-CENC-RANGE-001`, role `REVIEWER`, status `M5_REVIEW_HOLD_RU001_AUTHORIZATION`. PR #5 is `OPEN / DRAFT / unmerged` at exact head `3f0a32926214f9afa0ddb3310c61d029544416bb`, based on main `e5c99a51d8f09bd0754a489dc82150191d47773b`.
+- M5 code SHA `fdabe1771221a6404d69f6b14a2b04a84c2f4559` has exact Rust Fast CI run `47806518079`, job `146585737144`; Actions reports `head_sha` equality, completed/success, with panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps all completed/success (198 passed / 0 failed).
+- Exact PR-head SHA `3f0a32926214f9afa0ddb3310c61d029544416bb` has Rust Fast CI run `47806894750`, job `146587030697`; Actions reports exact `head_sha`, completed/success, and the same required steps completed/success.
+- The independent M5 Auditor report `audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md` records technical audit PASS with P0=0/P1=0/P2=0. The current Reviewer report records `HOLD_NO_APPROVAL_RU001_GATE`.
+- Live main `docs/PARITY_MATRIX.md` remains blob `216db9974e58ad077259e1c22a5770d43518dc91` and labels RU-001 `PLANNED`. The M5 work-item allowlist does not include `docs/PARITY_MATRIX.md`; no matrix edit, KEEP downgrade, acceptance PASS, PR approval, or merge is made in this Reviewer checkpoint. This governance gate still blocks M5 final acceptance and M6 start.
+- Retained gates: `PM-CATALOG-017` remains an M6 KEEP; `PM-FIXTURE-029` remains pending the global fixture audit; `AUD-M0-002` remains mandatory before public Release. No live-upstream, production DRM, physical-device, or physical-playback verification is claimed.
+- Next role remains `REVIEWER / HOLD`: resume only after an authorized RU-001 governance disposition is recorded, then re-fetch main, state, branch inventory, PR diff, Auditor report and exact-SHA CI before deciding. Do not create an M6 branch or PR before M5 acceptance and merge. No background worker is running or claimed.
