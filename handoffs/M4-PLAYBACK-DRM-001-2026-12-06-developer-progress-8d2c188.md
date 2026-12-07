@@ -79,3 +79,10 @@
 - This is a new root cause (Clippy type complexity), not the prior rustfmt root. Cumulative counters now root_attempt_count=90, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1. The run #240/#241 rustfmt streak ended when #242 failed on a different cause. Deep marker100, next threshold150.
 - Corrective commit 385e9e41f4a4d31eda329507eedd324b7891a570 (parent 1700b958e5772e6fc18fe6c8de8cf4ae482037a0) factors the scripted fake's queue and request-log field types into test-only aliases. It changes no production behavior.
 - CI for exact SHA 385e9e41f4a4d31eda329507eedd324b7891a570 is pending. Keep PR #4 draft/open; continue M4E after exact-head CI. No audit or merge is authorized yet.
+
+## M4E diagnostics assertion correction — 2026-12-06
+
+- Exact Rust Fast CI run #243 (47738304444) on SHA 385e9e41f4a4d31eda329507eedd324b7891a570: Format, Clippy and Build passed. Test executed 42/43 tests successfully; only m4e_chain failed because PlaybackResolver deliberately appends a final stage=complete diagnostics record, so the diagnostic vector contains five entries for four HTTP requests. Request count assertion=4 had already passed.
+- New total root_attempt_count=91. The immediately preceding root was Clippy type_complexity; the current failure root is an incorrect test expectation about diagnostics, so same_root_failure_streak is 1 (not chained to the Clippy or rustfmt roots). strategy_switch_count=4; infra_failure_count=1; deep marker100 / next150 preserved.
+- Corrective commit cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee (parent 385e9e41f4a4d31eda329507eedd324b7891a570) now asserts five diagnostic rows and filters stage=complete when comparing the four route request attempts; it also explicitly asserts the terminal completion row is present.
+- Exact-head Rust Fast CI for cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee is pending. The MultiV5 dynamic content_type key regression passed in the previous #243 Test run. Keep PR #4 open/draft/unmerged.
