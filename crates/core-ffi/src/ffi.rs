@@ -44,8 +44,10 @@ fn guarded<F>(operation: F) -> *mut c_char
 where
     F: FnOnce() -> Result<Value, crate::ApiError>,
 {
-    match catch_unwind(AssertUnwindSafe(operation)) {
-        Ok(result) => into_c_string(invoke_response(result)),
+    match catch_unwind(AssertUnwindSafe(|| {
+        into_c_string(invoke_response(operation()))
+    })) {
+        Ok(response) => response,
         Err(_) => into_c_string(invoke_panic_response()),
     }
 }

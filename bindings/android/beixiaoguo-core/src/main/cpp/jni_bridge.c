@@ -5,14 +5,19 @@
 
 #include "beixiaoguo_core.h"
 
+#define MAX_JNI_UTF16_UNITS 65536u
+
 static const char *INPUT_ERROR =
-    "{\"ok\":false,\"error\":{\"code\":\"invalid_argument\",\"message\":\"JNI input could not be encoded as UTF-8.\"}}";
+    "{\"ok\":false,\"error\":{\"code\":\"invalid_argument\",\"message\":\"JNI input is null, too large, or cannot be encoded as UTF-8.\"}}";
 
 static char *copy_utf8(JNIEnv *env, jstring value) {
     if (value == NULL) {
         return NULL;
     }
     jsize length = (*env)->GetStringLength(env, value);
+    if (length < 0 || (size_t)length > MAX_JNI_UTF16_UNITS) {
+        return NULL;
+    }
     const jchar *chars = (*env)->GetStringChars(env, value, NULL);
     if (chars == NULL) {
         return NULL;

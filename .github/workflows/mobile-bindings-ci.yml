@@ -77,7 +77,7 @@ jobs:
 
   ios-xcframework:
     name: iOS 15 XCFramework (device + simulator)
-    runs-on: macos-14
+    runs-on: macos-15 # macos-14 GitHub-hosted runners retired on 2026-11-02
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

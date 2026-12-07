@@ -104,21 +104,14 @@ impl Client {
     }
 
     fn replace_profile(&self) -> ApiResult<String> {
-        let replacement = new_anonymous_profile(self.device.clone())?;
-        replacement.validate().map_err(|_| {
-            ApiError::new(
-                "profile_invalid",
-                "A replacement profile failed validation.",
-            )
-        })?;
-        let encoded = serde_json::to_string(&replacement)
-            .map_err(|_| ApiError::new("serialization_error", "Profile serialization failed."))?;
-        let mut current = lock_unpoison(&self.profile);
+        let _current = lock_unpoison(&self.profile);
         if self.closed.load(Ordering::Acquire) {
             return Err(ApiError::new("closed", "Client is closed."));
         }
-        *current = Some(replacement);
-        Ok(encoded)
+        Err(ApiError::new(
+            "capability_unavailable",
+            "Profile replacement requires registration and activation; the existing profile was preserved.",
+        ))
     }
 
     fn dispatch(&self, operation: &str, args: Value) -> ApiResult<Value> {
@@ -364,7 +357,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
 }
 
 fn new_anonymous_profile(device: DeviceDescriptor) -> ApiResult<DeviceProfile> {
-    let mut random = [0_u8; 80];
+    let mut random = [0_u8; 72];
     getrandom::getrandom(&mut random).map_err(|_| {
         ApiError::new(
             "entropy_unavailable",
@@ -383,15 +376,27 @@ fn new_anonymous_profile(device: DeviceDescriptor) -> ApiResult<DeviceProfile> {
             "The system clock could not be represented as RFC3339.",
         )
     })?;
+    let cdid = uuid_v4(&random[0..16]).ok_or_else(|| {
+        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
+    })?;
+    let clientudid = uuid_v4(&random[24..40]).ok_or_else(|| {
+        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
+    })?;
+    let oaid = uuid_v4(&random[40..56]).ok_or_else(|| {
+        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
+    })?;
+    let request_id = uuid_v4(&random[56..72]).ok_or_else(|| {
+        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
+    })?;
 
     Ok(DeviceProfile {
         schema_version: 1,
         device,
-        cdid: hex(&random[0..16]),
-        openudid: hex(&random[16..32]),
-        clientudid: hex(&random[32..48]),
-        oaid: hex(&random[48..64]),
-        request_id: hex(&random[64..80]),
+        cdid,
+        openudid: hex(&random[16..24]),
+        clientudid,
+        oaid,
+        request_id,
         created_at,
         ..DeviceProfile::default()
     })
@@ -425,6 +430,22 @@ fn hex(bytes: &[u8]) -> String {
         value.push(char::from(TABLE[usize::from(byte & 0x0f)]));
     }
     value
+}
+
+fn uuid_v4(bytes: &[u8]) -> Option<String> {
+    let source: &[u8; 16] = bytes.try_into().ok()?;
+    let mut raw = *source;
+    raw[6] = (raw[6] & 0x0f) | 0x40;
+    raw[8] = (raw[8] & 0x3f) | 0x80;
+    let encoded = hex(&raw);
+    Some(format!(
+        "{}-{}-{}-{}-{}",
+        &encoded[0..8],
+        &encoded[8..12],
+        &encoded[12..16],
+        &encoded[16..20],
+        &encoded[20..32]
+    ))
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -595,6 +616,26 @@ mod tests {
         r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#
     }
 
+    fn assert_uuid_v4(value: &str) {
+        let bytes = value.as_bytes();
+        assert_eq!(bytes.len(), 36);
+        for index in [8, 13, 18, 23] {
+            assert_eq!(bytes.get(index), Some(&b'-'));
+        }
+        assert_eq!(bytes.get(14), Some(&b'4'));
+        assert!(matches!(
+            bytes.get(19).copied(),
+            Some(b'8' | b'9' | b'a' | b'b')
+        ));
+        assert!(bytes.iter().enumerate().all(|(index, byte)| {
+            if [8, 13, 18, 23].contains(&index) {
+                *byte == b'-'
+            } else {
+                byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()
+            }
+        }));
+    }
+
     #[test]
     fn creates_anonymous_profile_and_round_trips_profile_json()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -608,13 +649,35 @@ mod tests {
         let profile: Value = serde_json::from_str(encoded)?;
         assert_eq!(profile["schema_version"].as_u64(), Some(1));
         assert_eq!(profile["device"]["brand"].as_str(), Some("Synthetic"));
-        assert!(
-            profile["cdid"]
-                .as_str()
-                .is_some_and(|value| value.len() == 32)
-        );
+        for key in ["cdid", "clientudid", "oaid", "req_id"] {
+            assert_uuid_v4(profile[key].as_str().ok_or("missing profile UUID")?);
+        }
+        let openudid = profile["openudid"]
+            .as_str()
+            .ok_or("missing openudid")?;
+        assert_eq!(openudid.len(), 16);
+        assert!(openudid
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
         let closed = invoke_close(handle, 100);
         assert!(closed.is_ok());
+        Ok(())
+    }
+
+    #[test]
+    fn replacement_without_registration_backend_preserves_existing_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let created = invoke_create(valid_device_json(), "")?;
+        let handle = created["handle"].as_u64().ok_or("missing handle")?;
+        let before = invoke_call(handle, "ProfileJSON", "{}")?;
+
+        let replacement = invoke_call(handle, "ReplaceDeviceProfile", "{}");
+        let error = replacement.err().ok_or("replacement must not fake registration success")?;
+        assert_eq!(error.code, "capability_unavailable");
+
+        let after = invoke_call(handle, "ProfileJSON", "{}")?;
+        assert_eq!(after, before);
+        assert!(invoke_close(handle, 100).is_ok());
         Ok(())
     }
 
