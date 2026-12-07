@@ -1928,11 +1928,11 @@ mod tests {
         })?;
         assert_eq!(
             first_selection.key_material().map(|item| item.encoded()),
-            Some(first_encoded)
+            Some(first_encoded.clone())
         );
         assert_eq!(
             second_selection.key_material().map(|item| item.encoded()),
-            Some(second_encoded)
+            Some(second_encoded.clone())
         );
         assert_ne!(
             first_selection.key_material().map(|item| item.encoded()),
