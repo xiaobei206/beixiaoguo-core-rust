@@ -7,11 +7,33 @@
 
 #![forbid(unsafe_code)]
 
+pub mod catalog;
+pub mod danmaku;
 pub mod device;
 pub mod signing;
 pub mod transport;
 pub mod verify;
 
+pub use catalog::{
+    CatalogAlbum, CatalogAlbumSeason, CatalogCategories, CatalogCategoryBook,
+    CatalogCategoryFilterGroup, CatalogCategoryFilterOption, CatalogCategoryLandingCursor,
+    CatalogCategoryLandingOptions, CatalogCategoryLandingPage,
+    CatalogCategoryLandingRequestOptions, CatalogDiscoverChange, CatalogDiscoverChannel,
+    CatalogDiscoverContinuation, CatalogDiscoverOptions, CatalogDiscoverResolvedOptions,
+    CatalogDiscoverTab, CatalogEpisode, CatalogHotBoard, CatalogHotItem, CatalogHotSearch,
+    CatalogHotTopic, CatalogNewRelease, CatalogNewReleasesOptions, CatalogNewReleasesPage,
+    CatalogNovel, CatalogPerson, CatalogPersonWork, CatalogPersonWorksCursor,
+    CatalogPersonWorksPage, CatalogPersonWorksResult, CatalogPersonWorksTab, CatalogRankBoard,
+    CatalogRankChange, CatalogRankContent, CatalogRankGroup, CatalogRankItem, CatalogRankPage,
+    CatalogRankRowsOptions, CatalogSecondaryInfo, CatalogSeriesBatchPlan,
+    CatalogSeriesBatchRequestBudget, CatalogSeriesDetail, CatalogSeriesRecommendations,
+    CatalogShortFilterCursor, CatalogShortFilterOption, CatalogShortFilterOptions,
+    CatalogShortFilterPage, CatalogShortFilterResolvedOptions, CatalogShortFilterResult,
+    CatalogShortFilterRow, CatalogShortRankCursor, CatalogShortRankItem, CatalogShortRankOptions,
+    CatalogShortRankPage, CatalogShortRankResolvedOptions, CatalogShortRankResponse,
+    CatalogSuggestion, V103CatalogProtocol,
+};
+pub use danmaku::{Danmaku, DanmakuCursor, DanmakuOptions, DanmakuPage, DanmakuResolvedOptions};
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
     RegistrationEnvelopeEncoder, RegistrationResult, V103DeviceProtocol,

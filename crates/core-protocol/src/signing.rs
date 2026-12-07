@@ -467,6 +467,17 @@ mod tests {
             .is_err()
         );
     }
+    #[test]
+    fn album_detail_post_uses_legacy_signing_family() {
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/player/album_detail/v1/?aid=8662&ts=1796382733&_rticket=1796382733456"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+    }
+
     struct NoopBackend;
 
     impl SignatureBackend for NoopBackend {

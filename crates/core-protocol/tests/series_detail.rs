@@ -1,0 +1,83 @@
+use core_protocol::{CatalogSecondaryInfo, V103CatalogProtocol};
+
+#[test]
+fn parses_series_detail_golden_and_preserves_future_secondary_kinds()
+-> Result<(), Box<dyn std::error::Error>> {
+    let protocol = V103CatalogProtocol::default();
+    let response = include_bytes!("../../../fixtures/m3/series_detail_response.json");
+    let detail = protocol.parse_series_detail_response(200, response)?;
+
+    assert_eq!(detail.item.id, "7100000000000101");
+    assert_eq!(detail.episodes.len(), 2);
+    assert!(detail.episodes[0].playable);
+    assert!(detail.episodes[0].playability_known);
+    assert!(!detail.episodes[1].playable);
+    assert!(detail.episodes[1].playability_known);
+    assert!(detail.secondary_infos.contains(&CatalogSecondaryInfo {
+        kind: 9001,
+        text: "未来元数据".to_owned(),
+        schema: "douyin://unknown/schema".to_owned(),
+    }));
+    Ok(())
+}
+
+#[test]
+fn missing_disable_play_is_not_assumed_playable() -> Result<(), Box<dyn std::error::Error>> {
+    let protocol = V103CatalogProtocol::default();
+    let response =
+        include_bytes!("../../../fixtures/m3/series_detail_unknown_playability_response.json");
+    let detail = protocol.parse_series_detail_response(200, response)?;
+
+    assert_eq!(detail.episodes.len(), 1);
+    assert!(!detail.episodes[0].playable);
+    assert!(!detail.episodes[0].playability_known);
+    Ok(())
+}
+
+#[test]
+fn rejects_invalid_disable_play_and_secondary_kind() {
+    let protocol = V103CatalogProtocol::default();
+    let invalid_playability = br#"{"code":0,"data":{"video_data":{"series_id_str":"7100000000000101","series_title":"Fixture","video_list":[{"vid":"7200000000000101","vid_index":1,"disable_play":"false"}]}}}"#;
+    let invalid_kind = br#"{"code":0,"data":{"video_data":{"series_id_str":"7100000000000101","series_title":"Fixture","secondary_infos":[{"content":"bad","data_type":10001}]}}}"#;
+
+    assert!(
+        protocol
+            .parse_series_detail_response(200, invalid_playability)
+            .is_err()
+    );
+    assert!(
+        protocol
+            .parse_series_detail_response(200, invalid_kind)
+            .is_err()
+    );
+}
+
+#[test]
+fn builds_series_detail_with_playback_v5_query_and_headers()
+-> Result<(), Box<dyn std::error::Error>> {
+    let profile: core_model::DeviceProfile = serde_json::from_str(include_str!(
+        "../../../fixtures/m3/registered_device_profile.json"
+    ))?;
+    let request = V103CatalogProtocol::default().build_series_detail_request(
+        &profile,
+        "7100000000000101",
+        1_796_382_733_456,
+    )?;
+
+    assert_eq!(request.method, "POST");
+    assert!(request.url.contains("/novel/player/video_detail/v1/?"));
+    assert!(request.url.contains("_rticket=1796382733456"));
+    assert!(!request.url.contains("ts="));
+    assert!(request.url.contains("version_code=74332"));
+    let body = request.body.as_deref().ok_or("request body missing")?;
+    let decoded: serde_json::Value = serde_json::from_slice(body)?;
+    assert_eq!(decoded["series_id"], "7100000000000101");
+    assert_eq!(decoded["biz_param"]["video_id_type"], 1);
+    assert!(
+        request
+            .headers
+            .iter()
+            .any(|(name, value)| { name.eq_ignore_ascii_case("x-ss-stub") && value.len() == 32 })
+    );
+    Ok(())
+}
