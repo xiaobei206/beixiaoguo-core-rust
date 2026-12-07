@@ -1921,3 +1921,141 @@ next_task: >-
   together with the already successful exact-head Rust Fast CI. Do not merge or release.
 
 No background worker or future-session execution was started.
+
+
+## M7 developer checkpoint — exact-head Rust Fast passed; Mobile Bindings run has no jobs yet (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_CI_QUEUE_RECHECK
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_RUST_FAST_PASS_MOBILE_RUN_PENDING_NO_CURRENT_HEAD_JOB_EVIDENCE
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 74ae68f7fd8fa1f6460251ae1a23d6c6677f9a27
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+pr_changed_files: 35
+pr_additions: 5067
+pr_deletions: 20
+
+live_exact_head_ci:
+  code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  rust_fast:
+    run_id: 47944352030
+    job_id: 147065774707
+    workflow: Rust Fast CI
+    status: completed
+    conclusion: success
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+    steps:
+      - Verify release panic and unsafe policy: success
+      - Format: success
+      - Clippy: success
+      - Build: success
+      - Test: success
+      - Dependency license and advisory checks: success
+  mobile_bindings:
+    run_id: 47944351828
+    workflow: Mobile Bindings CI
+    status: pending
+    conclusion: null
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+    check_suite_status: pending
+    latest_check_runs_count: 0
+    jobs_returned: 0
+    interpretation: >-
+      Exact-head mobile workflow has not exposed any job or step yet. This is not a
+      pass or failure; there is no current-head Android AAR or iOS XCFramework evidence.
+  older_queued_mobile_run:
+    run_id: 47943318602
+    status: queued
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    android_job_id: 147063541153
+    android_conclusion: success
+    ios_job_id: 147063541597
+    ios_status: queued
+    ios_steps_returned: 0
+    interpretation: >-
+      The older SHA's platform workflow still has a queued iOS job. Its Android success
+      is prior-SHA evidence only and cannot substitute for current candidate proof.
+  current_head_check_suites:
+    - app: github-actions
+      status: pending
+      latest_check_runs_count: 0
+    - app: github-actions
+      status: completed
+      conclusion: success
+      latest_check_runs_count: 1
+  prior_mobile_run_47944169584:
+    head_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+    status: completed
+    conclusion: cancelled
+    disposition: superseded_before_current_head_platform_jobs
+    use_as_current_evidence: false
+
+pr_metadata_update:
+  pr_number: 7
+  body_corrected: true
+  purpose: >-
+    Replaced stale PR text that still claimed catalog/device/playback operations
+    returned capability_unavailable. The new description reflects typed V103
+    composition and injected host adapters, distinguishes exact-head Rust success
+    from pending platform jobs, and makes no live-upstream or physical-device claim.
+  pr_head_sha_unchanged: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  updated_at: "2026-12-07T23:32:01Z"
+
+static_policy_and_baseline:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_main_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  parity_acceptance_pr_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+  mobile_workflow_blob_sha: 775840be57a180d7aebcdfd6c797854fab857988
+
+branch_lifecycle:
+  main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  rotator_state_head_before_checkpoint: 74ae68f7fd8fa1f6460251ae1a23d6c6677f9a27
+  active_milestone_branches: [rotator/m7-ffi-mobile-bindings-20261207]
+  historical_or_retired_refs: [rotator/m6-runtime-rpc-20261207]
+  m6_pr_6_state: MERGED
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  note: >-
+    The retained M6 ref corresponds to merged PR #6 and is historical; it does not
+    count as an active Milestone and does not block M7.
+
+historical_counters_unchanged:
+  root_attempt_count: 143
+  strategy_switch_count: 14
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_change: NONE
+  failure_classification: NONE_NEW_ENGINEERING_OR_INFRA_FAILURE_OBSERVED
+
+acceptance_and_gates:
+  candidate_ci: RUST_FAST_PASS_MOBILE_CURRENT_SHA_PENDING_WITHOUT_JOB_EVIDENCE
+  candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  release_assets_verified: false
+
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch Mobile Bindings CI run 47944351828 and inspect each job/step as soon as
+  GitHub exposes them. Current exact-head run has no jobs; older run 47943318602 remains
+  queued on a superseded SHA with Android success but iOS still queued, so do not claim
+  platform completion or classify this as an infrastructure failure without further
+  evidence. The available connector exposes no workflow cancel/dispatch action; do not
+  use stale SHA evidence as a substitute. Once Mobile Bindings CI succeeds on exact head
+  621f15a2a265608051c93d7787c28d6a2a59c1ea, hand off the complete candidate to the
+  independent AUDITOR. Do not merge or release.
+
+No background worker or future-session execution was started.
