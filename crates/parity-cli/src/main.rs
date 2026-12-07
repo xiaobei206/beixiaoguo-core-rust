@@ -9,7 +9,11 @@ use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
 };
-use core_playback::{PlaybackOptions, build_playback, parse_v103_playback_response};
+use core_playback::{
+    PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackProtocol, PlaybackRoute,
+    PlaybackSigningMode, V103DeviceMetadata, V103PlaybackProfile, V103PlaybackProtocol,
+    build_playback, parse_v103_playback_response,
+};
 use core_protocol::verify::{verify_m2, verify_m3};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -137,8 +141,100 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[derive(Clone, Default)]
+struct M4SyntheticProfile {
+    metadata: V103DeviceMetadata,
+}
+
+impl PlaybackProfile for M4SyntheticProfile {
+    fn with_playback_identity(&self, identity: &PlaybackIdentity) -> Self {
+        let mut next = self.clone();
+        next.metadata.device_id = identity.device_id().to_owned();
+        next.metadata.install_id = identity.install_id().to_owned();
+        next.metadata.cdid = identity.cdid().to_owned();
+        next.metadata.open_udid = identity.open_udid().to_owned();
+        next.metadata.client_udid = identity.client_udid().to_owned();
+        next.metadata.egdi = identity.egdi().to_owned();
+        next
+    }
+}
+
+impl V103PlaybackProfile for M4SyntheticProfile {
+    fn v103_device_metadata(&self) -> &V103DeviceMetadata {
+        &self.metadata
+    }
+}
+
+fn verify_v103_request_contract() -> Result<(), Box<dyn Error>> {
+    let profile = M4SyntheticProfile {
+        metadata: V103DeviceMetadata {
+            device_id: "synthetic-device".to_owned(),
+            install_id: "synthetic-install".to_owned(),
+            cdid: "synthetic-cdid".to_owned(),
+            open_udid: "synthetic-open".to_owned(),
+            client_udid: "synthetic-client".to_owned(),
+            channel: "demo".to_owned(),
+            resolution: "2400*1080".to_owned(),
+            dpi: 420,
+            model: "Model-X".to_owned(),
+            brand: "Synthetic".to_owned(),
+            os_api: 35,
+            os_version: "17".to_owned(),
+            build: "BUILD.123".to_owned(),
+            rom_version: "synthetic-rom".to_owned(),
+            store_region: "US".to_owned(),
+            store_region_src: "synthetic".to_owned(),
+            ..V103DeviceMetadata::default()
+        },
+    };
+    let protocol = V103PlaybackProtocol::new();
+    if protocol.max_route_attempts(PlaybackRoute::VideoTab, &profile) != 2
+        || protocol.max_route_attempts(PlaybackRoute::SingleV5, &profile) != 2
+        || protocol.max_route_attempts(PlaybackRoute::DynamicV5, &profile) != 1
+        || protocol.max_route_attempts(PlaybackRoute::NoSceneMultiV5, &profile) != 1
+        || protocol.max_route_attempts(PlaybackRoute::Legacy, &profile) != 0
+    {
+        return Err(io::Error::other("V103 route attempts differ from the Go baseline").into());
+    }
+
+    let now = 1_800_000_000_000;
+    let video_tab = protocol.build_playback_request(
+        PlaybackRoute::VideoTab,
+        "episode-m4-001",
+        1,
+        &profile,
+        now,
+    )?;
+    if video_tab.method != "GET"
+        || video_tab.signing != PlaybackSigningMode::V5
+        || !video_tab.body.is_empty()
+        || video_tab.signing_body_override != Some(Vec::new())
+        || !video_tab.url.contains("api5-normal-sinfonlineb")
+    {
+        return Err(io::Error::other("V103 video_tab request contract mismatch").into());
+    }
+
+    let dynamic = protocol.build_playback_request(
+        PlaybackRoute::DynamicV5,
+        "episode-m4-001",
+        1,
+        &profile,
+        now,
+    )?;
+    if dynamic.method != "POST"
+        || dynamic.signing != PlaybackSigningMode::V5
+        || !dynamic.url.contains("/novel/player/multi_video_model/player/v1/")
+        || dynamic.body.is_empty()
+        || dynamic.headers.get("Content-Encoding").map(String::as_str) != Some("gzip")
+    {
+        return Err(io::Error::other("V103 Dynamic request contract mismatch").into());
+    }
+    Ok(())
+}
+
 /// Verifies Dynamic/DASH parsing, protected-stream association and secret boundaries.
 pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
+    verify_v103_request_contract()?;
     let body = fs::read(directory.join("dynamic_dash_response.json"))?;
     let expected: Value = read_fixture(directory, "dynamic_dash_expected.json")?;
     let candidate = parse_v103_playback_response(&body, "episode-m4-001")
