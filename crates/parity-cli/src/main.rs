@@ -1,4 +1,4 @@
-//! Fixture-driven M1 compatibility verification.
+//! Fixture-driven M1-M4 compatibility verification.
 
 use std::error::Error;
 use std::fs;
@@ -9,6 +9,7 @@ use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
 };
+use core_playback::{build_playback, parse_v103_playback_response, PlaybackOptions};
 use core_protocol::verify::{verify_m2, verify_m3};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -136,21 +137,59 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Verifies Dynamic/DASH parsing, protected-stream association and secret boundaries.
+pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let body = fs::read(directory.join("dynamic_dash_response.json"))?;
+    let expected: Value = read_fixture(directory, "dynamic_dash_expected.json")?;
+    let candidate = parse_v103_playback_response(&body, "episode-m4-001")
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    if serde_json::to_value(&candidate)? != expected {
+        return Err(io::Error::other("Dynamic/DASH candidate differs from golden fixture").into());
+    }
+    if candidate.streams.len() != 1 || !candidate.streams[0].protected || !candidate.streams[0].dash {
+        return Err(io::Error::other("Dynamic/DASH fixture did not retain its protected representation").into());
+    }
+    let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let selection = playback
+        .select(&PlaybackOptions::default())
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let derived = selection
+        .derive_content_key()
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let expected_key: Value = read_fixture(directory, "spade_expected.json")?;
+    if serde_json::json!({"hex": derived.hex(), "version": derived.version()}) != expected_key {
+        return Err(io::Error::other("synthetic Spade key derivation mismatch").into());
+    }
+    let serialized = serde_json::to_string(&playback)?;
+    let debug = format!("{playback:?}");
+    if serialized.contains("mb0T+lqz") || debug.contains("mb0T+lqz") ||
+        serialized.contains("0123456789abcdef") || debug.contains("0123456789abcdef") {
+        return Err(io::Error::other("DRM material escaped a serialization or diagnostic boundary").into());
+    }
+
+    println!("M4 verification passed: Dynamic/DASH, per-stream Spade key and redaction fixture.");
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
     let m2_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
     let m3_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
+    let m4_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
         [command, directory] if command == "verify-m1" => verify_m1(Path::new(directory)),
         [command] if command == "verify-m2" => verify_m2(&m2_directory),
+        [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
         [command] if command == "verify-m3" => verify_m3(&m3_directory),
         [command, directory] if command == "verify-m3" => verify_m3(Path::new(directory)),
-        [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
+        [command] if command == "verify-m4" => verify_m4(&m4_directory),
+        [command, directory] if command == "verify-m4" => verify_m4(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4 [fixture-directory]",
         )
         .into()),
     }
@@ -158,13 +197,20 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::verify_m1;
+    use super::{verify_m1, verify_m4};
     use std::path::PathBuf;
 
     #[test]
     fn verifies_checked_in_m1_golden_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
         let result = verify_m1(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m4_dynamic_dash_and_drm_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
+        let result = verify_m4(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
 }

@@ -11,6 +11,7 @@ description = "Beixiaoguo cross-platform Rust Core."
 members = [
     "crates/core-model",
     "crates/core-protocol",
+    "crates/core-playback",
     "crates/parity-cli",
 ]
 resolver = "2"
