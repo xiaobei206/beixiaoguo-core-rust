@@ -1232,3 +1232,136 @@ latest_developer_revalidation_handoff:
   blob_sha: PENDING_AFTER_COMMIT
   next_role: DEVELOPER
 
+
+
+## M7 developer live reconciliation — 2026-12-07 (Rotator invocation; Android ABI CI remediation)
+
+role: DEVELOPER
+decision: LIVE_CANDIDATE_RECONCILED_ANDROID_ABI_FIX_COMMITTED_PLATFORM_CI_PENDING_FUNCTIONAL_FACADE_INCOMPLETE
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: bcd13234cbe7b05c3a47a3d1e97f325868de9c84
+verified_rotator_state_blob_before_checkpoint: e756be5f199d85bee2445616a5d974951973fd70
+verified_active_branch: rotator/m7-ffi-mobile-bindings-20261207
+verified_active_branch_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+verified_pr_number: 7
+verified_pr_state: OPEN_DRAFT
+verified_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_pr_head_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+active_milestone_branch_count: 1
+merge_authorized: false
+release_authorized: false
+
+branch_inventory:
+  permanent:
+    main: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+    rotator-state: bcd13234cbe7b05c3a47a3d1e97f325868de9c84
+  active:
+    rotator/m7-ffi-mobile-bindings-20261207:
+      sha: e2501f99434b0112456cdba604c26dea7df0b29b
+      pr: 7
+      state: OPEN_DRAFT
+  historical:
+    rotator/m6-runtime-rpc-20261207:
+      sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+      related_pr: 6
+      pr_state: CLOSED_MERGED
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      disposition: RETIRED_MERGED
+      cleanup: CLEANUP_DEFERRED
+      blocks_m7: false
+
+revalidated_main_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+
+candidate_change:
+  commit_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+  path: bindings/android/beixiaoguo-core/build.gradle.kts
+  fix: >-
+    Restrict Android native ABI packaging to arm64-v8a and x86_64, which are the only
+    ABIs cross-compiled by bindings/android/build-aar.sh. This addresses the exact
+    previous-run CMake failure where AGP requested an unbuilt armeabi-v7a libcore_ffi.so.
+  previous_failed_mobile_run:
+    run_id: 47925433735
+    head_sha: c80ef5a028a5ec6ca990934be403da303ad4fe3d
+    conclusion: cancelled
+    android_job_id: 146999401337
+    failed_step: Build and inspect Android AAR
+    root_cause: CMake attempted armeabi-v7a although only arm64-v8a and x86_64 Rust libraries are produced
+    classification: ENGINEERING
+  exact_head_ci:
+    rust_fast:
+      run_id: 47930582888
+      head_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+      status: completed
+      conclusion: success
+      job_id: 147017606438
+      required_steps: [unsafe-panic-policy, Format, Clippy, Build, Test, dependency-license-advisory]
+    mobile_bindings:
+      run_id: 47930582867
+      head_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+      status_at_checkpoint: in_progress
+      android_job:
+        job_id: 147017606804
+        status_at_checkpoint: in_progress
+        completed_successfully: [checkout, Rust toolchain, Java, Android SDK/NDK/CMake, Gradle setup, cbindgen install, header symbol verification, core-ffi tests, parity-cli verify-m7]
+        current_step: Build and inspect Android AAR
+      ios_job:
+        job_id: 147017607533
+        status: completed
+        conclusion: cancelled
+        steps_returned: null
+        disposition: no iOS build evidence; retry after current workflow finishes if supported
+  local_validation:
+    rust_toolchain: UNAVAILABLE
+    cargo_commands_run: []
+    note: Exact-head CI only; no local Rust command is claimed.
+
+functional_gap_reconciliation:
+  candidate_public_methods: 30
+  source_contract: docs/GO_API_INVENTORY.md section 5
+  known_unfinished_behavior: >-
+    Search/catalog/detail/danmaku/device activation/playback calls currently return
+    capability_unavailable because the candidate Client does not yet compose concrete
+    operation mappings through the real catalog/device/runtime/playback protocols and
+    host-injected RoundTripper, SignatureBackend and registration encoder. The current
+    candidate therefore is not M7-complete even if packaging CI passes. Do not hand off
+    to AUDITOR or REVIEWER and do not merge based solely on method inventories/build artifacts.
+  preserve_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+historical_counters_unchanged:
+  root_attempt_count: 136
+  strategy_switch_count: 13
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+candidate_code_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_CI_PENDING
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Continue M7 on the existing branch and existing PR #7; do not create a second PR.
+  First re-fetch exact-head Mobile Bindings CI run 47930582867, collect all failed job/
+  step/log evidence, and when the workflow is no longer running retry the cancelled iOS
+  job if GitHub permits. The Android ABI filter correction is proven only by the Rust
+  Fast CI, not yet by a completed AAR/XCFramework build. After fixing platform CI, complete
+  the real typed Rust Client mappings for the entire docs/GO_API_INVENTORY.md §5 contract,
+  including injected transport/signing/registration adapters and the existing catalog,
+  SeriesBatch, device lifecycle, and playback resolver implementations. Preserve all KEEPs,
+  unsafe/FFI ownership boundaries, manifest validation, provenance-backed fixtures, and
+  non-vacuous verify-m7. No audit/review handoff until functional M7 acceptance conditions
+  and exact-head required CI are satisfied.
