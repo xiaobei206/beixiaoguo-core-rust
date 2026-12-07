@@ -1041,4 +1041,75 @@ mod tests {
         assert_eq!(signed.len(), 3);
         Ok(())
     }
+
+    #[test]
+    fn v103_terminal_http_statuses_do_not_downgrade_routes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for (status, expected_kind) in [
+            (401, crate::PlaybackFailureKind::Authentication),
+            (403, crate::PlaybackFailureKind::Authentication),
+            (429, crate::PlaybackFailureKind::RateLimited),
+            (500, crate::PlaybackFailureKind::Server),
+            (503, crate::PlaybackFailureKind::Server),
+        ] {
+            let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let responses = Arc::new(Mutex::new(VecDeque::from([(
+                status,
+                Vec::new(),
+            )])));
+            let transport = V103PlaybackTransport::new(
+                Arc::new(ScriptedRoundTripper {
+                    responses,
+                    requests: Arc::clone(&requests),
+                }),
+                V103Signer::new(TestBackend {
+                    inputs: Arc::clone(&signing_inputs),
+                    rewrite_path: false,
+                }),
+            );
+            let protocol = crate::V103PlaybackProtocol::new();
+            let budget = RequestBudget::new(16)?;
+            let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+            let result = resolver.resolve(
+                &profile(),
+                "episode-m4-terminal",
+                &PlaybackOptions::default(),
+                1_800_000_000_000,
+                &CancellationToken::new(),
+            );
+
+            assert!(
+                result.failure.is_some(),
+                "HTTP status {status} unexpectedly resolved playback"
+            );
+            assert_eq!(result.resolution.diagnostics.requests, 1);
+            assert_eq!(
+                result.resolution.diagnostics.selected_route,
+                None,
+                "HTTP status {status} selected a route"
+            );
+            assert!(!result.resolution.diagnostics.fallback_used);
+            let attempt = result
+                .resolution
+                .diagnostics
+                .attempts
+                .first()
+                .ok_or_else(|| std::io::Error::other("missing terminal route diagnostic"))?;
+            assert_eq!(attempt.route, Some(PlaybackRoute::VideoTab));
+            assert_eq!(attempt.failure, Some(expected_kind));
+
+            let sent = requests
+                .lock()
+                .map_err(|_| std::io::Error::other("terminal HTTP lock"))?;
+            assert_eq!(sent.len(), 1, "HTTP status {status} triggered a downgrade");
+            assert_eq!(sent[0].0.method, "GET");
+            let signed = signing_inputs
+                .lock()
+                .map_err(|_| std::io::Error::other("terminal signing lock"))?;
+            assert_eq!(signed.len(), 1);
+        }
+        Ok(())
+    }
+
 }
