@@ -8042,3 +8042,21 @@ latest_reviewer_result:
 - Current disposition: `REVIEWER / HOLD`. Next role: `DEVELOPER` only after explicit maintainer authorization for the RU-001 matrix update or an equivalent traceable governance disposition. Re-fetch all refs, the PR head, exact-SHA CI and matrix before resuming. No background worker is running or claimed.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+## Live Rotator invocation checkpoint — 2026-12-07 (M4 request reconciled; M5 exact evidence rechecked)
+
+- Live refs at this checkpoint: `main=e5c99a51d8f09bd0754a489dc82150191d47773b`; `rotator-state` parent before this checkpoint `084476aa4231da884509e4c92393d29e22693f0b`.
+- Live branch inventory is exactly three branches: `main`, `rotator-state`, and `rotator/m5-media-cenc-range-20261207=3f0a32926214f9afa0ddb3310c61d029544416bb`. The only open PR is PR #5.
+- The requested M4 PR #4 is already CLOSED / MERGED. Its accepted code SHA is `36acb166f3c40148f941440d512a6366c7cdbd56`; reviewed PR head is `3f3c41b9422679f897fb4e181ab6d907602f35e8`; merge SHA is `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. The M4 final acceptance row, exact-SHA CI, independent Auditor PASS and independent Reviewer PASS already exist. No M4 branch/PR was reopened or recreated; no replacement PR was made.
+- Current ROTATOR_STATE `code_sha` belongs to M5, not M4: `fdabe1771221a6404d69f6b14a2b04a84c2f4559`. Live PR #5 remains OPEN / DRAFT / unmerged on `rotator/m5-media-cenc-range-20261207`, exact live HEAD `3f0a32926214f9afa0ddb3310c61d029544416bb`.
+- Exact code-SHA CI re-fetched for `fdabe1771221a6404d69f6b14a2b04a84c2f4559`: Rust Fast CI #47806518079 / job 146585737144; workflow head SHA matches exactly; completed/success. Panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps all completed/success; Auditor evidence records 198 passed / 0 failed.
+- Exact live PR-head CI re-fetched for `3f0a32926214f9afa0ddb3310c61d029544416bb`: Rust Fast CI #47806894750 / job 146587030697; workflow head SHA matches exactly; completed/success. The same required steps all completed/success. No historical or neighboring SHA was substituted.
+- Re-read the M5 candidate acceptance ledger (blob `3d2347826a8f3cac134de8a8a731a4c3b5501bb5`), Auditor report, Auditor→Reviewer handoff and Reviewer hold report. The Auditor decision remains technical PASS (P0=0/P1=0/P2=0); the complete 11-path M5 diff is within M5 allowed paths/shared allowlist.
+- The live main `docs/PARITY_MATRIX.md` blob `216db9974e58ad077259e1c22a5770d43518dc91` still marks `RU-001` as `PLANNED`. The matrix path is outside the current M5 work-item allowlist, and no separate explicit authorization or approved equivalent governance disposition is recorded. Technical CI and audit do not close this acceptance gate.
+- Reviewer disposition remains `HOLD_NO_APPROVAL_RU001_GATE`: PR #5 stays Draft/unmerged; M5 is not marked accepted; no M6 branch/PR is created. This invocation made no product-code, PR, branch, main-matrix or acceptance-ledger mutation. Local cargo/rustc/rustfmt remains unavailable; no local Rust preflight claim is made.
+- Retained KEEP/release gates: `PM-CATALOG-017` remains an M6 KEEP; `PM-FIXTURE-029` remains pending global Fixture audit; `AUD-M0-002` remains mandatory before public Release. No live-upstream, production DRM, physical-device or actual playback claim is made.
+- Historical counters preserved without reset: `root_attempt_count=123`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`.
+- Current role: `REVIEWER / M5_REVIEW_HOLD_RU001_AUTHORIZATION`. Next role: `DEVELOPER`, only after a maintainer-authorized RU-001 matrix update or an explicitly approved equivalent traceable governance disposition; then rerun the required acceptance/review checks. Do not start M6 before M5 final acceptance and merge. No background worker is running or claimed.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
