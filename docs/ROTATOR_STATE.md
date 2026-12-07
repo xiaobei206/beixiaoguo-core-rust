@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_AWAITING_INDEPENDENT_AUDIT
-role: AUDITOR
-mode: M7_AUDIT
+status: M7_REMEDIATION_REQUIRED
+role: DEVELOPER
+mode: M7_BATCH_REMEDIATION
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -2442,3 +2442,91 @@ next_task: >-
 The final exact-head CI completed successfully after the previous checkpoint that said the Mobile Bindings workflow was still in progress. This corrective checkpoint supersedes that stale status. No production code or tests were modified in this state-only role transition, and the PR head remains unchanged.
 
 No background worker or future-session execution was started.
+
+
+## M7 independent Auditor checkpoint — remediation required (2026-12-07)
+
+checkpoint_kind: ROLE_END_AUDITOR_M7_P1_RETURN_TO_DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+status: M7_REMEDIATION_REQUIRED
+role: AUDITOR
+next_role: DEVELOPER
+mode: M7_BATCH_REMEDIATION
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 08fc92e5fe330c49ac3e17e573b6a0b681d1bef1
+verified_state_blob_before_checkpoint: 5dc35722638984e8355e5db67f338c4d6f0719e5
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+pr_changed_files: 35
+pr_additions: 5068
+pr_deletions: 21
+
+audit:
+  decision: REMEDIATION_REQUIRED
+  audited_code_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-auditor-to-developer-adc41462.md
+  handoff_blob_sha: 95624770c48b052af3e4dfcf6d46ccf46b6e28ab
+  p0: 0
+  p1: 4
+  p2: 4
+  p1_ids: [AUD-M7-001, AUD-M7-002, AUD-M7-003, AUD-M7-004]
+  p2_ids: [AUD-M7-005, AUD-M7-006, AUD-M7-007, AUD-M7-008]
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+exact_head_ci:
+  head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  rust_fast: {run_id: 47945779644, job_id: 147070756170, status: completed, conclusion: success}
+  mobile_bindings: {run_id: 47945779698, status: completed, conclusion: success}
+  ios: {job_id: 147070930744, status: completed, conclusion: success, artifact_id: 16116922321}
+  android: {job_id: 147070931099, status: completed, conclusion: success, artifact_id: 16116372387}
+  smoke_evidence: NOT_PRESENT; M7 exit gate remains open
+  observed_warnings:
+    - {path: bindings/android/beixiaoguo-core/src/main/cpp/jni_bridge.c, line: 153, finding: AUD-M7-005}
+    - {path: bindings/ios/Sources/BeixiaoguoCore/Client.swift, line: 288, finding: AUD-M7-006}
+
+required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+counters_unchanged:
+  root_attempt_count: 143
+  strategy_switch_count: 15
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_update: NONE; code audit adds no CI/infra failure
+
+branch_lifecycle:
+  active_milestone_branch_count: 1
+  active_branch: rotator/m7-ffi-mobile-bindings-20261207
+  historical_ref: rotator/m6-runtime-rpc-20261207
+  historical_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  no_branch_deleted: true
+  no_force_update: true
+
+local_preflight: NOT_CLAIMED; audit based on exact GitHub source and CI evidence
+production_code_modified_by_auditor: false
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: On the existing M7 branch and PR #7, complete one consolidated remediation
+  batch for AUD-M7-001 through AUD-M7-008. Fix wrapper cancellation/close synchronization;
+  drain host callbacks before releasing platform context; register ResolvePlayback in the
+  shared Runtime operation/cancellation/resource budget; add Android emulator and iOS
+  simulator runtime smoke evidence using the built packages; clear JNI and Swift warnings;
+  compare the complete generated ABI header and strengthen ABI layout checks; strictly
+  parse update-manifest HTTPS URLs. Preserve all KEEPs, existing tests and bounds, and the
+  AUD-M6-007 M8 follow-up. Run full Rust validation, verify-m7, dependency/license checks,
+  Rust Fast CI and both exact-head platform jobs including runtime smoke. Then request
+  independent Auditor re-review of the new exact SHA. No merge or Release.
+
+The independent Auditor re-fetched live refs, inspected the full PR #7 diff, required baselines/KEEPs, exact-head CI jobs/steps/logs and current candidate files. P1 findings block Reviewer handoff. No production files were modified. No branch/ref cleanup or force update occurred.
