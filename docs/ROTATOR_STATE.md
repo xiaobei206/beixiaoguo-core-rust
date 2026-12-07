@@ -646,3 +646,79 @@ m7_developer_architecture_checkpoint:
     atomic candidate commit, create one Draft PR and run exact-head Rust Fast CI plus both
     platform build jobs before independent audit.
   handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-architecture-checkpoint.md
+
+
+## M7 developer live reconciliation — 2026-12-07 (append-only)
+
+role: DEVELOPER
+decision: LIVE_FACTS_RECONFIRMED_IMPLEMENTATION_PENDING
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_rotator_state_head_before_checkpoint: 38ef9414d60c1e2c0b660ebb44db6220bbb4ea02
+verified_state_blob_before_checkpoint: a10a1e95f79d4b6c28f392c4ff48005dd80ab3ff
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch_vs_main: IDENTICAL
+active_milestone_branch_count: 1
+candidate_pr_number: null
+candidate_pr_state: NOT_CREATED
+open_pr_inventory: []
+candidate_code_sha: null
+candidate_ci: NOT_RUN
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+
+verified_branch_inventory:
+  permanent:
+    main: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+    rotator-state: 38ef9414d60c1e2c0b660ebb44db6220bbb4ea02
+  active:
+    rotator/m7-ffi-mobile-bindings-20261207: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  historical:
+    rotator/m6-runtime-rpc-20261207:
+      sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+      pr: 6
+      pr_state: CLOSED_MERGED
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      cleanup: CLEANUP_DEFERRED
+      deletion_attempted: false
+      blocks_m7: false
+
+revalidated_main_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  root_cargo_sha: b1b9f7826959ab0d9ff332534c0f1996397667d5
+  mobile_bindings_workflow_sha: 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03
+
+verification_notes:
+  baseline_sha_checks: No push workflow run or combined status was returned for main baseline SHA 94bfada8ee78ce58521bb6b51f028b1546f7f006. This is not candidate CI evidence; M7 has no candidate SHA or PR.
+  local_rust_toolchain: UNAVAILABLE_CI_ONLY
+  source_architecture: Existing core-model/core-protocol contain reusable DTOs and real endpoint builders/parsers; core-runtime has bounded lifecycle and a specialized SeriesBatch path, but no general mobile Client facade. core-playback has parsing/selection/diagnostics but the complete mobile ResolvePlayback operation still needs real orchestration and injected transport/signing integration.
+  platform_workflow: Current mobile-bindings-ci.yml has only ubuntu-latest; its iOS step is guarded by runner.os == macOS and cannot execute there. The exact authorized workflow must be split into platform-capable jobs.
+  contract_scope: GO_API_INVENTORY.md §5 remains the 30-method contract for both Android and iOS. No method may be represented by an empty stub, fabricated success, or host callback that fabricates final operation JSON.
+  candidate_policy: No partial code commit or Draft PR was created. The single candidate must include the complete Rust facade/operation mapping, C ABI/header, Kotlin and Swift façades, manifest verification, fixtures/verifier, AAR/XCFramework packaging and smoke scripts, and corrected platform CI.
+
+historical_counters_unchanged:
+  root_attempt_count: 136
+  strategy_switch_count: 13
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Continue M7-FFI-MOBILE-001 on the existing branch. Implement the complete real Rust
+  mobile Client facade and operation mappings for all 30 GO_API_INVENTORY §5 methods,
+  preserving all required KEEPs; then complete the documented C ABI, Kotlin/Swift
+  wrappers, update-manifest validation, provenance-backed synthetic fixtures,
+  non-vacuous verify-m7, AAR/XCFramework build and smoke scripts, and split platform CI.
+  Run static review and CI-only validation honestly because the local Rust toolchain is
+  unavailable. Do not create a candidate commit or PR until the entire batch is ready.
