@@ -1890,7 +1890,6 @@ mod tests {
         Ok(())
     }
 
-
     #[test]
     fn authentication_rate_limit_and_server_errors_do_not_downgrade_routes()
     -> Result<(), Box<dyn std::error::Error>> {
