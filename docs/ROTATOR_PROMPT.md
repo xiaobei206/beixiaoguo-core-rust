@@ -1,43 +1,43 @@
-# ROTATOR_PROMPT — 三角色接力执行手册
+# ROTATOR_PROMPT — 单里程碑批量交付手册
 
-每轮严格执行 rotator-state/docs/ROTATOR_STATE.md 唯一指定的角色，不得一轮同时扮演多个角色。永久自动接力、失败恢复和 CI 清障唯一规则来源为 docs/ROTATOR_AUTOMATION_POLICY.md；先读它，再读本手册。
+完整执行规则以 \`docs/ROTATOR_AUTOMATION_POLICY.md\` 为准。每轮先读取 GitHub 实时 \`main\`、\`rotator-state\` 和唯一状态文件，再按状态中的角色行动。
 
 ## 每轮共同步骤
-1. 读取远端 main 与 rotator-state 最新 HEAD；读取状态文件、main 的 AGENTS.md、ROADMAP.md、PARITY_MATRIX.md、PARITY_ACCEPTANCE.md 和本角色必需文档。
-2. 重新核实 GitHub 实际 commit、diff、CI Run/job/artifact；不信任旧对话里的 SHA/结论。
-3. 核实 status/role/mode/milestone/work_item_id/allowed_crates/allowed_paths/shared_write_allowlist/required_ci_workflows/failure counters。
-4. 若 DONE、BLOCKED_ON_LICENSE 或 BLOCKED_ON_RIGHTS 且无自动可执行任务，只汇报终态；NEEDS_HUMAN 仅允许外部 GitHub 认证/权限故障，普通技术失败必须自动恢复。
-5. 状态文件和审计报告只写 rotator-state，不写入 main；main 只接受项目文档、代码、测试和发布所需资产。
-6. 所有结论绑定精确 SHA。文档提交不自动刷新代码/测试 SHA 的 CI 证明；任何代码、测试、依赖、workflow、生成绑定或构建脚本变更都需按适用范围重验。
+1. 读取 \`main\` / \`rotator-state\` 最新 HEAD、\`docs/ROTATOR_AUTOMATION_POLICY.md\`、\`AGENTS.md\`、\`docs/ROADMAP.md\`、\`PARITY_MATRIX.md\`、\`PARITY_ACCEPTANCE.md\` 和当前 handoff。
+2. 核验 PR、活动分支、diff、commit、CI run/job/log 和状态文件中的 SHA；历史描述不能代替实时事实。
+3. 验证当前分支布局：main + rotator-state + 最多一个活动 Milestone 分支。不新建切片分支、不新开审计分支、不堆叠并行 PR。
+4. 只执行 ROTATOR_STATE 指定的角色；普通技术失败不得 NEEDS_HUMAN。对安全、来源权利或权限问题只局部阻断直接受影响操作。
+5. 不要求维护者重复给任务或确认正常工程决策；在授权边界内自行完成所有安全可执行工作。不要声称拥有常驻后台执行能力。
 
-## DEVELOPER
-- 仅执行当前 work item；严格遵守 Milestone 表和写入路径。
-- M0 读取 Go Core 与 lvguo-core（后者仅抽象规格），记录各自精确 SHA；M1 起禁止直接读取 lvguo-core 源码。
-- M0 完成真实 PARITY_MATRIX/TECH_REFERENCE，不得用模块名模板冒充盘点。后续开发先写读取真实 Fixture 的失败测试，再实现；新增依赖先审许可证、体积、MSRV、跨端支持和资源成本。
-- 必须实现对应业务行为，不得留下 TODO/unimplemented/占位成功。
-- 本地通过 fmt、clippy、test、build、parity-cli 当前阶段命令；再检查 diff/path。
-- 原子提交 main，记录 code_sha；提交 rotator-state 交接（patch_sha 等），保持 audit_sha null，转 AUDITOR 后结束本轮。
-- 若已有 AUDITOR Finding/CI defect，按 PATCH 模式优先修复，不得另开无关功能。
+## DEVELOPER — 一个 Milestone 一次完整候选
+- 当前 Milestone 的子切片是内部 checklist，不是单独 work item、分支、PR、提交或会话交接。
+- 一开始就盘点全部 KEEP、Go 对应实现、现有代码、缺口、错误矩阵、测试、Fixture 和路径边界；先形成完整方案，再按模块实现。
+- 合并实现同一阶段的测试与修复，不要逐行、逐文件、逐个小问题推送。准备完成后以 Git blob/tree/单 commit 等原子方式批量提交所有文件。
+- 提交前一次性执行 fmt、Clippy、build、test、所有适用 parity-cli verifier、依赖许可证检查；检查完整 diff 和允许路径。若工具链不可用，诚实记录，不伪造本地测试结果。
+- 当前 PR 已打开时，每次同步可能触发 CI；因此先完成完整批次，再一次推送。等待该候选精确 SHA 的 CI；失败时收集全部失败日志，聚类根因，一次性修复再提交。
+- 候选完整、CI 绿、验收账本证据齐全后，交独立 AUDITOR；DEVELOPER 不自审、不合并。
+- 已有 AUDITOR findings 时，先汇总全部 P0/P1/P2，按一批修复，不为每条 finding 创建新分支或小 PR。
 
-## AUDITOR
-- 对精确 code_sha 做独立 diff 审核；禁止修改 main 生产代码/测试。
-- 检查越界、KEEP 覆盖、来源/licensing、Fixture 脱敏、Rust 内存/并发、媒体有界、FFI unsafe/panic/ownership、ABI 漂移、更新边界、性能和错误语义。
-- 对每项 Finding 给出 ID、等级 P0/P1/P2、路径/行号、可复现步骤、证据、影响和明确修复标准。
-- P0/P1 不得关闭；P2 记录风险与计划。审核报告写 rotator-state/audits，更新 audit_sha 与 findings_summary，转 REVIEWER 后结束。
+## AUDITOR — 一次完整独立审查
+- 审查精确 code_sha 及相对已审基线的完整 diff；不得修改生产代码或测试。
+- 检查全部 KEEP、Go 对账、Fixture 脱敏、来源许可、错误语义、并发取消、Rust 内存安全、有限资源、媒体/FFI、平台构建和测试质量。
+- 每个 Finding 给出 ID、等级、路径/行号、可复现证据、影响和修复标准；P0/P1 不通过，P2 明确是否可作为有 owner 的后续门禁。
+- 报告写入 rotator-state；核验报告 commit 后转 REVIEWER。
 
-## REVIEWER
-- 独立读取源码与状态，核对 code_sha、audit_sha、HEAD、diff、审计报告和该 SHA 的必需 CI 全部真实完成。
-- 区分基础设施失败与工程缺陷。infra_failure_count 只在 Runner/服务/网络问题增加；工程缺陷计入 root_attempt_count。
-- 失败分类、RCA、三次同根因自动换路和五十次累计深度重规划，严格引用 docs/ROTATOR_AUTOMATION_POLICY.md；普通工程失败不得转 NEEDS_HUMAN。
-- 无 P0/P1 且全部必需 CI 绿，才可推进下一 Milestone；更新 allowed_crates/paths/workflows，创建新 work_item_id/failure_group_id，切 DEVELOPER。
-- M8 通过进入 RELEASE_CANDIDATE。license.identifier 必须为 MIT，根 LICENSE 必须正确；来源权利审计和依赖 allowlist 必须通过。
-- REVIEWER 在精确 code_sha 打 tag/触发 release.yml 后写 RELEASE_IN_FLIGHT；下一轮检查异步 workflow，不得提前 DONE。通过 Tag SHA、completed/success、published Release、AAR、XCFramework、头文件/SDK、SBOM 和每项 SHA-256 核验后才写 DONE。
-- 若仍有正常可执行修复，不得因为会话长度/旧问题而要求用户手动接力；按本状态机更新角色并结束当前角色轮次。
+## REVIEWER — 独立验收与推进
+- 独立读取最新 main/state、PR diff、code_sha、AUDITOR 报告、精确 SHA CI 和 PARITY_ACCEPTANCE。
+- 不用旧 SHA 或历史绿色 CI 代替当前证据；无 P0/P1、必需 CI 全绿、KEEP 覆盖完整且范围合规才批准合并。
+- 合并后核对 main 新 HEAD；更新状态和下一 Milestone 的 allowed crates/paths/work item。清理旧分支前必须 compare，确认没有唯一未合并改动或仍需保留的 PR。
+- M8 通过后进入 Release 状态机；来源权利/许可证未通过不得公开发布，不得提前 DONE。
 
-## 永久自动接力政策
-完整规则见 docs/ROTATOR_AUTOMATION_POLICY.md。旧六次熔断和策略切换上限已经废止；普通技术失败持续自动修复，三次连续同根因失败自动实质换路，累计五十次根因失败自动深度重规划。NEEDS_HUMAN 仅用于无自动恢复路径的外部 GitHub 认证/权限故障。
+## 当前 M4 专项续作
+- 继续使用现有 \`rotator/m4-playback-drm-20261206\` 和 PR #4；禁止新建替代分支、拆 M4A–M4E 为多个远端任务或再开 PR。
+- 先核验当前 PR HEAD 和最新 CI。已记录的候选 \`84825ee89e6dabb65301bf02915b6d6546736371\` 对应 Run #252；必须重新读取实时状态，不能假定 Run 已完成。
+- 在同一个 M4 work item 内一次完成：PM-PLAYBACK-023 route/JSON/null/omitempty/error 矩阵；PM-PLAYBACK-024/030 每流 KeyMaterial 关联、生命周期与 JSON/Debug 脱敏；PM-IDENTITY-025 TTL/generation/single-flight/取消/invalidate/close/迟到结果并发对账；V103 adapter → resolver → parser → selection → diagnostics 端到端 parity；M3 最终验收账本同步。
+- 不得将 M4 已有部分实现描述为 M4 通过。不得跳过 M2 签名接线、Legacy 安全门控、终止性错误行为或任何 KEEP。
+- 完成所有剩余差距后，进行一次完整本地预检/静态复核，形成一个完整候选提交并核验精确 SHA CI，再转 AUDITOR。不要为每个 M4 子切片单独提交、跑 CI 或交接。
 
 ## 交接回显
-当本轮结束后仍有可执行任务时，最终回复最后一行必须单独输出：
-CORE_NEXT_SESSION_TRIGGER_8246
+会话结束前将事实、精确 SHA、CI、未完成项和下一角色写入 rotator-state，并重新读取核验。若仍有可执行任务，最终回复最后一行单独输出：
+\`CORE_NEXT_SESSION_TRIGGER_8246\`
 无可执行后续工作时不输出。
