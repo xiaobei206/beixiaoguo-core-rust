@@ -24,25 +24,28 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     M4 remains on the existing PR #4 / branch rotator/m4-playback-drm-20261206. The
-    developer batch is consolidated into code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34, parented on the prior
-    PR-head/docs patch 56151669782659dee65cd8139e595d8c7b64561c. Exact Rust Fast CI
-    #47749997271 / job 146400393812 completed/success with head_sha exactly equal to the
-    candidate; release panic/unsafe policy, Format, Clippy, Build, Test and dependency
-    license/advisory steps all succeeded; 186 tests passed and zero failed. The batch
-    fixes the Go-compatible 4-second Passport activation deadline and identity-refresh
-    owner cancellation with an independently cancelable parent-linked child token.
-    The M4 verifier and route/DRM/identity E2E remain synthetic/offline only. Candidate
-    is not independently audited, reviewed, accepted or merged. Next role is independent
-    AUDITOR; only after audit PASS may a separate REVIEWER decide. Keep PR #4 draft and
-    do not begin M5 until both roles accept. App-host default-phone CSPRNG wiring,
-    production Legacy signer, live service/device playback, global PM-FIXTURE-029 audit
-    and mandatory pre-Release AUD-M0-002 source-rights gate remain open. Obsolete M2/M3
-    and staging refs plus old draft PR #1 remain; the connector has no delete-ref action,
-    so branch hygiene is still noncompliant and unverified refs must not be discarded.
+    developer batch is consolidated into code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34. The append-only M4
+    developer-candidate row is synchronized at docs-only patch SHA 392b1b469c6f88d832d84d6718d9233601efb782; the
+    current PR #4 head is this docs-only patch. The exact Rust Fast CI applies to the
+    code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34, not the later docs-only PR head (no docs-head CI run was
+    returned by Actions). Exact Rust Fast CI #47749997271 / job 146400393812 completed/success
+    with head_sha exactly equal to the code candidate; release panic/unsafe policy,
+    Format, Clippy, Build, Test and dependency license/advisory steps all succeeded;
+    186 tests passed and zero failed. The batch fixes the Go-compatible 4-second
+    Passport activation deadline and identity-refresh owner cancellation with an
+    independently cancelable parent-linked child token. M4 verifier and route/DRM/
+    identity E2E remain synthetic/offline only. Candidate is not independently audited,
+    reviewed, accepted or merged. Next role is independent AUDITOR; only after audit
+    PASS may a separate REVIEWER decide. Keep PR #4 draft and do not begin M5 until
+    both roles accept. App-host default-phone CSPRNG wiring, production Legacy signer,
+    live service/device playback, global PM-FIXTURE-029 audit and mandatory pre-Release
+    AUD-M0-002 source-rights gate remain open. Obsolete M2/M3 and staging refs plus old
+    draft PR #1 remain; the connector has no delete-ref action, so branch hygiene is
+    still noncompliant and unverified refs must not be discarded.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
 code_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
-patch_sha: 56151669782659dee65cd8139e595d8c7b64561c
+patch_sha: 392b1b469c6f88d832d84d6718d9233601efb782
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
@@ -4486,10 +4489,10 @@ current_m4_developer_candidate_2026_12_06_c041719:
   pr_number: 4
   pr_state: open
   pr_draft: true
-  pr_head_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+  pr_head_sha: 392b1b469c6f88d832d84d6718d9233601efb782
   code_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
   code_commit_parent: 56151669782659dee65cd8139e595d8c7b64561c
-  patch_sha: 56151669782659dee65cd8139e595d8c7b64561c
+  patch_sha: 392b1b469c6f88d832d84d6718d9233601efb782
   exact_head_ci:
     workflow: Rust Fast CI
     run_id: 47749997271

@@ -8,6 +8,9 @@
 - Existing activity branch: `rotator/m4-playback-drm-20261206`
 - Current main SHA at handoff: `fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd`
 - Final consolidated code SHA: `c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34`
+- Current PR #4 head after the append-only acceptance-ledger sync: docs-only patch SHA `392b1b469c6f88d832d84d6718d9233601efb782`.
+- The exact CI above is for code SHA `c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34`; Actions returned no separate run for the docs-only patch. Do not claim CI on the docs-only PR head.
+- The M4 developer-candidate row is now appended in `docs/PARITY_ACCEPTANCE.md`; audit and reviewer columns deliberately remain PENDING.
 - Final candidate commit parent: `56151669782659dee65cd8139e595d8c7b64561c`
 - Exact-head Rust Fast CI: [run 47749997271](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47749997271)
 - Exact-head CI job: `146400393812`; completed/success, and its `head_sha` equals `c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34`.
