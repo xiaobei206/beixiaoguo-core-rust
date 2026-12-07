@@ -305,13 +305,28 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m4};
+    use super::{verify_m1, verify_m2, verify_m3, verify_m4};
     use std::path::PathBuf;
 
     #[test]
     fn verifies_checked_in_m1_golden_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
         let result = verify_m1(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+
+    #[test]
+    fn verifies_checked_in_m2_signing_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
+        let result = verify_m2(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m3_search_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
+        let result = verify_m3(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
 

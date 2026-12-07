@@ -895,4 +895,153 @@ mod tests {
         assert_eq!(signed.len(), 4);
         Ok(())
     }
+
+    #[test]
+    fn m4e_fallback_chain() -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let primary_model = serde_json::json!({
+            "video_id": "video-primary-bytevc2-only",
+            "media_type": "video",
+            "video_duration": 61,
+            "video_list": [{
+                "main_url": "https://media.invalid/bytevc2-only.mp4",
+                "video_meta": {
+                    "definition": "2160p",
+                    "codec_type": "bytevc2",
+                    "vwidth": 2160,
+                    "vheight": 3840,
+                    "bitrate": 9000000
+                }
+            }]
+        })
+        .to_string();
+        let fallback_model = serde_json::json!({
+            "video_id": "video-fallback-h264",
+            "media_type": "video",
+            "video_duration": 61,
+            "video_list": [{
+                "main_url": "https://media.invalid/fallback.mp4",
+                "video_meta": {
+                    "definition": "720p",
+                    "quality": "normal",
+                    "codec_type": "h264",
+                    "vwidth": 720,
+                    "vheight": 1280,
+                    "bitrate": 800000
+                }
+            }]
+        })
+        .to_string();
+        let primary_response = serde_json::json!({
+            "code": 0,
+            "data": {
+                "fallback_api": "https://play.fqnovel.com/fallback?signature=fixture",
+                "video_model": primary_model
+            }
+        })
+        .to_string()
+        .into_bytes();
+        let fallback_response = serde_json::json!({
+            "code": 0,
+            "data": {
+                "video_model": fallback_model
+            }
+        })
+        .to_string()
+        .into_bytes();
+        let responses = Arc::new(Mutex::new(VecDeque::from([
+            (404, Vec::new()),
+            (404, Vec::new()),
+            (200, primary_response),
+            (200, fallback_response),
+        ])));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(ScriptedRoundTripper {
+                responses,
+                requests: Arc::clone(&requests),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&signing_inputs),
+                rewrite_path: false,
+            }),
+        );
+        let protocol = crate::V103PlaybackProtocol::new();
+        let budget = RequestBudget::new(16)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_max_response_bytes(64 * 1024);
+        let result = resolver.resolve(
+            &profile,
+            "episode-m4-fallback",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+
+        assert!(
+            result.failure.is_none(),
+            "resolver failure: {:?}",
+            result.failure
+        );
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::SingleV5)
+        );
+        assert!(result.resolution.diagnostics.fallback_used);
+        assert_eq!(result.resolution.diagnostics.requests, 4);
+
+        let playback = result
+            .resolution
+            .playback
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("resolver omitted fallback playback"))?;
+        assert_eq!(playback.streams.len(), 1);
+        assert_eq!(
+            playback.streams[0].url,
+            "https://media.invalid/fallback.mp4"
+        );
+        assert_eq!(playback.streams[0].codec, "h264");
+        assert_eq!(playback.streams[0].definition, "720p");
+
+        let selection = result
+            .resolution
+            .selection
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("resolver omitted fallback selection"))?;
+        assert!(selection.key_material().is_none());
+        assert!(selection.derive_content_key().is_err());
+        assert!(
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .iter()
+                .any(|attempt| {
+                    attempt.fallback
+                        && attempt.stage == "fallback_complete"
+                        && attempt.variant == 1
+                })
+        );
+
+        let sent = requests
+            .lock()
+            .map_err(|_| std::io::Error::other("scripted HTTP lock"))?;
+        assert_eq!(sent.len(), 4);
+        assert_eq!(sent[0].0.method, "GET");
+        assert_eq!(sent[1].0.method, "GET");
+        assert_eq!(sent[2].0.method, "POST");
+        assert_eq!(sent[3].0.method, "GET");
+        assert!(sent[3].0.url.contains("signature=fixture"));
+        assert!(sent[3].0.url.contains("codec_type=1"));
+        assert!(sent[3].0.url.contains("force_codec=h264"));
+        assert!(sent[3].0.body.is_none());
+
+        let signed = signing_inputs
+            .lock()
+            .map_err(|_| std::io::Error::other("scripted signing lock"))?;
+        assert_eq!(signed.len(), 3);
+        Ok(())
+    }
+
 }
