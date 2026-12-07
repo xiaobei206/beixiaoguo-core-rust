@@ -24,21 +24,25 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer-authorized automatic recovery remains active. One active M4 work item continues on
-    PR #4 / branch rotator/m4-playback-drm-20261206. Candidate 73199aed6e75f4b3df0a7d074622645e311d4ebf contains the concrete
-    opt-in MiniReel Passport provider, caller-supplied secure entropy, deterministic operation
-    timestamp, bounded TT-data gzip/SHA512/AES-CBC, endpoint Gorgon/Argus headers, response parsing,
-    typed diagnostics, and provider plus resolver E2E tests for activation 503 and VideoTab 110001
-    rotation to protected Dynamic/DASH selection. Exact CI run 47745106926 on a5f538a failed Clippy
-    compile due a duplicate helper and JSON macro recursion depth; both were removed in 964e938.
-    Exact CI run 47745240442 on 964e938 failed Format on a single extra statement terminator; it
-    was removed in 73199aed6e75f4b3df0a7d074622645e311d4ebf. Current exact-SHA Rust Fast CI run 47745356573 is in progress on
-    73199aed6e75f4b3df0a7d074622645e311d4ebf. Remaining M4 KEEP includes full route/error source matrix, DRM key lifecycle edge
-    coverage, identity cache close/invalidate/concurrency reconciliation, host CSPRNG/default-phone
-    wiring and activation timeout parity. Independent AUDITOR and REVIEWER are not done.
-    AUD-M0-002 remains a mandatory pre-Release source-rights gate.
+    PR #4 / branch rotator/m4-playback-drm-20261206. Current candidate code SHA is
+    bfd746ecec6ea9411bd2e753bdc63277f201cd7d. Batched implementation adds host OS CSPRNG-backed opt-in Passport construction,
+    deterministic synthetic activation-timeout coverage, default-phone wire assertions, zeroizing
+    wrappers for DRM and Passport ephemeral secrets, per-stream DRM selection isolation, late
+    non-cooperative identity-refresh/invalidation race coverage, Dynamic/DASH resolver E2E, and a
+    six-route by five terminal-status behavior matrix (Legacy remains gated behind an injected
+    signer; no production signing gate was bypassed). Native-only getrandom is cfg-gated from wasm;
+    dependency allowlist was not relaxed. CI run 47747032217 on 4aca7104 failed at Format only;
+    its exact rustfmt diff was applied in one batch and malformed WASI checksum syntax in Cargo.lock
+    was corrected. Rust Fast CI run 47747364872 targets exact code SHA bfd746ecec6ea9411bd2e753bdc63277f201cd7d and is
+    currently in progress; it has not yet completed Clippy, build, tests or license checks.
+    M4 remains technically pending until exact-SHA CI passes, the final parity/acceptance ledger is
+    synced, and independent AUDITOR then REVIEWER complete. Legacy production signer parity remains
+    intentionally gated pending permitted source/implementation evidence; do not substitute the
+    fake signer used only in synthetic route-matrix tests. Real service/device playback remains
+    unverified. AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 73199aed6e75f4b3df0a7d074622645e311d4ebf
+code_sha: bfd746ecec6ea9411bd2e753bdc63277f201cd7d
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
