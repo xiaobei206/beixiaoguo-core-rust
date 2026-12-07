@@ -2404,7 +2404,6 @@ mod tests {
                         "test.series_batch.register_generation_changed",
                     ));
                 }
-                generation = state.generation;
             }
 
             let heartbeat_attempt = {
@@ -2649,7 +2648,12 @@ mod tests {
             1_796_379_072_345,
             |bytes| {
                 for (index, byte) in bytes.iter_mut().enumerate() {
-                    *byte = u8::try_from(index).map_err(std::io::Error::other)?;
+                    *byte = u8::try_from(index).map_err(|_| {
+                        core_model::CoreError::new(
+                            core_model::ErrorCode::DeviceRegistration,
+                            "test.series_batch.entropy_byte_range",
+                        )
+                    })?;
                 }
                 Ok(())
             },
@@ -2716,7 +2720,12 @@ mod tests {
             1_796_379_072_345,
             |bytes| {
                 for (index, byte) in bytes.iter_mut().enumerate() {
-                    *byte = u8::try_from(index + 1).map_err(std::io::Error::other)?;
+                    *byte = u8::try_from(index + 1).map_err(|_| {
+                        core_model::CoreError::new(
+                            core_model::ErrorCode::DeviceRegistration,
+                            "test.series_batch.entropy_byte_range",
+                        )
+                    })?;
                 }
                 Ok(())
             },
