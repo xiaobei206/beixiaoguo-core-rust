@@ -79,7 +79,6 @@ branch_governance:
   resolved: false
   m5_branch_creation_blocked: true
   read_only_inventory_completed: true
-  inventory_checked_at: 2026-12-07T05:40:00Z
   main_tree_head: e5c99a51d8f09bd0754a489dc82150191d47773b
   live_branch_count: 8
   permanent_branches: [main, rotator-state]
