@@ -211,19 +211,29 @@ last_live_reviewer_recheck:
     m5_branch_creation: BLOCKED
   next_role: REVIEWER
   next_task: >-
+    Continue governance cleanup with a genuine authorized DELETE-ref capability only.
+    Re-fetch each exact ref and linked PR immediately before deletion. Do not emulate
+    deletion through force-update/ref repointing. Keep M5 blocked until a fresh inventory
+    contains only main, rotator-state and at most one active Milestone branch.
+
+
+next_role: AUDITOR
+next_task: >-
   AUDITOR: independently audit the complete M5 diff from main/base
   e5c99a51d8f09bd0754a489dc82150191d47773b through code SHA
-  a9b4f15ba59f7c8f7f3a0887177277fbea5793ce and current PR #5 / acceptance-ledger HEAD 05ab0a08d2272c2dd72f826bd69168bc44233a39.
-  Verify the exact code CI #47802671448 / job 146572493769 and exact PR-head CI
-  #47802864153 / job 146573154726; both were completed/success with all required
-  steps and 197 passed / 0 failed. Re-check AUD-M5-001 counter/range preflight and
-  no-partial-mutation behavior; AUD-M5-002 independently generated 8-byte CENC IV
-  vector and range/random-seek verifier; AUD-M5-003 parser structural/bounds tests;
-  full KEEP/source/license/allowed-path boundaries. Write a new independent audit
-  report and handoff plus state atomically. Do not edit production code, approve,
-  or merge. PR #5 stays Draft/unmerged until REVIEWER separately accepts.
+  a9b4f15ba59f7c8f7f3a0887177277fbea5793ce and current PR #5 / acceptance-ledger HEAD
+  05ab0a08d2272c2dd72f826bd69168bc44233a39. Verify exact code CI #47802671448
+  / job 146572493769 and exact PR-head CI #47802864153 / job 146573154726;
+  both completed/success with all required steps and 197 passed / 0 failed.
+  Independently re-check AUD-M5-001 counter/range preflight and no-partial-mutation
+  behavior; AUD-M5-002 the independently generated 8-byte CENC IV vector and
+  range/random-seek verifier; AUD-M5-003 parser structural/bounds tests; full KEEP,
+  source/license and allowed-path boundaries. Write a new audit report and handoff
+  plus state atomically. Do not edit production code, approve, or merge. PR #5 stays
+  Draft/unmerged until REVIEWER separately accepts.
   Keep PM-CATALOG-017 as M6 KEEP, PM-FIXTURE-029 pending global fixture audit,
   and AUD-M0-002 mandatory before public Release.
+
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
