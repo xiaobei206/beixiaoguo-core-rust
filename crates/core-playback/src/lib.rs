@@ -1574,8 +1574,8 @@ fn hex_nibble(value: u8) -> Option<u8> {
 mod tests {
     use super::{
         PlaybackCapabilities, PlaybackError, PlaybackKeyMaterial, PlaybackOptions, PlaybackRoute,
-        PlaybackStreamCandidate, RequestBudget, build_playback, fallback_codec_variants,
-        parse_v103_playback_response, route_order,
+        PlaybackStreamCandidate, RequestBudget, MAX_KEY_ENCODED, build_playback,
+        fallback_codec_variants, parse_v103_playback_response, route_order,
     };
     use serde_json::Value;
 

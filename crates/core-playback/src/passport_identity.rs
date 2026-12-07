@@ -33,6 +33,8 @@ const MAX_PLAINTEXT_BYTES: usize = 8 * 1024 * 1024;
 const MAX_COMPRESSED_BYTES: usize = 15 * 1024 * 1024;
 const MAX_ENVELOPE_BYTES: usize = 16 * 1024 * 1024;
 const TT_MAGIC: [u8; 6] = [0x74, 0x63, 0x05, 0x10, 0, 0];
+
+type DerivedTtKey = (Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>);
 const TT_SALT_HEX: &str = "4dd4c2e6b83162090e52b3c7a6733ba41cb2462b829ab58a196b39db57177524f49baf7f08e8d68d26a72e37c1a95a2f1f05a51892aef2949732b62a38aadd58";
 
 type CbcEncryptor = cbc::Encryptor<Aes128>;
@@ -595,9 +597,7 @@ fn decrypt_tt_data(envelope: &[u8]) -> Result<Vec<u8>, PlaybackIdentityError> {
     Ok(output.to_vec())
 }
 
-fn derive_tt_key(
-    seed: &[u8],
-) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), PlaybackIdentityError> {
+fn derive_tt_key(seed: &[u8]) -> Result<DerivedTtKey, PlaybackIdentityError> {
     if seed.len() != 32 {
         return Err(PlaybackIdentityError::InvalidArgument);
     }
