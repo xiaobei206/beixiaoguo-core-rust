@@ -472,6 +472,13 @@ impl V103CatalogProtocol {
                 Some(Value::Object(value)) => Some(value),
                 _ => return Err(protocol("catalog.danmaku.comment_stat")),
             };
+            // Validate the typed string before any row-level skip: Go's
+            // initial json.Unmarshal rejects a wrong type even when offset is absent.
+            let raw_text = match content.and_then(|value| value.get("text")) {
+                None | Some(Value::Null) => None,
+                Some(Value::String(value)) => Some(value),
+                _ => return Err(protocol("catalog.danmaku.text_type")),
+            };
             let offset = expand
                 .and_then(|v| v.get("offset_time"))
                 .and_then(|v| wire_i64(Some(v)).ok())
@@ -479,11 +486,7 @@ impl V103CatalogProtocol {
             let Some(offset_ms) = offset else {
                 continue;
             };
-            let text = match content.and_then(|value| value.get("text")) {
-                None | Some(Value::Null) => String::new(),
-                Some(Value::String(value)) => value.trim().to_owned(),
-                _ => return Err(protocol("catalog.danmaku.text_type")),
-            };
+            let text = raw_text.map_or_else(String::new, |value| value.trim().to_owned());
             if text.is_empty() {
                 continue;
             }
