@@ -26,5 +26,6 @@ test -s build/native/BeixiaoguoCore.xcframework/Info.plist
 plutil -lint build/native/BeixiaoguoCore.xcframework/Info.plist
 lipo -info build/native/ios/device/libcore_ffi.a
 lipo -info build/native/ios/simulator/libcore_ffi.a
-swiftc -typecheck -target arm64-apple-ios15.0 -I bindings/include bindings/ios/Sources/BeixiaoguoCore/Client.swift
+IPHONEOS_SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+swiftc -typecheck -sdk "$IPHONEOS_SDK" -target arm64-apple-ios15.0 -I bindings/include bindings/ios/Sources/BeixiaoguoCore/Client.swift
 echo "iOS 15 XCFramework verified at $ROOT/build/native/BeixiaoguoCore.xcframework"
