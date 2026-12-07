@@ -5562,3 +5562,23 @@ live_tree_comparison_2026_12_07:
 - docs/PARITY_ACCEPTANCE.md on main already contains the final append-only M4 PASS row with actual merge SHA. No M4 source or ledger changes are required; do not reopen PR #4.
 - Current connector tool inventory has no DELETE-ref operation. No ref was deleted or rewritten. ROTATOR-OPS-P2-001 remains unresolved, and M5 branch creation stays blocked.
 - Next role: REVIEWER / GOVERNANCE_CLEANUP. Next action is authorized safe deletion and a fresh full inventory; only then hand off to DEVELOPER for M5.
+
+## Reviewer live inventory revalidation — 2026-12-07
+
+This is a read-only governance recheck; it does not change M4 acceptance or authorize branch deletion.
+
+- Live `main` HEAD: `e5c99a51d8f09bd0754a489dc82150191d47773b`.
+- Parent `rotator-state` HEAD before this handoff: `0db82a57e4dfd5ed87e65fc0db95c7f9386d6ce3`.
+- Exact current branch inventory (8 refs; second search page empty):
+  - `main`: `e5c99a51d8f09bd0754a489dc82150191d47773b`
+  - `rotator-state`: `0db82a57e4dfd5ed87e65fc0db95c7f9386d6ce3`
+  - `rotator/m2-go-compat-transport-20261206`: `9c3dece32bb0e1ff4367044a27662a4dc396f1fe`
+  - `rotator/m2-go-parity-fixes-20261206`: `261827bf45fe4e018c10a03d35f90d1c5f690f0e`
+  - `rotator/m2-transport-hardening-20261206`: `498998106d8d5ac44b4c2c1d4151dfd4060efcce`
+  - `rotator/m3-catalog-api-parity-20261206`: `500f773c4f9b26a5b5a4be5bd538b21582751f3c`
+  - `rotator/m4-playback-drm-20261206`: `3f3c41b9422679f897fb4e181ab6d907602f35e8`
+  - `rotator-m2-payload-staging`: `bfe3a1dd9a4709091c02caded254eef028930a6a`
+- PR inventory: #1 `CLOSED_UNMERGED` (head `498998106d8d5ac44b4c2c1d4151dfd4060efcce`); #2 `MERGED` (merge `09389e7eba680838db6587e457ea9b970df9bbb4`); #3 `MERGED` (merge `cb43301f2655d391210a92c4b8a24c63e6bcb60f`); #4 `MERGED` (reviewed head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, merge `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`). Open PR count: `0`.
+- M4 remains technically accepted and merged. Exact code SHA `36acb166f3c40148f941440d512a6366c7cdbd56` and PR-head SHA `3f3c41b9422679f897fb4e181ab6d907602f35e8` each have a live completed/success Rust Fast CI run on the exact SHA; post-merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06` and lockfile reconciliation SHA `6909d726887ec2860bd75f3ee8322996a22a0bcd` also have completed/success runs. Final M4 ledger and independent audit/reviewer reports are already recorded above; no new M4 candidate is open.
+- The connected GitHub toolset exposes no DELETE-ref/branch operation. The generic repository fetch is GET-only; `update_ref` is not deletion and must not be used to emulate it. No branch ref was deleted, force-updated, or rewritten.
+- `ROTATOR-OPS-P2-001` remains unresolved; M5 branch creation remains blocked. Next role: `REVIEWER / GOVERNANCE_CLEANUP`. Next action: obtain a genuine authorized DELETE-ref capability, re-fetch each exact branch ref and associated PR immediately before deletion, safely remove only approved stale refs, then re-query all branches/open PRs. Hand off to `DEVELOPER` for M5 only after exactly `main` + `rotator-state` (+ at most one active M5 branch) remains.
