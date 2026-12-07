@@ -6065,3 +6065,55 @@ This append-only checkpoint records the current GitHub recheck. It does not chan
 - Next task: obtain/use a genuinely authorized safe DELETE-ref capability, clean up only the revalidated reviewed stale refs, and verify the branch invariant. Then hand off to DEVELOPER for one batched M5 work item on `core-media` + `parity-cli`; M6–M8 remain sequential.
 - Historical counters are unchanged: `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. This read-only verification and state-only checkpoint is not an engineering failure.
 - No background process is running or claimed.
+
+live_recheck_2026-12-07T06:
+  reviewer_role: REVIEWER
+  verified_main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  verified_rotator_state_head_before_this_record: eee0405e5b4556326df8c37826e3544aa5f8db9b
+  m4_live:
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    pr_number: 4
+    pr_state: CLOSED_MERGED
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    exact_code_ci:
+      workflow: Rust Fast CI
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      verified_steps: [panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory]
+    exact_pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      verified_steps: [panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory]
+    disposition: M4_ALREADY_AUDITED_REVIEWED_AND_MERGED; DO_NOT_REOPEN_OR_CREATE_REPLACEMENT
+  live_branch_inventory:
+    branches:
+      - main
+      - rotator-state
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    total: 8
+    open_prs: 0
+    invariant: VIOLATED; six non-permanent refs remain
+    safe_delete_ref_capability_exposed: false
+    deletion_performed: false
+    force_update_or_ref_repoint_used: false
+    m5_branch_creation: BLOCKED
+  next_role: REVIEWER
+  next_task: >-
+    Obtain an authorized genuine DELETE-ref capability. Before each deletion, re-fetch
+    that exact ref and PR state. Delete only the six audited stale refs with the authorized
+    delete operation, then re-query all refs and open PRs. Do not create an M5 branch until
+    inventory is exactly main + rotator-state (or at most one active Milestone branch).
+    If no safe deletion capability is exposed, leave refs untouched and preserve this block.
