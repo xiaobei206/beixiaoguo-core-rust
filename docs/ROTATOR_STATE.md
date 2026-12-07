@@ -5757,3 +5757,73 @@ last_reviewer_recheck:
     before deletion; delete only refs whose contents are proven redundant or whose unique work
     has an explicit disposition. Re-query branches and open PRs. Do not create M5 until only
     main, rotator-state and at most one legitimate active Milestone branch remain.
+
+
+latest_live_recheck:
+  verified_main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  verified_rotator_state_parent: 1bd0f751f991c340c085a8bdccee9a596b67140c
+  m4:
+    pr_number: 4
+    pr_state: CLOSED_MERGED
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    exact_code_ci:
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+    exact_pr_head_ci:
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    tests: 187_passed_0_failed
+    audit_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    m4_scoped_findings: {P0: 0, P1: 0, P2: 0}
+  pr1:
+    state: CLOSED_UNMERGED
+    head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    reviewer_disposition: CLOSED_AS_OBSOLETE_REDUNDANT
+    unique_commits: 4
+    unique_paths: [crates/core-protocol/src/device.rs, crates/core-protocol/src/transport.rs]
+    exact_head_ci: {run_id: 47681645264, job_id: 146183825849, conclusion: failure}
+  live_inventory:
+    branch_count: 8
+    open_pr_count: 0
+    permanent_branches: [main, rotator-state]
+    nonpermanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    m4_branch_tree:
+      main_tree_sha: 2258e7d680df0323d2352101304404460d5e0a3d
+      branch_tree_sha: ac9a679ca2eb0c9fbd0863e1d5bec01da755c9a4
+      both_have_179_entries: true
+      differing_file_blobs:
+        - AGENTS.md
+        - Cargo.lock
+        - docs/GPT_HANDOFF_PROMPT.md
+        - docs/PARITY_ACCEPTANCE.md
+        - docs/ROADMAP.md
+        - docs/ROTATOR_AUTOMATION_POLICY.md
+        - docs/ROTATOR_PROMPT.md
+      code_path_blob_differences: 0
+    invariant: BLOCKED_8_BRANCHES_EXCEEDS_TWO_PERMANENT_PLUS_ONE_ACTIVE
+  safe_ref_cleanup:
+    authorized_delete_ref_tool_available: false
+    delete_operation_exposed_by_github_connector: false
+    refs_mutated: false
+    force_update_or_repoint_used: false
+    m5_branch_creation: BLOCKED
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: >-
+    Use an authorized genuine DELETE-ref capability only. Immediately re-fetch each exact ref and PR state before any deletion; preserve the six non-permanent refs until each is proven safe to remove. Do not emulate deletion using force-updates or ref repointing. Re-query branch/open-PR inventory after safe cleanup. Start one batched M5 work item only after live inventory contains main, rotator-state, and at most one active Milestone branch.
