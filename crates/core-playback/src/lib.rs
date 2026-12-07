@@ -1581,6 +1581,145 @@ mod tests {
     }
 
     #[test]
+    fn playback_models_preserve_go_json_tags_and_internal_exclusions()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let encoded_key = "YWJjZGVmZ2hpamts";
+        let fallback_api = "https://play.invalid/fallback?signature=do-not-serialize";
+        let material = PlaybackKeyMaterial::new(encoded_key)?;
+
+        let minimal_stream = PlaybackStreamCandidate::default();
+        let minimal_stream_json = serde_json::to_value(&minimal_stream)?;
+        let minimal_stream_object = minimal_stream_json
+            .as_object()
+            .ok_or("stream candidate did not serialize as an object")?;
+        assert_eq!(minimal_stream_object.len(), 1);
+        assert_eq!(minimal_stream_json["protected"], false);
+        assert!(!minimal_stream_object.contains_key("key_material"));
+
+        let stream_candidate = PlaybackStreamCandidate {
+            definition: "720p".to_owned(),
+            quality: "720P".to_owned(),
+            codec: "h264".to_owned(),
+            width: 720,
+            height: 1280,
+            bitrate: 800_000,
+            size: 12_345,
+            url: "https://media.invalid/video.mp4".to_owned(),
+            backup_url: "https://backup.invalid/video.mp4".to_owned(),
+            hls: true,
+            dash: false,
+            protected: true,
+            encryption: "spade".to_owned(),
+            ..PlaybackStreamCandidate::default()
+        }
+        .with_key_material(material.clone());
+        let candidate_stream_json = serde_json::to_value(&stream_candidate)?;
+        for field in [
+            "definition",
+            "quality",
+            "codec",
+            "width",
+            "height",
+            "bitrate",
+            "size",
+            "url",
+            "backup_url",
+            "hls",
+            "protected",
+            "encryption",
+        ] {
+            assert!(
+                candidate_stream_json.get(field).is_some(),
+                "missing Go JSON field {field}"
+            );
+        }
+        assert!(!candidate_stream_json.as_object().is_some_and(|o| o.contains_key("dash")));
+        assert!(!candidate_stream_json.to_string().contains("key_material"));
+        assert!(!candidate_stream_json.to_string().contains(encoded_key));
+
+        let minimal_candidate = super::PlaybackCandidate::default();
+        let minimal_candidate_json = serde_json::to_value(&minimal_candidate)?;
+        assert_eq!(minimal_candidate_json, serde_json::json!({}));
+
+        let candidate = super::PlaybackCandidate {
+            episode_id: "episode-json-001".to_owned(),
+            fallback_api: fallback_api.to_owned(),
+            streams: vec![stream_candidate.clone()],
+            ..super::PlaybackCandidate::default()
+        };
+        let candidate_json = serde_json::to_value(&candidate)?;
+        assert_eq!(candidate_json["episode_id"], "episode-json-001");
+        assert_eq!(candidate_json["streams"].as_array().map(Vec::len), Some(1));
+        assert!(!candidate_json.as_object().is_some_and(|o| o.contains_key("fallback_api")));
+        assert!(!candidate_json.to_string().contains(fallback_api));
+        assert!(!candidate_json.to_string().contains(encoded_key));
+        let candidate_debug = format!("{candidate:?}");
+        assert!(!candidate_debug.contains(fallback_api));
+        assert!(!candidate_debug.contains(encoded_key));
+
+        let stream = super::PlaybackStream {
+            definition: stream_candidate.definition.clone(),
+            quality: stream_candidate.quality.clone(),
+            codec: stream_candidate.codec.clone(),
+            width: stream_candidate.width,
+            height: stream_candidate.height,
+            bitrate: stream_candidate.bitrate,
+            size: stream_candidate.size,
+            url: stream_candidate.url.clone(),
+            backup_url: stream_candidate.backup_url.clone(),
+            hls: stream_candidate.hls,
+            dash: stream_candidate.dash,
+            protected: stream_candidate.protected,
+            encryption: stream_candidate.encryption.clone(),
+            key_material: material.clone(),
+        };
+        let stream_json = serde_json::to_value(&stream)?;
+        assert_eq!(stream_json["protected"], true);
+        assert_eq!(stream_json["url"], "https://media.invalid/video.mp4");
+        assert!(!stream_json.as_object().is_some_and(|o| o.contains_key("key_material")));
+        assert!(!stream_json.to_string().contains(encoded_key));
+        let stream_debug = format!("{stream:?}");
+        assert!(!stream_debug.contains("https://media.invalid/video.mp4"));
+        assert!(!stream_debug.contains(encoded_key));
+
+        let playback = super::Playback {
+            episode_id: "episode-json-001".to_owned(),
+            video_id: String::new(),
+            media_type: String::new(),
+            duration_seconds: 0,
+            expires_at: 0,
+            audio_url: String::new(),
+            streams: vec![stream],
+        };
+        let playback_json = serde_json::to_value(&playback)?;
+        assert_eq!(playback_json["episode_id"], "episode-json-001");
+        assert_eq!(playback_json["streams"].as_array().map(Vec::len), Some(1));
+        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("video_id")));
+        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("media_type")));
+        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("duration_seconds")));
+        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("expires_at")));
+        assert!(!playback_json.as_object().is_some_and(|o| o.contains_key("audio_url")));
+        assert!(!playback_json.to_string().contains(encoded_key));
+        let playback_debug = format!("{playback:?}");
+        assert!(!playback_debug.contains("https://media.invalid/video.mp4"));
+        assert!(!playback_debug.contains(encoded_key));
+
+        let empty_playback = super::Playback {
+            episode_id: String::new(),
+            video_id: String::new(),
+            media_type: String::new(),
+            duration_seconds: 0,
+            expires_at: 0,
+            audio_url: String::new(),
+            streams: Vec::new(),
+        };
+        let empty_playback_json = serde_json::to_value(empty_playback)?;
+        assert_eq!(empty_playback_json["episode_id"], "");
+        assert_eq!(empty_playback_json["streams"], serde_json::json!([]));
+        Ok(())
+    }
+
+    #[test]
     fn no_live_or_real_device_data_is_embedded_in_fixture() -> Result<(), Box<dyn std::error::Error>>
     {
         let raw = fixture_text()?;
