@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
+code_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 66f9728391d9f12e341d108a127fc7ee757f92bf
+  handoff_commit_sha: 452e44c221a6574ddb55342f9603df0a73b93d77
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3245,28 +3245,21 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: completed/success
-  code_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
-  run_id: 47737304983
-  job_id: 146360238839
+  status: in_progress
+  code_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+  run_id: 47737939563
+  job_id: 146362267598
   event: pull_request
   pr_number: 4
-  pr_head_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
-  tests_passed: 155
-  tests_failed: 0
-  verified_steps:
-    - Verify release panic and unsafe policy
-    - Format
-    - Clippy
-    - Build
-    - Test
-    - Dependency license and advisory checks
-  artifact_count: 0
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47737304983
+  pr_head_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+  tests_passed: null
+  tests_failed: null
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47737939563
   note: >-
-    This is exact-head Rust Fast CI, not M4 acceptance. M4E Go-baseline end-to-end parity,
-    complete KEEP reconciliation, independent AUDITOR and independent REVIEWER remain required.
-
+    M4E adapter -> Core signer/transport -> resolver -> parser -> selector -> diagnostics integration test
+    and dynamic content_type map-key regression test added. Exact-head Rust Fast CI is still running.
+    The prior 8d2c188 exact-head CI success remains recorded in current_m4_developer_evidence_2026_12_06_8d2c188.
+    
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
   decision: M3_TECHNICAL_ACCEPTANCE_PASS_AND_PR_MERGED
@@ -3369,8 +3362,8 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47737304983
-last_ci_status: completed/success
+last_ci_run_id: 47737939563
+last_ci_status: in_progress
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3416,3 +3409,44 @@ current_m4_developer_evidence_2026_12_06_8d2c188:
     - independent REVIEWER decision
     - AUD-M0-002 mandatory pre-Release source-rights audit
   next_task: continue M4E; do not self-audit, merge or release
+
+
+current_m4e_developer_checkpoint_2026_12_06_5281363:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+  pr_number: 4
+  pr_head_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+  pr_state: open
+  pr_draft: true
+  merge_authorized: false
+  ci:
+    workflow: Rust Fast CI
+    run_id: 47737939563
+    job_id: 146362267598
+    head_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+    status: in_progress
+    conclusion: null
+  tests_added:
+    - adapter_to_core_signer_bounded_transport_resolver_parser_selector_diagnostics_fake_roundtrip
+    - content_type_specific_multi_body_map_key_regression
+  counters:
+    root_attempt_count: 87
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - exact candidate Rust Fast CI result
+    - M4E fallback, terminal/error and per-stream KeyMaterial lifecycle coverage
+    - applicable parity CLI verification and all KEEP reconciliation
+    - independent AUDITOR report on exact final candidate
+    - independent REVIEWER decision
+    - AUD-M0-002 mandatory pre-Release source-rights audit
+  next_task: poll run 47737939563 and continue M4E; do not self-audit, merge or release
