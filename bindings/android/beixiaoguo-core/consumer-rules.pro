@@ -1,0 +1,2 @@
+-keep class com.beixiaoguo.core.NativeBridge { *; }
+-keep class com.beixiaoguo.core.BeixiaoguoClient { *; }

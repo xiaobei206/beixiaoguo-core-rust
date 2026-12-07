@@ -67,6 +67,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "core-ffi"
+version = "0.1.0"
+dependencies = [
+ "core-model",
+ "core-runtime",
+ "getrandom",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "core-media"
 version = "0.1.0"
 dependencies = [
@@ -245,6 +256,7 @@ dependencies = [
 name = "parity-cli"
 version = "0.1.0"
 dependencies = [
+ "core-ffi",
  "core-media",
  "core-model",
  "core-playback",

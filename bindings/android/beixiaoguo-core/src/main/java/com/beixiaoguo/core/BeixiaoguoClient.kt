@@ -1,0 +1,117 @@
+package com.beixiaoguo.core
+
+import org.json.JSONObject
+
+class CoreException(val code: String, message: String) : IllegalStateException(message)
+
+class BeixiaoguoClient private constructor(private var handle: Long) : AutoCloseable {
+    private val lock = Any()
+    private val bridge = NativeBridge.instance
+
+    companion object {
+        const val ABI_VERSION: Long = 1L
+
+        @JvmStatic
+        fun newClient(deviceJSON: String, profileJSON: String = ""): BeixiaoguoClient {
+            val result = unwrapEnvelope(bridgeCreate(deviceJSON, profileJSON))
+            val handle = JSONObject(result).optLong("handle", 0L)
+            if (handle <= 0L) {
+                throw CoreException("invalid_handle", "Core returned an invalid client handle.")
+            }
+            return BeixiaoguoClient(handle)
+        }
+
+        private fun bridgeCreate(deviceJSON: String, profileJSON: String): String =
+            NativeBridge.instance.nativeCreate(deviceJSON, profileJSON)
+
+        private fun unwrapEnvelope(raw: String): String {
+            val envelope = try {
+                JSONObject(raw)
+            } catch (_: Exception) {
+                throw CoreException("invalid_response", "Core returned a malformed response envelope.")
+            }
+            if (!envelope.optBoolean("ok", false)) {
+                val error = envelope.optJSONObject("error")
+                throw CoreException(
+                    error?.optString("code", "unknown_error") ?: "unknown_error",
+                    error?.optString("message", "Core call failed.") ?: "Core call failed."
+                )
+            }
+            val value = envelope.opt("result")
+            return when {
+                value == null || value == JSONObject.NULL -> ""
+                value is String -> value
+                else -> value.toString()
+            }
+        }
+    }
+
+    private fun call(operation: String, vararg values: Pair<String, Any?>): String = synchronized(lock) {
+        checkOpen()
+        val args = JSONObject()
+        values.forEach { (key, value) -> args.put(key, value ?: JSONObject.NULL) }
+        unwrapEnvelope(bridge.nativeCall(handle, operation, args.toString()))
+    }
+
+    private fun checkOpen() {
+        if (handle <= 0L) throw CoreException("closed", "Client is closed.")
+    }
+
+    fun searchCatalog(query: String, cursor: String, pageSize: Int): String =
+        call("SearchCatalog", "query" to query, "cursor" to cursor, "pageSize" to pageSize)
+
+    fun searchCatalogWithOptions(optionsJSON: String): String =
+        call("SearchCatalogWithOptions", "optionsJSON" to optionsJSON)
+
+    fun searchSuggestions(prefix: String): String = call("SearchSuggestions", "prefix" to prefix)
+    fun searchCues(): String = call("SearchCues")
+    fun hotSearch(): String = call("HotSearch")
+    fun seriesBatch(seriesIDsJSON: String): String = call("SeriesBatch", "seriesIDsJSON" to seriesIDsJSON)
+    fun seriesRecommendations(seriesID: String): String = call("SeriesRecommendations", "seriesID" to seriesID)
+    fun seriesSeasons(seriesID: String): String = call("SeriesSeasons", "seriesID" to seriesID)
+    fun shortRank(content: String, board: String, cursor: String): String =
+        call("ShortRank", "content" to content, "board" to board, "cursor" to cursor)
+    fun newReleases(date: String, cursor: String): String =
+        call("NewReleases", "date" to date, "cursor" to cursor)
+    fun person(userID: String): String = call("Person", "userID" to userID)
+    fun personWorks(userID: String, cursor: String): String =
+        call("PersonWorks", "userID" to userID, "cursor" to cursor)
+    fun shortFilterPanel(genre: String): String = call("ShortFilterPanel", "genre" to genre)
+    fun shortFilter(selectionsJSON: String, cursor: String): String =
+        call("ShortFilter", "selectionsJSON" to selectionsJSON, "cursor" to cursor)
+    fun catalogCategories(categoryID: String): String = call("CatalogCategories", "categoryID" to categoryID)
+    fun catalogCategoryLanding(categoryID: String, tab: String, filtersJSON: String, cursor: String): String =
+        call("CatalogCategoryLanding", "categoryID" to categoryID, "tab" to tab, "filtersJSON" to filtersJSON, "cursor" to cursor)
+    fun discoverCatalog(channel: String, cursor: String): String =
+        call("DiscoverCatalog", "channel" to channel, "cursor" to cursor)
+    fun catalogRankGroups(): String = call("CatalogRankGroups")
+    fun catalogRankRows(cellID: String, offset: Int): String =
+        call("CatalogRankRows", "cellID" to cellID, "offset" to offset)
+    fun getSeriesDetail(seriesID: String): String = call("GetSeriesDetail", "seriesID" to seriesID)
+    fun listDanmaku(seriesID: String, episodeID: String, cursor: String, startMS: Long, pageSize: Int): String =
+        call("ListDanmaku", "seriesID" to seriesID, "episodeID" to episodeID, "cursor" to cursor, "startMS" to startMS, "pageSize" to pageSize)
+    fun catalogAlbum(albumID: String): String = call("CatalogAlbum", "albumID" to albumID)
+    fun ensureActiveDevice(): String = call("EnsureActiveDevice")
+    fun resolvePlayback(episodeID: String, optionsJSON: String): String =
+        call("ResolvePlayback", "episodeID" to episodeID, "optionsJSON" to optionsJSON)
+    fun resetProfile(): String = call("ResetProfile")
+    fun replaceDeviceProfile(): String = call("ReplaceDeviceProfile")
+    fun profileJSON(): String = call("ProfileJSON")
+
+    fun setOperationTimeoutMillis(milliseconds: Long) {
+        call("SetOperationTimeoutMillis", "milliseconds" to milliseconds)
+    }
+
+    fun cancel() {
+        call("Cancel")
+    }
+
+    override fun close() {
+        synchronized(lock) {
+            if (handle <= 0L) return
+            val oldHandle = handle
+            handle = 0L
+            unwrapEnvelope(bridge.nativeClose(oldHandle, 5_000))
+        }
+    }
+}

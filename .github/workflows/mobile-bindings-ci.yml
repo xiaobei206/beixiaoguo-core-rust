@@ -4,14 +4,22 @@ on:
   push:
     branches: [main]
     paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'crates/core-ffi/**'
+      - 'crates/parity-cli/**'
       - 'bindings/**'
+      - 'fixtures/m7/**'
       - '.github/workflows/mobile-bindings-ci.yml'
   pull_request:
     branches: [main]
     paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'crates/core-ffi/**'
+      - 'crates/parity-cli/**'
       - 'bindings/**'
+      - 'fixtures/m7/**'
       - '.github/workflows/mobile-bindings-ci.yml'
   workflow_dispatch:
 
@@ -23,27 +31,62 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bindings:
+  android-aar:
+    name: Android AAR (arm64-v8a + x86_64)
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - name: Verify M7 paths are unlocked
-        shell: bash
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK/NDK/CMake
         run: |
-          if [[ ! -f crates/core-ffi/Cargo.toml ]]; then
-            echo "M7 has not unlocked core-ffi yet; no mobile artifact is claimed."
-            exit 0
-          fi
-          test -x bindings/scripts/verify-headers.sh
-          bindings/scripts/verify-headers.sh
-          cargo test -p core-ffi
-      - name: Build Android AAR
-        if: hashFiles('bindings/android/build-aar.sh') != ''
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install pinned header generator
+        run: cargo install cbindgen --version 0.28.0 --locked
+      - name: Verify generated C header symbols
+        run: bash bindings/scripts/verify-headers.sh
+      - name: Run M7 Rust tests and fixture verifier
         run: |
-          chmod +x bindings/android/build-aar.sh
-          bindings/android/build-aar.sh --ci
-      - name: Build iOS 15 XCFramework
-        if: runner.os == 'macOS' && hashFiles('bindings/ios/build-xcframework.sh') != ''
+          cargo test --locked -p core-ffi
+          cargo run --locked -p parity-cli -- verify-m7
+      - name: Build and inspect Android AAR
+        run: bash bindings/android/build-aar.sh --ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beixiaoguo-core-android-aar
+          path: bindings/android/beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-xcframework:
+    name: iOS 15 XCFramework (device + simulator)
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install pinned header generator
+        run: cargo install cbindgen --version 0.28.0 --locked
+      - name: Verify generated C header symbols
+        run: bash bindings/scripts/verify-headers.sh
+      - name: Run M7 Rust tests and fixture verifier
         run: |
-          chmod +x bindings/ios/build-xcframework.sh
-          IPHONEOS_DEPLOYMENT_TARGET=15.0 bindings/ios/build-xcframework.sh --ci
+          cargo test --locked -p core-ffi
+          cargo run --locked -p parity-cli -- verify-m7
+      - name: Build and inspect iOS 15 XCFramework
+        run: bash bindings/ios/build-xcframework.sh --ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beixiaoguo-core-ios15-xcframework
+          path: build/native/BeixiaoguoCore.xcframework
+          if-no-files-found: error
+          retention-days: 14

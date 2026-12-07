@@ -9,6 +9,7 @@ description = "Beixiaoguo cross-platform Rust Core."
 
 [workspace]
 members = [
+    "crates/core-ffi",
     "crates/core-media",
     "crates/core-model",
     "crates/core-protocol",
