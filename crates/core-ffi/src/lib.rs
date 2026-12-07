@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::host::{BxgHostCallbacks, CallbackHost, CallbackRoundTripper};
+use crate::host::{CallbackHost, CallbackRoundTripper};
 use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
 use core_playback::PlaybackIdentityCache;
 use core_runtime::{CoreRuntime, RuntimeLimits};
