@@ -7396,3 +7396,113 @@ execution_recheck_2026_12_07_01:
       unique work disposition, delete only through the genuine DELETE-ref operation,
       then re-query all branches and open PRs. Do not create an M5 branch until
       only main, rotator-state, and at most one active Milestone branch remain.
+
+
+execution_recheck_2026_12_07_02:
+  verified_utc_date: "2026-12-07"
+  role: REVIEWER
+  mode: GOVERNANCE_CLEANUP
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  rotator_state_head_before_write: e4d18578f632803fbdbae0822438d6b6ddb3eb14
+  m4_live_readback:
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    pr_number: 4
+    pr_state: CLOSED_MERGED
+    pr_head_ref: rotator/m4-playback-drm-20261206
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    exact_code_sha_ci:
+      workflow: Rust Fast CI
+      run_id: 47753015330
+      job_id: 146409991525
+      queried_by_commit_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      required_steps:
+        - Verify release panic and unsafe policy
+        - Format
+        - Clippy
+        - Build
+        - Test
+        - Dependency license and advisory checks
+      tests: "187 passed / 0 failed"
+    exact_pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47753147625
+      job_id: 146410400520
+      queried_by_commit_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      required_steps:
+        - Verify release panic and unsafe policy
+        - Format
+        - Clippy
+        - Build
+        - Test
+        - Dependency license and advisory checks
+      tests: "187 passed / 0 failed"
+    independent_auditor:
+      report_path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
+      report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+      decision: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+      m4_scoped_findings: {p0: 0, p1: 0, p2: 0}
+    independent_reviewer:
+      report_path: reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md
+      report_commit_sha: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+      decision: APPROVE_M4_MERGE
+    acceptance_ledger:
+      path: docs/PARITY_ACCEPTANCE.md
+      blob_sha: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+      final_m4_row: PASS
+    parity_matrix:
+      path: docs/PARITY_MATRIX.md
+      blob_sha: 216db9974e58ad077259e1c22a5770d43518dc91
+      keep_rows:
+        - PM-PLAYBACK-023
+        - PM-PLAYBACK-024
+        - PM-PLAYBACK-030
+        - PM-IDENTITY-025
+      global_fixture_keep: PM-FIXTURE-029 remains PENDING_FIXTURE_AUDIT
+    m4_remaining_implementation_gap: NONE_RECORDED
+    disposition: ACCEPTED_AND_MERGED; DO_NOT_REOPEN_PR_4_OR_CREATE_REPLACEMENT
+    note: >-
+      Live PR #4 is already merged and closed, the reviewed PR head is unchanged,
+      both exact code/head Rust Fast CI runs were independently re-fetched as
+      completed/success, and the final append-only M4 acceptance row is present.
+      No M4 code or ledger mutation is justified by current repository evidence.
+      The outstanding PM-CATALOG-017 and global PM-FIXTURE-029 items are not M4
+      implementation gaps; AUD-M0-002 remains a mandatory pre-public-Release gate.
+  live_branch_inventory:
+    count: 8
+    permanent: [main, rotator-state]
+    non_permanent:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    open_pr_count: 0
+    two_permanent_plus_at_most_one_active_milestone_invariant: NOT_MET
+    pr1_live_state:
+      state: CLOSED_UNMERGED
+      head_ref: rotator/m2-transport-hardening-20261206
+      head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+      unique_history_and_audit_evidence: RETAIN_UNTIL_SAFE_DELETE
+    safe_delete_ref_capability: NOT_EXPOSED_BY_CONNECTED_GITHUB_TOOLS
+    safe_ref_delete_performed: false
+    force_update_or_repoint_as_delete: PROHIBITED
+    m5_branch_creation: BLOCKED
+  reviewer_disposition:
+    m4: ACCEPTED_AND_MERGED; NO_FURTHER_M4_CODE_CHANGE
+    governance_p2: OPEN_HARD_BLOCK_BEFORE_M5_BRANCH_CREATION
+    next_role: REVIEWER
+    next_task: >-
+      Obtain an actually authorized GitHub DELETE-ref operation. Re-fetch each of
+      the six non-permanent refs and its relevant PR immediately before deletion;
+      verify unique work disposition, delete only using the genuine safe DELETE
+      operation, then re-query branch refs and open PRs. Do not use update_ref,
+      force-push, or ref repointing as a substitute. Only when the live layout is
+      main + rotator-state + at most one active Milestone branch may the next role
+      become DEVELOPER for one batched M5 work item. M5 through M8 remain blocked
+      behind this repository-governance prerequisite.
