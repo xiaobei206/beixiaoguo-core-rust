@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: DEVELOPER
+mode: PATCH
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
@@ -23,38 +23,40 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 remains on the existing PR #4 / branch rotator/m4-playback-drm-20261206. The
-    developer batch is consolidated into code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34. The append-only M4
-    developer-candidate row is synchronized at docs-only patch SHA 392b1b469c6f88d832d84d6718d9233601efb782; the
-    current PR #4 head is this docs-only patch. The exact Rust Fast CI applies to the
-    code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34, not the later docs-only PR head (the docs-head CI also completed/success with exact head SHA). Exact Rust Fast CI #47749997271 / job 146400393812 completed/success
-    with head_sha exactly equal to the code candidate; release panic/unsafe policy,
-    Format, Clippy, Build, Test and dependency license/advisory steps all succeeded;
-    186 tests passed and zero failed. The batch fixes the Go-compatible 4-second
-    Passport activation deadline and identity-refresh owner cancellation with an
-    independently cancelable parent-linked child token. M4 verifier and route/DRM/
-    identity E2E remain synthetic/offline only. Candidate is not independently audited,
-    reviewed, accepted or merged. Next role is independent AUDITOR; only after audit
-    PASS may a separate REVIEWER decide. Keep PR #4 draft and do not begin M5 until
-    both roles accept. App-host default-phone CSPRNG wiring, production Legacy signer,
-    live service/device playback, global PM-FIXTURE-029 audit and mandatory pre-Release
-    AUD-M0-002 source-rights gate remain open. Obsolete M2/M3 and staging refs plus old
-    draft PR #1 remain; the connector has no delete-ref action, so branch hygiene is
-    still noncompliant and unverified refs must not be discarded.
+    M4 remains on the existing PR #4 / branch rotator/m4-playback-drm-20261206.
+    Independent AUDITOR reviewed code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+    against live main fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd, the full PR #4 diff,
+    pinned Go Core checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541, M4 KEEP rows,
+    fixtures and exact CI. Candidate code CI #47749997271 / job 146400393812 and live
+    PR-head CI #47750339734 / job 146401477830 both completed/success with 186 passed
+    and zero failed. Audit returned to DEVELOPER with two P1 findings (VideoTab origin
+    failover is truncated after identity refresh; final M3 Reviewer acceptance is
+    missing from the shared ledger) and two P2 findings (owner-cancel/publication race
+    needs a defined tested linearization point; M4 fixture provenance is missing).
+    Audit report is audits/M4-PLAYBACK-DRM-001-2026-12-06-audit-c041719.md at commit
+    10b1749e59aa4fa99d9b2db2f72d92b24ac1b2fa. Next role DEVELOPER/PATCH on the same
+    M4 work item, branch and PR #4; deliver all findings and all remaining KEEP in one
+    consolidated code-bearing commit, then obtain exact-SHA CI and a fresh independent
+    audit. PR #4 remains draft, unmerged and unaccepted; do not start M5. M4 remains
+    synthetic/offline evidence only. PM-CATALOG-017 remains an M6 KEEP gate; global
+    PM-FIXTURE-029 and mandatory pre-Release AUD-M0-002 remain open. Native CSPRNG
+    app-host wiring and production Legacy signer are unproven; no live service or
+    physical playback is claimed. Historical obsolete refs / draft PR #1 remain
+    unresolved because no safe delete-ref connector operation is available.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
 code_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 patch_sha: 392b1b469c6f88d832d84d6718d9233601efb782
-audit_sha: null
+audit_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
 
-reviewer_disposition: PENDING_M4_INDEPENDENT_AUDIT
+reviewer_disposition: RETURNED_TO_DEVELOPER_P1_P2_REMEDIATION
 latest_audit_report:
-  path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-bc3e674.md
-  report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
+  path: audits/M4-PLAYBACK-DRM-001-2026-12-06-audit-c041719.md
+  report_commit_sha: 10b1749e59aa4fa99d9b2db2f72d92b24ac1b2fa
 latest_handoff:
-  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-to-auditor-c041719.md
+  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-auditor-to-developer-c041719.md
   handoff_commit_sha: null
   committed_with_state: true
 
@@ -4592,3 +4594,60 @@ current_m4_developer_candidate_2026_12_06_c041719:
     rotator-state. If findings remain, return to DEVELOPER on the same PR #4 branch. If audit passes,
     hand to a separate REVIEWER; do not update M4 acceptance to PASS, merge, or begin M5 before both
     independent roles accept.
+
+current_m4_auditor_return_2026_12_06_c041719:
+  completed_role: AUDITOR
+  next_role: DEVELOPER
+  next_mode: PATCH
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  pr_head_sha: 392b1b469c6f88d832d84d6718d9233601efb782
+  code_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+  audit_report_path: audits/M4-PLAYBACK-DRM-001-2026-12-06-audit-c041719.md
+  audit_report_commit_sha: 10b1749e59aa4fa99d9b2db2f72d92b24ac1b2fa
+  audit_result: AUDIT_RETURN_TO_DEVELOPER
+  findings:
+    P0: 0
+    P1:
+      - AUD-M4-001: VideoTab origin failover attempt limit is truncated to one after playback identity refresh; preserve configured two-origin retry and add post-refresh host-failover E2E.
+      - AUD-M4-002: append final M3 Reviewer acceptance evidence row to PARITY_ACCEPTANCE.md within the same M4 code-bearing commit.
+    P2:
+      - AUD-M4-003: define/test owner cancellation versus cache publication linearization; close race window.
+      - AUD-M4-004: add SHA/source/generation/verification provenance for all M4 fixtures; do not close global PM-FIXTURE-029.
+  exact_ci:
+    code_sha_run_id: 47749997271
+    code_sha_job_id: 146400393812
+    code_sha_conclusion: success
+    pr_head_sha_run_id: 47750339734
+    pr_head_sha_job_id: 146401477830
+    pr_head_sha_conclusion: success
+    tests_passed: 186
+    tests_failed: 0
+  retained_gates:
+    - PM-CATALOG-017 / AUD-M3-003 remains an M6-owned KEEP follow-up.
+    - PM-FIXTURE-029 remains PENDING_FIXTURE_AUDIT globally.
+    - AUD-M0-002 remains mandatory before public Release.
+    - Android/iOS default-phone OS CSPRNG wiring remains unproven.
+    - Production Legacy signer remains absent and Legacy must remain gated.
+    - No live service, real account, physical-device or physical-playback claim.
+    - Obsolete M2/M3/staging refs and old draft PR #1 remain unresolved; do not force-delete.
+  counters_preserved:
+    root_attempt_count: 113
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  next_task: >-
+    DEVELOPER must batch all four audit findings and all outstanding in-scope M4 KEEP
+    evidence on the same existing PR #4 branch. Restore VideoTab origin failover after
+    identity refresh; append final M3 Reviewer acceptance row to the ledger in the same
+    code-bearing commit; resolve and test the identity cancellation/publication boundary;
+    add M4 fixture provenance. Run full M4 preflight and create one consolidated candidate
+    commit, verify exact-SHA CI, then return to a fresh independent AUDITOR. Do not start
+    Reviewer, merge PR #4, or begin M5 before audit passes and a separate Reviewer accepts.
