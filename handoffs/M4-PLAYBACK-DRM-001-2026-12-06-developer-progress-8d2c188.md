@@ -136,3 +136,11 @@
 - Verified every gate: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory; post-job cleanup success. Test output: 17 + 45 + 74 + 10 + 4 + 4 + 7 = 161 passed, zero failed. Terminal 401/403/429/500/503 concrete V103 integration test is included and passed. No artifacts emitted.
 - Failure #247 was rustfmt-only and is closed by #248 exact-head success. Counters remain root_attempt_count=93, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1; marker100 / next150.
 - M4E still has remaining work: reconcile all Go identity cache edge cases against Rust (including invalid TTL/identity and waiter cancellation tests), compare all playback-specific KEEP rows and source contract, and complete exact M4 CLI evidence. After developer gaps close, hand off to independent AUDITOR, then REVIEWER; no merge/release while AUD-M0-002 is open.
+
+## M4 identity cache parity tests added — 2026-12-06
+
+- New candidate commit b59e82eaf8b46d133a077f76ae60a3301ad9b9b1 (parent 43ff3a06ec791ddd3341407b2164a11f7b80e05d).
+- Added `rejects_invalid_ttl_and_identity_values` matching Go `TestPlaybackIdentityCacheRejectsInvalidTTLAndIdentity`: zero and >24h TTL are rejected, exactly MAX_TTL is accepted, invalid refreshed identity is rejected and never cached.
+- Added `waiter_cancellation_does_not_abort_shared_refresh` matching Go's single-flight waiter cancellation behavior: a waiter is canceled while a shared refresh is in flight, the shared flight cancellation token remains live, no second refresh runs, and the owner subsequently publishes the valid identity.
+- Exact candidate CI is pending lookup; do not reuse #248 without exact head. Previous exact-head #248 passed 161 tests on SHA 43ff3a06ec791ddd3341407b2164a11f7b80e05d.
+- Counters remain root_attempt_count=93, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1; marker100/next150. PR #4 remains open/draft/unmerged.
