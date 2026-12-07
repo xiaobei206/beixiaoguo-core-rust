@@ -1,12 +1,12 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: MERGED_TECHNICALLY_ACCEPTED_M5_BLOCKED_BY_ROTATOR_OPS_P2_001
-role: REVIEWER
-mode: GOVERNANCE_CLEANUP
+status: M4_MERGED_M5_BLOCKED_BY_ROTATOR_OPS_P2_001_PR1_AUDIT_PENDING
+role: AUDITOR
+mode: GOVERNANCE_CLEANUP_AUDIT_PR1
 milestone: M4
-work_item_id: M4-PLAYBACK-DRM-001
-failure_group_id: M4-PLAYBACK-DRM-001
+work_item_id: ROTATOR-OPS-P2-001
+failure_group_id: ROTATOR-OPS-P2-001
 root_attempt_count: 119
 strategy_switch_count: 9
 infra_failure_count: 1
@@ -57,7 +57,7 @@ latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 latest_handoff:
-  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-07-reviewer-to-governance-cleanup.md
+  path: handoffs/ROTATOR-OPS-P2-001-2026-12-07-reviewer-to-auditor.md
   handoff_commit_sha: null
   committed_with_state: true
 
@@ -75,22 +75,59 @@ merge_evidence:
   post_merge_reconciliation_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
 branch_governance:
   id: ROTATOR-OPS-P2-001
-  disposition: ACCEPTED_AS_NON_BLOCKING_FOR_M4_MERGE
+  disposition: M4_MERGE_ACCEPTED_GOVERNANCE_REMAINS_OPEN
   resolved: false
   m5_branch_creation_blocked: true
   read_only_inventory_completed: true
+  inventory_checked_at: 2026-12-07T05:40:00Z
   main_tree_head: e5c99a51d8f09bd0754a489dc82150191d47773b
-  main_tree_blob_count: 159
+  live_branch_count: 8
+  permanent_branches: [main, rotator-state]
+  live_open_pr_count: 1
+  open_pr1:
+    state: OPEN_DRAFT
+    head_ref: rotator/m2-transport-hardening-20261206
+    head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    unique_commits_vs_merged_m2_branch:
+      - 28265a85457252118166e196cda5f091c9246f6f
+      - c83618f69f6c9bf0c4966c3565a4f7ed55a1196d
+      - 7c43f343bc1d80f5099d97423068c55b85f8549d
+      - 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    disposition: PRESERVE_PENDING_INDEPENDENT_AUDIT
+    unique_scope: crates/core-protocol/src/device.rs; crates/core-protocol/src/transport.rs
+    compare_main: diverged_4_ahead_15_behind
+    compare_merged_m2_branch: PR1_branch_behind_4_commits_not_redundant
+  merged_stale_ref_candidates_pending_authorized_delete:
+    - rotator/m2-go-compat-transport-20261206
+    - rotator/m2-go-parity-fixes-20261206
+    - rotator-m2-payload-staging
+    - rotator/m3-catalog-api-parity-20261206
+    - rotator/m4-playback-drm-20261206
   m4_branch_tree_head: 3f3c41b9422679f897fb4e181ab6d907602f35e8
-  m4_branch_tree_diff: no added/removed paths; seven changed documentation/lockfile blobs; no code-path blob differences
-  pr1_disposition: preserve pending authorized ref management; four unique commits and substantive transport changes not proven redundant
+  m4_branch_tree_diff: same 159 tracked paths as main; seven documentation/lockfile blobs differ; zero code-path blob differences
+  m2_pr2: merged_at_main_sha_09389e7eba680838db6587e457ea9b970df9bbb4
+  m3_pr3: merged_at_main_sha_cb43301f2655d391210a92c4b8a24c63e6bcb60f
+  m4_pr4: merged_at_main_sha_128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
   safe_delete_ref_tool_available: false
+  safe_delete_ref_attempted: false
+  note: >-
+    Five stale refs are proven merged/ancestor snapshots and are deletion candidates,
+    but this connector exposes no DELETE-ref operation. Do not emulate deletion by
+    force-updating or repointing refs. PR #1 carries four unique commits and remains
+    open/draft; retain it until independent audit and deliberate disposition. No M5
+    branch may be created until authorized cleanup restores the required layout.
 next_task: >-
-  Continue repository-governance cleanup as REVIEWER / GOVERNANCE_CLEANUP. Inspect and
-  preserve the unique work in draft PR #1; use authorized safe ref-management capability
-  to remove only proven-redundant stale refs and deliberately retain or close PR #1. Re-query
-  all refs and open PRs. Do not create an M5 branch until only main, rotator-state and at most
-  one active Milestone branch remain.
+  AUDITOR: independently review the exact four unique commits on draft PR #1
+  (28265a8, c83618f, 7c43f34, 4989981) relative to the merged M2 implementation;
+  decide whether the request-validation/redirect hardening and associated tests are
+  required, redundant, or unsafe, with path/line evidence and P0/P1/P2 findings.
+  Do not modify production code, close PR #1, delete its branch, or merge it during audit.
+  After the audit, REVIEWER must make a deliberate PR #1 disposition. Separately obtain
+  an authorized safe DELETE-ref capability and delete only the five proven merged/ancestor
+  stale refs listed in branch_governance; never force-update refs to simulate deletion.
+  Re-query live branches and open PRs. Do not create an M5 branch until only main,
+  rotator-state and at most one active M5 branch remain; then hand to DEVELOPER for
+  one batched M5 work item.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
