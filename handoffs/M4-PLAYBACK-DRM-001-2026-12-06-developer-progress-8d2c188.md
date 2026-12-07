@@ -102,3 +102,10 @@
 - Added checked-in parity CLI tests for verify_m2 and verify_m3 alongside existing verify_m1/verify_m4 fixture tests. This ensures cargo test invokes all four parity verifiers and therefore covers applicable M1–M4 CLI fixture verification in CI.
 - Rust Fast CI is expected to trigger on the exact new PR head. No conclusion yet. Need poll exact head, inspect rustfmt/Clippy/build/tests/licenses. Candidate stays in developer branch; PR #4 remains draft/open/unmerged.
 - Counters remain root_attempt_count=91, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1; deep-replan marker100 / next150. The previous exact-head green is cf2a153 (#244, 157 tests); it does not certify the new fallback/CLI code.
+
+## M4E formatting correction after candidate #245 — 2026-12-06
+
+- Exact Rust Fast CI run #245 (47738716345), head 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331, completed failure at Format only. Exact diff was: collapse the fallback_complete predicate to one line; remove the extra blank line before closing the transport test module; remove one extra blank line before the new M2 verifier unit test in parity-cli. No compile/test failure was observed because dependent steps were skipped.
+- This is one new formatting root after #244 green: root_attempt_count=92, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; marker100 / next150 preserved.
+- Corrective commit 3e1b8a073959019c3d47f365c143ec8adafc62d4 (parent 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331) applies the three exact rustfmt changes. It does not alter behavior.
+- Added fallback integration + explicit verify-m2/verify-m3 CLI tests are retained. Poll exact-head CI for 3e1b8a073959019c3d47f365c143ec8adafc62d4 and inspect all checks; previous #244 pass is not valid for this candidate.
