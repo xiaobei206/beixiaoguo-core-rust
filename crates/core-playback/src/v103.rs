@@ -1086,8 +1086,7 @@ mod tests {
 
     #[test]
     fn multi_body_uses_content_type_as_the_dynamic_map_key()
-    -> Result<(), Box<dyn std::error::Error>>
-    {
+    -> Result<(), Box<dyn std::error::Error>> {
         let body = multi_body("episode-content-1004", 1004)?;
         let value: Value = serde_json::from_slice(&body)?;
         assert_eq!(
