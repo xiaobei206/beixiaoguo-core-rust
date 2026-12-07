@@ -13,13 +13,11 @@ use std::fmt::{self, Display, Formatter};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use core_model::{
-    CatalogSeriesDetail, CoreConfig, CoreError, DeviceProfile, ErrorCode, ResolvedConfig,
-};
+use core_model::{CoreConfig, CoreError, DeviceProfile, ErrorCode, ResolvedConfig};
 use core_protocol::{
-    CancellationToken, CatalogSeriesBatchPlan, DeviceProtocol, HttpClient, HttpRequest,
-    HttpResponse, RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend, SigningInput,
-    TransportLimits, V103CatalogProtocol, V103Signer,
+    CancellationToken, CatalogSeriesBatchPlan, CatalogSeriesDetail, DeviceProtocol, HttpClient,
+    HttpRequest, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend,
+    SigningInput, TransportLimits, V103CatalogProtocol, V103Signer,
 };
 
 pub use core_media as media;
@@ -1032,7 +1030,8 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                     "runtime.series_batch.signing_route",
                 )
             })?;
-        let cancellation = self.lease.context().cancellation_token();
+        let context = self.lease.context();
+        let cancellation = context.cancellation_token();
         let input = SigningInput {
             method: request.method.clone(),
             url: request.url.clone(),
