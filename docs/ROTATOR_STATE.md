@@ -1,13 +1,13 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: IN_PROGRESS
+status: MERGED_TECHNICALLY_ACCEPTED_M5_BLOCKED_BY_ROTATOR_OPS_P2_001
 role: REVIEWER
-mode: REVIEW
+mode: GOVERNANCE_CLEANUP
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 117
+root_attempt_count: 119
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
@@ -23,39 +23,74 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 code SHA 36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA
-    Rust Fast CI #47753015330 / job 146409991525 (187 passed, 0 failed). Current PR #4
-    HEAD 3f3c41b9422679f897fb4e181ab6d907602f35e8 independently passed exact-head CI
-    #47753147625 / job 146410400520 (187 passed, 0 failed); required release panic/unsafe,
-    Format, Clippy, Build, Test and dependency license/advisory steps are green. Independent
-    audit report audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md is committed at 7404234c9ecece985c79b48abe5decd4f5ff9265. Decision:
-    AUDIT_PASS_WITH_P2_FOLLOW_UPS for M4 code; M4-scoped P0/P1/P2 findings are zero.
-    AUD-M4-001..004 are verified fixed; all seven fixture SHA-256 values match. One
-    pre-existing repository-governance P2 remains: branch/ref layout is not clean, and
-    obsolete M2 draft PR #1 has four unique commits relative to live main, so it was
-    preserved rather than closed/deleted. Reviewer must decide whether this blocks PR #4
-    merge; repository maintainer owns safe cleanup before M5 branch activation. PR #4
-    remains draft/open; no merge or M5 is authorized before separate Reviewer acceptance.
-    PM-CATALOG-017 remains an M6 KEEP, global PM-FIXTURE-029 remains pending, and
-    AUD-M0-002 remains a mandatory pre-public-release rights gate. Production Legacy
-    signing and Android/iOS app-host CSPRNG wiring remain unproven; no live service or
-    physical playback is claimed. No local Rust toolchain was available in this run.
+    M4 is merged and independently accepted. Code SHA
+    36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA Rust Fast CI
+    #47753015330 / job 146409991525 (187 passed, 0 failed). Reviewed PR #4 HEAD
+    3f3c41b9422679f897fb4e181ab6d907602f35e8 passed exact-head CI #47753147625 /
+    job 146410400520 (187 passed, 0 failed); required panic/unsafe, Format, Clippy,
+    Build, Test and dependency license/advisory steps all succeeded. Auditor report
+    7404234c9ecece985c79b48abe5decd4f5ff9265 reports AUDIT_PASS_WITH_P2_FOLLOW_UPS,
+    with M4-scoped P0/P1/P2 = 0; independent Reviewer report
+    d248b914ad3fe7b73b15baaece7a9589f6f93ff3 approves the exact reviewed head.
+    PR #4 was squash-merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
+    Exact merge CI #47754815380 / job 146415662662 passed; lockfile-reconciliation
+    SHA 6909d726887ec2860bd75f3ee8322996a22a0bcd passed #47754837935 /
+    job 146415892753. Current main e5c99a51d8f09bd0754a489dc82150191d47773b is a
+    docs-only append of the final acceptance row and does not need a new Rust CI run.
+    M4 ledger history is preserved; PM-CATALOG-017 remains an M6 KEEP, global
+    PM-FIXTURE-029 remains pending, and AUD-M0-002 remains a mandatory pre-Release
+    rights gate. Production Legacy signing and host CSPRNG wiring remain unproven.
+    ROTATOR-OPS-P2-001 is accepted only for M4 merge and remains a hard block before
+    any M5 branch creation. Multiple stale refs remain, and draft PR #1 contains four
+    unique commits touching device.rs / transport.rs. The available connector exposes
+    no safe delete-ref operation; no stale Milestone/staging refs were deleted or rewritten; rotator-state was amended only to persist this state/handoff.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
 code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
 patch_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
 audit_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
-reviewed_sha: null
+reviewed_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
 
-reviewer_disposition: PENDING_FRESH_INDEPENDENT_REVIEWER
+reviewer_disposition: APPROVED_M4_MERGE_WITH_GOVERNANCE_P2_GATE
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 latest_handoff:
-  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-auditor-to-reviewer-36acb16.md
+  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-07-reviewer-to-governance-cleanup.md
   handoff_commit_sha: null
   committed_with_state: true
+
+reviewer_report:
+  path: reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md
+  report_commit_sha: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+  decision: APPROVE_M4_MERGE
+merge_evidence:
+  pr_number: 4
+  pr_state: closed
+  merged: true
+  reviewed_pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+  merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+  current_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+  post_merge_reconciliation_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+branch_governance:
+  id: ROTATOR-OPS-P2-001
+  disposition: ACCEPTED_AS_NON_BLOCKING_FOR_M4_MERGE
+  resolved: false
+  m5_branch_creation_blocked: true
+  read_only_inventory_completed: true
+  main_tree_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  main_tree_blob_count: 159
+  m4_branch_tree_head: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+  m4_branch_tree_diff: no added/removed paths; seven changed documentation/lockfile blobs; no code-path blob differences
+  pr1_disposition: preserve pending authorized ref management; four unique commits and substantive transport changes not proven redundant
+  safe_delete_ref_tool_available: false
+next_task: >-
+  Continue repository-governance cleanup as REVIEWER / GOVERNANCE_CLEANUP. Inspect and
+  preserve the unique work in draft PR #1; use authorized safe ref-management capability
+  to remove only proven-redundant stale refs and deliberately retain or close PR #1. Re-query
+  all refs and open PRs. Do not create an M5 branch until only main, rotator-state and at most
+  one active Milestone branch remain.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
