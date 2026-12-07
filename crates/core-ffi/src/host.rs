@@ -698,7 +698,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod callback_ownership_tests {
     use super::*;

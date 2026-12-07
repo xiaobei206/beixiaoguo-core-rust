@@ -11,7 +11,7 @@ pub mod ffi;
 #[allow(unsafe_code)]
 pub mod host;
 pub use host::{
-    BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback, BXG_HOST_CALLBACKS_ABI_VERSION,
+    BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback,
 };
 
 mod client_ops;

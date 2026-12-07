@@ -11,7 +11,7 @@ use std::slice;
 
 use serde_json::Value;
 
-use crate::host::{BxgHostCallbacks, BXG_HOST_CALLBACKS_ABI_VERSION};
+use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
 use crate::{
     input_limit, invoke_call, invoke_close, invoke_create, invoke_create_with_host,
     invoke_panic_response, invoke_response,
@@ -86,6 +86,8 @@ pub unsafe extern "C" fn bxg_client_create_json(
 fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
     if callbacks.abi_version == BXG_HOST_CALLBACKS_ABI_VERSION
         && callbacks.struct_size >= std::mem::size_of::<BxgHostCallbacks>()
+        && callbacks.exchange.is_some()
+        && callbacks.sign.is_some()
     {
         if let Some(close) = callbacks.close {
             unsafe { close(callbacks.context) };
