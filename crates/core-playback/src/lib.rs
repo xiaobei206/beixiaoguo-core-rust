@@ -1767,10 +1767,7 @@ mod tests {
         let encoded = material.encoded();
         assert!(!encoded.is_empty());
         assert_eq!(format!("{material}"), "[REDACTED]");
-        assert_eq!(
-            format!("{material:?}"),
-            "PlaybackKeyMaterial([REDACTED])"
-        );
+        assert_eq!(format!("{material:?}"), "PlaybackKeyMaterial([REDACTED])");
         assert!(!format!("{material}").contains(&encoded));
         assert!(!format!("{material:?}").contains(&encoded));
 
@@ -1785,14 +1782,8 @@ mod tests {
         let version = derived.version();
         assert_eq!(hex, "0123456789abcdef0123456789abcdef");
         assert_eq!(version, "version-123456");
-        assert_eq!(
-            format!("{derived}"),
-            "PlaybackDerivedKey([REDACTED])"
-        );
-        assert_eq!(
-            format!("{derived:?}"),
-            "PlaybackDerivedKey([REDACTED])"
-        );
+        assert_eq!(format!("{derived}"), "PlaybackDerivedKey([REDACTED])");
+        assert_eq!(format!("{derived:?}"), "PlaybackDerivedKey([REDACTED])");
         assert!(!format!("{derived}").contains(&hex));
         assert!(!format!("{derived}").contains(&version));
         assert!(!format!("{derived:?}").contains(&hex));
