@@ -65,3 +65,10 @@
 - Corrective commit: d864facf44dbd730107e9e1310372fa5807f93b8 (parent 5281363a96e4abad7dd9babec51d6ea858c08783). It applies the exact rustfmt diff and corrects the dynamic JSON map key to evaluate the content_type_key expression (rather than risk serializing its identifier spelling), which the new content-type-1004 test specifically guards.
 - The integration test in this commit exercises V103 adapter -> Core signer/transport -> resolver -> parser -> selection -> diagnostics. PR #4 remains open/draft/unmerged.
 - Poll Rust Fast CI on exact SHA d864facf44dbd730107e9e1310372fa5807f93b8; no green result is yet claimed. On failure, inspect exact logs, preserve counters, and repair automatically.
+
+## M4E second rustfmt correction checkpoint — 2026-12-06
+
+- Exact run #241 (47738074528), SHA d864facf44dbd730107e9e1310372fa5807f93b8, completed failure at Format. The remaining diff was one function-signature brace placement in the new MultiV5 map-key test; no Clippy/Build/Test ran.
+- Cumulative failure accounting: root_attempt_count=89, same_root_failure_streak=2, strategy_switch_count=4, infra_failure_count=1; marker100/next150 unchanged. One further same-root failure will reach the three-failure threshold and require a materially different route.
+- Corrective code commit 1700b958e5772e6fc18fe6c8de8cf4ae482037a0 (parent d864facf44dbd730107e9e1310372fa5807f93b8) applies the exact rustfmt line layout. The dynamic JSON map key remains parenthesized to evaluate the content_type_key expression.
+- Exact-head CI is pending for 1700b958e5772e6fc18fe6c8de8cf4ae482037a0. PR #4 stays draft/open/unmerged. Do not hand off to AUDITOR until the complete M4E test and parity gates are finished.
