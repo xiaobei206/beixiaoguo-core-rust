@@ -1,13 +1,13 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_FORMAT_REPAIR_CI_IN_PROGRESS
+status: M5_CLIPPY_API_REPAIR_CI_IN_PROGRESS
 role: DEVELOPER
-mode: FIX_M5_FORMAT_FAILURE_BATCH_CI
+mode: FIX_M5_CLIPPY_API_DESIGN_CI
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
-root_attempt_count: 120
+root_attempt_count: 121
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
@@ -43,13 +43,13 @@ automation_policy:
     playback verification from M4's synthetic/offline evidence.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-code_sha: 50647ab3747984680abae6827807495b1aaa62f8
-patch_sha: 50647ab3747984680abae6827807495b1aaa62f8
+code_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
+patch_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M5_FORMAT_REPAIR_SUBMITTED_EXACT_SHA_CI_PENDING
+reviewer_disposition: M5_CLIPPY_API_REPAIR_SUBMITTED_EXACT_SHA_CI_PENDING
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
@@ -7810,3 +7810,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Remediation candidate SHA: `50647ab3747984680abae6827807495b1aaa62f8` (parent `665fe558fd721da97364ebaf533246e9779eb94c`). It remains the same M5 branch and same PR #5; no replacement branch/PR was created.
 - Exact candidate Rust Fast CI run `47799988349`, job `146563259209`, was observed **queued** after this remediation commit. No result is claimed for it until the live run is re-read by exact SHA.
 - Counters updated without resetting history: root attempt 120; consecutive same-root failures 1 (first Format failure); strategy switch 9; infrastructure failures 1. Current role stays DEVELOPER. Next action: inspect run `47799988349` until terminal, review all step results; if a further same-root Format failure occurs, materially change formatting strategy instead of repeating this patching approach. Auditor and Reviewer remain pending.
+
+
+## M5 exact-SHA Clippy failure and API-level remediation — 2026-12-07
+
+- Remediation SHA `50647ab3747984680abae6827807495b1aaa62f8`, Rust Fast CI run `47799988349`, job `146563259209`: Format **passed**; Clippy failed with `clippy::too_many_arguments` for `decrypt_range` (8 arguments vs 7). Build, Test, dependency license/advisory and later steps were skipped; no pass claims for those.
+- The repair changes the public API rather than suppressing Clippy: `DecryptRequest` now groups source offset, sample length, half-open range and bounded chunk size; library tests and `verify-m5` use this request object. This is one batched remediation for the exact known failure group.
+- New candidate SHA `4cf596ab978900fed3a21f717a70a52ef1f5d6a6`, parent `50647ab3747984680abae6827807495b1aaa62f8`, pushed to the existing M5 branch; PR #5 remains the only M5 PR.
+- Current CI for the new exact SHA is pending a fresh live read; do not rely on either earlier failure or historical M4 green runs as evidence.
+- Counters: root_attempt_count 121; same_root_failure_streak 1 (the first Clippy-root failure; Format is now passing); strategy_switch_count 9; infra_failure_count 1. Current role is DEVELOPER. Auditor and Reviewer decisions remain pending.
