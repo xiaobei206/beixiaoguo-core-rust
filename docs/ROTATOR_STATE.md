@@ -5827,3 +5827,33 @@ latest_live_recheck:
   next_mode: GOVERNANCE_CLEANUP
   next_task: >-
     Use an authorized genuine DELETE-ref capability only. Immediately re-fetch each exact ref and PR state before any deletion; preserve the six non-permanent refs until each is proven safe to remove. Do not emulate deletion using force-updates or ref repointing. Re-query branch/open-PR inventory after safe cleanup. Start one batched M5 work item only after live inventory contains main, rotator-state, and at most one active Milestone branch.
+
+
+## Latest Rotator execution checkpoint — 2026-12-07 UTC (live Reviewer recheck)
+
+This append-only checkpoint records a fresh live verification. No production code, Milestone branch, PR, or existing ref was changed.
+
+### M4 current disposition and exact-SHA CI
+
+- Live `main` HEAD: `e5c99a51d8f09bd0754a489dc82150191d47773b`.
+- Live `rotator-state` HEAD before this state-only checkpoint: `a1348deb9421e4f4f41af5104cbf4e470475cf76`.
+- Existing M4 PR #4 is `CLOSED`, `merged=true`, with live PR HEAD `3f3c41b9422679f897fb4e181ab6d907602f35e8`, branch `rotator/m4-playback-drm-20261206`, and merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. It is not an open continuation target; do not reopen, push to, replace, or create another M4 PR/branch.
+- M4 code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`: Rust Fast CI run `47753015330`, job `146409991525`, event `pull_request`, exact `head_sha`, completed/success.
+- Exact PR #4 HEAD `3f3c41b9422679f897fb4e181ab6d907602f35e8`: Rust Fast CI run `47753147625`, job `146410400520`, event `pull_request`, exact `head_sha`, completed/success. Live job steps confirm release panic/unsafe policy, Format, Clippy, Build, Test, and dependency license/advisory all completed/success; the optional M0 seed-report step was skipped. The accepted ledger records 187 passed / 0 failed.
+- Post-merge run `47754815380` is completed/success on merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; reconciliation run `47754837935` is completed/success on `6909d726887ec2860bd75f3ee8322996a22a0bcd`.
+- The M4 final append-only acceptance row is present in `docs/PARITY_ACCEPTANCE.md`. Independent M4 AUDITOR report `7404234c9ecece985c79b48abe5decd4f5ff9265` records M4 P0/P1/P2 = 0; independent REVIEWER report `d248b914ad3fe7b73b15baaece7a9589f6f93ff3` approves the exact reviewed head. No remaining M4-scoped KEEP remediation or ledger update was identified.
+
+### Branch governance — hard M5 gate remains
+
+- Fresh live branch inventory: 8 refs total — `main`, `rotator-state`, `rotator/m2-go-compat-transport-20261206`, `rotator/m2-go-parity-fixes-20261206`, `rotator/m2-transport-hardening-20261206`, `rotator/m3-catalog-api-parity-20261206`, `rotator/m4-playback-drm-20261206`, and `rotator-m2-payload-staging`.
+- Fresh live open-PR inventory: 0. PR #1 remains closed/unmerged with its reviewed obsolete/redundant disposition; its branch ref remains preserved.
+- Six non-permanent refs remain. Earlier exact path/tree comparisons and independent dispositions are retained in this state file; no ref was deleted, moved, force-updated, or rewritten during this check.
+- The connected GitHub tool inventory exposes no genuine DELETE-ref/branch action. Repository fetch is GET-only; `update_ref` only moves refs and is not a deletion substitute. No destructive workaround was attempted.
+- `ROTATOR-OPS-P2-001` remains unresolved. M5 branch creation remains BLOCKED until an authorized safe DELETE-ref capability is available, every candidate ref and its PR disposition is re-fetched immediately before deletion, and a fresh inventory proves the two-permanent-plus-one-active layout.
+
+### Next role
+
+- Current role / next role: **REVIEWER / GOVERNANCE_CLEANUP**.
+- Next task: obtain/use a genuine authorized GitHub ref-deletion capability, safely remove only the independently reviewed stale refs after immediate revalidation, then re-query all branches and open PRs. Hand off to DEVELOPER for one batched M5 work item only after the branch invariant is restored.
+- Historical counters remain unchanged: `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. This live read and state-only checkpoint is not an engineering failure.
+- No background process is running or claimed.
