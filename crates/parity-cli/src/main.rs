@@ -5,7 +5,9 @@ use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use core_media::{BoxInfo, CencReader, MediaError, MediaLimits, decrypt_range, parse_box_tree};
+use core_media::{
+    BoxInfo, CencReader, DecryptRequest, MediaError, MediaLimits, decrypt_range, parse_box_tree,
+};
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
@@ -407,10 +409,12 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
             &mut actual,
             &key,
             &iv,
-            offset,
-            plain.len() as u64,
-            start..finish,
-            17,
+            DecryptRequest {
+                source_offset: offset,
+                sample_len: plain.len() as u64,
+                range: start..finish,
+                chunk_size: 17,
+            },
         )?;
         if count != finish - start || actual != plain[a..b] {
             return Err(io::Error::other("AES-CTR byte range mismatch").into());

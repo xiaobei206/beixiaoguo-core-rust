@@ -277,17 +277,33 @@ fn validate_source<R: Seek>(source: &mut R, offset: u64, len: u64) -> Result<(),
     Ok(())
 }
 
+/// Parameters for one bounded, sample-relative AES-CTR range operation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DecryptRequest {
+    /// Offset of the encrypted sample within the caller-owned source.
+    pub source_offset: u64,
+    /// Total encrypted sample length in bytes.
+    pub sample_len: u64,
+    /// Half-open byte range relative to the sample.
+    pub range: Range<u64>,
+    /// Maximum temporary working buffer in bytes.
+    pub chunk_size: usize,
+}
+
 /// Decrypts an arbitrary sample-relative range in bounded chunks. No media file is created.
 pub fn decrypt_range<R: Read + Seek, W: Write>(
     source: &mut R,
     sink: &mut W,
     key: &[u8; AES_BLOCK_BYTES],
     iv: &[u8],
-    source_offset: u64,
-    sample_len: u64,
-    range: Range<u64>,
-    chunk_size: usize,
+    request: DecryptRequest,
 ) -> Result<u64, MediaError> {
+    let DecryptRequest {
+        source_offset,
+        sample_len,
+        range,
+        chunk_size,
+    } = request;
     validate_chunk(chunk_size)?;
     if range.start > range.end || range.end > sample_len {
         return Err(MediaError::OutOfBounds);
@@ -408,7 +424,10 @@ impl<R: Read + Seek> Seek for CencReader<R> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CencCipher, CencReader, MediaError, MediaLimits, decrypt_range, parse_box_tree};
+    use super::{
+        CencCipher, CencReader, DecryptRequest, MediaError, MediaLimits, decrypt_range,
+        parse_box_tree,
+    };
     use std::error::Error;
     use std::io::{Cursor, Read, Seek, SeekFrom};
     const KEY: [u8; 16] = [
@@ -467,10 +486,12 @@ mod tests {
                 &mut out,
                 &KEY,
                 &IV,
-                11,
-                PLAINTEXT.len() as u64,
-                a..b,
-                17,
+                DecryptRequest {
+                    source_offset: 11,
+                    sample_len: PLAINTEXT.len() as u64,
+                    range: a..b,
+                    chunk_size: 17,
+                },
             )?;
             assert_eq!(count, b - a);
             assert_eq!(out, PLAINTEXT[a as usize..b as usize]);
@@ -554,10 +575,12 @@ mod tests {
                 &mut out,
                 &KEY,
                 &IV,
-                11,
-                PLAINTEXT.len() as u64,
-                0..(PLAINTEXT.len() as u64 + 1),
-                16
+                DecryptRequest {
+                    source_offset: 11,
+                    sample_len: PLAINTEXT.len() as u64,
+                    range: 0..(PLAINTEXT.len() as u64 + 1),
+                    chunk_size: 16,
+                }
             ),
             Err(MediaError::OutOfBounds)
         ));
@@ -571,10 +594,12 @@ mod tests {
                 &mut out,
                 &KEY,
                 &IV,
-                11,
-                PLAINTEXT.len() as u64,
-                0..16,
-                0
+                DecryptRequest {
+                    source_offset: 11,
+                    sample_len: PLAINTEXT.len() as u64,
+                    range: 0..16,
+                    chunk_size: 0,
+                }
             ),
             Err(MediaError::InvalidInput(_))
         ));
@@ -584,10 +609,12 @@ mod tests {
                 &mut out,
                 &KEY,
                 &IV,
-                11,
-                PLAINTEXT.len() as u64,
-                0..16,
-                super::MAX_CENC_CHUNK_BYTES + 1
+                DecryptRequest {
+                    source_offset: 11,
+                    sample_len: PLAINTEXT.len() as u64,
+                    range: 0..16,
+                    chunk_size: super::MAX_CENC_CHUNK_BYTES + 1,
+                }
             ),
             Err(MediaError::InvalidInput(_))
         ));
