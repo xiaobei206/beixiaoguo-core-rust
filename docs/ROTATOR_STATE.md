@@ -6461,3 +6461,76 @@ This invocation re-read the live refs, current state file, governing policy, pro
 - Keep status=M4_ACCEPTED_PR1_CLOSED_GOVERNANCE_CLEANUP_BLOCKED_M5, role=REVIEWER, mode=GOVERNANCE_CLEANUP, milestone=M4, work_item_id=ROTATOR-OPS-P2-001.
 - Historical counters unchanged: root_attempt_count=119, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. This read-only revalidation/state append is not an engineering failure.
 - No background process is running or claimed.
+
+
+latest_live_reviewer_verification:
+  verified_main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  verified_rotator_state_parent_head: 728eb6e1864a8dc2ea2d962c7f3d7b97c00d7cbd
+  m4:
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    pr_number: 4
+    pr_state: closed_merged
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha_ci:
+      workflow: Rust Fast CI
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      required_steps: [Verify release panic and unsafe policy, Format, Clippy, Build, Test, Dependency license and advisory checks]
+      skipped_non_required_step: Report M0 seed state
+      test_result: "187 passed / 0 failed"
+    pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      required_steps: [Verify release panic and unsafe policy, Format, Clippy, Build, Test, Dependency license and advisory checks]
+      skipped_non_required_step: Report M0 seed state
+      test_result: "187 passed / 0 failed"
+    auditor_report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    auditor_disposition: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+    m4_scoped_findings: {p0: 0, p1: 0, p2: 0}
+    reviewer_report_commit_sha: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    reviewer_disposition: APPROVED_M4_MERGE_WITH_GOVERNANCE_P2_GATE
+  acceptance_ledger:
+    path: docs/PARITY_ACCEPTANCE.md
+    blob_sha_on_main: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+    final_m4_reviewer_row_present: true
+    historical_pending_rows_preserved: true
+  live_governance_inventory:
+    branch_count: 8
+    permanent_branches: [main, rotator-state]
+    non_permanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    open_pr_count: 0
+    pr1_disposition: CLOSED_UNMERGED_AUDITED_OBSOLETE_REDUNDANT
+    safe_delete_ref_capability: UNAVAILABLE_IN_CONNECTED_GITHUB_TOOLS
+    m5_branch_creation_blocked: true
+    reason: >-
+      No authorized safe DELETE-ref action is exposed. Generic fetch is GET-only;
+      update_ref moves refs and cannot substitute for deletion. No refs were
+      force-moved, repointed, or otherwise destructively modified.
+  parity_followups_preserved:
+    PM-CATALOG-017: M6_KEEP
+    PM-FIXTURE-029: PENDING_FIXTURE_AUDIT
+    AUD-M0-002: MANDATORY_PRE_RELEASE_SOURCE_RIGHTS_GATE
+    production_legacy_signer: UNPROVEN_GATED
+    android_ios_host_csprng: UNPROVEN
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: >-
+    Obtain/use a genuinely authorized safe DELETE-ref capability. Re-fetch each
+    exact ref and associated PR immediately before removal; delete only refs proven
+    redundant. Re-query all branches and open PRs. Transfer to DEVELOPER for one
+    batched M5 work item only after inventory proves main + rotator-state + at most
+    one active Milestone branch.
