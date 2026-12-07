@@ -401,7 +401,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 .attempts
                 .append(&mut route_outcome.1);
 
-            if let Some(route_failure) = route_outcome.0.failure.take() {
+            if let Some(route_failure) = route_outcome.0.failure.clone() {
                 last_failure = route_failure.clone();
 
                 // MiniReel's process-local identity is independent of the
