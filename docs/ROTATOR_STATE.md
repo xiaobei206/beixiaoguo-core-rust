@@ -13,33 +13,29 @@ infra_failure_count: 1
 authorization_to_resume: true
 same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
+execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: cee3b6da910e185edf9d1575b46e047cd2f79230
+  effective_main_sha: 12c10803b7304af786a0055dc75a4051f2c6c643
   legacy_six_failure_fuse: RETIRED
-  same_root_failure_switch_threshold: 3
-  cumulative_deep_replan_threshold: 50
+  same_root_failure_switch_threshold: 2
+  cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    Maintainer permanently authorized automatic recovery. Historical counters and failure_group_id
-    are preserved. M2 candidate 9c3dece32bb0e1ff4367044a27662a4dc396f1fe passed independent
-    AUDITOR review (report c1950d34a02fd28d64f12311f573557f9b5fbf78), exact candidate CI
-    47691757865, and post-merge exact-main CI 47692830541. PR #2 was merged at
-    09389e7eba680838db6587e457ea9b970df9bbb4; M2 technical acceptance is PASS and recorded in
-    docs/PARITY_ACCEPTANCE.md. The current M3 candidate code SHA is
-    bc3e674501736d8474cfd0d78c54b21ec2faf0cf with exact code CI 47729117653 successful.
-    Independent re-audit report 20755e99fbeba2b5dc58b65bdae12c46a6369ebf records
-    AUDIT_PASS_WITH_P2_FOLLOW_UPS: AUD-M3-005/006 fixed; AUD-M3-003 remains an explicit M6
-    PM-CATALOG-017 KEEP gate. Exact candidate CI 47729117653 and PR-head CI 47729257993 passed.
-    Current role is DEVELOPER on M4. Current cumulative counters are
-    root_attempt_count 96, strategy_switch_count 4, infra_failure_count 1, same-root streak 1.
-    Deep-replan marker is 100; next threshold is 150. M4 candidate 84825ee89e6dabb65301bf02915b6d6546736371 passed exact-head Rust Fast CI #252 (164 tests, all workflow gates green). PM-PLAYBACK-023 model JSON field contract is now verified;
-    PM-PLAYBACK-024/030 and PM-IDENTITY-025 KEEP reconciliation and independent AUDITOR/REVIEWER
-    gates remain open.
-    The append-only M3 final independent PASS row is already present on the M4 feature branch.
-    M4E KEEP reconciliation and independent AUDITOR/REVIEWER gates remain open.
-    Global AUD-M0-002 remains a mandatory pre-Release gate.
+    Maintainer-authorized automatic recovery remains active. M2 and M3 technical acceptances and
+    merge evidence above remain historical facts. The governing operating policy is now main
+    commit 12c10803b7304af786a0055dc75a4051f2c6c643: one Milestone, one active development
+    branch, one candidate PR, batched implementation/commit, exact-SHA CI, independent AUDITOR,
+    and independent REVIEWER. M4A-M4E are internal checklists, not separate branches or handoffs.
+    Current role is DEVELOPER on M4; root_attempt_count=96, strategy_switch_count=4,
+    infra_failure_count=1, same_root_failure_streak=1. The old fixed 50/100/150 deep-replan
+    thresholds are historical only and are not execution gates. Candidate 272544ae572dd0abc53593d333bffdeb932503a6
+    is the current M4 code_sha and awaits its exact-head CI. Existing PR #4 and branch
+    rotator/m4-playback-drm-20261206 must be reused; do not create a replacement branch/PR.
+    Remaining M4 work includes PM-PLAYBACK-023, PM-PLAYBACK-024/030, PM-IDENTITY-025,
+    end-to-end M4E parity, M3 acceptance ledger synchronization, and independent audit/review.
+    Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
 code_sha: 272544ae572dd0abc53593d333bffdeb932503a6
@@ -4042,4 +4038,4 @@ current_m4_drm_accessors_checkpoint_2026_12_06_272544a:
     - PM-PLAYBACK-024/030 complete KeyMaterial, per-stream and Spade lifecycle
     - independent M4 AUDITOR and REVIEWER
     - AUD-M0-002 mandatory source-rights gate before Release
-  next_task: poll exact CI and continue source-mapped M4 parity closure; no self-audit or merge
+  next_task: verify exact-head CI for 272544ae572dd0abc53593d333bffdeb932503a6; then complete all remaining M4 KEEP and M4E parity in one consolidated batch on the existing PR #4 branch, perform one full preflight, and submit one candidate before independent audit; no per-slice commits, branches, PRs, self-audit, or merge
