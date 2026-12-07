@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_EXACT_SHA_CI_PENDING
+status: M7_DEVELOPER_MOBILE_CI_PENDING
 role: DEVELOPER
 mode: M7_BATCH_VERIFY
 milestone: M7
@@ -46,7 +46,8 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
 candidate_developer_code_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
-candidate_developer_status: M7_PROTOCOL_COMPOSITION_IMPLEMENTED_EXACT_SHA_CI_PENDING
+candidate_developer_status: M7_PROTOCOL_COMPOSITION_IMPLEMENTED_MOBILE_CI_PENDING
+candidate_ci: RUST_FAST_PASS_MOBILE_EXACT_SHA_PENDING
 candidate_workflow_sha: 775840be57a180d7aebcdfd6c797854fab857988
 candidate_audit_sha: null
 candidate_reviewed_sha: null
@@ -1592,3 +1593,58 @@ next_task: >-
   Rust Fast CI, generated-header/verifier checks, Android AAR and iOS 15 XCFramework
   have all completed successfully on the same exact final PR head. Once those pass,
   hand off the complete diff and evidence to the independent AUDITOR; do not merge.
+
+
+## M7 developer CI update — Rust exact head passed; mobile build still queued (2026-12-07)
+
+checkpoint_kind: CI_STATUS_UPDATE
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+exact_candidate_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+workflow_sha: 775840be57a180d7aebcdfd6c797854fab857988
+
+exact_sha_ci:
+  rust_fast:
+    run_id: 47943318601
+    job_id: 147062198327
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    status: completed
+    conclusion: success
+    passed_steps: [unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 47943318602
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    status: pending
+    conclusion: null
+    reason_observed: >-
+      The previous Mobile Bindings CI run 47942893323 on prior SHA dc727cc73676cf728287b8976e0c7dff8691ba3d
+      was still in progress in both platform build steps when last queried. The new exact-head
+      run is queued behind that run because workflow concurrency uses cancel-in-progress=false.
+      This is sequencing, not evidence of an infrastructure failure.
+    current_candidate_platform_conclusion: NOT_YET_AVAILABLE
+
+checkpoint_update:
+  - >-
+    The exact current PR head now has a successful full Rust Fast CI result after the
+    documentation and workflow-trigger correction. The old SHA's Android/iOS build progress
+    is not substituted for the current SHA. No final Android AAR or iOS XCFramework pass
+    is claimed until run 47943318602 completes on the exact current SHA.
+  - >-
+    No independent AUDITOR or REVIEWER has acted; audit and review SHAs remain null.
+    No merge, tag, or release is authorized.
+
+candidate_ci: RUST_FAST_PASS_MOBILE_EXACT_SHA_PENDING
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Poll Mobile Bindings CI run 47943318602 and inspect all jobs/steps. If it fails,
+  obtain the failing step logs and fix the root cause on the same M7 branch/PR, then
+  verify the resulting exact SHA. Do not hand off to AUDITOR until Android AAR and
+  iOS 15 device/simulator XCFramework builds plus generated-header and M7 fixture
+  verification all pass on the same final PR head.
