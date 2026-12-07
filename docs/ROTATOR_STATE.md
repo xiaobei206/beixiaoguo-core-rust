@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
+code_sha: 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 617371664dca9982bfce9034c31526d68b86da49
+  handoff_commit_sha: 326691fc8e8c9fa665b7034f2a864a5013428ead
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3245,28 +3245,24 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: completed/success
-  code_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
-  run_id: 47738507181
-  job_id: 146364058174
+  status: pending_candidate
+  code_sha: 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331
+  run_id: null
+  job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
-  tests_passed: 157
-  tests_failed: 0
-  verified_steps:
-    - Verify release panic and unsafe policy
-    - Format
-    - Clippy
-    - Build
-    - Test
-    - Dependency license and advisory checks
-  artifact_count: 0
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47738507181
+  pr_head_sha: 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331
+  previous_run_id: 47738507181
+  previous_run_conclusion: success
+  previous_code_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
+  previous_tests_passed: 157
+  tests_passed: null
+  tests_failed: null
+  url: null
   note: >-
-    Exact candidate includes V103 adapter -> Core signer/transport -> resolver -> parser -> selector
-    integration and MultiV5 dynamic content_type key regression. M4E fallback/error matrix and
-    applicable CLI verification remain open. Prior exact-head green 8d2c188 CI remains preserved.
+    New candidate adds V103 fallback API integration and invokes verify-m2 and verify-m3 from
+    parity-cli unit tests, in addition to existing verify-m1 and verify-m4 tests. Exact new-head
+    CI is pending and prior success cannot be reused.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3370,8 +3366,8 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47738507181
-last_ci_status: completed/success
+last_ci_run_id: null
+last_ci_status: pending_candidate
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3611,3 +3607,39 @@ current_m4e_developer_checkpoint_2026_12_06_cf2a153_ci_green:
     - independent REVIEWER decision
     - mandatory AUD-M0-002 pre-Release source-rights audit
   next_task: continue M4E fallback and CLI parity closure; do not self-audit, merge or release
+
+current_m4e_developer_checkpoint_2026_12_06_8f9df3c:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    previous_green_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
+    previous_run_id: 47738507181
+    previous_tests_passed: 157
+    current_head_sha: 8f9df3cacb1aeb7a3eaa7ccfbd1a02159c594331
+    current_run_status: pending_candidate
+  tests_added:
+    - V103 ByteVC2-only primary to signed-query-preserving H264 fallback integration
+    - explicit parity-cli M2 and M3 fixture verifier tests
+  counters:
+    root_attempt_count: 91
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - exact-head CI for V103 fallback and CLI verifier tests
+    - complete M4 route x error x response type matrix and source KEEP reconciliation
+    - independent AUDITOR report
+    - independent REVIEWER decision
+    - mandatory AUD-M0-002 source-rights gate before release
+  next_task: poll exact CI and repair the fallback integration automatically; do not self-audit or merge
