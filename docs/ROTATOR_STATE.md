@@ -1122,3 +1122,113 @@ next_task: >-
   commits or a PR before the full batch is statically reviewed and ready. Use exact-SHA
   CI because local Rust tooling is unavailable; hand off only to independent AUDITOR
   after the complete candidate CI and platform jobs pass.
+
+
+## M7 developer live API revalidation — 2026-12-07 (Rotator invocation)
+
+role: DEVELOPER
+decision: LIVE_GITHUB_AND_SOURCE_API_REVALIDATED_IMPLEMENTATION_PENDING
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_rotator_state_head_before_checkpoint: ac44b8b3ae05d38f017152958a6ca735cb69e3bb
+verified_state_blob_before_checkpoint: 40ee61d8a871d325c730719e3d1daaf1d0c259cb
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_active_branch: rotator/m7-ffi-mobile-bindings-20261207
+verified_active_branch_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch_vs_main: IDENTICAL
+active_milestone_branch_count: 1
+candidate_pr_number: null
+candidate_pr_state: NOT_CREATED
+open_pr_inventory: []
+candidate_code_sha: null
+candidate_ci: NOT_RUN_NO_CANDIDATE
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+
+verified_remote_refs:
+  permanent:
+    main: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+    rotator-state: ac44b8b3ae05d38f017152958a6ca735cb69e3bb
+  active:
+    rotator/m7-ffi-mobile-bindings-20261207: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  historical:
+    rotator/m6-runtime-rpc-20261207:
+      branch_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+      pr: 6
+      pr_state: CLOSED_MERGED
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      branch_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      merge_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      disposition: RETIRED_MERGED
+      cleanup: CLEANUP_DEFERRED
+      blocks_m7: false
+
+revalidated_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  root_cargo_sha: b1b9f7826959ab0d9ff332534c0f1996397667d5
+  mobile_bindings_workflow_sha: 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03
+
+live_ci_facts:
+  current_main_sha_push_runs: []
+  current_main_sha_pull_request_runs: []
+  m7_candidate_sha: NONE
+  m7_exact_rust_ci: NOT_APPLICABLE_NO_CANDIDATE
+  m7_mobile_bindings_ci: NOT_RUN_NO_CANDIDATE
+
+source_api_revalidation:
+  mobile_contract: docs/GO_API_INVENTORY.md §5; 30 methods plus NewClient constructor
+  reusable_source_blobs:
+    model_config: 745c989a5cb96e505920528c65d7e8c3d4ea8672
+    model_device: 8f39d3eb299a10ea1c91dab44186663b2dc8c220
+    catalog: 5f9b4480533a51fbf35de1cb9efdc973eb7bee93
+    danmaku: a5cdd645003aab7226708824d492d2f03f73ea73
+    device_protocol: 58cec2f128cc7234eea7a3db4775e345e23a94f3
+    signing: 285a1d11b4fd7cf205fad4402211cd77c4f4fbd3
+    transport: e8e180769cb777fb2f217e3a13c6eb4589ad8bca
+    runtime: 41f733b446af9d3d875d18e45908daa71d617937
+    playback_resolver: 12b6a50049b3fd18ffcebbaa746a5c434425005f
+    playback_v103: ccd1826a9402fc5fe496144534f87d49c8fae1ed
+    playback_transport: fc5560f822d9882ee84a855d1dafb645f965e0ea
+  playback_architecture: REUSE_EXISTING_RESOLVER_V103_PROTOCOL_AND_TRANSPORT
+  missing: [complete_mobile_client_facade, all_30_operation_mappings, mobile_device_profile_lifecycle_composition, ffi_abi, kotlin_swift_bindings, manifest_verifier, m7_fixtures_verifier, platform_package_smoke_ci]
+
+local_validation:
+  rust_toolchain: UNAVAILABLE
+  cbindgen_cargo_deny_gradle_xcodebuild: UNAVAILABLE
+  available: [swift, clang, javac, kotlinc, git]
+  cargo_commands_run: []
+  candidate_ci: NOT_RUN_NO_CANDIDATE
+  note: No code candidate or CI result was generated; no local Rust validation is claimed.
+
+historical_counters_unchanged:
+  root_attempt_count: 136
+  strategy_switch_count: 13
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Continue implementation of the complete M7 work item on the existing branch.
+  Compose all 30 GO_API_INVENTORY §5 methods from the verified existing real protocol,
+  runtime and playback components, including durable host profile/device lifecycle
+  integration. Then implement and verify the C ABI/header, Kotlin/JNI and Swift/iOS 15.0
+  wrappers, manifest checks, provenance-backed fixtures, non-vacuous verify-m7, AAR and
+  XCFramework packaging/smoke scripts, and platform-capable mobile CI. Keep all KEEPs
+  and open gates intact. No partial candidate commit or PR; create one atomic candidate
+  only after the full batch and static checks are ready, then run exact-head required CI
+  and hand off to independent AUDITOR.
+
+latest_developer_revalidation_handoff:
+  path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-live-api-revalidation.md
+  blob_sha: PENDING_AFTER_COMMIT
+  next_role: DEVELOPER
+
