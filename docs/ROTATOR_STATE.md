@@ -1,17 +1,17 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_CANDIDATE_CI_IN_PROGRESS
+status: M5_FORMAT_REPAIR_CI_IN_PROGRESS
 role: DEVELOPER
-mode: IMPLEMENT_M5_BATCH
+mode: FIX_M5_FORMAT_FAILURE_BATCH_CI
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
-root_attempt_count: 119
+root_attempt_count: 120
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -43,13 +43,13 @@ automation_policy:
     playback verification from M4's synthetic/offline evidence.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-code_sha: 665fe558fd721da97364ebaf533246e9779eb94c
-patch_sha: 665fe558fd721da97364ebaf533246e9779eb94c
+code_sha: 50647ab3747984680abae6827807495b1aaa62f8
+patch_sha: 50647ab3747984680abae6827807495b1aaa62f8
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M5_DRAFT_PR5_OPEN_EXACT_SHA_CI_IN_PROGRESS
+reviewer_disposition: M5_FORMAT_REPAIR_SUBMITTED_EXACT_SHA_CI_PENDING
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
@@ -7801,3 +7801,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Exact SHA Rust Fast CI run `47799609827`, job `146561984354`, was observed queued then in progress; no pass/fail result is claimed yet. Required steps are panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory checks.
 - Local Rust preflight is unavailable because this execution environment has no `cargo`, `rustc` or `rustfmt`. Do not substitute this limitation or any historical CI run for the exact candidate result.
 - Current role remains DEVELOPER pending exact-SHA CI. No independent M5 audit, Reviewer approval or merge has occurred. If CI fails, inspect the exact failing logs, repair the known failure group as one remediation batch, and rerun on the new exact SHA.
+
+
+## M5 exact-SHA CI failure and batched remediation — 2026-12-07
+
+- Exact candidate `665fe558fd721da97364ebaf533246e9779eb94c` PR #5 Rust Fast CI run `47799609827`, job `146561984354`, completed with **failure**. The exact failed step was Format/rustfmt. Release panic/unsafe policy passed; Clippy, Build, Test, and dependency license/advisory checks were skipped and therefore remain unverified. Failure was not attributed to infrastructure.
+- The full job log was retrieved and inspected; all 31 rustfmt diff sections were under the M5 Rust source/CLI/integration-test edits. One batched remediation formatted all three Rust files from those exact diffs and added a test that rejects chunk sizes above `MAX_CENC_CHUNK_BYTES`.
+- Remediation candidate SHA: `50647ab3747984680abae6827807495b1aaa62f8` (parent `665fe558fd721da97364ebaf533246e9779eb94c`). It remains the same M5 branch and same PR #5; no replacement branch/PR was created.
+- Exact candidate Rust Fast CI run `47799988349`, job `146563259209`, was observed **queued** after this remediation commit. No result is claimed for it until the live run is re-read by exact SHA.
+- Counters updated without resetting history: root attempt 120; consecutive same-root failures 1 (first Format failure); strategy switch 9; infrastructure failures 1. Current role stays DEVELOPER. Next action: inspect run `47799988349` until terminal, review all step results; if a further same-root Format failure occurs, materially change formatting strategy instead of repeating this patching approach. Auditor and Reviewer remain pending.
