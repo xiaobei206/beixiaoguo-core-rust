@@ -400,15 +400,6 @@ fn new_anonymous_profile(device: DeviceDescriptor) -> ApiResult<DeviceProfile> {
             "Secure profile identity could not be represented.",
         )
     })?;
-    let clientudid = uuid_v4(&random[24..40]).ok_or_else(|| {
-        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
-    })?;
-    let oaid = uuid_v4(&random[40..56]).ok_or_else(|| {
-        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
-    })?;
-    let request_id = uuid_v4(&random[56..72]).ok_or_else(|| {
-        ApiError::new("entropy_unavailable", "Secure profile identity could not be represented.")
-    })?;
 
     Ok(DeviceProfile {
         schema_version: 1,
@@ -422,7 +413,6 @@ fn new_anonymous_profile(device: DeviceDescriptor) -> ApiResult<DeviceProfile> {
         ..DeviceProfile::default()
     })
 }
-
 fn format_utc_timestamp(unix_seconds: u64) -> String {
     let seconds = unix_seconds % 86_400;
     let days = (unix_seconds / 86_400) as i64;
