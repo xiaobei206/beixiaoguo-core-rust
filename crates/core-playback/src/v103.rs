@@ -7,13 +7,13 @@
 //! silently presented as a valid signature.
 
 use crate::resolver::{PlaybackProfile, PlaybackProtocol};
-use core_model::{DeviceDescriptor, DeviceProfile};
 use crate::{
     PlaybackError, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute, PlaybackSigningMode,
     parse_v103_playback_response_outcome,
 };
-use flate2::Compression;
+use core_model::{DeviceDescriptor, DeviceProfile};
 use flate2::write::GzEncoder;
+use flate2::Compression;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
