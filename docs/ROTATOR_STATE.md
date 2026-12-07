@@ -5260,3 +5260,57 @@ current_m4_postmerge_verification_2026_12_07:
     Continue repository-governance cleanup as REVIEWER. No M5 branch or PR may be created
     until ROTATOR-OPS-P2-001 is resolved with authorized safe ref management. Do not claim
     stale refs have been removed; no deletion capability is exposed by the current connector.
+
+live_recheck_2026_12_07:
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  rotator_state_head_before_this_record: 63423672b5d4f5f632a1e000259e3d26baa77988
+  live_pr_4:
+    state: closed_merged
+    head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    exact_code_ci:
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    exact_reviewed_head_ci:
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  live_open_prs:
+    - number: 1
+      state: open
+      draft: true
+      head: rotator/m2-transport-hardening-20261206
+      head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+  live_branch_inventory:
+    - [main, e5c99a51d8f09bd0754a489dc82150191d47773b]
+    - [rotator-state, 63423672b5d4f5f632a1e000259e3d26baa77988]
+    - [rotator/m2-go-compat-transport-20261206, 9c3dece32bb0e1ff4367044a27662a4dc396f1fe]
+    - [rotator/m2-go-parity-fixes-20261206, 261827bf45fe4e018c10a03d35f90d1c5f690f0e]
+    - [rotator/m2-transport-hardening-20261206, 498998106d8d5ac44b4c2c1d4151dfd4060efcce]
+    - [rotator/m3-catalog-api-parity-20261206, 500f773c4f9b26a5b5a4be5bd538b21582751f3c]
+    - [rotator/m4-playback-drm-20261206, 3f3c41b9422679f897fb4e181ab6d907602f35e8]
+    - [rotator-m2-payload-staging, bfe3a1dd9a4709091c02caded254eef028930a6a]
+  pr1_compare:
+    base: main
+    head: rotator/m2-transport-hardening-20261206
+    status: diverged
+    ahead_by: 4
+    behind_by: 15
+    changed_paths: [crates/core-protocol/src/device.rs, crates/core-protocol/src/transport.rs]
+    disposition: preserve_until_unique_transport_work_is_reviewed
+  safe_delete_ref_tool_available: false
+  mutation_performed_on_stale_refs: false
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: >-
+    Obtain an authorized safe ref-deletion capability; preserve PR #1's unique transport work,
+    delete only refs proven redundant, re-query all refs and open PRs, then hand off to DEVELOPER
+    for one batched M5 work item. Do not create M5 until branch layout is compliant.

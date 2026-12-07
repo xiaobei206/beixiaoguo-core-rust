@@ -44,3 +44,13 @@ No stale Milestone or staging refs were deleted or rewritten during this invento
 2. Obtain an authorized GitHub ref-management path capable of deleting refs safely. Preserve any required unique transport work deliberately; remove only refs proven redundant, and decide PR #1 disposition without losing unique commits.
 3. Re-query the live branch list and open PR list after cleanup. M5 branch creation is permitted only after the required `main` + `rotator-state` + at most one active Milestone branch layout is restored.
 4. Once the branch gate is actually resolved, update ROTATOR_STATE and hand off to DEVELOPER for a single batched M5 work item. Do not create an M5 branch now, and do not claim background execution.
+
+ 
+## Live recheck — 2026-12-07 UTC
+
+- Live `main` HEAD: `e5c99a51d8f09bd0754a489dc82150191d47773b`; pre-update `rotator-state` HEAD: `63423672b5d4f5f632a1e000259e3d26baa77988`.
+- PR #4 is already closed/merged (merge `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`), so the user-requested M4 branch/PR cannot be treated as an open candidate or receive further changes as if it were unmerged.
+- Exact code-SHA CI is live and green: run `47753015330`, job `146409991525`, `head_sha=36acb166f3c40148f941440d512a6366c7cdbd56`. The exact reviewed PR HEAD is also green: run `47753147625`, job `146410400520`, `head_sha=3f3c41b9422679f897fb4e181ab6d907602f35e8`. Panic/unsafe policy, Format, Clippy, Build, Test, and dependency license/advisory steps all completed successfully on their respective exact SHAs.
+- The live branch query still returns eight refs: `main`, `rotator-state`, `rotator/m2-go-compat-transport-20261206` (`9c3dece32bb0e1ff4367044a27662a4dc396f1fe`), `rotator/m2-go-parity-fixes-20261206` (`261827bf45fe4e018c10a03d35f90d1c5f690f0e`), `rotator/m2-transport-hardening-20261206` (`498998106d8d5ac44b4c2c1d4151dfd4060efcce`), `rotator/m3-catalog-api-parity-20261206` (`500f773c4f9b26a5b5a4be5bd538b21582751f3c`), `rotator/m4-playback-drm-20261206` (`3f3c41b9422679f897fb4e181ab6d907602f35e8`), and `rotator-m2-payload-staging` (`bfe3a1dd9a4709091c02caded254eef028930a6a`). The open-PR query shows only draft PR #1.
+- A fresh compare of `main` against PR #1's head reports `diverged`, four commits ahead and 15 behind, with changes in `crates/core-protocol/src/device.rs` and `crates/core-protocol/src/transport.rs`. This is not safe evidence to discard the branch or close its PR.
+- The available GitHub connector has no delete-ref operation. No stale refs were deleted, rewritten, force-updated, or closed. M5 remains blocked by `ROTATOR-OPS-P2-001`; the next role remains REVIEWER / GOVERNANCE_CLEANUP until safe ref management is available.
