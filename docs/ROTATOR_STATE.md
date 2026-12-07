@@ -5314,3 +5314,81 @@ live_recheck_2026_12_07:
     Obtain an authorized safe ref-deletion capability; preserve PR #1's unique transport work,
     delete only refs proven redundant, re-query all refs and open PRs, then hand off to DEVELOPER
     for one batched M5 work item. Do not create M5 until branch layout is compliant.
+
+live_governance_recheck_2026_12_07:
+  verified_date_utc: "2026-12-07"
+  role_completed: REVIEWER_LIVE_RECHECK
+  live_refs_before_record:
+    main: e5c99a51d8f09bd0754a489dc82150191d47773b
+    rotator_state: 17b5f3183eee3e4e4362d4662bc22d3568313132
+  m4:
+    pr_number: 4
+    pr_state: closed_merged
+    reviewed_pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    exact_sha_filtered_ci:
+      code_candidate:
+        query_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+        run_id: 47753015330
+        job_id: 146409991525
+        conclusion: success
+        steps: [release_panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      reviewed_pr_head:
+        query_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+        run_id: 47753147625
+        job_id: 146410400520
+        conclusion: success
+        steps: [release_panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      merge_commit:
+        query_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+        run_id: 47754815380
+        job_id: 146415662662
+        conclusion: success
+        tests_passed: 187
+        tests_failed: 0
+    disposition: M4_ACCEPTED_AND_MERGED
+  current_main:
+    head_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+    head_change: docs/PARITY_ACCEPTANCE.md_only
+    exact_head_ci: no push/pull_request workflow run returned for this docs-only SHA; do_not_claim_prior_CI_is_bound_to_this_SHA
+  branch_governance_recheck:
+    required_layout: [main, rotator-state, at_most_one_active_milestone_branch]
+    live_branch_count: 8
+    live_branches:
+      - [main, e5c99a51d8f09bd0754a489dc82150191d47773b]
+      - [rotator-state, 17b5f3183eee3e4e4362d4662bc22d3568313132]
+      - [rotator/m2-go-compat-transport-20261206, 9c3dece32bb0e1ff4367044a27662a4dc396f1fe]
+      - [rotator/m2-go-parity-fixes-20261206, 261827bf45fe4e018c10a03d35f90d1c5f690f0e]
+      - [rotator/m2-transport-hardening-20261206, 498998106d8d5ac44b4c2c1d4151dfd4060efcce]
+      - [rotator/m3-catalog-api-parity-20261206, 500f773c4f9b26a5b5a4be5bd538b21582751f3c]
+      - [rotator/m4-playback-drm-20261206, 3f3c41b9422679f897fb4e181ab6d907602f35e8]
+      - [rotator-m2-payload-staging, bfe3a1dd9a4709091c02caded254eef028930a6a]
+    open_pull_requests:
+      - number: 1
+        draft: true
+        head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+        compare_status: diverged
+        ahead_by: 4
+        behind_by: 15
+        unique_paths: [crates/core-protocol/src/device.rs, crates/core-protocol/src/transport.rs]
+        disposition: preserve_unique_transport_work_until_reviewed
+    additional_comparisons:
+      m2_go_compat: {status: diverged, ahead_by: 19, behind_by: 11, changed_paths: [crates/core-protocol/src/device.rs, crates/core-protocol/src/signing.rs, crates/core-protocol/src/transport.rs, crates/core-protocol/src/verify.rs, fixtures/m2/signing_vectors.json]}
+      m2_go_parity_fixes: {status: behind, ahead_by: 0, behind_by: 11, changed_paths: []}
+      m3_catalog: {status: diverged, ahead_by: 90, behind_by: 9, broad_catalog_danmaku_and_fixture_changes: true}
+      m4_playback: {status: diverged, ahead_by: 99, behind_by: 7, pr4_already_merged: true}
+      m2_payload_staging: {status: behind, ahead_by: 0, behind_by: 34, changed_paths: []}
+    safe_ref_deletion_tool_available: false
+    destructive_mutations_performed: false
+    decision: M5_BRANCH_CREATION_BLOCKED
+    blocker: ROTATOR-OPS-P2-001
+    rationale: Current GitHub connector exposes ref reads and ref updates but no safe ref-delete operation. Do not emulate deletion by force-updating refs, erase unique PR #1 work, or create a new branch while seven nonpermanent refs remain.
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: >-
+    Obtain a GitHub ref-deletion capability with authorized repository permissions. Compare
+    each stale ref/tree against current main and preserve PR #1's unique transport work;
+    safely remove only refs proven redundant, deliberately handle PR #1, re-query refs and open
+    PRs, then hand off to DEVELOPER for one batched M5 work item. Do not create M5 branch/PR
+    until the required branch layout is compliant.
