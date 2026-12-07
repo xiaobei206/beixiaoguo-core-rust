@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M6_REVIEW_RETURN_SCOPE_CORRECTION
-role: DEVELOPER
-mode: M6_DEVELOPER_REMEDIATION_HANDOFF
+status: M6_SCOPE_CORRECTION_COMPLETE_PENDING_REVIEW
+role: REVIEWER
+mode: M6_REVIEWER_FINAL_HANDOFF
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -44,9 +44,9 @@ candidate_pr_number: 6
 candidate_branch: rotator/m6-runtime-rpc-20261207
 candidate_pr_state: OPEN_UNMERGED
 candidate_pr_base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-candidate_pr_head_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
+candidate_pr_head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
 candidate_developer_code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
-candidate_developer_status: REVIEWER_RETURNED_P1_SCOPE_CORRECTION
+candidate_developer_status: SCOPE_CORRECTION_COMPLETE_EXACT_HEAD_CI_PASS_REVIEW_PENDING
 
 candidate_ci:
   workflow: Rust Fast CI
@@ -68,9 +68,9 @@ candidate_ci:
 
 exact_pr_head_ci:
   workflow: Rust Fast CI
-  run_id: 47882683160
-  job_id: 146851328630
-  head_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
+  run_id: 47888299062
+  job_id: 146871307394
+  head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
   status: completed
   conclusion: success
   test_count: 225
@@ -134,7 +134,7 @@ candidate_ci_history:
 audit_sha: 34db97115b3cd2a571c250a3ea034460622413c0
 previous_audit_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
 reviewed_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
-reviewer_disposition: RETURN_TO_DEVELOPER_SCOPE_CORRECTION; REV-M6-001 P1 requires docs/PARITY_MATRIX.md RU-002/RU-003 rows restored to PLANNED. AUD-M6-007 accepted as M8 follow-up with named owner, target and verification.
+reviewer_disposition: RETURN_TO_DEVELOPER_SCOPE_CORRECTION; Developer restored RU-002/RU-003 to PLANNED and removed docs/PARITY_MATRIX.md from PR diff; independent final Reviewer verification pending. AUD-M6-007 remains accepted as an M8 follow-up, not fixed.
 
 previous_audit_report:
   path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-516caca.md
@@ -168,10 +168,16 @@ previous_handoff:
   handoff_commit_sha: e6900746df1e3aaa015f52a2a02ea7125dd166f0
   next_role: AUDITOR
 
-latest_handoff:
+previous_auditor_to_reviewer_handoff:
   path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-reviewer-07d0.md
   handoff_blob_sha: 70e817cc099ad237d96d4dbc458e55ff1655c2e0
-  committed_with_state: true
+  next_role: REVIEWER
+
+latest_handoff:
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-reviewer-c47dcfc.md
+  handoff_blob_sha: 87de88f498337115ffef466fd1690501e76fabc8
+  handoff_commit_sha: 9599553344e0fe7856b8290564e79de28e6a0306
+  committed_with_state: false
   next_role: REVIEWER
 
 candidate_findings:
@@ -184,7 +190,7 @@ candidate_findings:
       lines: 62-63
       evidence: Candidate changes RU-002/RU-003 from PLANNED to CANDIDATE_CI_PASS_AUDIT_PENDING; this path is outside the active M6 allowed_paths and shared_write_allowlist.
       required: Restore exactly those two status cells to PLANNED and remove docs/PARITY_MATRIX.md from the PR diff. Preserve docs/PARITY_ACCEPTANCE.md candidate evidence and all authorized code/fixtures/governance changes.
-      status: OPEN_RETURN_TO_DEVELOPER
+      status: DEVELOPER_CORRECTED_PENDING_INDEPENDENT_REVIEW
   P2:
     - id: AUD-M6-007
       summary: Allowlisted guest-cookie semantics still differ from pinned Go behavior.
@@ -230,22 +236,22 @@ local_rust_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
 next_task: >-
-  DEVELOPER: Continue on the existing rotator/m6-runtime-rpc-20261207 branch and PR #6 only.
-  Fix REV-M6-001 with a docs-only scope correction: restore the RU-002 and RU-003 rows in
-  docs/PARITY_MATRIX.md exactly to PLANNED (the main/base values), so docs/PARITY_MATRIX.md
-  is absent from the complete PR diff. Do not change code, tests, fixtures, KEEPs, or unrelated
-  documentation. Preserve the already-authorized docs/PARITY_ACCEPTANCE.md candidate evidence
-  row and the maintainer-directed Rotator governance updates. Do not create a branch or PR.
-  After the correction, re-fetch the full PR diff and exact new PR head. The pull_request trigger
-  in rust-ci.yml has no paths-ignore, so verify the new exact-head Rust Fast CI run/job/steps;
-  do not reuse the old PR-head run for a new SHA. If the correction remains docs-only, code SHA
-  5ac534a72ef20ae40f955cb0417bfd3f440d8eb8 and its passing code CI remain unchanged; the
-  current code audit remains applicable. If any code/test/fixture/dependency changes are made,
-  run full exact-SHA CI and return the changed code to independent AUDITOR. Then hand back to
-  REVIEWER for the final full-diff and exact-head check. Keep AUD-M6-007 accepted as an M8 follow-up
-  with owner Rotator DEVELOPER, target M8, and the recorded verification. Preserve PM-CLIENT-001,
-  PM-CLIENT-002, PM-CATALOG-017, PM-FIXTURE-029 and AUD-M0-002. No merge, tag or Release is
-  authorized before the Reviewer completes final acceptance.
+  REVIEWER: Independently re-fetch the current main and rotator-state HEADs, PR #6 metadata,
+  complete PR diff/file list, docs/PARITY_ACCEPTANCE.md, all retained KEEPs and exact-SHA CI.
+  Verify the current PR head is c47dcfcb69d797f5c500ba37d1742d05f85f89cf on the existing
+  rotator/m6-runtime-rpc-20261207 branch, based on main ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc.
+  Confirm docs/PARITY_MATRIX.md is absent from the PR diff and the branch blob matches main
+  27354bd84ee3c1fc9a62dee9c90d01c86593638d; preserve the authorized PARITY_ACCEPTANCE entry
+  and all code, tests, fixtures and governance changes. Verify exact PR-head Rust Fast CI
+  #47888299062 / job 146871307394 on the current head (completed/success, 225 passed / 0 failed,
+  policy/Format/Clippy/Build/Test/license steps successful) and code CI #47881968944 / job
+  146848818914 on code SHA 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8. Re-read the independent
+  Auditor report 34db97115b3cd2a571c250a3ea034460622413c0 (P0=0/P1=0/P2=1) and the prior
+  Reviewer return report f8483eb2dd6cd2e46c44dc970d154f2ab7923bb6. Keep AUD-M6-007 accepted as
+  an M8 follow-up with owner Rotator DEVELOPER, target M8, and the recorded exact verification;
+  do not call it fixed. Preserve PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-FIXTURE-029
+  and AUD-M0-002. Make an independent final MERGE or RETURN decision; do not merge unless all
+  M6 and repository policy gates are satisfied. No tag or Release is authorized by this handoff.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 
@@ -354,3 +360,69 @@ latest_reviewer_checkpoint:
   merge_authorized: false
   release_authorized: false
   next_role: DEVELOPER
+
+
+latest_developer_checkpoint:
+  completed_at: 2026-12-07
+  role: DEVELOPER
+  decision: SCOPE_CORRECTION_COMPLETE_HANDOFF_TO_REVIEWER
+  milestone: M6
+  work_item_id: M6-RUNTIME-RPC-001
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+  pr_head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+  scope_correction_commit_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+  corrected_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  matrix_blob_matches_main: true
+  matrix_path_in_pr_diff: false
+  pr_changed_file_count: 14
+  acceptance_doc_sha: c0228e9229b8af1f120ff401dc85b51652eeb1cb
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47888299062
+    job_id: 146871307394
+    head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+    status: completed
+    conclusion: success
+    test_count: 225
+    failed_tests: 0
+    required_steps: [Verify release panic and unsafe policy, Format, Clippy, Build, Test, Dependency license and advisory checks]
+    dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
+  unchanged_code_ci:
+    run_id: 47881968944
+    job_id: 146848818914
+    head_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+    status: completed
+    conclusion: success
+    test_count: 225
+    failed_tests: 0
+  audit_report:
+    path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-5ac534a.md
+    blob_sha: 34db97115b3cd2a571c250a3ea034460622413c0
+    audited_code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+    decision: AUDIT_PASS_WITH_P2_FOLLOW_UP
+    p0: 0
+    p1: 0
+    p2: 1
+  prior_reviewer_report:
+    path: reviews/M6-RUNTIME-RPC-001-2026-12-07-reviewer-return-07d0.md
+    blob_sha: f8483eb2dd6cd2e46c44dc970d154f2ab7923bb6
+    reviewed_pr_head_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
+    decision: RETURN_TO_DEVELOPER_SCOPE_CORRECTION
+    finding: REV-M6-001
+    finding_status: DEVELOPER_CORRECTED_PENDING_INDEPENDENT_REVIEW
+  p2_follow_up:
+    id: AUD-M6-007
+    disposition: ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+    owner: Rotator DEVELOPER in M8 core-runtime compatibility/audit work item
+    target_milestone: M8
+    verification: case-insensitive allowlist, ignore empty/invalid values without clearing prior values, synthetic regressions, verify-m8, exact-SHA full CI, independent Auditor and Reviewer closure
+  retained_KEEP: [PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017]
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  local_rust_toolchain: UNAVAILABLE_CI_ONLY
+  merge_authorized: false
+  release_authorized: false
+  next_role: REVIEWER
