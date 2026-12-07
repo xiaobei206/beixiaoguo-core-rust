@@ -636,7 +636,8 @@ mod tests {
     }
 
     #[test]
-    fn ctr_counter_and_offset_overflow_are_rejected_before_mutation() -> Result<(), Box<dyn Error>> {
+    fn ctr_counter_and_offset_overflow_are_rejected_before_mutation() -> Result<(), Box<dyn Error>>
+    {
         let exhausted = CencCipher::new(&KEY, &[0xff; 16])?;
 
         let mut seventeen = vec![0x5a; 17];
@@ -645,7 +646,10 @@ mod tests {
             exhausted.apply_at(0, &mut seventeen),
             Err(MediaError::CounterOverflow)
         ));
-        assert_eq!(seventeen, original, "counter exhaustion must be detected before XOR");
+        assert_eq!(
+            seventeen, original,
+            "counter exhaustion must be detected before XOR"
+        );
 
         // The final byte of the final counter block is valid; no unused next counter is needed.
         let mut final_byte = [0xa5];
@@ -763,5 +767,4 @@ mod tests {
         ));
         Ok(())
     }
-
 }
