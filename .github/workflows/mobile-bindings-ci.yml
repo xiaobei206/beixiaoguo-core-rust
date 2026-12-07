@@ -10,6 +10,8 @@ on:
       - 'crates/parity-cli/**'
       - 'bindings/**'
       - 'fixtures/m7/**'
+      - 'docs/PARITY_ACCEPTANCE.md'
+      - 'docs/GO_API_INVENTORY.md'
       - '.github/workflows/mobile-bindings-ci.yml'
   pull_request:
     branches: [main]
