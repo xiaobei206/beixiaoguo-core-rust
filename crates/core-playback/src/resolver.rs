@@ -2185,8 +2185,8 @@ mod tests {
             calls: std::sync::atomic::AtomicUsize::new(0),
             exchange_identity: true,
         };
-        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
-            .with_identity(&provider, &cache);
+        let resolver =
+            PlaybackResolver::new(&protocol, &transport, &budget).with_identity(&provider, &cache);
         let result = resolver.resolve(
             &Profile::default(),
             "episode-m4-001",
