@@ -978,3 +978,147 @@ next_task: >-
   exact-candidate GitHub CI because the local Rust toolchain is absent. Do not create a
   candidate commit or Draft PR until the full implementation batch is ready; then submit
   one atomic candidate and hand off to independent AUDITOR.
+
+
+## M7 DEVELOPER live reconciliation — 2026-12-07 (Rotator execution; architecture correction)
+
+role: DEVELOPER
+decision: LIVE_FACTS_RECONFIRMED_M7_IMPLEMENTATION_PENDING_PLAYBACK_ARCHITECTURE_CORRECTED
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_rotator_state_head_before_checkpoint: 0a09441f03bff35fb2fdc7bd03ec0cd610a634a1
+verified_state_blob_before_checkpoint: 58debb0f2e1435bedcbc617cae84c62a07ee04c9
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_active_branch: rotator/m7-ffi-mobile-bindings-20261207
+verified_active_branch_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch_vs_main: IDENTICAL
+active_milestone_branch_count: 1
+open_pr_inventory: []
+candidate_pr_number: null
+candidate_pr_state: NOT_CREATED
+candidate_code_sha: null
+candidate_ci: NOT_RUN_NO_CANDIDATE
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+
+verified_remote_branch_inventory:
+  permanent:
+    main: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+    rotator-state: 0a09441f03bff35fb2fdc7bd03ec0cd610a634a1
+  active:
+    rotator/m7-ffi-mobile-bindings-20261207: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  historical:
+    rotator/m6-runtime-rpc-20261207:
+      sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+      related_pr: 6
+      pr_state: CLOSED_MERGED
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      branch_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      merge_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      disposition: RETIRED_MERGED
+      cleanup: CLEANUP_DEFERRED
+      deletion_attempted: false
+      blocks_m7: false
+
+revalidated_main_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  root_cargo_sha: b1b9f7826959ab0d9ff332534c0f1996397667d5
+  mobile_bindings_workflow_sha: 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03
+
+source_architecture_reconciliation:
+  correction: >-
+    Supersedes the earlier M7 architecture note that said core-playback lacked the full
+    V103 route/attempt/fallback orchestrator. That statement is stale and incorrect for
+    verified main SHA 94bfada8ee78ce58521bb6b51f028b1546f7f006.
+  existing_playback:
+    resolver_path: crates/core-playback/src/resolver.rs
+    resolver_blob_sha: 12b6a50049b3fd18ffcebbaa746a5c434425005f
+    resolver_capabilities: [route_order, bounded_attempts, terminal_error_policy, fallback_codec_variants, request_budget, identity_refresh_boundary, cancellation, response_bounds, stream_selection, diagnostics]
+    v103_protocol_path: crates/core-playback/src/v103.rs
+    v103_protocol_blob_sha: ccd1826a9402fc5fe496144534f87d49c8fae1ed
+    v103_transport_path: crates/core-playback/src/v103_transport.rs
+    v103_transport_blob_sha: fc5560f822d9882ee84a855d1dafb645f965e0ea
+    implementation_direction: >-
+      Compose the existing PlaybackResolver, V103PlaybackProtocol and
+      V103PlaybackTransport with host-injected RoundTripper/SignatureBackend and a
+      mobile profile adapter. Do not rewrite or duplicate the playback orchestrator.
+  existing_protocols:
+    catalog_path: crates/core-protocol/src/catalog.rs
+    catalog_blob_sha: 5f9b4480533a51fbf35de1cb9efdc973eb7bee93
+    catalog_coverage: >-
+      Existing builders/parsers cover search, suggestions, cues, album, detail,
+      SeriesBatch planning/chunks, seasons, recommendations, hot search, new releases,
+      category front/landing, discover tab/cell, rank groups/rows, short rank,
+      person/profile/works and short-filter.
+    danmaku_path: crates/core-protocol/src/danmaku.rs
+    device_path: crates/core-protocol/src/device.rs
+    runtime_path: crates/core-runtime/src/lib.rs
+    runtime_coverage: CoreRuntime bounded operation leases and execute/execute_signed, plus typed SeriesBatch with a host-owned device lifecycle contract.
+  actual_m7_gap: >-
+    The gap is the Go-compatible mobile Client composition and lifecycle, not absence
+    of the underlying playback route orchestrator. The complete §5 API still requires
+    real typed operation mappings, profile/device lifecycle orchestration, a stable C
+    ABI, Kotlin/Swift wrappers, update-manifest validation, fixtures/verifier, package
+    and smoke scripts, and working platform-specific CI jobs.
+  stale_architecture_note_superseded_by:
+    path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-architecture-checkpoint.md
+    blob_sha: b787f0b7c0c0b4fef1eeec0f91b85a329747f37d
+
+implementation_reconciliation:
+  public_contract: docs/GO_API_INVENTORY.md §5 at blob 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc; all 30 methods remain required on both Android and iOS.
+  remaining_batch:
+    - typed mobile Client façade and real Rust operation mapping for every §5 API
+    - profile store/device registration, activation, heartbeat/recovery and reset/replace lifecycle composition
+    - SeriesBatch integration preserving aggregate request-budget and fallback semantics
+    - ResolvePlayback composition using existing resolver/V103 protocol/V103 transport, redacting KeyMaterial from ordinary results/logs
+    - narrow C ABI, opaque-handle registry, pointer/length/UTF-8/alias/ownership validation, catch_unwind at every export, single bxg_free_string allocator
+    - JNI/Kotlin and Swift iOS 15.0 wrappers with identical method and JSON contracts
+    - update-manifest version/ABI/platform/length/SHA-256 validation
+    - generated header/symbol verification, AAR/XCFramework package and smoke scripts
+    - provenance-backed synthetic fixtures and non-vacuous parity-cli verify-m7
+    - split the authorized mobile-bindings-ci.yml into capable Linux/Android and macOS/iOS jobs
+  required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+live_ci_facts:
+  m7_candidate_sha: NONE
+  m7_exact_rust_ci: NOT_APPLICABLE_NO_CANDIDATE
+  m7_mobile_bindings_ci: NOT_RUN_NO_CANDIDATE
+  main_head_ci: No run/status returned for 94bfada8ee78ce58521bb6b51f028b1546f7f006; not candidate evidence.
+  local_rust_preflight: UNAVAILABLE_CARGO_RUSTC_RUSTFMT_CI_ONLY
+  note: No candidate, CI pass, artifact, audit or acceptance is claimed.
+
+historical_counters_unchanged:
+  root_attempt_count: 136
+  strategy_switch_count: 13
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+candidate_code_sha: null
+candidate_ci: NOT_RUN_NO_CANDIDATE
+audit_sha: null
+reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Continue the single complete M7 implementation batch on
+  rotator/m7-ffi-mobile-bindings-20261207 at verified base
+  94bfada8ee78ce58521bb6b51f028b1546f7f006. Compose all 30 GO_API_INVENTORY §5
+  methods from the already implemented real catalog/danmaku/device/runtime/playback
+  components; specifically reuse PlaybackResolver + V103PlaybackProtocol +
+  V103PlaybackTransport instead of reimplementing route orchestration. Then complete
+  the profile/device lifecycle, C ABI, Kotlin/Swift wrappers, manifest verification,
+  provenance-backed fixtures/verifier, AAR/XCFramework packaging and smoke scripts,
+  and split mobile platform CI. Preserve all KEEPs and open gates. Do not create partial
+  commits or a PR before the full batch is statically reviewed and ready. Use exact-SHA
+  CI because local Rust tooling is unavailable; hand off only to independent AUDITOR
+  after the complete candidate CI and platform jobs pass.

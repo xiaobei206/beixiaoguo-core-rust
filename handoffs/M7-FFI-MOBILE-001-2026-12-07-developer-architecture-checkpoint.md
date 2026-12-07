@@ -35,3 +35,52 @@ Do not create the M7 PR until this full batch, its static/license/source checks 
 ## Non-claims
 
 No M7 implementation, candidate SHA, CI run, Android AAR, iOS XCFramework, smoke test, audit, review, merge or Release has been completed in this checkpoint. Historical counters remain unchanged: root_attempt_count=136, strategy_switch_count=13, infra_failure_count=1, same_root_failure_streak=1.
+
+
+## Live source revalidation correction — 2026-12-07
+
+This append-only correction supersedes the earlier architecture paragraph in this checkpoint that said the Rust playback crate had no complete V103 route/attempt/fallback orchestrator. That statement is not true of the currently verified `main` tree.
+
+### Verified reusable implementation (main SHA `94bfada8ee78ce58521bb6b51f028b1546f7f006`)
+
+- `crates/core-playback/src/resolver.rs` (blob `12b6a50049b3fd18ffcebbaa746a5c434425005f`) exposes `PlaybackResolver`, route order, bounded attempts, terminal-error handling, fallback codec variants, request-budget accounting, optional playback-identity refresh, cancellation, response bounds, stream selection and diagnostics.
+- `crates/core-playback/src/v103.rs` (blob `ccd1826a9402fc5fe496144534f87d49c8fae1ed`) exposes `V103PlaybackProtocol`, builds VideoTab, SingleV5, DynamicV5, MultiV5 and NoSceneMultiV5 requests, and uses an explicit injected legacy signer rather than claiming an absent signing algorithm.
+- `crates/core-playback/src/v103_transport.rs` (blob `fc5560f822d9882ee84a855d1dafb645f965e0ea`) exposes `V103PlaybackTransport<T: RoundTripper, B: SignatureBackend>`, joining the V103 resolver transport boundary to the existing bounded HTTP/signing contracts.
+- `crates/core-protocol/src/catalog.rs` (blob `5f9b4480533a51fbf35de1cb9efdc973eb7bee93`) already exposes builders/parsers for search, suggestions, cues, album, detail, SeriesBatch planning/chunks, seasons, recommendations, hot search, new releases, category front/landing, discover tab/cell, rank groups/rows, short rank, person/profile/works and short-filter.
+- `crates/core-protocol/src/danmaku.rs` implements bounded cursor, request construction and response parsing; `crates/core-protocol/src/device.rs` provides the DeviceProtocol, V103 device routes, registration parser/encoder and transactional replacement contracts.
+- `crates/core-runtime/src/lib.rs` provides CoreRuntime, bounded operation leases, execute/execute_signed, and the typed SeriesBatch path with a host-owned device lifecycle contract.
+
+The mobile gap is therefore not a missing playback algorithm. It is the missing Go-compatible mobile Client that composes these already implemented components, concrete host adapters, persistent profile boundaries, and the C/JNI/Swift ABI. Do not rewrite or duplicate the playback resolver. Implement a mobile profile adapter for `PlaybackProfile` / `V103PlaybackProfile`, connect `V103PlaybackTransport` to the same host `RoundTripper` and `SignatureBackend`, then invoke the existing `PlaybackResolver::resolve`.
+
+### §5 mobile façade operation map
+
+All 30 existing Client methods remain required; no row is a placeholder:
+
+| Façade method group | Existing Rust operation to compose |
+|---|---|
+| `SearchCatalog`, `SearchCatalogWithOptions` | `V103CatalogProtocol::build_search_request` + `parse_search_response`; normalize the two Go input shapes without changing JSON/null semantics. |
+| `SearchSuggestions`, `SearchCues`, `HotSearch` | Corresponding build/parse pairs: search suggestions, cues, hot search. |
+| `SeriesBatch` | Existing `CoreRuntime` typed SeriesBatch operation, shared operation budget, device lifecycle host, chunk/fallback logic and ordered result assembly. |
+| `SeriesRecommendations`, `SeriesSeasons`, `GetSeriesDetail`, `CatalogAlbum` | Existing recommendations, seasons, detail and album builders/parsers. |
+| `ShortRank`, `NewReleases` | Existing cursor decode/resolve, request builder, parser, page and cursor encoder. |
+| `Person`, `PersonWorks` | Existing person profile/works request and parser; keep internal `NextCursor` excluded and encode the opaque bound cursor. |
+| `ShortFilterPanel`, `ShortFilter` | Existing panel/request builders, selection normalization, cursor decode/encode and page builder. |
+| `CatalogCategories`, `CatalogCategoryLanding` | Existing category front/landing builders, filter normalization, cursor validation and page parse. |
+| `DiscoverCatalog` | Existing channel resolution, tab/cell requests, continuation cursor and page merge. |
+| `CatalogRankGroups`, `CatalogRankRows` | Existing rank groups/rows builders and parsers with offset progression. |
+| `ListDanmaku` | Existing bounded Danmaku options/cursor/request/parser; use series/episode-bound cursor and supplied start window. |
+| `EnsureActiveDevice`, `ResetProfile`, `ReplaceDeviceProfile`, `ProfileJSON` | Compose existing DeviceProtocol/V103DeviceProtocol, RegistrationEnvelopeEncoder, ProfileStore/transactional replacement and the SeriesBatch lifecycle invariants; persist only the anonymous profile, never registration tokens or playback credentials. |
+| `ResolvePlayback` | Existing PlaybackResolver + V103PlaybackProtocol + V103PlaybackTransport; keep KeyMaterial out of ordinary JSON/logs/diagnostics and expose only the explicitly allowed derived-key escape hatch. |
+| `SetOperationTimeoutMillis`, `Cancel`, `Close` | One bounded client operation/lifecycle layer; timeout accepts only 1,000–300,000 ms; cancellation is per-client and close prevents admission, cancels/waits and drops in-memory identity. |
+
+The exact public signatures and argument/return contracts remain bound to `docs/GO_API_INVENTORY.md` §5 at blob `58e26b15fdb83646de5e5ec8e93308cdef5e3dfc`. Host callbacks may provide bounded I/O, signing, registration-envelope encoding and app-private profile persistence; they must not manufacture final operation JSON or replace Rust request validation/parsing.
+
+### ABI and platform implementation constraints
+
+- Prefer opaque integer handles backed by a synchronized registry so a caller-supplied arbitrary handle is compared as a value, never dereferenced. Define thread/reentrancy and close/cancel behavior; never invoke a host callback while holding registry/profile locks.
+- Catch unwind at every exported ABI entry. Keep unsafe operations in the narrow documented FFI module; validate all pointer/length/UTF-8/alias invariants before constructing slices. Use exactly one Rust-owned byte/string allocation contract and `bxg_free_string` for its matching deallocation. Document that foreign callers must free each returned buffer exactly once and may not pass arbitrary pointers to the deallocator.
+- Bind the exact same 30-method contract from Kotlin/Android and Swift/iOS 15.0. Verify generated C declarations and exported symbols. Include package and smoke scripts rather than build-only placeholders.
+- Strictly validate update-manifest version, ABI, platform, bounded artifact length and SHA-256 before accepting metadata. Keep dynamic loading/atomic replacement/crash rollback owned by the host as specified in AGENTS.md.
+- Keep fixtures synthetic/de-identified with per-file provenance, a non-vacuous `parity-cli verify-m7`, and real Linux/Android AAR plus macOS/iOS 15.0 XCFramework jobs in the single authorized mobile-bindings workflow.
+
+No implementation commit, candidate SHA, CI, audit or acceptance is created by this correction. Complete the entire M7 batch on the existing branch before creating its single candidate PR.
