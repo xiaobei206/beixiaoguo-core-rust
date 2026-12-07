@@ -690,7 +690,7 @@ impl<'runtime, T: ManagedRoundTripper> CoreOperation<'runtime, T> {
         self,
         plan: &CatalogSeriesBatchPlan,
     ) -> Result<CatalogSeriesBatchOperation<'runtime, T>, CoreError> {
-        drop(plan.request_budget_tracker()?);
+        let _ = plan.request_budget_tracker()?;
         if plan.request_budget > self.series_batch_request_budget_limit {
             return Err(CoreError::new(
                 ErrorCode::InvalidArgument,
@@ -1039,7 +1039,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             profile: profile.clone(),
             family,
         };
-        let signature = signer.sign(&input, &cancellation)?;
+        let signature = signer.sign(&input, cancellation)?;
         if signature.url != request.url {
             return Err(CoreError::new(
                 ErrorCode::SignatureInvalid,
