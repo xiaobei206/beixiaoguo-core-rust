@@ -9,6 +9,12 @@ android {
 
     defaultConfig {
         minSdk = 23
+        // The native core is cross-compiled only for these two tested ABI targets.
+        // Without this filter AGP also configures armeabi-v7a and asks CMake to link
+        // a Rust library that the package script intentionally does not build.
+        ndk {
+            abiFilters += setOf("arm64-v8a", "x86_64")
+        }
         consumerProguardFiles("consumer-rules.pro")
         externalNativeBuild {
             cmake {
