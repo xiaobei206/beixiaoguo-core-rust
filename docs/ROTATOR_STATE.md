@@ -7,11 +7,11 @@ mode: VALIDATE
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 102
-strategy_switch_count: 5
+root_attempt_count: 104
+strategy_switch_count: 6
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -23,21 +23,24 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    Maintainer-authorized automatic recovery remains active. M2 and M3 technical acceptances and
-    merge evidence above remain historical facts. The governing operating policy is one Milestone,
-    one active development branch, one candidate PR, batched implementation/commit, exact-SHA CI,
-    independent AUDITOR, and independent REVIEWER. M4A-M4E are internal checklists, not separate
-    branches or handoffs. Current role is DEVELOPER validating the same M4 PR #4 and branch
-    rotator/m4-playback-drm-20261206. Exact-head run 47743433686 passed on 6278d9b. The subsequent
-    candidate 50c588f had a Format-only failure; its two exact rustfmt hunks were applied together
-    in candidate ebf18cc2784251fa909586b38fce1d190495d75b. The exact CI for ebf18cc is pending.
-    Remaining work includes full route/error/source KEEP reconciliation and concrete Passport
-    MiniReel provider parity; the present E2E identity provider is synthetic. Independent AUDITOR
-    and REVIEWER have not been performed. AUD-M0-002 remains a mandatory pre-Release source-rights
-    gate.
+    Maintainer-authorized automatic recovery remains active. M2/M3 acceptances above are historical.
+    One active milestone branch and one PR are retained: M4 uses PR #4 on
+    rotator/m4-playback-drm-20261206. Candidate 59faa31ab654277d900d1109a57b9339e7c75760 adds
+    an opt-in concrete MiniReel Passport provider, deterministic timestamp/entropy contract,
+    bounded TT-data gzip/SHA512/AES-CBC envelope handling, endpoint Gorgon/Argus headers, response
+    parsing, best-effort activation, typed budget/cancel/size/status diagnostics, and a resolver
+    E2E covering activation HTTP 503 plus VideoTab 110001 identity rotation and protected selection.
+    The immediate prior two candidate failures shared one duplicate manifest dependency root cause;
+    after the second occurrence the preflight strategy switched to include manifest/lockfile contract
+    inspection, the duplicate dependency was removed, and the lockfile direct dependency list was
+    synchronized. Current candidate exact-SHA Rust Fast CI run 47744951482 is in progress.
+    Remaining M4 work includes full source-to-test matrix reconciliation, host CSPRNG/default-phone
+    wiring and activation timeout parity decisions, full DRM edge/lifecycle coverage, acceptance
+    ledger evidence, independent AUDITOR and independent REVIEWER. No live Passport account or
+    upstream network was used. AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: ebf18cc2784251fa909586b38fce1d190495d75b
+code_sha: 59faa31ab654277d900d1109a57b9339e7c75760
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -4213,3 +4216,69 @@ current_m4_format_repair_checkpoint_2026_12_06_ebf18cc:
     - No live upstream, real Passport credentials, production identity, or device playback was exercised.
     - No Go production implementation or Go test code has been copied.
   next_task: poll exact current SHA CI, then continue remaining M4 KEEP gaps on the same PR #4 / M4 branch.
+
+
+current_m4_passport_provider_checkpoint_2026_12_06_59faa:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VALIDATE
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  candidate_code_sha: 59faa31ab654277d900d1109a57b9339e7c75760
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  latest_exact_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47744951482
+    head_sha: 59faa31ab654277d900d1109a57b9339e7c75760
+    status: in_progress
+    conclusion: null
+  earlier_exact_head_green:
+    run_id: 47743729448
+    head_sha: ebf18cc2784251fa909586b38fce1d190495d75b
+    conclusion: success
+  current_batch:
+    - add passport_identity.rs concrete opt-in PassportMiniReelIdentityProvider
+    - inject secure entropy via PassportEntropy instead of introducing weak/predictable fallback
+    - pass operation timestamp to provider so registration query and headers are deterministic and testable
+    - implement bounded TT-data encode/decode, gzip header normalization, SHA-512 digest, AES-128-CBC/PKCS7 and fixed legacy salt derivation
+    - implement endpoint-specific Gorgon permutation, Argus timestamp encoding, request stub and bounded response parsing
+    - preserve activation best-effort behavior but propagate cancellation and request-budget exhaustion
+    - preserve typed HTTP status, timeout, invalid/empty response and size diagnostics
+    - add provider unit fixtures and resolver/transport end-to-end sequence: registration -> activation 503 -> VideoTab 110001 -> refresh -> activation -> same VideoTab Dynamic/DASH -> selected Spade key derivation
+    - synchronize Cargo.lock with existing workspace crypto crates
+  failures_since_previous_state:
+    - run_id: 47744833387
+      head_sha: 3a263da13aa5d427c94ececbe258407982bc9389
+      conclusion: failure
+      root: duplicate flate2 key in core-playback Cargo.toml
+    - run_id: 47744888655
+      head_sha: f7863d2584eb39d88eb8b7311e12861f8a91b227
+      conclusion: failure
+      root: same duplicate flate2 key remained; Cargo.lock had been synchronized but manifest key had not been removed
+  recovery:
+    root_attempt_count: 104
+    strategy_switch_count: 6
+    same_root_failure_streak: 0
+    strategy: manifest plus lockfile dependency-stanza preflight before accepting new Rust crate dependencies
+    repaired_candidate_sha: 59faa31ab654277d900d1109a57b9339e7c75760
+  remaining_keep_gaps:
+    - PM-PLAYBACK-023: reconcile every route x response/error branch and verify the full Fake Transport matrix against pinned Go source
+    - PM-PLAYBACK-024 and PM-PLAYBACK-030: malformed/oversized key envelope, selected-only key lifecycle, every accessor, Debug/JSON/log redaction on every playback result shape
+    - PM-IDENTITY-025: complete cache singleflight/owner-waiter cancellation/invalidate/close/late-publish matrix against current Rust source; concrete Passport provider is now present but host CSPRNG integration and default-phone auto-selection are not wired here
+    - decide and test a separately bounded Passport activation timeout; current activation uses the same operation request budget and cancellation
+    - ensure exact candidate CI green before handoff
+    - append M4 evidence to docs/PARITY_ACCEPTANCE.md only after independent AUDITOR and independent REVIEWER have accepted the exact final SHA
+    - independent AUDITOR report on exact final candidate
+    - independent REVIEWER decision; no self-audit/review and no merge before approval
+    - AUD-M0-002 remains mandatory pre-Release source-rights gate
+  limitations:
+    - no production CSPRNG implementation is bundled; application host must supply PassportEntropy backed by OS cryptographic randomness
+    - no real Passport device/account, external registration request, or physical playback was exercised
+    - provider is opt-in and not auto-selected for arbitrary/custom transport profiles
+    - no Go source implementation, Go tests or captured credentials were copied into Rust
+  next_task: poll exact-SHA run 47744951482; repair ordinary format/compile/clippy/test failures on this same M4 branch, then complete the remaining KEEP reconciliation without self-audit or review.
