@@ -7,12 +7,12 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 85
+root_attempt_count: 87
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
-last_deep_replan_at_root_attempt_count: 50
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
@@ -32,12 +32,14 @@ automation_policy:
     Independent re-audit report 20755e99fbeba2b5dc58b65bdae12c46a6369ebf records
     AUDIT_PASS_WITH_P2_FOLLOW_UPS: AUD-M3-005/006 fixed; AUD-M3-003 remains an explicit M6
     PM-CATALOG-017 KEEP gate. Exact candidate CI 47729117653 and PR-head CI 47729257993 passed.
-    Current role is REVIEWER. Live cumulative counters are
-    root_attempt_count 84, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
-    Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
+    Current role is DEVELOPER on M4. Current cumulative counters are
+    root_attempt_count 87, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
+    Deep-replan marker is 100; next threshold is 150. M4 exact-head Rust Fast CI #47737304983
+    passed on candidate 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2. M4E and independent
+    AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 37197eb33e1543c9103f3d993cc66da0b477664b
+code_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -49,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 081d7677802f7fe3ee5b3d74e2600eeb1540a072
+  handoff_commit_sha: 66f9728391d9f12e341d108a127fc7ee757f92bf
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3243,12 +3245,27 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: PENDING_CANDIDATE
-  code_sha: null
-  run_id: null
+  status: completed/success
+  code_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
+  run_id: 47737304983
+  job_id: 146360238839
+  event: pull_request
+  pr_number: 4
+  pr_head_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
+  tests_passed: 155
+  tests_failed: 0
+  verified_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  artifact_count: 0
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47737304983
   note: >-
-    M4 candidate has not yet been submitted. M3 exact-SHA CI evidence is preserved under
-    previous_m3_ci_evidence and in the final Reviewer report.
+    This is exact-head Rust Fast CI, not M4 acceptance. M4E Go-baseline end-to-end parity,
+    complete KEEP reconciliation, independent AUDITOR and independent REVIEWER remain required.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3325,7 +3342,7 @@ current_work_item:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   failure_group_id: M4-PLAYBACK-DRM-001
-  base_main_sha: cb43301f2655d391210a92c4b8a24c63e6bcb60f
+  base_main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
   allowed_crates:
     - core-playback
     - parity-cli
@@ -3339,16 +3356,63 @@ current_work_item:
     - docs/PARITY_ACCEPTANCE.md
   required_ci_workflows:
     - Rust Fast CI
-  handoff_path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 081d7677802f7fe3ee5b3d74e2600eeb1540a072
+  handoff_path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-progress-8d2c188.md
+  handoff_commit_sha: 66f9728391d9f12e341d108a127fc7ee757f92bf
   next_role: DEVELOPER
   next_mode: BUILD
   next_task: >-
-    Implement M4 playback route selection, Dynamic/DASH parsing, playback identity, DRM/KeyMaterial
-    per-stream association and diagnostics. Start with failing synthetic fixture-backed tests.
-    Append the final M3 Reviewer acceptance row to docs/PARITY_ACCEPTANCE.md in the same code-bearing
-    M4 commit. Preserve PM-CATALOG-017 as an M6 KEEP gate and AUD-M0-002 as a mandatory pre-Release
-    source-rights gate. Do not read lvguo-core, self-audit, merge or release.
+    Continue M4E on exact candidate 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2: verify every Go Core
+    route contract against the pinned baseline; exercise the actual V103 adapter -> resolver ->
+    parser -> selector -> diagnostics FakeTransport chain and all terminal/fallback/error branches;
+    run verify-m1/m2/m3/m4 and audit all KEEP/allowed paths/MIT-only constraints. Exact-head Rust Fast
+    CI #47737304983 passed (155 tests). After all M4E evidence is complete, hand off to independent
+    AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
+    gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47737108791
-last_ci_status: in_progress/pending
+last_ci_run_id: 47737304983
+last_ci_status: completed/success
+
+current_m4_developer_evidence_2026_12_06_8d2c188:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  merge_authorized: false
+  ci:
+    workflow: Rust Fast CI
+    run_id: 47737304983
+    job_id: 146360238839
+    head_sha: 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2
+    status: completed
+    conclusion: success
+    tests_passed: 155
+    tests_failed: 0
+    artifact_count: 0
+  prior_failures_counted_this_slice:
+    - run_id: 47737044819
+      head_sha: 2a7b50b323d9f09f3b443939c6cd713280fc1aa8
+      root: rustfmt import ordering
+    - run_id: 47737108791
+      head_sha: 37197eb33e1543c9103f3d993cc66da0b477664b
+      root: rustfmt import ordering, new test signature layout and trailing blank line
+  counters:
+    root_attempt_count: 87
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - M4E end-to-end V103 adapter/resolver/parser/selector/diagnostics parity and route matrix
+    - full applicable parity CLI verification and all KEEP reconciliation
+    - independent AUDITOR report on the exact accepted candidate
+    - independent REVIEWER decision
+    - AUD-M0-002 mandatory pre-Release source-rights audit
+  next_task: continue M4E; do not self-audit, merge or release
