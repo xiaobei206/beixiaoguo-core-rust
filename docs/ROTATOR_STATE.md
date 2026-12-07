@@ -73,7 +73,10 @@ latest_governance_audit:
   p1: 2
   p2: 0
   next_role: REVIEWER
-  reviewer_disposition: PENDING
+  reviewer_disposition: CLOSED_AS_OBSOLETE_REDUNDANT
+  reviewer_report_path: reviews/ROTATOR-OPS-P2-001-PR1-reviewer-2026-12-07.md
+  reviewer_report_blob_sha: aaf8b44cd3ed85a499051e722029c0ea9172a1cb
+  reviewer_decision_commit: 32fe7615bfcaf4de371b764af805cbfc7247332b
 
 reviewer_report:
   path: reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md
@@ -5582,3 +5585,49 @@ This is a read-only governance recheck; it does not change M4 acceptance or auth
 - M4 remains technically accepted and merged. Exact code SHA `36acb166f3c40148f941440d512a6366c7cdbd56` and PR-head SHA `3f3c41b9422679f897fb4e181ab6d907602f35e8` each have a live completed/success Rust Fast CI run on the exact SHA; post-merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06` and lockfile reconciliation SHA `6909d726887ec2860bd75f3ee8322996a22a0bcd` also have completed/success runs. Final M4 ledger and independent audit/reviewer reports are already recorded above; no new M4 candidate is open.
 - The connected GitHub toolset exposes no DELETE-ref/branch operation. The generic repository fetch is GET-only; `update_ref` is not deletion and must not be used to emulate it. No branch ref was deleted, force-updated, or rewritten.
 - `ROTATOR-OPS-P2-001` remains unresolved; M5 branch creation remains blocked. Next role: `REVIEWER / GOVERNANCE_CLEANUP`. Next action: obtain a genuine authorized DELETE-ref capability, re-fetch each exact branch ref and associated PR immediately before deletion, safely remove only approved stale refs, then re-query all branches/open PRs. Hand off to `DEVELOPER` for M5 only after exactly `main` + `rotator-state` (+ at most one active M5 branch) remains.
+
+
+## Latest Reviewer reconciliation — live branch trees and M5 gate — 2026-12-07 UTC
+
+This append-only checkpoint supersedes any earlier shorthand that treated all five merged/ancestor refs as equivalent deletion candidates. It records fresh live API and recursive-tree comparisons. It does not delete or rewrite refs.
+
+- Verified `main`: `e5c99a51d8f09bd0754a489dc82150191d47773b`.
+- Verified `rotator-state` parent before this checkpoint: `32fe7615bfcaf4de371b764af805cbfc7247332b`.
+- Live branch count: **8** (two permanent + six non-permanent); live open PR count: **0**.
+- PR inventory: #1 closed/unmerged at `498998106d8d5ac44b4c2c1d4151dfd4060efcce`; #2 merged at `09389e7eba680838db6587e457ea9b970df9bbb4`; #3 merged at `cb43301f2655d391210a92c4b8a24c63e6bcb60f`; #4 merged at `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`.
+
+### M4 candidate evidence re-read
+
+M4 is already complete; PR #4 is closed and merged and must not be reopened or replaced.
+
+- Code SHA: `36acb166f3c40148f941440d512a6366c7cdbd56`.
+- PR #4 exact reviewed HEAD: `3f3c41b9422679f897fb4e181ab6d907602f35e8`.
+- PR #4 merge SHA: `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`.
+- Code SHA exact workflow run #47753015330 / job #146409991525: completed/success; run `head_sha` equals the code SHA. Panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps succeeded; 187 passed / 0 failed.
+- PR HEAD exact workflow run #47753147625 / job #146410400520: completed/success; run `head_sha` equals the PR HEAD. The same required steps succeeded; 187 passed / 0 failed.
+- Independent AUDITOR report: `audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md`, report commit `7404234c9ecece985c79b48abe5decd4f5ff9265`, decision `AUDIT_PASS_WITH_P2_FOLLOW_UPS`, M4-scoped P0/P1/P2 = 0.
+- Independent M4 REVIEWER report: `reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md`, report commit `d248b914ad3fe7b73b15baaece7a9589f6f93ff3`, approved the exact reviewed PR HEAD. The final append-only M4 acceptance row is already present in `docs/PARITY_ACCEPTANCE.md`.
+- No remaining M4 code/KEEP remediation was identified. PM-CATALOG-017 remains an M6 KEEP; global PM-FIXTURE-029 remains pending; AUD-M0-002 remains a mandatory pre-Release rights gate. Production Legacy signing and Android/iOS host CSPRNG wiring remain unproven. No live-upstream or physical-device claim is made.
+
+### Six non-permanent refs — exact current comparisons
+
+All recursive trees were fetched by exact current branch-head SHA and compared by path and blob SHA. The main tree has 159 file entries. “Branch-only” means paths present on the stale branch but absent from current main; “changed common” means the same path exists but the blob SHA differs. Squash merges can make Git commit ancestry diverge even when the branch tree exactly matches the merged result, so commit-ahead counts alone are not a deletion test.
+
+| Ref | Current head | Commit compare to main | Tree result / evidence |
+|---|---|---|---|
+| `rotator/m2-go-compat-transport-20261206` | `9c3dece32bb0e1ff4367044a27662a4dc396f1fe` | diverged, 19 ahead / 11 behind | 67 files; 0 branch-only; exact tree match to PR #2 merge SHA `09389e7eba680838db6587e457ea9b970df9bbb4` (0 changed blobs). Historical M2 snapshot, already merged. |
+| `rotator/m2-go-parity-fixes-20261206` | `261827bf45fe4e018c10a03d35f90d1c5f690f0e` | behind, 0 ahead / 11 behind | 67 files; 0 branch-only; commit-ancestor candidate. Differences from current main are later paths and later blobs, not unique branch-only paths. |
+| `rotator/m2-transport-hardening-20261206` | `498998106d8d5ac44b4c2c1d4151dfd4060efcce` | diverged, 4 ahead / 15 behind | 67 files; 0 branch-only. Compared with merged M2 SHA `09389e7eba680838db6587e457ea9b970df9bbb4`: 5 changed blobs (`device.rs`, `signing.rs`, `transport.rs`, `verify.rs`, M2 signing fixture). PR #1 is closed unmerged; independent audit found two P1 defects and no remaining M2 KEEP to port; Reviewer disposition is CLOSED_AS_OBSOLETE_REDUNDANT. |
+| `rotator/m3-catalog-api-parity-20261206` | `500f773c4f9b26a5b5a4be5bd538b21582751f3c` | diverged, 90 ahead / 9 behind | 144 files; 0 branch-only; exact tree match to PR #3 merge SHA `cb43301f2655d391210a92c4b8a24c63e6bcb60f` (0 changed blobs). Historical M3 snapshot, already merged. |
+| `rotator/m4-playback-drm-20261206` | `3f3c41b9422679f897fb4e181ab6d907602f35e8` | diverged, 99 ahead / 7 behind | 159 files; 0 branch-only; compared with PR #4 merge SHA, only five documentation blobs differ; no code-path blob differences. Compared with current main, seven documentation/lockfile blobs differ and no code-path blob differs. M4 is already merged. |
+| `rotator-m2-payload-staging` | `bfe3a1dd9a4709091c02caded254eef028930a6a` | behind, 0 ahead / 34 behind | 66 files; 0 branch-only; commit-ancestor candidate. Differences from current main are older paths/blobs. |
+
+The tree comparisons show no branch-only file path on any of the six refs. M2 compatibility and M3 branches exactly match their respective squash-merge trees; M4 has only older documentation blobs relative to its merge; the two behind-only refs are commit ancestors; PR #1's old branch has already received its explicit obsolete/unmerged Reviewer disposition. These are now classified as **stale-ref deletion candidates subject to a genuine authorized DELETE-ref operation**, not as already deleted refs.
+
+### Ref-management result and next gate
+
+- Searched the connected GitHub tool inventory for a branch/ref deletion action: none is exposed. Generic repository fetch is GET-only. `update_ref` changes/moves a ref and is not deletion; force-updating or repointing refs is expressly prohibited as a deletion substitute.
+- No branch was deleted, force-updated, or rewritten in this checkpoint.
+- `ROTATOR-OPS-P2-001` remains unresolved. **M5 branch creation stays blocked** while six non-permanent refs remain. Do not create an M5 branch, reopen PR #4, or create a replacement M4 branch.
+- Next role: REVIEWER / GOVERNANCE_CLEANUP. Next action: use a genuinely authorized DELETE-ref capability; immediately re-fetch each exact ref and verify its associated PR disposition before deletion; delete only these six reviewed stale refs; then re-query all branches/open PRs. Hand off to DEVELOPER for one batched M5 work item only when the inventory is exactly `main` + `rotator-state` (or those plus at most one active M5 branch after the M5 branch is intentionally opened).
+
