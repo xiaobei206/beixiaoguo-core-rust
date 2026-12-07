@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_FINAL_ACCEPTANCE_ROW_CI_IN_PROGRESS
-role: DEVELOPER
-mode: M6_FINAL_ACCEPTANCE_LEDGER_CI_VERIFY
+status: M6_AUDIT_PENDING
+role: AUDITOR
+mode: M6_INDEPENDENT_AUDIT
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -46,17 +46,17 @@ code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
 patch_sha: null
 acceptance_doc_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
 candidate_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
-candidate_ci_run_id: 47845011043
-candidate_ci_job_id: 146718365276
-candidate_ci_conclusion: IN_PROGRESS
+candidate_ci_run_id: 47843882363
+candidate_ci_job_id: 146714381793
+candidate_ci_conclusion: success
 exact_pr_head_ci_run_id: 47845011043
 exact_pr_head_ci_job_id: 146718365276
-exact_pr_head_ci_conclusion: IN_PROGRESS
+exact_pr_head_ci_conclusion: success
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M6_CODE_CI_PASS; FINAL_PR_HEAD_CI_IN_PROGRESS
+reviewer_disposition: M6_EXACT_FINAL_HEAD_CI_PASS; INDEPENDENT_AUDIT_PENDING
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -72,7 +72,7 @@ latest_audit_report:
     Audit report, Reviewer handoff and state are committed atomically. Resolve the
     containing commit from the live rotator-state branch HEAD after this write.latest_handoff:
   path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-reviewer-fdabe177.md
-  handoff_blob_sha: 36b0285f9e052b25b0d82510997bb6597ad1e793
+  handoff_blob_sha: d50061bbe758ee28e1d0c471e89fc9b6b4e12307
   handoff_commit_sha: null
   committed_with_state: true
   atomic_commit_note: >-
@@ -1539,8 +1539,8 @@ developer_patch_6_evidence:
     url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47689845551
     event: pull_request
     head_sha: 3678e8bc2322e83f23cc5efd84d3106a28fc05b8
-    status: in_progress
-    conclusion: null
+    status: completed
+    conclusion: success
     required_job_id: 146209701781
   local_validation:
     cargo_fmt: NOT_RUN
@@ -1601,7 +1601,7 @@ developer_patch_7_evidence:
     event: pull_request
     head_sha: 83b6dedbcf8ebd39bccb372665bf907f6e560b3c
     status: NOT_YET_LISTED
-    conclusion: null
+    conclusion: success
     run_id: null
   counters_preserved_and_updated:
     root_attempt_count: 21
@@ -1779,7 +1779,7 @@ latest_developer_progress:
     workflow: Rust Fast CI
     run_id: 47691757865
     head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
-    status: in_progress
+    status: completed
   next_action: verify exact-head CI; on success update PR and hand off to AUDITOR; on failure continue automatic repair
 
 
@@ -8411,15 +8411,15 @@ m6_final_doc_head_ci_checkpoint:
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  acceptance_doc_blob_sha: 1ca51f26520ff46d2212c12fe80aadeab61c56a5
+  acceptance_doc_blob_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
   parity_matrix_blob_sha: 15db973b9444214b438559ad6d33265fcc03b909
-  final_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+  final_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
   exact_final_pr_head_ci:
-    run_id: 47844333578
-    job_id: 146715964897
+    run_id: 47845011043
+    job_id: 146718365276
     status: in_progress
     conclusion: null
-    head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+    head_sha: 3af2991693a6ccf01702133025272fad62596cf2
   next_role: DEVELOPER
   next_task: Verify exact final PR-head run 47844333578. If successful, hand the exact final diff and CI evidence to an independent AUDITOR; do not self-audit, self-approve, or merge.
   background_worker: NONE
@@ -8436,7 +8436,7 @@ m6_auditor_handoff:
   branch: rotator/m6-runtime-rpc-20261207
   base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
   code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
-  final_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+  final_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
   code_ci:
     run_id: 47843882363
     job_id: 146714381793
@@ -8444,9 +8444,9 @@ m6_auditor_handoff:
     status: completed
     conclusion: success
   final_pr_head_ci:
-    run_id: 47844333578
-    job_id: 146715964897
-    head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+    run_id: 47845011043
+    job_id: 146718365276
+    head_sha: 3af2991693a6ccf01702133025272fad62596cf2
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
