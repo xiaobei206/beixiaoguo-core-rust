@@ -1,10 +1,11 @@
-//! Fixture-driven M1-M4 compatibility verification.
+//! Fixture-driven M1-M5 compatibility verification.
 
 use std::error::Error;
 use std::fs;
-use std::io;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use core_media::{BoxInfo, CencReader, MediaError, MediaLimits, decrypt_range, parse_box_tree};
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
@@ -298,12 +299,74 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+
+fn decode_hex(value: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    if value.len() % 2 != 0 { return Err(io::Error::other("hex fixture has odd length").into()); }
+    value.as_bytes().chunks_exact(2).map(|p| {
+        let hi=(p[0] as char).to_digit(16).ok_or_else(||io::Error::other("bad hex"))?;
+        let lo=(p[1] as char).to_digit(16).ok_or_else(||io::Error::other("bad hex"))?;
+        Ok(((hi<<4)|lo) as u8)
+    }).collect()
+}
+fn box_kind_name(kind: &[u8;4]) -> Result<&str, Box<dyn Error>> { Ok(std::str::from_utf8(kind)?) }
+fn collect_box_kinds(boxes: &[BoxInfo], all: &mut Vec<String>) -> Result<(), Box<dyn Error>> {
+    for b in boxes { all.push(box_kind_name(&b.kind)?.to_owned()); collect_box_kinds(&b.children,all)?; } Ok(())
+}
+pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let sample: Value=read_fixture(directory,"encrypted_sample.json")?;
+    let key: [u8;16]=decode_hex(sample["key_hex"].as_str().ok_or_else(||io::Error::other("missing key"))?)?
+        .try_into().map_err(|_|io::Error::other("AES key must be 16 bytes"))?;
+    let iv=decode_hex(sample["iv_hex"].as_str().ok_or_else(||io::Error::other("missing IV"))?)?;
+    let plain=decode_hex(sample["plaintext_hex"].as_str().ok_or_else(||io::Error::other("missing plaintext"))?)?;
+    let encrypted=decode_hex(sample["ciphertext_hex"].as_str().ok_or_else(||io::Error::other("missing ciphertext"))?)?;
+    let source=decode_hex(sample["source_hex"].as_str().ok_or_else(||io::Error::other("missing source"))?)?;
+    let offset=sample["source_offset"].as_u64().ok_or_else(||io::Error::other("missing source offset"))?;
+    let prefix_len=sample["source_prefix_hex"].as_str().ok_or_else(||io::Error::other("missing prefix"))?.len()/2;
+    let suffix_len=sample["source_suffix_hex"].as_str().ok_or_else(||io::Error::other("missing suffix"))?.len()/2;
+    let expected_len=offset.checked_add(encrypted.len() as u64).and_then(|n|n.checked_add(suffix_len as u64)).ok_or_else(||io::Error::other("source length overflow"))?;
+    let at=usize::try_from(offset).map_err(|_|io::Error::other("offset does not fit this platform"))?;
+    let end=at.checked_add(encrypted.len()).ok_or_else(||io::Error::other("range overflow"))?;
+    if plain.len()!=encrypted.len() || offset!=prefix_len as u64 || source.len() as u64!=expected_len || source.get(at..end)!=Some(encrypted.as_slice()) {
+        return Err(io::Error::other("synthetic encrypted sample layout mismatch").into());
+    }
+    let ranges=sample["test_ranges"].as_array().ok_or_else(||io::Error::other("test_ranges must be an array"))?;
+    for row in ranges {
+        let start=row["start"].as_u64().ok_or_else(||io::Error::other("range start missing"))?;
+        let finish=row["end"].as_u64().ok_or_else(||io::Error::other("range end missing"))?;
+        if start>finish || finish>plain.len() as u64 { return Err(io::Error::other("range outside sample").into()); }
+        let a=usize::try_from(start).map_err(|_|io::Error::other("range start overflow"))?;
+        let b=usize::try_from(finish).map_err(|_|io::Error::other("range end overflow"))?;
+        let mut source_reader=Cursor::new(source.clone()); let mut actual=Vec::new();
+        let count=decrypt_range(&mut source_reader,&mut actual,&key,&iv,offset,plain.len() as u64,start..finish,17)?;
+        if count!=finish-start || actual!=plain[a..b] { return Err(io::Error::other("AES-CTR byte range mismatch").into()); }
+        let mut seek_reader=CencReader::new(Cursor::new(source.clone()),&key,&iv,offset,plain.len() as u64,19)?;
+        seek_reader.seek(SeekFrom::Start(start))?; let mut random=vec![0u8;b-a]; seek_reader.read_exact(&mut random)?;
+        if random!=plain[a..b] { return Err(io::Error::other("random-seek plaintext mismatch").into()); }
+    }
+    let boxes=decode_hex(sample["boxes_hex"].as_str().ok_or_else(||io::Error::other("missing boxes"))?)?;
+    let tree=parse_box_tree(&boxes,&MediaLimits::default())?;
+    let expected_top: Vec<String>=serde_json::from_value(sample["expected_top_level"].clone())?;
+    let got_top: Vec<String>=tree.iter().map(|b|box_kind_name(&b.kind).map(str::to_owned)).collect::<Result<_,_>>()?;
+    if got_top!=expected_top { return Err(io::Error::other("MP4 top-level box sequence mismatch").into()); }
+    let mut all=Vec::new(); collect_box_kinds(&tree,&mut all)?;
+    let expected_nested: Vec<String>=serde_json::from_value(sample["expected_nested"].clone())?;
+    if expected_nested.iter().any(|kind|!all.contains(kind)) { return Err(io::Error::other("nested MP4 FourCC not parsed").into()); }
+    for field in ["invalid_box_size_hex","truncated_extended_size_hex"] {
+        let invalid=decode_hex(sample[field].as_str().ok_or_else(||io::Error::other("malformed-box fixture missing"))?)?;
+        if !matches!(parse_box_tree(&invalid,&MediaLimits::default()),Err(MediaError::InvalidBox(_))) {
+            return Err(io::Error::other("malformed MP4 box was accepted").into());
+        }
+    }
+    println!("M5 verification passed: bounded MP4 boxes, independent AES-CTR vector, byte ranges, random seek and malformed-box rejection.");
+    Ok(())
+}
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
     let m2_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
     let m3_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
     let m4_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
+    let m5_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
@@ -314,8 +377,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command, directory] if command == "verify-m3" => verify_m3(Path::new(directory)),
         [command] if command == "verify-m4" => verify_m4(&m4_directory),
         [command, directory] if command == "verify-m4" => verify_m4(Path::new(directory)),
+        [command] if command == "verify-m5" => verify_m5(&m5_directory),
+        [command, directory] if command == "verify-m5" => verify_m5(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5 [fixture-directory]",
         )
         .into()),
     }
@@ -323,7 +388,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m2, verify_m3, verify_m4};
+    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5};
     use std::path::PathBuf;
 
     #[test]
@@ -345,6 +410,12 @@ mod tests {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
         let result = verify_m3(&directory);
         assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m5_media_fixtures() {
+        let directory=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
+        let result=verify_m5(&directory); assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]

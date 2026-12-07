@@ -107,6 +107,17 @@ fn cli_verifies_explicit_m4_fixture_directory() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn cli_verifies_default_m5_fixture_directory() -> Result<(), Box<dyn Error>> {
+    let output=cli().arg("verify-m5").output()?;
+    assert!(output.status.success(),"verify-m5 failed: stdout={} stderr={}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr)); Ok(())
+}
+#[test]
+fn cli_verifies_explicit_m5_fixture_directory() -> Result<(), Box<dyn Error>> {
+    let directory=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
+    let output=cli().arg("verify-m5").arg(directory).output()?;
+    assert!(output.status.success(),"verify-m5 failed: stdout={} stderr={}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr)); Ok(())
+}
+#[test]
 fn cli_rejects_unknown_commands() -> Result<(), Box<dyn Error>> {
     let output = cli().arg("unknown-command").output()?;
     assert!(!output.status.success());
