@@ -1334,10 +1334,14 @@ mod tests {
         let signed = signing_inputs
             .lock()
             .map_err(|_| std::io::Error::other("Passport signing log"))?;
-        assert_eq!(signed.len(), 2);
+        // Registration refreshes identity once; both VideoTab origin attempts
+        // must share that same refreshed identity rather than rotate again.
+        assert_eq!(signed.len(), 3);
         assert_ne!(signed[0].profile.device_id, profile.metadata.device_id);
         assert_ne!(signed[0].profile.device_id, signed[1].profile.device_id);
         assert_ne!(signed[0].profile.cdid, profile.metadata.cdid);
+        assert_eq!(signed[1].profile.device_id, signed[2].profile.device_id);
+        assert_eq!(signed[1].profile.cdid, signed[2].profile.cdid);
         Ok(())
     }
 
