@@ -47,3 +47,13 @@
 - Test output recorded 155 passed / 0 failed across suites (17 + 41 + 74 + 10 + 4 + 2 + 7). No workflow artifacts were emitted.
 - This closes the latest same-root formatting streak: cumulative `root_attempt_count=87` remains preserved; `same_root_failure_streak=0`; `strategy_switch_count=4`; `infra_failure_count=1`; last deep-replan marker remains 100 (next threshold 150).
 - Exact-head CI green is necessary but not sufficient. M4E end-to-end Go-baseline parity, full KEEP matrix and independent AUDITOR + REVIEWER remain outstanding. Keep PR #4 draft and unmerged.
+
+
+## M4E integration test checkpoint — 2026-12-06
+
+- New exact candidate commit: `5281363a96e4abad7dd9babec51d6ea858c08783` (parent `8d2c1889f323506a63a29b7d2dc7b941f9e92aa2`). PR #4 remains open/draft.
+- Added `m4e_chain` in `crates/core-playback/src/v103_transport.rs`: a scripted Core `RoundTripper` sends two VideoTab 404 responses (observed host B→A fallback), a SingleV5 404, then the checked-in synthetic Dynamic/DASH response. It routes through real `V103PlaybackProtocol`, Core `V103Signer` + bounded `V103PlaybackTransport`, and `PlaybackResolver` into parser, stream selection, protected per-stream KeyMaterial and Spade derivation. The test asserts selected DynamicV5, 4 requests, budget=16, route diagnostics, request paths, bodyless VideoTab and signer invocations.
+- Added `multi_body_uses_content_type_as_the_dynamic_map_key` in `v103.rs` against content type 1004. This tests the Go contract's content-type-specific `mixed_video_id_map` key and will expose an incorrect literal identifier key if the Rust JSON construction does not evaluate the key expression.
+- Exact candidate CI run #240: `47737939563`, head `5281363a96e4abad7dd9babec51d6ea858c08783`, currently in progress at checkpoint (job `146362267598`). No outcome claimed yet; poll this exact run and inspect Format/Clippy/Build/Test/License.
+- Failure counters remain `root_attempt_count=87`, `same_root_failure_streak=0`, `strategy_switch_count=4`, `infra_failure_count=1`; the new CI is still running and has not yet become a counted failure.
+- Next: close any exact-head CI or behavior issue; extend integration coverage for fallback/error/terminal classifications and verify applicable CLI/parity commands. Only after M4E evidence is complete may work hand off to independent AUDITOR. Do not self-audit, mark ready, merge or release.
