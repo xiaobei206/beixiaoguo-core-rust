@@ -1,15 +1,15 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_IMPLEMENTATION_PENDING
+status: M7_DEVELOPER_EXACT_SHA_CI_PENDING
 role: DEVELOPER
-mode: M7_BATCH_BUILD
+mode: M7_BATCH_VERIFY
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 
 # The full previous state ledger is preserved byte-for-byte in the archive below.
 # Earlier live checkpoints and the previous auditor checkpoint are retained in this file.
@@ -29,24 +29,29 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
 
-# Historical counters are preserved; no counts were reset or reclassified.
-root_attempt_count: 136
-strategy_switch_count: 13
+# Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
+root_attempt_count: 142
+strategy_switch_count: 14
 infra_failure_count: 1
-last_deep_replan_at_root_attempt_count: 135
+last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+code_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
 patch_sha: null
-acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
-candidate_pr_number: null
+candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
-candidate_pr_state: NOT_CREATED
+candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_developer_code_sha: null
-candidate_developer_status: M7_CORE_FACADE_GAP_CONFIRMED_IMPLEMENTATION_PENDING
+candidate_pr_head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+candidate_developer_code_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+candidate_developer_status: M7_PROTOCOL_COMPOSITION_IMPLEMENTED_EXACT_SHA_CI_PENDING
+candidate_workflow_sha: 775840be57a180d7aebcdfd6c797854fab857988
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
 
 previous_m6_code_ci:
   workflow: Rust Fast CI
@@ -1455,3 +1460,135 @@ next_task: >-
   cannot claim success without registration validation, and cap JNI UTF-16 input before
   allocation. Update the acceptance ledger only when the full candidate is ready; final
   handoff requires exact-head Rust CI and successful Android and iOS packaging.
+
+
+## M7 developer checkpoint — typed protocol composition wired, final exact-head CI queued (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_DEVELOPER_EXACT_SHA_CI_PENDING
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+candidate_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+candidate_workflow_sha: 775840be57a180d7aebcdfd6c797854fab857988
+pr_head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+changed_file_count_against_main: 28
+parity_matrix_changed: false
+previous_state_blob_sha: f526d2b4ae9ecf4beed125d37751679490b082ab
+
+implementation_summary:
+  - >-
+    M7 client operations now compose through typed V103 catalog/device protocols,
+    danmaku parsing and PlaybackResolver/V103PlaybackProtocol instead of the stale
+    capability_unavailable implementation described by the older checkpoint.
+  - >-
+    The platform adapter is bounded low-level HTTP exchange, signing and registration
+    envelope encoding. Rust retains typed request construction, response parsing,
+    cursor/ordering validation, lifecycle transitions and playback selection.
+  - >-
+    Device replacement performs registration/activation checks and compare-before-commit;
+    profile reset lazily regenerates a new anonymous profile from the retained device
+    descriptor; profile response commits compare the active identity; close/cancel
+    propagates to the host callback and invalidates playback identity cache.
+  - >-
+    UUIDv4 CDID/ClientUDID/OAID/RequestID, 8-byte lowercase-hex OpenUDID and secure
+    entropy generation are implemented; JNI validates UTF-16 and UTF-8 limits before
+    allocation; callback context ownership and idempotent close have regression tests.
+  - >-
+    M7 synthetic fixtures include an explicit provenance manifest and SHA-256
+    verification; .invalid URLs and placeholder digests are verifier-only, not release
+    assets.
+  - >-
+    Updated docs/PARITY_ACCEPTANCE.md to remove the obsolete claim that network
+    operations are still capability_unavailable, and widened Mobile Bindings CI path
+    filters so acceptance/inventory documentation changes trigger exact-head checks.
+
+current_exact_sha_ci:
+  - workflow: Rust Fast CI
+    run_id: 47943318601
+    job_id: 147062198327
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    status_at_checkpoint: in_progress
+    conclusion_at_checkpoint: null
+  - workflow: Mobile Bindings CI
+    run_id: 47943318602
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    status_at_checkpoint: pending
+    conclusion_at_checkpoint: null
+  - >-
+    Prior code SHA dc727cc73676cf728287b8976e0c7dff8691ba3d had Rust Fast CI run
+    47942893289/job 147060707038 completed/success with panic/unsafe policy, Format,
+    Clippy, Build, Test and dependency/license checks all passing. This is prior-SHA
+    evidence only and is not substituted for c71e4d2 exact-head checks.
+  - >-
+    Prior-SHA Mobile Bindings CI run 47942893323 had header generation/header
+    verification/M7 Rust tests and verifier completed/success; Android AAR and iOS
+    XCFramework build steps were still in progress when checked. No platform PASS is
+    claimed from that run, and its SHA is not the current PR head.
+
+failure_recovery_and_counters:
+  previous_root_attempt_count: 136
+  current_root_attempt_count: 142
+  previous_strategy_switch_count: 13
+  current_strategy_switch_count: 14
+  infra_failure_count: 1
+  previous_same_root_failure_streak: 1
+  current_same_root_failure_streak: 0
+  new_rust_candidate_failures_classification: ENGINEERING
+  failed_candidate_sha_history:
+    - { run_id: 47940668766, head_sha: 4490fd16e3c54a804271093c98b27aef1885cbaa, cause: typed V103 method/signature integration errors }
+    - { run_id: 47941928121, head_sha: ca1098b693cce1d8a37b6667b813cbbaa5040146, cause: rustfmt differences }
+    - { run_id: 47942199095, head_sha: 1fcab7e55aa5ab6a7588f986860fbd6c972f00c4, cause: duplicate host callback type import }
+    - { run_id: 47942418556, head_sha: 593bf5d1de0fadc3db49031aaa2f05872cd84b43, cause: Clippy safety/test style diagnostics }
+    - { run_id: 47942669289, head_sha: 8016416d1d04efe53ab7e389ee35026786785f13, cause: FFI safety docs, test expect and test field initialization Clippy diagnostics }
+    - { run_id: 47935337243, head_sha: 60a113f57e396d34667c4e3be01b4513d913d92e, cause: earlier failed candidate recorded by CI history }
+  strategy_change: >-
+    After more than three engineering failures, the verification strategy changed to
+    retrieve complete exact-run job/step results, patch each diagnosed compile/format/
+    lint root cause, rerun the required pipeline, and make the acceptance ledger's
+    evidence boundary trigger CI explicitly. No failure was classified as infrastructure;
+    infra_failure_count remains unchanged.
+  notes:
+    - Keep all historical failure checkpoints and archived state blob.
+    - The prior M6 branch ref remains historical and does not block M7.
+    - PR #7 has no independent review; the Auditor and Reviewer remain separate roles.
+
+acceptance_and_gates:
+  candidate_ci: IN_PROGRESS_EXACT_HEAD
+  candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+  retained_gates:
+    - PM-MOBILE-026
+    - PM-MOBILE-027
+    - PM-MOBILE-028
+    - PM-CLIENT-001
+    - PM-CLIENT-002
+    - PM-DEVICE-004
+    - PM-DEVICE-005
+    - PM-CATALOG-017
+    - PM-DANMAKU-022
+    - PM-PLAYBACK-023
+    - PM-PLAYBACK-024
+    - PM-PLAYBACK-030
+    - PM-FIXTURE-029_GLOBAL_AUDIT
+    - AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+    - AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  parity_matrix_modified: false
+  release_assets_verified: false
+
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch exact SHA c71e4d2c87c0deee9790f72d9f840748bdef9891 CI run 47943318601
+  and Mobile Bindings CI run 47943318602, including every job and step. If either
+  fails, inspect complete failed logs and remediate all findings as one batch on
+  the same branch/PR, then re-run exact-head CI. Do not hand off to AUDITOR until
+  Rust Fast CI, generated-header/verifier checks, Android AAR and iOS 15 XCFramework
+  have all completed successfully on the same exact final PR head. Once those pass,
+  hand off the complete diff and evidence to the independent AUDITOR; do not merge.
