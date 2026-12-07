@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_AUDIT_RETURN_TO_DEVELOPER
-role: DEVELOPER
-mode: PATCH_M5_AUDIT_FINDING_BATCH
+status: M5_AUDIT_PENDING
+role: AUDITOR
+mode: INDEPENDENT_REAUDIT_M5_VERIFIER_HARDENING
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
@@ -29,19 +29,18 @@ automation_policy:
     passed exact Rust Fast CI #47806518079 / job 146585737144: release panic/unsafe
     policy, Format, Clippy, Build, Test and dependency license/advisory all succeeded;
     198 passed, 0 failed; cargo-deny advisories/bans/licenses/sources all ok.
-    Acceptance evidence for AUD-M5-004 was appended at PR head
-    3f0a32926214f9afa0ddb3310c61d029544416bb; its exact PR-head Rust Fast CI
-    #47806894750 / job 146587030697 is in progress. Earlier pre-rustfmt SHA
-    ad9d164d8455e9446e6832779022d72062b869c0 failed Format only and was corrected
-    in fdabe1771221a6404d69f6b14a2b04a84c2f4559; current code CI is green.
-    Independent re-audit had returned AUD-M5-004 P2; next role stays DEVELOPER until
-    current PR-head CI is terminal, then hand off unchanged PR #5 to independent
-    AUDITOR. Main's RU-001 row in docs/PARITY_MATRIX.md remains PLANNED and that path
-    is outside M5 allowed_paths/shared_write_allowlist; do not edit it or merge before
-    an authorized disposition. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029
-    remains pending global fixture audit; AUD-M0-002 remains mandatory before public
-    Release. Production Legacy signing and host CSPRNG wiring remain unproven; no
-    live-upstream, physical-device or actual playback claim is made.
+    Append-only acceptance evidence is at PR head
+    3f0a32926214f9afa0ddb3310c61d029544416bb; its exact-head Rust Fast CI
+    #47806894750 / job 146587030697 completed/success with all required steps.
+    The first pre-rustfmt batch ad9d164d8455e9446e6832779022d72062b869c0 failed
+    Format only; it was corrected in fdabe1771221a6404d69f6b14a2b04a84c2f4559.
+    Independent Auditor re-review of AUD-M5-004 is now the next role. Main's RU-001
+    row in docs/PARITY_MATRIX.md remains PLANNED and that path is outside M5
+    allowed_paths/shared_write_allowlist; do not edit it or merge before an authorized
+    disposition. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains pending
+    global fixture audit; AUD-M0-002 remains mandatory before public Release. Production
+    Legacy signing and host CSPRNG wiring remain unproven; no live-upstream,
+    physical-device or actual playback claim is made.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
 code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
@@ -53,12 +52,12 @@ candidate_ci_job_id: 146585737144
 candidate_ci_conclusion: success
 exact_pr_head_ci_run_id: 47806894750
 exact_pr_head_ci_job_id: 146587030697
-exact_pr_head_ci_conclusion: in_progress
+exact_pr_head_ci_conclusion: success
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: PENDING_REAUDIT_AFTER_DEVELOPER_FIX
+reviewer_disposition: PENDING_AUDITOR_REAUDIT
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-a9b4f15.md
   report_blob_sha: 74c0d12b750c57eafc0e3bd7914e72f04b2aa931
@@ -7910,15 +7909,13 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Current role changes from AUDITOR to DEVELOPER. No failure counters were reset; no new CI failure was recorded. M4 PR #4 is already closed/merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06 and was not altered.
 
 
-## M5 verifier-hardening Developer batch — 2026-12-07
+## M5 independent re-audit handoff — 2026-12-07
 
-- Live M4 remains complete: PR #4 closed/merged at `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; independent AUDITOR and REVIEWER passed. PR #4 was not reopened and no substitute M4 branch/PR was created.
-- M5 remains the sole active Milestone work item, same branch `rotator/m5-media-cenc-range-20261207`, same Draft PR #5. The previous candidate `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce` was returned by independent AUDITOR for P2 AUD-M5-004 only.
-- Developer batch at `ad9d164d8455e9446e6832779022d72062b869c0` enforces non-vacuous range, sample and MP4 fixture coverage and includes negative tests for missing/empty/undersized ranges; 16-byte fixture includes full 143-byte range. That first candidate failed Format only (run #47806387254/job 146585293400); exact rustfmt diffs were fixed in `fdabe1771221a6404d69f6b14a2b04a84c2f4559`.
-- Code SHA `fdabe177...` exact Rust Fast CI #47806518079/job 146585737144 completed/success. Panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory passed; **198 passed / 0 failed**; cargo-deny advisories/bans/licenses/sources all `ok`.
-- Append-only acceptance evidence was recorded in `docs/PARITY_ACCEPTANCE.md` at documentation-only PR commit `3f0a32926214f9afa0ddb3310c61d029544416bb`. The exact PR-head Rust Fast CI #47806894750/job 146587030697 remains **in_progress** at this state write.
-- No local `cargo`, `rustc`, or `rustfmt` is available; no local Rust check is claimed. RU-001 in main `docs/PARITY_MATRIX.md` remains PLANNED and outside current M5 write authorization. Do not alter it or merge without authorized disposition.
-- Preserve M6 KEEP PM-CATALOG-017, global Fixture audit PM-FIXTURE-029, and pre-public-Release source-rights gate AUD-M0-002. No live upstream, production DRM, physical device or actual playback claim.
-- Counters: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0 after the rustfmt-only correction passed exact code CI. Current role remains DEVELOPER until exact current PR-head CI is terminal; next role is independent AUDITOR. Reviewer and merge remain prohibited.
+- Live main HEAD `e5c99a51d8f09bd0754a489dc82150191d47773b`; live rotator-state prior HEAD `27ffbf8ea133a17b80413d6e4c2a8eb7114fd6a5`; active M5 branch `rotator/m5-media-cenc-range-20261207`; PR #5 remains OPEN/DRAFT at `3f0a32926214f9afa0ddb3310c61d029544416bb`. Branch inventory remains exactly `main`, `rotator-state`, and one M5 branch; no alternative M4/M5 branch or PR was created.
+- Current code SHA `fdabe1771221a6404d69f6b14a2b04a84c2f4559`: exact Rust Fast CI #47806518079/job 146585737144 completed/success; panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory passed; 198 passed/0 failed; cargo-deny advisories/bans/licenses/sources all ok.
+- Current PR/acceptance-ledger HEAD `3f0a32926214f9afa0ddb3310c61d029544416bb`: exact PR-head CI #47806894750/job 146587030697 completed/success. Current acceptance ledger append-only records AUD-M5-004 remediation with Auditor/Reviewer still PENDING.
+- Handoff created at `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor-aud-m5-004.md`, commit `27ffbf8ea133a17b80413d6e4c2a8eb7114fd6a5`. AUDITOR must inspect the exact current PR diff and independently decide AUD-M5-004 closure; no Developer self-audit/approval/merge was performed.
+- RU-001 in main `docs/PARITY_MATRIX.md` remains PLANNED and outside M5 write authorization. This is still a blocking governance gate; do not fully accept or merge M5 until authorized disposition exists. Preserve PM-CATALOG-017, PM-FIXTURE-029 and AUD-M0-002 as above.
+- Current role: AUDITOR. Reviewer remains pending and may act only after the independent Auditor's result, with RU-001 still treated as a merge gate.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
