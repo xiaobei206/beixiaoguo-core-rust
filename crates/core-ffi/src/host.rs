@@ -12,8 +12,8 @@ use std::time::Instant;
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 use core_runtime::ManagedRoundTripper;
 use core_runtime::protocol::{
-    CancellationToken, HttpRequest, HttpResponse, RoundTripper, Signature, SignatureBackend,
-    RegistrationEnvelopeEncoder, SigningFamily, SigningInput, TransportLimits,
+    CancellationToken, HttpRequest, HttpResponse, RegistrationEnvelopeEncoder, RoundTripper,
+    Signature, SignatureBackend, SigningFamily, SigningInput, TransportLimits,
 };
 use serde::{Deserialize, Serialize};
 
@@ -256,15 +256,17 @@ impl CallbackRegistrationEncoder {
         let source = serde_json::to_string(&input)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration.serialize"))?;
         let response = self.host.encode_registration(&ascii_json(&source))?;
-        let parsed: HostRegistrationEncodeResponse = serde_json::from_str(&response)
-            .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "host.registration.response"))?;
-        let body = base64_decode_bounded(
-            &parsed.body_base64,
-            1024 * 1024,
-            "host.registration.body",
-        )?;
+        let parsed: HostRegistrationEncodeResponse =
+            serde_json::from_str(&response).map_err(|_| {
+                CoreError::new(ErrorCode::DeviceRegistration, "host.registration.response")
+            })?;
+        let body =
+            base64_decode_bounded(&parsed.body_base64, 1024 * 1024, "host.registration.body")?;
         if body.is_empty() {
-            return Err(CoreError::new(ErrorCode::DeviceRegistration, "host.registration.empty"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "host.registration.empty",
+            ));
         }
         Ok(body)
     }
@@ -296,12 +298,23 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         let source = serde_json::to_string(&input)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration_stub.serialize"))?;
         let response = self.host.encode_registration(&ascii_json(&source))?;
-        let parsed: HostRegistrationStubResponse = serde_json::from_str(&response)
-            .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "host.registration_stub.response"))?;
+        let parsed: HostRegistrationStubResponse =
+            serde_json::from_str(&response).map_err(|_| {
+                CoreError::new(
+                    ErrorCode::DeviceRegistration,
+                    "host.registration_stub.response",
+                )
+            })?;
         if parsed.x_ss_stub.len() != 32
-            || !parsed.x_ss_stub.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
+            || !parsed
+                .x_ss_stub
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_lowercase())
         {
-            return Err(CoreError::new(ErrorCode::DeviceRegistration, "host.registration_stub.invalid"));
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "host.registration_stub.invalid",
+            ));
         }
         Ok(parsed.x_ss_stub)
     }

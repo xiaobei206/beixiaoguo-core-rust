@@ -310,7 +310,10 @@ fn create_client(
         .transpose()
         .map_err(api_error_from_core)?;
     let timeout_ms = Arc::new(AtomicU64::new(DEFAULT_TIMEOUT_MS));
-    let transport = Arc::new(CallbackRoundTripper::new(host.clone(), Arc::clone(&timeout_ms)));
+    let transport = Arc::new(CallbackRoundTripper::new(
+        host.clone(),
+        Arc::clone(&timeout_ms),
+    ));
     let config = CoreConfig {
         request_timeout_ms: MAX_TIMEOUT_MS as i64,
         ..CoreConfig::default()

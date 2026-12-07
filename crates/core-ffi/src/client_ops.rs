@@ -7,14 +7,11 @@ use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use core_model::{CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime};
-use core_runtime::{
-    DeviceLifecycleAction, SeriesBatchDeviceLifecycleHost,
-};
 use core_runtime::protocol::{
-    CallbackNeverExist, DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy,
-    RegistrationEnvelopeEncoder, SigningInput, V103CatalogProtocol, V103DeviceProtocol,
-    V103Signer,
+    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, V103CatalogProtocol,
+    V103DeviceProtocol, V103Signer,
 };
+use core_runtime::{DeviceLifecycleAction, SeriesBatchDeviceLifecycleHost};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -26,11 +23,7 @@ const ACTIVE_CHECK_TTL_MS: u64 = 60_000;
 const HEARTBEAT_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
 
 impl Client {
-    pub(super) fn dispatch_typed(
-        &self,
-        operation: &str,
-        args: &Value,
-    ) -> Option<ApiResult<Value>> {
+    pub(super) fn dispatch_typed(&self, operation: &str, args: &Value) -> Option<ApiResult<Value>> {
         match operation {
             "SearchCatalog" => Some(self.search_catalog(args)),
             "SearchCatalogWithOptions" => Some(self.search_catalog_with_options(args)),
@@ -60,52 +53,87 @@ impl Client {
         let profile = lock_unpoison(&self.profile)
             .as_ref()
             .cloned()
-            .ok_or_else(|| ApiError::new("profile_missing", "No in-memory profile is available."))?;
+            .ok_or_else(|| {
+                ApiError::new("profile_missing", "No in-memory profile is available.")
+            })?;
         profile.validate().map_err(|_| {
-            ApiError::new("profile_invalid", "The in-memory device profile failed validation.")
+            ApiError::new(
+                "profile_invalid",
+                "The in-memory device profile failed validation.",
+            )
         })?;
         Ok(profile)
     }
 
     fn request_clock() -> ApiResult<(u64, u32)> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| {
-            ApiError::new("clock_invalid", "The system clock is earlier than the Unix epoch.")
+            ApiError::new(
+                "clock_invalid",
+                "The system clock is earlier than the Unix epoch.",
+            )
         })?;
         let timestamp_ms = u64::try_from(now.as_millis()).map_err(|_| {
-            ApiError::new("clock_invalid", "The system clock is outside the supported range.")
+            ApiError::new(
+                "clock_invalid",
+                "The system clock is outside the supported range.",
+            )
         })?;
         if timestamp_ms == 0 {
-            return Err(ApiError::new("clock_invalid", "The system clock is invalid."));
+            return Err(ApiError::new(
+                "clock_invalid",
+                "The system clock is invalid.",
+            ));
         }
         let mut nonce = [0_u8; 4];
-        getrandom::getrandom(&mut nonce)
-            .map_err(|_| ApiError::new("entropy_unavailable", "Request nonce entropy is unavailable."))?;
+        getrandom::getrandom(&mut nonce).map_err(|_| {
+            ApiError::new(
+                "entropy_unavailable",
+                "Request nonce entropy is unavailable.",
+            )
+        })?;
         Ok((timestamp_ms, u32::from_be_bytes(nonce)))
     }
 
     fn timestamp_ms() -> ApiResult<i64> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| {
-            ApiError::new("clock_invalid", "The system clock is earlier than the Unix epoch.")
+            ApiError::new(
+                "clock_invalid",
+                "The system clock is earlier than the Unix epoch.",
+            )
         })?;
         i64::try_from(now.as_millis()).map_err(|_| {
-            ApiError::new("clock_invalid", "The system clock is outside the supported range.")
+            ApiError::new(
+                "clock_invalid",
+                "The system clock is outside the supported range.",
+            )
         })
     }
 
     fn required_string(args: &Value, name: &str) -> ApiResult<String> {
-        args.get(name).and_then(Value::as_str).map(ToOwned::to_owned).ok_or_else(|| {
-            ApiError::new("invalid_argument", &format!("Argument {name} must be a string."))
-        })
+        args.get(name)
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned)
+            .ok_or_else(|| {
+                ApiError::new(
+                    "invalid_argument",
+                    &format!("Argument {name} must be a string."),
+                )
+            })
     }
 
     fn optional_string(args: &Value, name: &str) -> String {
-        args.get(name).and_then(Value::as_str).unwrap_or_default().to_owned()
+        args.get(name)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
     }
 
     fn data_json<T: Serialize>(value: &T) -> ApiResult<Value> {
         serde_json::to_string(value)
             .map(Value::String)
-            .map_err(|_| ApiError::new("serialization_error", "The result could not be serialized."))
+            .map_err(|_| {
+                ApiError::new("serialization_error", "The result could not be serialized.")
+            })
     }
 
     fn unsigned_request(&self, request: &HttpRequest) -> ApiResult<HttpResponse> {
@@ -125,7 +153,9 @@ impl Client {
             &request.method,
             &request.url,
         )
-        .ok_or_else(|| ApiError::new("signature_invalid", "No signing family matches this route."))?;
+        .ok_or_else(|| {
+            ApiError::new("signature_invalid", "No signing family matches this route.")
+        })?;
         let input = SigningInput {
             method: request.method.clone(),
             url: request.url.clone(),
@@ -181,7 +211,10 @@ impl Client {
                 .map_err(api_error_from_core)?;
             let response = self.unsigned_request(&request)?;
             if !(200..300).contains(&response.status) {
-                return Err(ApiError::new("http_status", "Device registration returned a non-success status."));
+                return Err(ApiError::new(
+                    "http_status",
+                    "Device registration returned a non-success status.",
+                ));
             }
             let registration = device_protocol
                 .parse_registration_response(&response)
@@ -189,8 +222,9 @@ impl Client {
             profile.device_id = registration.device_id;
             profile.install_id = registration.install_id;
             profile.klink_egdi = registration.klink_egdi;
-            profile.registered_at = GoTime::parse(super::format_utc_timestamp((now_ms / 1000) as u64))
-                .map_err(|_| ApiError::new("clock_invalid", "Registration time is invalid."))?;
+            profile.registered_at =
+                GoTime::parse(super::format_utc_timestamp((now_ms / 1000) as u64))
+                    .map_err(|_| ApiError::new("clock_invalid", "Registration time is invalid."))?;
             merge_allowlisted_guest_cookies(&mut profile, &response.headers)
                 .map_err(api_error_from_core)?;
             profile.validate().map_err(api_error_from_core)?;
@@ -216,8 +250,10 @@ impl Client {
         }
 
         let heartbeat_due = force
-            || (was_registered && (profile.last_device_heartbeat_at == 0
-                || now_ms.saturating_sub(profile.last_device_heartbeat_at) >= HEARTBEAT_INTERVAL_MS));
+            || (was_registered
+                && (profile.last_device_heartbeat_at == 0
+                    || now_ms.saturating_sub(profile.last_device_heartbeat_at)
+                        >= HEARTBEAT_INTERVAL_MS));
         if heartbeat_due {
             let attempt_time = Self::timestamp_ms()?;
             profile.last_device_heartbeat_attempt_at = attempt_time;
@@ -227,7 +263,10 @@ impl Client {
                 .map_err(api_error_from_core)?;
             if let Ok(response) = self.unsigned_request(&request) {
                 if (200..300).contains(&response.status)
-                    && !core_runtime::protocol::is_v103_device_rejection(response.status, &response.body)
+                    && !core_runtime::protocol::is_v103_device_rejection(
+                        response.status,
+                        &response.body,
+                    )
                 {
                     if let Ok(refreshed) = device_protocol.parse_registration_response(&response) {
                         if refreshed.device_id == profile.device_id
@@ -238,7 +277,8 @@ impl Client {
                             }
                             profile.last_device_heartbeat_at = attempt_time;
                             profile.last_device_heartbeat_attempt_at = attempt_time;
-                            if merge_allowlisted_guest_cookies(&mut profile, &response.headers).is_ok()
+                            if merge_allowlisted_guest_cookies(&mut profile, &response.headers)
+                                .is_ok()
                                 && profile.validate().is_ok()
                             {
                                 *lock_unpoison(&self.profile) = Some(profile.clone());
@@ -268,7 +308,12 @@ impl Client {
     ) -> ApiResult<Value>
     where
         T: Serialize,
-        FBuild: FnOnce(&V103CatalogProtocol, &DeviceProfile, u64, u32) -> Result<HttpRequest, CoreError>,
+        FBuild: FnOnce(
+            &V103CatalogProtocol,
+            &DeviceProfile,
+            u64,
+            u32,
+        ) -> Result<HttpRequest, CoreError>,
         FParse: FnOnce(&V103CatalogProtocol, u16, &[u8]) -> Result<T, CoreError>,
     {
         let mut profile = self.ensure_active_profile(false)?;
@@ -277,7 +322,8 @@ impl Client {
         let request = build(&protocol, &profile, timestamp, nonce).map_err(api_error_from_core)?;
         let response = self.signed_request(&profile, &request)?;
         self.commit_response_profile(&mut profile, &response)?;
-        let result = parse(&protocol, response.status, &response.body).map_err(api_error_from_core)?;
+        let result =
+            parse(&protocol, response.status, &response.body).map_err(api_error_from_core)?;
         Self::data_json(&result)
     }
 
@@ -296,9 +342,8 @@ impl Client {
 
     fn search_catalog_with_options(&self, args: &Value) -> ApiResult<Value> {
         let source = Self::required_string(args, "options_json")?;
-        let options: CatalogSearchOptions = serde_json::from_str(&source).map_err(|_| {
-            ApiError::new("invalid_argument", "Search options JSON is malformed.")
-        })?;
+        let options: CatalogSearchOptions = serde_json::from_str(&source)
+            .map_err(|_| ApiError::new("invalid_argument", "Search options JSON is malformed."))?;
         self.search_catalog_options(options)
     }
 
@@ -364,7 +409,13 @@ impl Client {
         let session_id = Self::random_uuid()?;
         self.run_catalog_request(
             |protocol, profile, timestamp, nonce| {
-                protocol.build_series_seasons_request(profile, &series_id, &session_id, timestamp, nonce)
+                protocol.build_series_seasons_request(
+                    profile,
+                    &series_id,
+                    &session_id,
+                    timestamp,
+                    nonce,
+                )
             },
             |protocol, status, body| protocol.parse_series_seasons_response(status, body),
         )
@@ -375,7 +426,13 @@ impl Client {
         let session_id = Self::random_uuid()?;
         self.run_catalog_request(
             |protocol, profile, timestamp, nonce| {
-                protocol.build_series_recommendations_request(profile, &series_id, &session_id, timestamp, nonce)
+                protocol.build_series_recommendations_request(
+                    profile,
+                    &series_id,
+                    &session_id,
+                    timestamp,
+                    nonce,
+                )
             },
             |protocol, status, body| protocol.parse_series_recommendations_response(status, body),
         )
@@ -384,17 +441,26 @@ impl Client {
     fn random_uuid() -> ApiResult<String> {
         let mut bytes = [0_u8; 16];
         getrandom::getrandom(&mut bytes).map_err(|_| {
-            ApiError::new("entropy_unavailable", "Session identity entropy is unavailable.")
+            ApiError::new(
+                "entropy_unavailable",
+                "Session identity entropy is unavailable.",
+            )
         })?;
         super::uuid_v4(&bytes).ok_or_else(|| {
-            ApiError::new("entropy_unavailable", "Session identity could not be represented.")
+            ApiError::new(
+                "entropy_unavailable",
+                "Session identity could not be represented.",
+            )
         })
     }
 
     fn series_batch(&self, args: &Value) -> ApiResult<Value> {
         let source = Self::required_string(args, "series_ids_json")?;
         let series_ids: Vec<String> = serde_json::from_str(&source).map_err(|_| {
-            ApiError::new("invalid_argument", "Series IDs JSON must be an array of strings.")
+            ApiError::new(
+                "invalid_argument",
+                "Series IDs JSON must be an array of strings.",
+            )
         })?;
         let host = self.require_host()?;
         let profile = self.profile_snapshot()?;
@@ -409,12 +475,22 @@ impl Client {
             CallbackRegistrationEncoder::new(host.clone()),
         );
         let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
-        let operation = self.runtime.begin_operation().map_err(api_error_from_core)?;
+        let operation = self
+            .runtime
+            .begin_operation()
+            .map_err(api_error_from_core)?;
         let mut batch = operation
             .begin_catalog_series_batch(&plan)
             .map_err(api_error_from_core)?;
         let result = batch
-            .execute_series_batch(&protocol, &device_protocol, self, &profile, &signer, timestamp)
+            .execute_series_batch(
+                &protocol,
+                &device_protocol,
+                self,
+                &profile,
+                &signer,
+                timestamp,
+            )
             .map_err(api_error_from_core)?;
         Self::data_json(&result.items)
     }
@@ -480,7 +556,8 @@ impl SeriesBatchDeviceLifecycleHost for Client {
             *lock_unpoison(&self.profile) = Some(active.clone());
             *lock_unpoison(&self.activated_identity) = Some(identity);
         }
-        self.last_active_check_ms.store(now_ms as u64, Ordering::Release);
+        self.last_active_check_ms
+            .store(now_ms as u64, Ordering::Release);
         Ok(active)
     }
 
@@ -499,7 +576,8 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         if current != *rejected {
             if !current.device_id.is_empty()
                 && !current.install_id.is_empty()
-                && (current.device_id != rejected.device_id || current.install_id != rejected.install_id)
+                && (current.device_id != rejected.device_id
+                    || current.install_id != rejected.install_id)
             {
                 return Ok(current);
             }
