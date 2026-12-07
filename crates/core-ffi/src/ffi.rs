@@ -9,11 +9,16 @@ use std::os::raw::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::slice;
 
-use crate::{input_limit, invoke_call, invoke_close, invoke_create, invoke_panic_response, invoke_response};
+use crate::{
+    input_limit, invoke_call, invoke_close, invoke_create, invoke_panic_response, invoke_response,
+};
 
 unsafe fn read_input(pointer: *const u8, length: usize, label: &str) -> Result<String, String> {
     if length > input_limit() {
-        return Err(format!("{label} exceeds the {limit}-byte limit.", limit = input_limit()));
+        return Err(format!(
+            "{label} exceeds the {limit}-byte limit.",
+            limit = input_limit()
+        ));
     }
     if length == 0 {
         return Ok(String::new());
@@ -110,24 +115,24 @@ pub unsafe extern "C" fn bxg_free_string(value: *mut c_char) {
     }));
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{bxg_client_call_json, bxg_client_close, bxg_client_create_json, bxg_free_string};
-    use std::ffi::CStr;
     use serde_json::Value;
+    use std::ffi::CStr;
 
     #[test]
     fn c_abi_create_call_close_and_allocator_contract() -> Result<(), Box<dyn std::error::Error>> {
         let device = br#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
-        let created = unsafe {
-            bxg_client_create_json(device.as_ptr(), device.len(), std::ptr::null(), 0)
-        };
+        let created =
+            unsafe { bxg_client_create_json(device.as_ptr(), device.len(), std::ptr::null(), 0) };
         assert!(!created.is_null());
         let created_text = unsafe { CStr::from_ptr(created) }.to_str()?;
         let created_json: Value = serde_json::from_str(created_text)?;
         assert_eq!(created_json["ok"].as_bool(), Some(true));
-        let handle = created_json["result"]["handle"].as_u64().ok_or("created handle is missing")?;
+        let handle = created_json["result"]["handle"]
+            .as_u64()
+            .ok_or("created handle is missing")?;
         unsafe { bxg_free_string(created) };
 
         let operation = b"ProfileJSON";
@@ -145,7 +150,9 @@ mod tests {
         let profile_text = unsafe { CStr::from_ptr(profile_response) }.to_str()?;
         let profile_envelope: Value = serde_json::from_str(profile_text)?;
         assert_eq!(profile_envelope["ok"].as_bool(), Some(true));
-        let profile_json = profile_envelope["result"].as_str().ok_or("profile result is not a string")?;
+        let profile_json = profile_envelope["result"]
+            .as_str()
+            .ok_or("profile result is not a string")?;
         let profile: Value = serde_json::from_str(profile_json)?;
         assert_eq!(profile["schema_version"].as_u64(), Some(1));
         unsafe { bxg_free_string(profile_response) };
@@ -160,11 +167,11 @@ mod tests {
     }
 
     #[test]
-    fn c_abi_contains_invalid_utf8_instead_of_unwinding() -> Result<(), Box<dyn std::error::Error>> {
+    fn c_abi_contains_invalid_utf8_instead_of_unwinding() -> Result<(), Box<dyn std::error::Error>>
+    {
         let invalid = [0xff_u8];
-        let response = unsafe {
-            bxg_client_create_json(invalid.as_ptr(), invalid.len(), std::ptr::null(), 0)
-        };
+        let response =
+            unsafe { bxg_client_create_json(invalid.as_ptr(), invalid.len(), std::ptr::null(), 0) };
         assert!(!response.is_null());
         let text = unsafe { CStr::from_ptr(response) }.to_str()?;
         let envelope: Value = serde_json::from_str(text)?;

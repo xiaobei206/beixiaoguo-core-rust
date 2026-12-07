@@ -97,18 +97,21 @@ struct Client {
 impl Client {
     fn profile_json(&self) -> ApiResult<String> {
         let profile = lock_unpoison(&self.profile);
-        let profile = profile
-            .as_ref()
-            .ok_or_else(|| ApiError::new("profile_missing", "No in-memory profile is available."))?;
+        let profile = profile.as_ref().ok_or_else(|| {
+            ApiError::new("profile_missing", "No in-memory profile is available.")
+        })?;
         serde_json::to_string(profile)
             .map_err(|_| ApiError::new("serialization_error", "Profile serialization failed."))
     }
 
     fn replace_profile(&self) -> ApiResult<String> {
         let replacement = new_anonymous_profile(self.device.clone())?;
-        replacement
-            .validate()
-            .map_err(|_| ApiError::new("profile_invalid", "A replacement profile failed validation."))?;
+        replacement.validate().map_err(|_| {
+            ApiError::new(
+                "profile_invalid",
+                "A replacement profile failed validation.",
+            )
+        })?;
         let encoded = serde_json::to_string(&replacement)
             .map_err(|_| ApiError::new("serialization_error", "Profile serialization failed."))?;
         let mut current = lock_unpoison(&self.profile);
@@ -171,7 +174,10 @@ impl Client {
                     .get("manifest_json")
                     .and_then(Value::as_str)
                     .ok_or_else(|| {
-                        ApiError::new("invalid_update_manifest", "manifest_json must be a JSON string.")
+                        ApiError::new(
+                            "invalid_update_manifest",
+                            "manifest_json must be a JSON string.",
+                        )
                     })?;
                 let manifest = validate_update_manifest(source)?;
                 Ok(json!({
@@ -187,7 +193,10 @@ impl Client {
                 "capability_unavailable",
                 "This operation is part of the stable mobile API, but no concrete HTTP/signing backend is configured in this Core build.",
             )),
-            _ => Err(ApiError::new("unknown_operation", "The requested operation is not part of the supported API.")),
+            _ => Err(ApiError::new(
+                "unknown_operation",
+                "The requested operation is not part of the supported API.",
+            )),
         }
     }
 }
@@ -215,7 +224,12 @@ fn allocate_handle() -> ApiResult<u64> {
                 Some(next + 1)
             }
         })
-        .map_err(|_| ApiError::new("handle_exhausted", "No additional client handles can be allocated."))
+        .map_err(|_| {
+            ApiError::new(
+                "handle_exhausted",
+                "No additional client handles can be allocated.",
+            )
+        })
 }
 
 fn lookup_client(handle: u64) -> ApiResult<Arc<Client>> {
@@ -226,31 +240,52 @@ fn lookup_client(handle: u64) -> ApiResult<Arc<Client>> {
 }
 
 fn create_client(device_json: &str, profile_json: &str) -> ApiResult<Value> {
-    if device_json.is_empty() || device_json.len() > MAX_INPUT_BYTES || profile_json.len() > MAX_INPUT_BYTES {
-        return Err(ApiError::new("invalid_argument", "Device/profile JSON is empty or exceeds the input limit."));
+    if device_json.is_empty()
+        || device_json.len() > MAX_INPUT_BYTES
+        || profile_json.len() > MAX_INPUT_BYTES
+    {
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Device/profile JSON is empty or exceeds the input limit.",
+        ));
     }
 
-    let input_device: DeviceDescriptor = serde_json::from_str(device_json)
-        .map_err(|_| ApiError::new("invalid_argument", "deviceJSON must contain a valid device descriptor."))?;
-    input_device
-        .validate()
-        .map_err(|_| ApiError::new("invalid_argument", "The device descriptor failed validation."))?;
+    let input_device: DeviceDescriptor = serde_json::from_str(device_json).map_err(|_| {
+        ApiError::new(
+            "invalid_argument",
+            "deviceJSON must contain a valid device descriptor.",
+        )
+    })?;
+    input_device.validate().map_err(|_| {
+        ApiError::new(
+            "invalid_argument",
+            "The device descriptor failed validation.",
+        )
+    })?;
 
     let (device, profile) = if profile_json.is_empty() {
         let profile = new_anonymous_profile(input_device.clone())?;
         (input_device, Some(profile))
     } else {
-        let profile: DeviceProfile = serde_json::from_str(profile_json)
-            .map_err(|_| ApiError::new("profile_invalid", "profileJSON must contain a valid versioned profile."))?;
-        profile
-            .validate()
-            .map_err(|_| ApiError::new("profile_invalid", "The saved profile failed validation."))?;
+        let profile: DeviceProfile = serde_json::from_str(profile_json).map_err(|_| {
+            ApiError::new(
+                "profile_invalid",
+                "profileJSON must contain a valid versioned profile.",
+            )
+        })?;
+        profile.validate().map_err(|_| {
+            ApiError::new("profile_invalid", "The saved profile failed validation.")
+        })?;
         // As in the source contract, a restored profile's embedded descriptor is authoritative.
         (profile.device.clone(), Some(profile))
     };
 
-    let runtime = Runtime::new(RuntimeLimits::default(), 8)
-        .map_err(|_| ApiError::new("runtime_unavailable", "The bounded runtime could not be initialized."))?;
+    let runtime = Runtime::new(RuntimeLimits::default(), 8).map_err(|_| {
+        ApiError::new(
+            "runtime_unavailable",
+            "The bounded runtime could not be initialized.",
+        )
+    })?;
     let handle = allocate_handle()?;
     let client = Arc::new(Client {
         device,
@@ -269,19 +304,32 @@ fn call_client(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value
         return close_client(handle, 5_000);
     }
     if operation.is_empty() || operation.len() > 128 {
-        return Err(ApiError::new("invalid_argument", "Operation name is empty or too long."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Operation name is empty or too long.",
+        ));
     }
     if args_json.len() > MAX_INPUT_BYTES {
-        return Err(ApiError::new("resource_limit", "Operation arguments exceed the input limit."));
+        return Err(ApiError::new(
+            "resource_limit",
+            "Operation arguments exceed the input limit.",
+        ));
     }
     let args: Value = if args_json.is_empty() {
         json!({})
     } else {
-        serde_json::from_str(args_json)
-            .map_err(|_| ApiError::new("invalid_argument", "Operation arguments must be valid JSON."))?
+        serde_json::from_str(args_json).map_err(|_| {
+            ApiError::new(
+                "invalid_argument",
+                "Operation arguments must be valid JSON.",
+            )
+        })?
     };
     if !args.is_object() {
-        return Err(ApiError::new("invalid_argument", "Operation arguments must be a JSON object."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Operation arguments must be a JSON object.",
+        ));
     }
     let client = lookup_client(handle)?;
     client.dispatch(operation, args)
@@ -290,9 +338,12 @@ fn call_client(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value
 fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     let client = {
         let mut registry = lock_unpoison(clients());
-        registry
-            .remove(&handle)
-            .ok_or_else(|| ApiError::new("invalid_handle", "The client handle is invalid or already closed."))?
+        registry.remove(&handle).ok_or_else(|| {
+            ApiError::new(
+                "invalid_handle",
+                "The client handle is invalid or already closed.",
+            )
+        })?
     };
 
     client.closed.store(true, Ordering::Release);
@@ -311,13 +362,24 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
 
 fn new_anonymous_profile(device: DeviceDescriptor) -> ApiResult<DeviceProfile> {
     let mut random = [0_u8; 80];
-    getrandom::getrandom(&mut random)
-        .map_err(|_| ApiError::new("entropy_unavailable", "Secure profile entropy is unavailable."))?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| ApiError::new("clock_invalid", "The system clock is earlier than the Unix epoch."))?;
-    let created_at = GoTime::parse(format_utc_timestamp(now.as_secs()))
-        .map_err(|_| ApiError::new("clock_invalid", "The system clock could not be represented as RFC3339."))?;
+    getrandom::getrandom(&mut random).map_err(|_| {
+        ApiError::new(
+            "entropy_unavailable",
+            "Secure profile entropy is unavailable.",
+        )
+    })?;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| {
+        ApiError::new(
+            "clock_invalid",
+            "The system clock is earlier than the Unix epoch.",
+        )
+    })?;
+    let created_at = GoTime::parse(format_utc_timestamp(now.as_secs())).map_err(|_| {
+        ApiError::new(
+            "clock_invalid",
+            "The system clock could not be represented as RFC3339.",
+        )
+    })?;
 
     Ok(DeviceProfile {
         schema_version: 1,
@@ -338,7 +400,8 @@ fn format_utc_timestamp(unix_seconds: u64) -> String {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let day_of_era = z - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_prime = (5 * day_of_year + 2) / 153;
@@ -392,10 +455,17 @@ fn valid_version(value: &str) -> bool {
 
 pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest> {
     if source.len() > MAX_INPUT_BYTES {
-        return Err(ApiError::new("invalid_update_manifest", "The update manifest exceeds the input limit."));
+        return Err(ApiError::new(
+            "invalid_update_manifest",
+            "The update manifest exceeds the input limit.",
+        ));
     }
-    let manifest: UpdateManifest = serde_json::from_str(source)
-        .map_err(|_| ApiError::new("invalid_update_manifest", "The update manifest JSON is malformed."))?;
+    let manifest: UpdateManifest = serde_json::from_str(source).map_err(|_| {
+        ApiError::new(
+            "invalid_update_manifest",
+            "The update manifest JSON is malformed.",
+        )
+    })?;
     if manifest.schema_version != 1
         || !valid_version(&manifest.core_version)
         || manifest.minimum_abi_version == 0
@@ -405,7 +475,10 @@ pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest
         || manifest.assets.is_empty()
         || manifest.assets.len() > MAX_MANIFEST_ASSETS
     {
-        return Err(ApiError::new("invalid_update_manifest", "The manifest version, ABI range, or asset count is invalid."));
+        return Err(ApiError::new(
+            "invalid_update_manifest",
+            "The manifest version, ABI range, or asset count is invalid.",
+        ));
     }
 
     let mut seen = std::collections::HashSet::new();
@@ -417,12 +490,18 @@ pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest
             || asset.url.contains('@')
             || asset.url.chars().any(char::is_control)
             || asset.sha256.len() != 64
-            || !asset.sha256.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+            || !asset
+                .sha256
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
             || asset.size_bytes == 0
             || asset.size_bytes > MAX_ASSET_BYTES
             || !seen.insert(format!("{}:{}", asset.platform, asset.architecture))
         {
-            return Err(ApiError::new("invalid_update_manifest", "An asset has an invalid platform, URL, digest, size, or duplicate target."));
+            return Err(ApiError::new(
+                "invalid_update_manifest",
+                "An asset has an invalid platform, URL, digest, size, or duplicate target.",
+            ));
         }
     }
     Ok(manifest)
@@ -456,7 +535,9 @@ fn ascii_json(source: &str) -> String {
 fn response_json(value: Value) -> String {
     let json = match serde_json::to_string(&value) {
         Ok(json) => json,
-        Err(_) => String::from(r#"{"ok":false,"error":{"code":"serialization_error","message":"Response serialization failed."}}"#),
+        Err(_) => String::from(
+            r#"{"ok":false,"error":{"code":"serialization_error","message":"Response serialization failed."}}"#,
+        ),
     };
     ascii_json(&json)
 }
@@ -481,7 +562,10 @@ pub(crate) fn invoke_response(result: ApiResult<Value>) -> String {
 }
 
 pub(crate) fn invoke_panic_response() -> String {
-    response_json(error_value(ApiError::new("panic", "An internal panic was contained at the FFI boundary.")))
+    response_json(error_value(ApiError::new(
+        "panic",
+        "An internal panic was contained at the FFI boundary.",
+    )))
 }
 
 pub(crate) fn input_limit() -> usize {
@@ -498,7 +582,10 @@ pub fn public_mobile_operations() -> &'static [&'static str] {
 
 #[cfg(test)]
 mod tests {
-    use super::{abi_version, invoke_call, invoke_close, invoke_create, public_mobile_operations, validate_update_manifest};
+    use super::{
+        abi_version, invoke_call, invoke_close, invoke_create, public_mobile_operations,
+        validate_update_manifest,
+    };
     use serde_json::{Value, json};
 
     fn valid_device_json() -> &'static str {
@@ -506,38 +593,59 @@ mod tests {
     }
 
     #[test]
-    fn creates_anonymous_profile_and_round_trips_profile_json() -> Result<(), Box<dyn std::error::Error>> {
+    fn creates_anonymous_profile_and_round_trips_profile_json()
+    -> Result<(), Box<dyn std::error::Error>> {
         let created = invoke_create(valid_device_json(), "")?;
         let handle = created["handle"].as_u64().ok_or("missing handle")?;
         assert_eq!(created["abi_version"].as_u64(), Some(abi_version() as u64));
         let profile_result = invoke_call(handle, "ProfileJSON", "{}")?;
-        let encoded = profile_result.as_str().ok_or("profile JSON result is not a string")?;
+        let encoded = profile_result
+            .as_str()
+            .ok_or("profile JSON result is not a string")?;
         let profile: Value = serde_json::from_str(encoded)?;
         assert_eq!(profile["schema_version"].as_u64(), Some(1));
         assert_eq!(profile["device"]["brand"].as_str(), Some("Synthetic"));
-        assert!(profile["cdid"].as_str().is_some_and(|value| value.len() == 32));
+        assert!(
+            profile["cdid"]
+                .as_str()
+                .is_some_and(|value| value.len() == 32)
+        );
         let closed = invoke_close(handle, 100);
         assert!(closed.is_ok());
         Ok(())
     }
 
     #[test]
-    fn profile_descriptor_is_authoritative_and_invalid_timeouts_are_rejected() -> Result<(), Box<dyn std::error::Error>> {
+    fn profile_descriptor_is_authoritative_and_invalid_timeouts_are_rejected()
+    -> Result<(), Box<dyn std::error::Error>> {
         let created = invoke_create(valid_device_json(), "")?;
         let first_handle = created["handle"].as_u64().ok_or("missing handle")?;
         let profile_result = invoke_call(first_handle, "ProfileJSON", "{}")?;
-        let profile_text = profile_result.as_str().ok_or("profile JSON result is not a string")?;
+        let profile_text = profile_result
+            .as_str()
+            .ok_or("profile JSON result is not a string")?;
         let mut restored_profile: Value = serde_json::from_str(profile_text)?;
         restored_profile["device"]["brand"] = Value::String("Restored-Device".to_owned());
         let restored_text = restored_profile.to_string();
         let restored = invoke_create(valid_device_json(), &restored_text)?;
-        let restored_handle = restored["handle"].as_u64().ok_or("missing restored handle")?;
+        let restored_handle = restored["handle"]
+            .as_u64()
+            .ok_or("missing restored handle")?;
         let restored_result = invoke_call(restored_handle, "ProfileJSON", "{}")?;
-        let restored_json = restored_result.as_str().ok_or("restored profile JSON result is not a string")?;
+        let restored_json = restored_result
+            .as_str()
+            .ok_or("restored profile JSON result is not a string")?;
         let restored_value: Value = serde_json::from_str(restored_json)?;
-        assert_eq!(restored_value["device"]["brand"].as_str(), Some("Restored-Device"));
+        assert_eq!(
+            restored_value["device"]["brand"].as_str(),
+            Some("Restored-Device")
+        );
 
-        let invalid = invoke_call(first_handle, "SetOperationTimeoutMillis", r#"{"milliseconds":999}"#);
+        let invalid = invoke_call(
+            first_handle,
+            "SetOperationTimeoutMillis",
+            r#"{"milliseconds":999}"#,
+        );
         assert!(invalid.is_err());
         for milliseconds in [1_000_i64, 300_000_i64] {
             let args = json!({ "milliseconds": milliseconds }).to_string();
@@ -549,10 +657,15 @@ mod tests {
     }
 
     #[test]
-    fn catalog_calls_never_fake_success_when_backend_is_missing() -> Result<(), Box<dyn std::error::Error>> {
+    fn catalog_calls_never_fake_success_when_backend_is_missing()
+    -> Result<(), Box<dyn std::error::Error>> {
         let created = invoke_create(valid_device_json(), "")?;
         let handle = created["handle"].as_u64().ok_or("missing handle")?;
-        let result = invoke_call(handle, "SearchCatalog", r#"{"query":"synthetic","cursor":"","pageSize":20}"#);
+        let result = invoke_call(
+            handle,
+            "SearchCatalog",
+            r#"{"query":"synthetic","cursor":"","pageSize":20}"#,
+        );
         assert!(result.is_err());
         if let Err(error) = result {
             assert_eq!(error.code, "capability_unavailable");
@@ -564,13 +677,36 @@ mod tests {
     #[test]
     fn public_methods_cover_the_stable_mobile_inventory() {
         let required = [
-            "SearchCatalog", "SearchCatalogWithOptions", "SearchSuggestions", "SearchCues",
-            "HotSearch", "SeriesBatch", "SeriesRecommendations", "SeriesSeasons", "ShortRank",
-            "NewReleases", "Person", "PersonWorks", "ShortFilterPanel", "ShortFilter",
-            "CatalogCategories", "CatalogCategoryLanding", "DiscoverCatalog", "CatalogRankGroups",
-            "CatalogRankRows", "GetSeriesDetail", "ListDanmaku", "CatalogAlbum", "EnsureActiveDevice",
-            "ResolvePlayback", "ResetProfile", "ReplaceDeviceProfile", "ProfileJSON",
-            "SetOperationTimeoutMillis", "Cancel", "Close",
+            "SearchCatalog",
+            "SearchCatalogWithOptions",
+            "SearchSuggestions",
+            "SearchCues",
+            "HotSearch",
+            "SeriesBatch",
+            "SeriesRecommendations",
+            "SeriesSeasons",
+            "ShortRank",
+            "NewReleases",
+            "Person",
+            "PersonWorks",
+            "ShortFilterPanel",
+            "ShortFilter",
+            "CatalogCategories",
+            "CatalogCategoryLanding",
+            "DiscoverCatalog",
+            "CatalogRankGroups",
+            "CatalogRankRows",
+            "GetSeriesDetail",
+            "ListDanmaku",
+            "CatalogAlbum",
+            "EnsureActiveDevice",
+            "ResolvePlayback",
+            "ResetProfile",
+            "ReplaceDeviceProfile",
+            "ProfileJSON",
+            "SetOperationTimeoutMillis",
+            "Cancel",
+            "Close",
         ];
         assert_eq!(public_mobile_operations(), required);
     }
@@ -581,7 +717,10 @@ mod tests {
         assert!(validate_update_manifest(valid).is_ok());
         let bad = valid.replace("\"minimum_abi_version\":1", "\"minimum_abi_version\":2");
         assert!(validate_update_manifest(&bad).is_err());
-        let bad_digest = valid.replace("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "xyz");
+        let bad_digest = valid.replace(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "xyz",
+        );
         assert!(validate_update_manifest(&bad_digest).is_err());
     }
 }

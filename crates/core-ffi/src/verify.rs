@@ -24,7 +24,10 @@ pub fn verify_m7(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
         .as_array()
         .ok_or_else(|| io::Error::other("M7 public_methods fixture is missing"))?
         .iter()
-        .map(|item| item.as_str().ok_or_else(|| io::Error::other("M7 method name is not a string")))
+        .map(|item| {
+            item.as_str()
+                .ok_or_else(|| io::Error::other("M7 method name is not a string"))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     if expected.as_slice() != public_mobile_operations() {
         return Err(io::Error::other("M7 public mobile method inventory mismatch").into());
@@ -34,7 +37,8 @@ pub fn verify_m7(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let manifest_text = fs::read_to_string(&manifest_path)?;
     let manifest: Value = serde_json::from_str(&manifest_text)?;
     let manifest_source = manifest_text.as_str();
-    let validated = crate::validate_manifest_for_verifier(manifest_source).map_err(io::Error::other)?;
+    let validated =
+        crate::validate_manifest_for_verifier(manifest_source).map_err(io::Error::other)?;
     if manifest["schema_version"].as_u64() != Some(1)
         || manifest["core_version"].as_str() != Some("0.1.0")
         || validated["valid"].as_bool() != Some(true)
@@ -44,12 +48,18 @@ pub fn verify_m7(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let assets = manifest["assets"]
         .as_array()
         .ok_or_else(|| io::Error::other("M7 assets fixture is missing"))?;
-    if !assets.iter().any(|asset| asset["platform"].as_str() == Some("android"))
-        || !assets.iter().any(|asset| asset["platform"].as_str() == Some("ios"))
+    if !assets
+        .iter()
+        .any(|asset| asset["platform"].as_str() == Some("android"))
+        || !assets
+            .iter()
+            .any(|asset| asset["platform"].as_str() == Some("ios"))
     {
         return Err(io::Error::other("M7 update manifest must cover Android and iOS").into());
     }
 
-    println!("M7 verification passed: ABI contract, mobile API inventory and synthetic update-manifest validation.");
+    println!(
+        "M7 verification passed: ABI contract, mobile API inventory and synthetic update-manifest validation."
+    );
     Ok(())
 }

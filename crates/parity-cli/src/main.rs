@@ -909,12 +909,11 @@ mod tests {
         let result = verify_m4(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
-    
+
     #[test]
     fn verifies_checked_in_m7_abi_and_update_manifest_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m7");
         let result = verify_m7(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
-
 }
