@@ -1372,7 +1372,10 @@ mod tests {
             capabilities: PlaybackCapabilities::default(),
         })?;
         assert!(protected.key_material().is_some());
-        assert_eq!(protected.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
+        assert_eq!(
+            protected.derive_content_key()?.hex(),
+            "0123456789abcdef0123456789abcdef"
+        );
         clear.protected = true;
         assert_eq!(clear.key_material(), None);
         let clear_model = build_playback(
