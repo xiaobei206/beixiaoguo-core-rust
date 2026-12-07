@@ -2016,7 +2016,20 @@ mod tests {
     fn fallback_variants_advance_only_on_explicit_unavailability_and_share_budget()
     -> Result<(), Box<dyn std::error::Error>> {
         let protocol = FakeProtocol;
-        let transport = FakeTransport::new(vec![200, 404, 200]);
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: b"hevc".to_vec(),
+            },
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"fallback".to_vec(),
+            },
+        ]);
         let budget = RequestBudget::new(8)?;
         let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
         let options = PlaybackOptions {
@@ -2046,7 +2059,20 @@ mod tests {
                 })
         );
 
-        let budget_limited_transport = FakeTransport::new(vec![200, 404, 200]);
+        let budget_limited_transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: b"hevc".to_vec(),
+            },
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"fallback".to_vec(),
+            },
+        ]);
         let limited_budget = RequestBudget::new(2)?;
         let limited_resolver =
             PlaybackResolver::new(&protocol, &budget_limited_transport, &limited_budget);
@@ -2069,7 +2095,20 @@ mod tests {
     #[test]
     fn fallback_authentication_failure_is_terminal() -> Result<(), Box<dyn std::error::Error>> {
         let protocol = FakeProtocol;
-        let transport = FakeTransport::new(vec![200, 401, 200]);
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: b"hevc".to_vec(),
+            },
+            PlaybackResponse {
+                status_code: 401,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"fallback".to_vec(),
+            },
+        ]);
         let budget = RequestBudget::new(8)?;
         let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
         let options = PlaybackOptions {
