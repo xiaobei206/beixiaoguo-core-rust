@@ -129,20 +129,24 @@ branch_governance:
   m4_pr4: merged_at_main_sha_128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
   safe_delete_ref_tool_available: false
   safe_delete_ref_attempted: false
+  pr1_branch_disposition: OBSOLETE_REDUNDANT_CLOSED_UNMERGED_PENDING_SAFE_DELETE
   note: >-
-    Five stale refs are proven merged/ancestor snapshots and are deletion candidates,
-    but this connector exposes no DELETE-ref operation. Do not emulate deletion by
-    force-updating or repointing refs. PR #1 carries four unique commits and remains
-    open/draft; retain it until independent audit and deliberate disposition. No M5
-    branch may be created until authorized cleanup restores the required layout.
+    Five refs are merged/ancestor deletion candidates. PR #1 is also closed unmerged
+    after the independent Auditor and Reviewer determined its four unique commits are
+    obsolete/redundant and contain no remaining M2 KEEP to port. Its branch ref remains
+    retained only because no authorized DELETE-ref operation is available. Never
+    emulate deletion with force-updates or ref repointing. M5 remains blocked until
+    authorized cleanup removes the six non-permanent refs and a fresh inventory confirms
+    the two-permanent-plus-at-most-one-active-branch invariant.
 next_task: >-
-  REVIEWER: obtain/use an authorized safe DELETE-ref capability. Re-fetch current refs
-  immediately before every deletion; delete only refs proven redundant and preserve any
-  branch with unique behavior until semantic review is complete. PR #1 is closed unmerged
-  but its ref is retained. Re-query the full branch/open-PR inventory after cleanup.
-  Keep M5 branch creation blocked until only main, rotator-state, and at most one active
-  milestone branch remain; then hand to DEVELOPER for one batched M5 work item. Never
-  emulate deletion with force-updates or ref repointing.
+  REVIEWER: obtain/use an authorized safe DELETE-ref capability. Immediately before each
+  deletion, re-fetch the exact branch ref and relevant PR state. The five merged/ancestor
+  refs and the PR #1 branch (closed unmerged, independently reviewed as obsolete/redundant)
+  are candidates; delete only with a genuine authorized DELETE-ref operation. If no such
+  capability is available, leave all refs untouched and keep M5 blocked. Never emulate
+  deletion with force-updates or ref repointing. After cleanup, re-query every branch and
+  open PR; only when the inventory is main + rotator-state + at most one active Milestone
+  branch may the next role become DEVELOPER for one batched M5 work item.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -5546,3 +5550,15 @@ live_tree_comparison_2026_12_07:
 - M4 remains accepted and merged: code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`, PR #4 head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; exact code/head CI runs #47753015330 and #47753147625 succeeded.
 - `ROTATOR-OPS-P2-001` remains unresolved; M5 is hard-blocked until safe cleanup proves the two-permanent-plus-at-most-one-active branch invariant.
 - Next role: REVIEWER / GOVERNANCE_CLEANUP; next task is to obtain/use authorized safe ref deletion, then re-inventory and only then hand off to DEVELOPER for M5.
+
+
+## Latest live verification — 2026-12-07 UTC
+
+- Fresh repository inventory: main=e5c99a51d8f09bd0754a489dc82150191d47773b; rotator-state=499c6c76ce9c89c442a9c67266d94be1d0cddc15 before this state-only checkpoint.
+- Live branch list: 8 total (the two permanent branches plus six non-permanent refs); live open PR count: 0.
+- PR #1: closed, unmerged, unchanged head 498998106d8d5ac44b4c2c1d4151dfd4060efcce. PR #2 and #3 are closed/merged; PR #4 is closed/merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
+- M4 exact CI re-read from live workflow-run and job resources: code SHA 36acb166f3c40148f941440d512a6366c7cdbd56 run #47753015330/job #146409991525 and PR head 3f3c41b9422679f897fb4e181ab6d907602f35e8 run #47753147625/job #146410400520; both completed/success, exact head_sha matches and all required panic/unsafe, Format, Clippy, Build, Test and dependency license/advisory steps succeeded (187 passed / 0 failed each).
+- Post-merge CI: merge SHA run #47754815380/job #146415662662 completed/success; lockfile-reconciliation SHA 6909d726887ec2860bd75f3ee8322996a22a0bcd run #47754837935/job #146415892753 completed/success.
+- docs/PARITY_ACCEPTANCE.md on main already contains the final append-only M4 PASS row with actual merge SHA. No M4 source or ledger changes are required; do not reopen PR #4.
+- Current connector tool inventory has no DELETE-ref operation. No ref was deleted or rewritten. ROTATOR-OPS-P2-001 remains unresolved, and M5 branch creation stays blocked.
+- Next role: REVIEWER / GOVERNANCE_CLEANUP. Next action is authorized safe deletion and a fresh full inventory; only then hand off to DEVELOPER for M5.
