@@ -11,7 +11,7 @@ use std::slice;
 
 use serde_json::Value;
 
-use crate::host::BxgHostCallbacks;
+use crate::host::{BxgHostCallbacks, BXG_HOST_CALLBACKS_ABI_VERSION};
 use crate::{
     input_limit, invoke_call, invoke_close, invoke_create, invoke_create_with_host,
     invoke_panic_response, invoke_response,
@@ -83,6 +83,16 @@ pub unsafe extern "C" fn bxg_client_create_json(
 /// `callbacks` must point to an initialized, correctly aligned `BxgHostCallbacks`
 /// value readable for this call. Its opaque context must remain alive and thread-safe
 /// until the client's close callback returns.
+fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
+    if callbacks.abi_version == BXG_HOST_CALLBACKS_ABI_VERSION
+        && callbacks.struct_size >= std::mem::size_of::<BxgHostCallbacks>()
+    {
+        if let Some(close) = callbacks.close {
+            unsafe { close(callbacks.context) };
+        }
+    }
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bxg_client_create_json_with_host(
     device_json: *const u8,
@@ -100,10 +110,20 @@ pub unsafe extern "C" fn bxg_client_create_json_with_host(
         }
         // SAFETY: the caller guarantees that callbacks points to an initialized value.
         let callbacks = unsafe { std::ptr::read(callbacks) };
-        let device = unsafe { read_input(device_json, device_json_len, "deviceJSON") }
-            .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
-        let profile = unsafe { read_input(profile_json, profile_json_len, "profileJSON") }
-            .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
+        let device = match unsafe { read_input(device_json, device_json_len, "deviceJSON") } {
+            Ok(value) => value,
+            Err(message) => {
+                close_unaccepted_host_context(&callbacks);
+                return Err(crate::ApiError::new("invalid_argument", &message));
+            }
+        };
+        let profile = match unsafe { read_input(profile_json, profile_json_len, "profileJSON") } {
+            Ok(value) => value,
+            Err(message) => {
+                close_unaccepted_host_context(&callbacks);
+                return Err(crate::ApiError::new("invalid_argument", &message));
+            }
+        };
         invoke_create_with_host(&device, &profile, callbacks)
     })
 }

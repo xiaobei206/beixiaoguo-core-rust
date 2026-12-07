@@ -4,6 +4,18 @@ import org.json.JSONObject
 
 class CoreException(val code: String, message: String) : IllegalStateException(message)
 
+/**
+ * Supplies platform-owned HTTP, signing and registration-envelope operations.
+ * Implementations must be thread-safe because native worker threads may invoke callbacks concurrently.
+ */
+interface BeixiaoguoHostCallbacks {
+    fun exchange(requestJSON: String): String
+    fun sign(signingJSON: String): String
+    fun registrationEncode(encodingJSON: String): String
+    fun cancelAll()
+    fun close()
+}
+
 class BeixiaoguoClient private constructor(private var handle: Long) : AutoCloseable {
     private val lock = Any()
     private val bridge = NativeBridge.instance
@@ -12,8 +24,13 @@ class BeixiaoguoClient private constructor(private var handle: Long) : AutoClose
         const val ABI_VERSION: Long = 1L
 
         @JvmStatic
-        fun newClient(deviceJSON: String, profileJSON: String = ""): BeixiaoguoClient {
-            val result = unwrapEnvelope(bridgeCreate(deviceJSON, profileJSON))
+        @JvmOverloads
+        fun newClient(
+            deviceJSON: String,
+            profileJSON: String = "",
+            hostCallbacks: BeixiaoguoHostCallbacks? = null
+        ): BeixiaoguoClient {
+            val result = unwrapEnvelope(bridgeCreate(deviceJSON, profileJSON, hostCallbacks))
             val handle = JSONObject(result).optLong("handle", 0L)
             if (handle <= 0L) {
                 throw CoreException("invalid_handle", "Core returned an invalid client handle.")
@@ -21,8 +38,11 @@ class BeixiaoguoClient private constructor(private var handle: Long) : AutoClose
             return BeixiaoguoClient(handle)
         }
 
-        private fun bridgeCreate(deviceJSON: String, profileJSON: String): String =
-            NativeBridge.instance.nativeCreate(deviceJSON, profileJSON)
+        private fun bridgeCreate(
+            deviceJSON: String,
+            profileJSON: String,
+            hostCallbacks: BeixiaoguoHostCallbacks?
+        ): String = NativeBridge.instance.nativeCreate(deviceJSON, profileJSON, hostCallbacks)
 
         private fun unwrapEnvelope(raw: String): String {
             val envelope = try {

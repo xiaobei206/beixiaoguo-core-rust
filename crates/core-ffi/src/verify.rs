@@ -9,7 +9,6 @@ use sha2::{Digest, Sha256};
 
 use crate::{abi_version, public_mobile_operations};
 
-
 fn verify_fixture_provenance(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
     const FIXTURES: [&str; 2] = ["abi_contract.json", "version_manifest.json"];
     const HEX: &[u8; 16] = b"0123456789abcdef";
@@ -25,7 +24,10 @@ fn verify_fixture_provenance(directory: &Path) -> Result<(), Box<dyn std::error:
         .as_array()
         .ok_or_else(|| io::Error::other("M7 fixture provenance entries are missing"))?;
     if entries.len() != FIXTURES.len() {
-        return Err(io::Error::other("M7 fixture provenance must enumerate every fixture exactly once").into());
+        return Err(io::Error::other(
+            "M7 fixture provenance must enumerate every fixture exactly once",
+        )
+        .into());
     }
 
     for path in FIXTURES {
@@ -36,7 +38,8 @@ fn verify_fixture_provenance(directory: &Path) -> Result<(), Box<dyn std::error:
         if matching.len() != 1 {
             return Err(io::Error::other(format!(
                 "M7 fixture provenance must contain exactly one entry for {path}"
-            )).into());
+            ))
+            .into());
         }
         let entry = matching[0];
         if entry["origin"].as_str() != Some("hand-authored-synthetic")
@@ -45,7 +48,8 @@ fn verify_fixture_provenance(directory: &Path) -> Result<(), Box<dyn std::error:
         {
             return Err(io::Error::other(format!(
                 "M7 fixture provenance is incomplete for {path}"
-            )).into());
+            ))
+            .into());
         }
         let bytes = fs::read(directory.join(path))?;
         let digest = Sha256::digest(&bytes);
@@ -57,7 +61,8 @@ fn verify_fixture_provenance(directory: &Path) -> Result<(), Box<dyn std::error:
         if entry["sha256"].as_str() != Some(digest_hex.as_str()) {
             return Err(io::Error::other(format!(
                 "M7 fixture hash does not match its provenance entry: {path}"
-            )).into());
+            ))
+            .into());
         }
     }
     Ok(())

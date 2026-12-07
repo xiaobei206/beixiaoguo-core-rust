@@ -19,3 +19,10 @@ grep -Eq 'char[[:space:]]*\*bxg_client_create_json' "$TEMP_HEADER"
 grep -Eq 'char[[:space:]]*\*bxg_client_call_json' "$TEMP_HEADER"
 grep -Eq 'char[[:space:]]*\*bxg_client_close' "$TEMP_HEADER"
 grep -Eq 'void[[:space:]]+bxg_free_string' "$TEMP_HEADER"
+
+grep -q 'bxg_client_create_json_with_host' "$TEMP_HEADER"
+grep -q 'bxg_client_create_json_with_host' bindings/include/beixiaoguo_core.h
+grep -q 'BxgHostCallbacks' "$TEMP_HEADER"
+grep -q 'BxgHostCallbacks' bindings/include/beixiaoguo_core.h
+grep -q 'registration_encode' "$TEMP_HEADER"
+grep -q 'registration_encode' bindings/include/beixiaoguo_core.h

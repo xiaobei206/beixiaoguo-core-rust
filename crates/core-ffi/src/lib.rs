@@ -10,6 +10,9 @@ pub mod ffi;
 
 #[allow(unsafe_code)]
 pub mod host;
+pub use host::{
+    BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback, BXG_HOST_CALLBACKS_ABI_VERSION,
+};
 
 mod client_ops;
 
@@ -258,6 +261,13 @@ fn create_client(
     profile_json: &str,
     callbacks: Option<BxgHostCallbacks>,
 ) -> ApiResult<Value> {
+    // Own a valid host context before parsing the profile so failed client
+    // construction still releases the platform adapter exactly once.
+    let host = callbacks
+        .map(CallbackHost::new)
+        .transpose()
+        .map_err(api_error_from_core)?;
+
     if device_json.is_empty()
         || device_json.len() > MAX_INPUT_BYTES
         || profile_json.len() > MAX_INPUT_BYTES
@@ -297,10 +307,6 @@ fn create_client(
         Some(profile)
     };
 
-    let host = callbacks
-        .map(CallbackHost::new)
-        .transpose()
-        .map_err(api_error_from_core)?;
     let timeout_ms = Arc::new(AtomicU64::new(DEFAULT_TIMEOUT_MS));
     let transport = Arc::new(CallbackRoundTripper::new(
         host.clone(),
@@ -314,7 +320,12 @@ fn create_client(
         .map_err(api_error_from_core)?;
     let handle = allocate_handle()?;
     let playback_identity_cache = PlaybackIdentityCache::new(Duration::from_secs(15 * 60))
-        .map_err(|_| ApiError::new("internal_error", "Playback identity cache could not be initialized."))?;
+        .map_err(|_| {
+            ApiError::new(
+                "internal_error",
+                "Playback identity cache could not be initialized.",
+            )
+        })?;
     let client = Arc::new(Client {
         profile: Mutex::new(profile),
         runtime,

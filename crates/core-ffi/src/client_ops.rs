@@ -8,23 +8,22 @@ use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use core_model::{CatalogPage, CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode, GoTime};
-use core_runtime::protocol::{
-    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, SigningInput, V103CatalogProtocol,
-    V103DeviceProtocol, V103Signer,
-};
-use core_runtime::protocol::catalog::{
-    CatalogCategoryLandingOptions, CatalogDiscoverOptions, CatalogPersonWorksPage,
-    CatalogRankRowsOptions,
-    CatalogShortFilterOptions, CatalogShortRankOptions,
-};
-use core_runtime::protocol::danmaku::DanmakuOptions;
-use core_runtime::{DeviceLifecycleAction, SeriesBatchDeviceLifecycleHost};
 use core_playback::{
     CancellationToken as PlaybackCancellationToken, PlaybackCapabilities, PlaybackOptions,
     PlaybackResolver, RequestBudget as PlaybackRequestBudget, V103DeviceMetadata,
     V103PlaybackProfile, V103PlaybackProtocol, V103PlaybackTransport, V103TransportConfig,
     resolver::PlaybackProfile,
 };
+use core_runtime::protocol::catalog::{
+    CatalogCategoryLandingOptions, CatalogDiscoverOptions, CatalogPersonWorksPage,
+    CatalogRankRowsOptions, CatalogShortFilterOptions, CatalogShortRankOptions,
+};
+use core_runtime::protocol::danmaku::DanmakuOptions;
+use core_runtime::protocol::{
+    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, SigningInput, V103CatalogProtocol,
+    V103DeviceProtocol, V103Signer,
+};
+use core_runtime::{DeviceLifecycleAction, SeriesBatchDeviceLifecycleHost};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -221,9 +220,9 @@ impl Client {
         merge_allowlisted_guest_cookies(profile, &response.headers).map_err(api_error_from_core)?;
         profile.validate().map_err(api_error_from_core)?;
         let mut current = lock_unpoison(&self.profile);
-        let unchanged = current.as_ref().is_some_and(|value| {
-            profile_identity_key(value) == profile_identity_key(profile)
-        });
+        let unchanged = current
+            .as_ref()
+            .is_some_and(|value| profile_identity_key(value) == profile_identity_key(profile));
         if !unchanged {
             return Err(ApiError::new(
                 "profile_changed",
@@ -494,15 +493,14 @@ impl Client {
         )
     }
 
-
     fn short_rank(&self, args: &Value) -> ApiResult<Value> {
         let options = CatalogShortRankOptions {
             content: Self::optional_string(args, "content"),
             board: Self::optional_string(args, "board"),
             cursor: Self::optional_string(args, "cursor"),
         };
-        let resolved =
-            V103CatalogProtocol::resolve_short_rank_options(&options).map_err(api_error_from_core)?;
+        let resolved = V103CatalogProtocol::resolve_short_rank_options(&options)
+            .map_err(api_error_from_core)?;
         self.run_catalog_request(
             |protocol, profile, timestamp, _nonce| {
                 protocol.build_short_rank_request(profile, &resolved, timestamp)
@@ -668,8 +666,8 @@ impl Client {
             selections,
             cursor: Self::optional_string(args, "cursor"),
         };
-        let resolved =
-            V103CatalogProtocol::resolve_short_filter_options(&options).map_err(api_error_from_core)?;
+        let resolved = V103CatalogProtocol::resolve_short_filter_options(&options)
+            .map_err(api_error_from_core)?;
         self.run_catalog_request(
             |protocol, profile, timestamp, nonce| {
                 protocol.build_short_filter_request(profile, &resolved, timestamp, nonce)
@@ -704,10 +702,7 @@ impl Client {
             Value::Object(serde_json::Map::new())
         } else {
             serde_json::from_str(&filters_source).map_err(|_| {
-                ApiError::new(
-                    "invalid_argument",
-                    "Category filters must be valid JSON.",
-                )
+                ApiError::new("invalid_argument", "Category filters must be valid JSON.")
             })?
         };
         let filters: BTreeMap<String, String> = if filters_value.is_null() {
@@ -760,8 +755,9 @@ impl Client {
             cursor: Self::optional_string(args, "cursor"),
         };
         let protocol = V103CatalogProtocol::default();
-        let resolved =
-            protocol.resolve_discover_options(&options).map_err(api_error_from_core)?;
+        let resolved = protocol
+            .resolve_discover_options(&options)
+            .map_err(api_error_from_core)?;
         let mut profile = self.ensure_active_profile(false)?;
 
         if let Some(current) = resolved.continuation.as_ref() {
@@ -830,7 +826,9 @@ impl Client {
     fn catalog_rank_rows(&self, args: &Value) -> ApiResult<Value> {
         let options = CatalogRankRowsOptions {
             cell_id: Self::optional_string(args, "cell_id"),
-            offset: Self::argument(args, "offset").and_then(Value::as_i64).unwrap_or(0),
+            offset: Self::argument(args, "offset")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
         };
         self.run_catalog_request(
             |protocol, profile, timestamp, nonce| {
@@ -847,7 +845,9 @@ impl Client {
         let episode_id = Self::required_string(args, "episode_id")?;
         let options = DanmakuOptions {
             cursor: Self::optional_string(args, "cursor"),
-            start_ms: Self::argument(args, "start_ms").and_then(Value::as_i64).unwrap_or(0),
+            start_ms: Self::argument(args, "start_ms")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
             page_size: match Self::argument(args, "page_size").and_then(Value::as_i64) {
                 Some(value) => usize::try_from(value).map_err(|_| {
                     ApiError::new("invalid_argument", "Danmaku page size is invalid.")
@@ -883,7 +883,10 @@ impl Client {
                 ));
             }
             episode.duration_seconds.checked_mul(1000).ok_or_else(|| {
-                ApiError::new("invalid_argument", "The episode duration exceeds the supported range.")
+                ApiError::new(
+                    "invalid_argument",
+                    "The episode duration exceeds the supported range.",
+                )
             })?
         } else {
             1
@@ -891,7 +894,7 @@ impl Client {
         let resolved = protocol
             .resolve_danmaku_options(&series_id, &episode_id, fallback_duration_ms, &options)
             .map_err(api_error_from_core)?;
-        let timestamp = Self::timestamp_ms()?;
+        let (timestamp, _) = Self::request_clock()?;
         let request = protocol
             .build_danmaku_request(&profile, &resolved, timestamp)
             .map_err(api_error_from_core)?;
@@ -962,11 +965,17 @@ impl Client {
                 max_concurrent_requests: 4,
             })
             .map_err(|_| {
-                ApiError::new("invalid_argument", "The playback transport configuration is invalid.")
+                ApiError::new(
+                    "invalid_argument",
+                    "The playback transport configuration is invalid.",
+                )
             })?;
         let protocol = V103PlaybackProtocol::default();
         let budget = PlaybackRequestBudget::new(24).map_err(|_| {
-            ApiError::new("invalid_argument", "The playback request budget is invalid.")
+            ApiError::new(
+                "invalid_argument",
+                "The playback request budget is invalid.",
+            )
         })?;
         let cancellation = PlaybackCancellationToken::new();
         let now_ms = Self::timestamp_ms()?;
@@ -979,9 +988,8 @@ impl Client {
                 &playback_profile,
                 &episode_id,
                 &playback_options,
-                u64::try_from(now_ms).map_err(|_| {
-                    ApiError::new("clock_invalid", "The system clock is invalid.")
-                })?,
+                u64::try_from(now_ms)
+                    .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?,
                 &cancellation,
             );
 
@@ -993,7 +1001,10 @@ impl Client {
         };
         let selected_stream_value = match resolved.resolution.selection.as_ref() {
             Some(selection) => serde_json::to_value(&selection.stream).map_err(|_| {
-                ApiError::new("serialization_error", "The selected stream could not be serialized.")
+                ApiError::new(
+                    "serialization_error",
+                    "The selected stream could not be serialized.",
+                )
             })?,
             None => Value::Null,
         };
@@ -1054,9 +1065,8 @@ impl Client {
         self.playback_identity_cache.invalidate();
 
         let mut candidate = super::new_anonymous_profile(original.device.clone())?;
-        let device_protocol = V103DeviceProtocol::with_default_origins(
-            CallbackRegistrationEncoder::new(host),
-        );
+        let device_protocol =
+            V103DeviceProtocol::with_default_origins(CallbackRegistrationEncoder::new(host));
 
         let registration_time = Self::timestamp_ms()?;
         let registration_request = device_protocol
@@ -1075,9 +1085,9 @@ impl Client {
         candidate.device_id = registration.device_id;
         candidate.install_id = registration.install_id;
         candidate.klink_egdi = registration.klink_egdi;
-        candidate.registered_at = GoTime::parse(
-            super::format_utc_timestamp((registration_time / 1000) as u64),
-        )
+        candidate.registered_at = GoTime::parse(super::format_utc_timestamp(
+            (registration_time / 1000) as u64,
+        ))
         .map_err(|_| ApiError::new("clock_invalid", "The registration time is invalid."))?;
         merge_allowlisted_guest_cookies(&mut candidate, &registration_response.headers)
             .map_err(api_error_from_core)?;
@@ -1128,9 +1138,9 @@ impl Client {
             .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?;
         let _lifecycle = lock_unpoison(&self.lifecycle_lock);
         let mut current = lock_unpoison(&self.profile);
-        let unchanged = current.as_ref().is_some_and(|value| {
-            profile_identity_key(value) == profile_identity_key(&original)
-        });
+        let unchanged = current
+            .as_ref()
+            .is_some_and(|value| profile_identity_key(value) == profile_identity_key(&original));
         if !unchanged {
             return Err(ApiError::new(
                 "profile_changed",
@@ -1143,7 +1153,6 @@ impl Client {
         self.last_active_check_ms.store(now_ms_u, Ordering::Release);
         Self::data_json(&candidate).map(|value| value.as_str().unwrap_or_default().to_owned())
     }
-
 
     fn random_uuid() -> ApiResult<String> {
         let mut bytes = [0_u8; 16];
@@ -1183,11 +1192,9 @@ impl Client {
         let profile = self.profile_snapshot()?;
         let timestamp = Self::request_clock()?.0;
         let protocol = V103CatalogProtocol::default();
-        let plan = protocol.resolve_series_batch_plan(
-            &series_ids,
-            SERIES_BATCH_REQUEST_BUDGET,
-        )
-        .map_err(api_error_from_core)?;
+        let plan = protocol
+            .resolve_series_batch_plan(&series_ids, SERIES_BATCH_REQUEST_BUDGET)
+            .map_err(api_error_from_core)?;
         let device_protocol = V103DeviceProtocol::with_default_origins(
             CallbackRegistrationEncoder::new(host.clone()),
         );
@@ -1212,7 +1219,6 @@ impl Client {
         Self::data_json(&result.items)
     }
 }
-
 
 #[derive(Clone)]
 struct FfiPlaybackProfile {
@@ -1445,7 +1451,6 @@ fn merge_allowlisted_guest_cookies(
     profile.validate()
 }
 
-
 #[cfg(test)]
 mod mobile_argument_tests {
     use super::*;
@@ -1495,11 +1500,15 @@ mod mobile_argument_tests {
             Some("88")
         );
         assert_eq!(
-            Client::required_string(&args, "category_id").ok().as_deref(),
+            Client::required_string(&args, "category_id")
+                .ok()
+                .as_deref(),
             Some("68")
         );
         assert_eq!(
-            Client::required_string(&args, "filters_json").ok().as_deref(),
+            Client::required_string(&args, "filters_json")
+                .ok()
+                .as_deref(),
             Some("{\"genre\":\"1\"}")
         );
         assert_eq!(
@@ -1526,7 +1535,13 @@ mod mobile_argument_tests {
 
         let mut replacement = original.clone();
         replacement.install_id = "install-b".to_owned();
-        assert_ne!(profile_identity_key(&original), profile_identity_key(&replacement));
-        assert_eq!(profile_identity_key(&original), profile_identity_key(&original.clone()));
+        assert_ne!(
+            profile_identity_key(&original),
+            profile_identity_key(&replacement)
+        );
+        assert_eq!(
+            profile_identity_key(&original),
+            profile_identity_key(&original.clone())
+        );
     }
 }

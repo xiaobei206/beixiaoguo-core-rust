@@ -57,7 +57,6 @@ pub struct BxgHostCallbacks {
 
 /// Safe copied view of the caller-owned callback table. The unsafe Send/Sync contract is
 /// justified only by the C ABI requirement that the context and callbacks are thread-safe.
-#[derive(Clone)]
 pub struct CallbackHost {
     context: *mut c_void,
     exchange: Option<BxgHostJsonCallback>,
@@ -173,6 +172,12 @@ impl CallbackHost {
                 unsafe { callback(self.context) };
             }
         }
+    }
+}
+
+impl Drop for CallbackHost {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 
@@ -690,5 +695,50 @@ mod tests {
         let round_trip: serde_json::Value = serde_json::from_str(&encoded)?;
         assert_eq!(round_trip["title"].as_str(), Some("红果 免费"));
         Ok(())
+    }
+}
+
+
+#[cfg(test)]
+mod callback_ownership_tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    unsafe extern "C" fn unused_json_callback(
+        _context: *mut c_void,
+        _input: *const u8,
+        _input_len: usize,
+        _output: *mut u8,
+        _output_capacity: usize,
+        _output_len: *mut usize,
+    ) -> i32 {
+        1
+    }
+
+    unsafe extern "C" fn count_close(context: *mut c_void) {
+        if !context.is_null() {
+            // SAFETY: the test keeps this AtomicUsize alive until the host is dropped.
+            let count = unsafe { &*(context as *const AtomicUsize) };
+            count.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn close_callback_runs_once_for_explicit_close_and_final_drop() {
+        let close_count = AtomicUsize::new(0);
+        let callbacks = BxgHostCallbacks {
+            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+            context: &close_count as *const AtomicUsize as *mut c_void,
+            exchange: Some(unused_json_callback),
+            sign: Some(unused_json_callback),
+            registration_encode: None,
+            cancel_all: None,
+            close: Some(count_close),
+        };
+        let host = CallbackHost::new(callbacks).expect("valid test callback table");
+        host.close();
+        drop(host);
+        assert_eq!(close_count.load(Ordering::SeqCst), 1);
     }
 }
