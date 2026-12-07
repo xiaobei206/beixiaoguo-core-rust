@@ -724,10 +724,7 @@ pub fn build_playback(
 
 /// Parses a V103 playback response without discarding a separately usable
 /// fallback_api when the primary model fails.
-pub fn parse_v103_playback_response_outcome(
-    body: &[u8],
-    episode_id: &str,
-) -> PlaybackParseOutcome {
+pub fn parse_v103_playback_response_outcome(body: &[u8], episode_id: &str) -> PlaybackParseOutcome {
     match parse_v103_playback_response(body, episode_id) {
         Ok(candidate) => PlaybackParseOutcome::success(candidate),
         Err(error) => {
