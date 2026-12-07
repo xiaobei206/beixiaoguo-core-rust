@@ -728,9 +728,12 @@ mod tests {
         Ok(())
     }
 
+    type ScriptedResponseQueue = Arc<Mutex<VecDeque<(u16, Vec<u8>)>>>;
+    type ScriptedRequestLog = Arc<Mutex<Vec<(HttpRequest, TransportLimits)>>>;
+
     struct ScriptedRoundTripper {
-        responses: Arc<Mutex<VecDeque<(u16, Vec<u8>)>>>,
-        requests: Arc<Mutex<Vec<(HttpRequest, TransportLimits)>>>,
+        responses: ScriptedResponseQueue,
+        requests: ScriptedRequestLog,
     }
 
     impl RoundTripper for ScriptedRoundTripper {
