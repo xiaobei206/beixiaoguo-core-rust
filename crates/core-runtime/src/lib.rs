@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use core_model::{CatalogSeriesDetail, CoreConfig, CoreError, DeviceProfile, ErrorCode, ResolvedConfig};
 use core_protocol::{
-    CatalogSeriesBatchPlan, DeviceProtocol, HttpClient, HttpRequest, HttpResponse,
-    RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend, SigningInput,
+    CancellationToken, CatalogSeriesBatchPlan, DeviceProtocol, HttpClient, HttpRequest,
+    HttpResponse, RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend, SigningInput,
     TransportLimits, V103CatalogProtocol, V103Signer,
 };
 
