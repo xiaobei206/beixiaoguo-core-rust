@@ -55,20 +55,19 @@ reviewed_sha: null
 
 reviewer_disposition: PENDING_INDEPENDENT_REVIEW_RU001_GATE
 latest_audit_report:
-  path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-a9b4f15.md
-  report_blob_sha: 74c0d12b750c57eafc0e3bd7914e72f04b2aa931
+  path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
+  report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
   report_commit_sha: null
-  candidate_code_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
-  candidate_pr_head_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
-  decision: AUDIT_RETURN_TO_DEVELOPER
+  candidate_code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+  candidate_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+  decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE
   p0: 0
   p1: 0
-  p2: 1
-  next_role: DEVELOPER
+  p2: 0
+  next_role: REVIEWER
   atomic_commit_note: >-
-    Audit report, Developer handoff and state are committed atomically. Resolve the
-    containing commit from the live rotator-state branch HEAD after this write.
-latest_handoff:
+    Audit report, Reviewer handoff and state are committed atomically. Resolve the
+    containing commit from the live rotator-state branch HEAD after this write.latest_handoff:
   path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-reviewer-fdabe177.md
   handoff_blob_sha: 36b0285f9e052b25b0d82510997bb6597ad1e793
   handoff_commit_sha: null
