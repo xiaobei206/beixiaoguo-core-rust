@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_MOBILE_CI_PENDING
+status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
 role: DEVELOPER
 mode: M7_BATCH_VERIFY
 milestone: M7
@@ -9,7 +9,7 @@ work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 
 # The full previous state ledger is preserved byte-for-byte in the archive below.
 # Earlier live checkpoints and the previous auditor checkpoint are retained in this file.
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 142
-strategy_switch_count: 14
+root_attempt_count: 143
+strategy_switch_count: 15
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,11 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
-candidate_developer_code_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
-candidate_developer_status: M7_PROTOCOL_COMPOSITION_IMPLEMENTED_MOBILE_CI_PENDING
-candidate_ci: RUST_FAST_PASS_MOBILE_EXACT_SHA_PENDING
-candidate_workflow_sha: 775840be57a180d7aebcdfd6c797854fab857988
+candidate_pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+candidate_developer_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+candidate_developer_status: M7_MOBILE_CONCURRENCY_REMEDIATION_CI_IN_PROGRESS
+candidate_ci: RUST_FAST_AND_MOBILE_EXACT_HEAD_IN_PROGRESS
+candidate_workflow_sha: ad53125bf72f39e07a6147078f4289069109dc47
+candidate_ci_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+candidate_rust_fast_run_id: 47945779644
+candidate_mobile_bindings_run_id: 47945779698
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -2057,5 +2060,157 @@ next_task: >-
   use stale SHA evidence as a substitute. Once Mobile Bindings CI succeeds on exact head
   621f15a2a265608051c93d7787c28d6a2a59c1ea, hand off the complete candidate to the
   independent AUDITOR. Do not merge or release.
+
+No background worker or future-session execution was started.
+
+
+## M7 developer checkpoint — stale mobile CI run canceled; latest exact-head CI active (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_RUST_FAST_AND_MOBILE_BINDINGS_CI_IN_PROGRESS
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 833500f6d2928adf0484945d62ed9922eb889766
+verified_state_blob_before_checkpoint: 0366233c33c30c1b73157b7d139e4dd8c54a453a
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+pr_changed_files: 35
+pr_additions: 5068
+pr_deletions: 21
+implementation_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+workflow_config_commit_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+mobile_workflow_blob_sha: ad53125bf72f39e07a6147078f4289069109dc47
+pr_description_updated_at: 2026-12-07T23:36:33Z
+
+ci_queue_root_cause_and_remediation:
+  observed: >-
+    Mobile Bindings CI run 47944351828 for previous candidate head 621f15a2a265608051c93d7787c28d6a2a59c1ea
+    remained pending with zero jobs while old run 47943318602 on superseded head
+    c71e4d2c87c0deee9790f72d9f840748bdef9891 was in progress in the same
+    mobile-bindings concurrency group. The workflow used cancel-in-progress: false,
+    so the stale iOS packaging run held the group and blocked fresh exact-head validation.
+  remediation: >-
+    On the existing M7 branch/PR, changed only .github/workflows/mobile-bindings-ci.yml
+    concurrency from cancel-in-progress: false to true. The change is commit
+    adc414620eb0ec9779c0786ef75e8fe32aef6e84; the updated workflow blob is ad53125bf72f39e07a6147078f4289069109dc47. This cancelled
+    the superseded run 47943318602 and queued run 47944351828; both current-head platform
+    jobs then started on the new exact SHA. PR #7 description was updated to describe
+    current exact-head CI accurately. No branch was deleted, no ref was force-updated,
+    and no code/test assertion was weakened.
+  classification: CI_SCHEDULING_DESIGN_CORRECTION_NOT_A_FAILED_CI_ATTEMPT
+  infrastructure_failure_increment: NONE
+  superseded_run_47943318602:
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    final_status: completed
+    conclusion: cancelled
+    android_job_id: 147063541153
+    android_conclusion_before_cancellation: success
+    ios_job_id: 147063541597
+    ios_build_step_conclusion: cancelled
+    use_as_current_head_evidence: false
+  superseded_pending_run_47944351828:
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+    final_status: completed
+    conclusion: cancelled
+    use_as_current_head_evidence: false
+
+live_exact_head_ci:
+  code_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  rust_fast:
+    run_id: 47945779644
+    job_id: 147070756170
+    workflow: Rust Fast CI
+    status: in_progress
+    conclusion: null
+    head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+    steps:
+      - Verify release panic and unsafe policy: success
+      - Format: success
+      - Clippy: in_progress
+      - Build: pending
+      - Test: pending
+      - Dependency license and advisory checks: pending
+  mobile_bindings:
+    run_id: 47945779698
+    workflow: Mobile Bindings CI
+    status: in_progress
+    conclusion: null
+    head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+    ios_job:
+      id: 147070930744
+      name: iOS 15 XCFramework (device + simulator)
+      status: in_progress
+      current_step: Install pinned header generator
+      prior_steps_success: [checkout, rust-toolchain]
+      required_remaining: [generated-header-symbols, verify-m7, iOS-15-device-and-simulator-XCFramework-build, artifact-upload]
+    android_job:
+      id: 147070931099
+      name: Android AAR (arm64-v8a + x86_64)
+      status: in_progress
+      current_step: Configure Android SDK/NDK/CMake
+      prior_steps_success: [checkout, rust-toolchain, java-17]
+      required_remaining: [Gradle-setup, pinned-header-generator, generated-header-symbols, verify-m7, AAR-build-and-inspection, artifact-upload]
+    interpretation: >-
+      Both platform jobs have started on the precise current PR head. No success/failure
+      conclusion is available yet. Earlier-head successes are not substituted for this run.
+
+pr_and_branch_lifecycle:
+  main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  active_milestone_branch: rotator/m7-ffi-mobile-bindings-20261207
+  active_milestone_branch_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  active_pr_number: 7
+  active_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  active_pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  historical_or_retired_refs: [rotator/m6-runtime-rpc-20261207]
+  m6_pr_6_state: MERGED
+  m6_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  note: >-
+    The retained M6 branch ref is a historical merged ref and does not count as a second
+    active Milestone branch. M7 remains the only active Milestone; no cleanup is required
+    to proceed.
+
+static_policy_and_baseline:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  branch_acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+  required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  merge_authorized: false
+  release_authorized: false
+
+historical_counters_unchanged_except_strategy_switch:
+  root_attempt_count: 143
+  strategy_switch_count: 15
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_change: >-
+    Strategy switch counter incremented once for the substantive change from waiting
+    on stale same-ref CI to automatically cancelling superseded runs. No failed test
+    was counted, no infrastructure failure was added, and no historical counter reset.
+
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch Rust Fast CI run 47945779644 and Mobile Bindings CI run 47945779698 for exact
+  current PR head adc414620eb0ec9779c0786ef75e8fe32aef6e84. Inspect all jobs, steps and logs, including
+  verify-m7, generated-header-symbol validation, Android AAR build/inspection and iOS
+  15 device/simulator XCFramework build/smoke checks. On any failure, collect all failed
+  job/step/log evidence and remediate the known batch on the same M7 branch/PR with
+  historical counters retained. Hand off to the independent AUDITOR only after both
+  workflows have completed successfully on this exact head. Do not merge or release.
 
 No background worker or future-session execution was started.
