@@ -7,7 +7,7 @@
 - Final candidate code SHA: `e494157210bd8e0a579ad11c6e8aa82c1140bafb`.
 - Candidate branch head after append-only acceptance evidence: `6eb5ff55729f952850e3c1d150b3f802b99141f9` (documentation-only commit).
 - PR #3 remains open and draft, unmerged; current title: **M3: fixture-backed catalog and Danmaku protocol adapters**.
-- Scope comparison: 86 commits ahead / 0 behind main; all 80 changed paths are within `crates/core-protocol/**`, `crates/parity-cli/**`, `fixtures/m3/**`, plus the explicitly allowed shared-write `docs/PARITY_ACCEPTANCE.md`. No dependency/workspace change was made.
+- Scope comparison: code-only SHA `e494157...` is 86 commits ahead / 0 behind main across 80 paths, all within `crates/core-protocol/**`, `crates/parity-cli/**` and `fixtures/m3/**`. After the allowed append-only `docs/PARITY_ACCEPTANCE.md` evidence commit, candidate branch head `6eb5ff...` is 87 commits ahead / 0 behind across 81 paths. All paths are within the active crate/fixture scope or the explicit shared-write allowlist; no dependency/workspace change was made.
 
 ## Developer remediation
 
