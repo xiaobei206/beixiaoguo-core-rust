@@ -12,37 +12,35 @@ Next role: **AUDITOR** (independent; no self-review/approval/merge)
 - Existing PR to keep: [#5](https://github.com/xiaobei206/beixiaoguo-core-rust/pull/5), OPEN / DRAFT / unmerged
 - Code-bearing candidate SHA: `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce`
 - Current acceptance-ledger / PR HEAD SHA: `25c5b6b3b78c1f58b41c204cf91ddb717b062b7a`
-- Current acceptance ledger blob SHA: `b213643f2359d0b96f72ec362d57212a6a40edf1`
-- Current exact code CI: [Rust Fast CI #47802671448](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47802671448), job `146572493769`, exact `head_sha` `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce`, completed/success.
-- Current exact PR-head CI: [Rust Fast CI #47803595461](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47803595461), job `146575650917`, exact `head_sha` `25c5b6b3b78c1f58b41c204cf91ddb717b062b7a`, completed/success.
-- The intermediate ledger snapshot `05ab0a08d2272c2dd72f826bd69168bc44233a39` also passed its exact-head run [#47802864153](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47802864153), job `146573154726`; the append-only follow-up records that evidence. The current PR HEAD was re-tested again after the follow-up.
-- All three current refs are exactly `main`, `rotator-state`, and the single M5 branch; PR #5 is the only open PR. No replacement branch or PR was created.
+- Exact code CI: [Rust Fast CI #47802671448](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47802671448), job `146572493769`, exact code SHA, completed/success.
+- Exact current PR-head CI: [Rust Fast CI #47803595461](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47803595461), job `146575650917`, `head_sha` exactly `25c5b6b3b78c1f58b41c204cf91ddb717b062b7a`, completed/success.
+- Intermediate acceptance-ledger snapshot `05ab0a08d2272c2dd72f826bd69168bc44233a39` separately passed exact-head CI [#47802864153](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47802864153), job `146573154726`; the follow-up is preserved append-only.
+- Both current code and current PR-head runs passed policy, Format, Clippy, Build, Test and dependency license/advisory steps; each reported **197 passed / 0 failed**, with cargo-deny advisories/bans/licenses/sources all `ok`.
+- Live inventory is exactly `main`, `rotator-state`, and the single active M5 branch; PR #5 is the only open PR. This work created no replacement branch or PR.
 
-## Batched remediation
+## Batched remediation candidate
 
-1. **AUD-M5-001 (previously P1):** `CencCipher::apply_at` preflights the representable half-open byte range and last AES counter block before XOR; tests cover an all-FF counter with a 17-byte input, preservation of original bytes on counter/range error, the valid final counter byte, a boundary-crossing range, unrepresentable `offset + len`, and `source_offset + sample_len` overflow/no output writes.
-2. **AUD-M5-002 (previously P2):** `fixtures/m5/cenc_8byte_iv.json` is an invented plaintext/key oracle independently generated with Python `cryptography` AES-128-CTR outside this Rust implementation. It records 8-byte IV normalization as `IV || 0000000000000000`. The M5 verifier loads the fixture and checks seven byte ranges, including offsets 3, 15, 16 and 29, with both `decrypt_range` and random `CencReader` seeks. Existing 16-byte-IV coverage remains.
+1. **AUD-M5-001 (previously P1):** `CencCipher::apply_at` preflights representable half-open byte range and final AES-CTR block before any XOR; tests cover an all-FF counter with a 17-byte input, preservation of original bytes on counter/range errors, the valid final counter byte, boundary-crossing request, `offset + len` overflow, and `source_offset + sample_len` overflow/no output writes.
+2. **AUD-M5-002 (previously P2):** `fixtures/m5/cenc_8byte_iv.json` is an invented plaintext/key oracle independently generated using Python `cryptography` AES-128-CTR outside this Rust implementation. The fixture records 8-byte IV normalization as `IV || 0000000000000000`. `verify-m5` loads it and checks seven ranges (including offsets 3, 15, 16 and 29) using `decrypt_range` and random `CencReader` seeks. The existing 16-byte oracle remains.
 3. **AUD-M5-003 (previously P2):** positive structural tests cover extended-size and size-zero boxes, UUID and extended UUID headers, `meta` FullBox child offsets/sizes/payload, configured source-size cap, and parent-bound rejection.
 
-Implementation/test/fixture paths:
+Touched active-branch paths:
 - `crates/core-media/src/lib.rs`
 - `crates/parity-cli/src/main.rs`
 - `fixtures/m5/cenc_8byte_iv.json`
 - append-only evidence in `docs/PARITY_ACCEPTANCE.md`
 
-No new dependencies, real media, service credentials, production DRM keys, or Go source were added. Existing tests, the independent 16-byte oracle, and KEEP contracts remain.
+No new dependencies, real media, service credentials, production DRM keys, or Go source were added. Existing tests and all KEEP constraints remain.
 
-## CI and test result
+## Open parity-matrix scope gap (must not be silently closed)
 
-The code SHA workflow and current PR-head workflow both passed every required step: panic/unsafe policy, Format, Clippy, Build, Test, and dependency license/advisory checks. Each reported the same **197 passed / 0 failed** across the workspace. cargo-deny reported advisories/bans/licenses/sources all `ok`. The current-head job and exact logs were checked live; these are not claims inferred from historical run names.
+At live main SHA `e5c99a51d8f09bd0754a489dc82150191d47773b`, `docs/PARITY_MATRIX.md` still has RU-001 status `PLANNED`. The active M5 work-item `allowed_paths` permits `crates/core-media/**`, `crates/parity-cli/**`, and `fixtures/m5/**`; its shared-write allowlist includes `docs/PARITY_ACCEPTANCE.md` but **does not include `docs/PARITY_MATRIX.md`**. This developer node therefore did not edit the matrix or broaden authorization. The acceptance ledger and PR body disclose this limitation. The candidate is not to be called fully parity-accepted while the RU-001 matrix row remains PLANNED. As an independent gate, explicitly disposition this mismatch in the audit report; do not mutate the matrix. Require a properly authorized future update or other governance-approved resolution before M5 is treated as fully accepted. If this is a blocker, return the work item instead of approving it.
 
-Initial batch SHA `2e7395508ce27481a72f6b671712acbb4e8926f0` failed only Format. The job log showed rustfmt wrapping/whitespace in the added tests; a formatting-only repair produced code SHA `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce`, and its full exact-SHA CI passed. This failure and repair remain recorded. Local `cargo`, `rustc` and `rustfmt` were unavailable, so no local Rust command is claimed.
+## Audit instructions / limitations
 
-## Independent audit instructions
+Audit the full diff from base `e5c99a51d8f09bd0754a489dc82150191d47773b` through code SHA `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce`, plus the current PR/ledger head `25c5b6b3b78c1f58b41c204cf91ddb717b062b7a`. Re-check live PR HEAD and the exact CI evidence above; do not substitute historical runs for `4cf596...`, `69d5...`, or the intermediate head.
 
-Audit the complete diff from base `e5c99a51d8f09bd0754a489dc82150191d47773b` through code SHA `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce`, plus the current PR/ledger head `25c5b6b3b78c1f58b41c204cf91ddb717b062b7a`. Re-check the live PR HEAD and the two exact SHA CI runs rather than relying on earlier green runs for `4cf596...`, `69d5...`, or the intermediate doc head `05ab...`.
-
-Inspect CENC counter/block semantics and no-partial-mutation behavior; independent 8-byte IV vector arithmetic/provenance and range/seeking; parser header semantics, parent/source limits and nesting; exact `verify-m5` wiring; bounded-memory/no-media-persistence behavior; dependency/license/source gates; all KEEP and allowed-path constraints. Report P0/P1/P2 and evidence without modifying production code. Findings are **not** declared independently closed by this handoff. Keep PR #5 Draft/unmerged, write an independent audit report and Reviewer handoff/state atomically, and transfer control to REVIEWER only after audit.
+Inspect CENC last-block/counter semantics and no-partial-mutation guarantees; 8-byte IV vector bytes and provenance; range/random-seek integration; parser header/parent/source limits and nesting; bounded memory and no media persistence; allowed paths; license/source boundaries; all KEEP. Report P0/P1/P2 with evidence without editing production code. The three findings are **not** declared independently closed by this developer handoff. Keep PR #5 Draft/unmerged, write a separate audit report and Reviewer handoff/state atomically, and transfer control to REVIEWER only after independent audit.
 
 Carry forward unchanged:
 - `PM-CATALOG-017` remains an M6 KEEP.
