@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_CANDIDATE_CI_IN_PROGRESS
+status: M6_FINAL_PR_HEAD_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M6_RUST_FAST_CI_FAILURE_REPAIR
+mode: M6_FINAL_HEAD_CI_VERIFY
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -44,13 +44,13 @@ automation_policy:
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
 code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
 patch_sha: null
-acceptance_doc_sha: 5ddde9a8b3d2cea12a0f9f3a14f200722d2437f6
-candidate_pr_head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
-candidate_ci_run_id: 47843882363
-candidate_ci_job_id: 146714381793
+acceptance_doc_sha: 1ca51f26520ff46d2212c12fe80aadeab61c56a5
+candidate_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+candidate_ci_run_id: 47844333578
+candidate_ci_job_id: 146715964897
 candidate_ci_conclusion: IN_PROGRESS
-exact_pr_head_ci_run_id: 47843882363
-exact_pr_head_ci_job_id: 146714381793
+exact_pr_head_ci_run_id: 47844333578
+exact_pr_head_ci_job_id: 146715964897
 exact_pr_head_ci_conclusion: IN_PROGRESS
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
@@ -8394,4 +8394,32 @@ m6_ci_repair_checkpoint:
     engineering failure in one batch. Only after every required CI step passes,
     reconcile the acceptance ledger and hand the exact SHA to an independent
     AUDITOR; do not self-audit or self-review.
+  background_worker: NONE
+
+
+# M6 final acceptance-doc head checkpoint — 2026-12-07
+
+m6_final_doc_head_ci_checkpoint:
+  work_item_id: M6-RUNTIME-RPC-001
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  code_ci:
+    run_id: 47843882363
+    job_id: 146714381793
+    head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+    status: completed
+    conclusion: success
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  acceptance_doc_blob_sha: 1ca51f26520ff46d2212c12fe80aadeab61c56a5
+  parity_matrix_blob_sha: 15db973b9444214b438559ad6d33265fcc03b909
+  final_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+  exact_final_pr_head_ci:
+    run_id: 47844333578
+    job_id: 146715964897
+    status: in_progress
+    conclusion: null
+    head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+  next_role: DEVELOPER
+  next_task: Verify exact final PR-head run 47844333578. If successful, hand the exact final diff and CI evidence to an independent AUDITOR; do not self-audit, self-approve, or merge.
   background_worker: NONE
