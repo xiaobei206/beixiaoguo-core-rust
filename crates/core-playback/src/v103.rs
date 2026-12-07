@@ -805,8 +805,11 @@ fn parse_fallback_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PlaybackIdentity;
-    use crate::resolver::PlaybackProtocol;
+    use crate::{PlaybackIdentity, PlaybackOptions, RequestBudget};
+    use crate::identity::CancellationToken;
+    use crate::resolver::{PlaybackProtocol, PlaybackResolver, PlaybackResponse, PlaybackTransport};
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
 
     #[derive(Clone, Default)]
     struct TestProfile {
@@ -831,6 +834,49 @@ mod tests {
     impl V103PlaybackProfile for TestProfile {
         fn v103_device_metadata(&self) -> &V103DeviceMetadata {
             &self.metadata
+        }
+    }
+
+    struct SequenceTransport {
+        responses: Mutex<VecDeque<PlaybackResponse>>,
+        requests: Mutex<Vec<PlaybackRequest>>,
+    }
+
+    impl SequenceTransport {
+        fn new(responses: Vec<PlaybackResponse>) -> Self {
+            Self {
+                responses: Mutex::new(responses.into()),
+                requests: Mutex::new(Vec::new()),
+            }
+        }
+
+        fn requests(&self) -> Result<Vec<PlaybackRequest>, PlaybackError> {
+            self.requests
+                .lock()
+                .map(|requests| requests.clone())
+                .map_err(|_| PlaybackError::Transport)
+        }
+    }
+
+    impl PlaybackTransport for SequenceTransport {
+        fn execute(
+            &self,
+            request: &PlaybackRequest,
+            cancellation: &CancellationToken,
+            _max_response_bytes: usize,
+        ) -> Result<PlaybackResponse, PlaybackError> {
+            if cancellation.is_cancelled() {
+                return Err(PlaybackError::Canceled);
+            }
+            self.requests
+                .lock()
+                .map_err(|_| PlaybackError::Transport)?
+                .push(request.clone());
+            self.responses
+                .lock()
+                .map_err(|_| PlaybackError::Transport)?
+                .pop_front()
+                .ok_or(PlaybackError::Transport)
         }
     }
 
@@ -1037,6 +1083,65 @@ mod tests {
         )?;
         assert_eq!(request.signing, PlaybackSigningMode::PreSigned);
         assert!(request.url.contains("signature=synthetic"));
+        Ok(())
+    }
+
+    #[test]
+    fn concrete_v103_protocol_runs_through_bounded_resolver_and_parser()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let protocol = V103PlaybackProtocol::new();
+        let transport = SequenceTransport::new(vec![
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: include_bytes!("../../../fixtures/m4/dynamic_dash_response.json").to_vec(),
+            },
+        ]);
+        let budget = RequestBudget::new(8)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+        let result = resolver.resolve(
+            &profile,
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+
+        assert!(result.failure.is_none(), "{:?}", result.failure);
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::SingleV5)
+        );
+        assert_eq!(result.resolution.diagnostics.requests, 3);
+        assert!(
+            result
+                .resolution
+                .selection
+                .as_ref()
+                .is_some_and(|selection| selection.stream.protected)
+        );
+        let requests = transport.requests()?;
+        assert_eq!(requests.len(), 3);
+        assert!(requests[0].url.contains("api5-normal-sinfonlineb"));
+        assert!(requests[1].url.contains("api5-normal-sinfonlinea"));
+        assert_eq!(requests[0].method, "GET");
+        assert!(requests[0].body.is_empty());
+        assert_eq!(requests[0].signing_body_override, Some(Vec::new()));
+        assert!(requests[2].url.contains(V103_PLAYBACK_SINGLE_PATH));
+        assert_eq!(requests[2].method, "POST");
+        assert!(!requests[2].body.is_empty());
+        assert_eq!(
+            requests[2].headers.get("Content-Encoding").map(String::as_str),
+            Some("gzip")
+        );
         Ok(())
     }
 
