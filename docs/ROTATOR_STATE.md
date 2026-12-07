@@ -7991,3 +7991,38 @@ Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 - Next role: `REVIEWER / HOLD`. Resume only after an explicitly authorized RU-001 governance disposition is recorded, then re-fetch all live refs, PR diff, audit/review artifacts and exact-SHA CI. Do not create M6 branch/PR before M5 acceptance and merge.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+latest_reviewer_result:
+  reviewed_on_utc: 2026-12-07
+  reviewed_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+  reviewed_state_parent_sha: 91e6c72a042464a9a8474bc1dbf33bfc6e4c3a40
+  reviewed_pr_number: 5
+  reviewed_pr_state: OPEN_DRAFT
+  reviewed_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+  code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+  acceptance_doc_sha: 3d2347826a8f3cac134de8a8a731a4c3b5501bb5
+  matrix_doc_sha: 216db9974e58ad077259e1c22a5770d43518dc91
+  matrix_ru001_status: PLANNED
+  exact_code_ci:
+    workflow: Rust Fast CI
+    run_id: 47806518079
+    job_id: 146585737144
+    head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+    conclusion: success
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47806894750
+    job_id: 146587030697
+    head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+    conclusion: success
+  auditor_report_path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
+  auditor_report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
+  reviewer_report_path: reviews/M5-MEDIA-CENC-RANGE-001-2026-12-07-reviewer-ru001-hold.md
+  decision: HOLD_NO_APPROVAL_RU001_GATE
+  merge_authorized: false
+  next_role: DEVELOPER
+  next_task: >-
+    Wait for explicit maintainer authorization to update docs/PARITY_MATRIX.md
+    or approve an equivalent traceable RU-001 governance disposition. Until then,
+    keep PR #5 draft and unmerged; do not create M6 branch or PR.
