@@ -1180,8 +1180,10 @@ mod tests {
             thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(runtime.active_operations(), 1);
+        // The admission path rejects before reading the request. Keep this
+        // second connection empty so unread client bytes cannot turn the server's
+        // complete 503 response into a platform-dependent TCP RST on close.
         let mut saturated = TcpStream::connect(address)?;
-        saturated.write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
         let mut unavailable = Vec::new();
         let mut buffer = [0u8; 512];
         loop {
