@@ -7,8 +7,8 @@ mode: AUDIT
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 110
-strategy_switch_count: 8
+root_attempt_count: 113
+strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
 same_root_failure_streak: 0
@@ -17,30 +17,31 @@ execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: ff619f98b5763d457c5b80fea7b0c1cdb024dcc0
+  effective_main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 2
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 remains on existing PR #4 / branch rotator/m4-playback-drm-20261206. Implementation code
-    SHA 8cb90f0d46cdb04a6ee89ccd5068561b28dab4c4 is covered by exact Rust Fast CI
-    #47747905180: completed/success with head_sha exact; panic/unsafe policy, Format, Clippy,
-    Build, Test and dependency license/advisory checks all passed; 184 tests passed, zero failed.
-    The append-only M4 developer-candidate acceptance row is committed at docs-only patch SHA
-    56151669782659dee65cd8139e595d8c7b64561c on the same PR branch. CI evidence applies to
-    the code SHA, not the later documentation-only PR head. Handoff to independent AUDITOR is
-    persisted at handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-to-auditor-8cb90f0.md,
-    commit ab8cb363f6a791109c0c22a708e3bb7448a46252. M4 is not audited, reviewed, accepted
-    or merged. Real service/device playback, app-host default-phone CSPRNG wiring, exact separate
-    four-second activation deadline parity and production Legacy signer parity remain for
-    independent source-to-test adjudication. Global PM-FIXTURE-029 remains PENDING_FIXTURE_AUDIT;
-    AUD-M0-002 remains mandatory before Release. Branch hygiene is not compliant yet: legacy
-    M2/M3 refs remain, PR #1 is an old open draft with four unique commits, and a stale staging ref
-    exists. The connector has no delete-ref operation; do not discard unverified refs.
+    M4 remains on the existing PR #4 / branch rotator/m4-playback-drm-20261206. The
+    developer batch is consolidated into code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34, parented on the prior
+    PR-head/docs patch 56151669782659dee65cd8139e595d8c7b64561c. Exact Rust Fast CI
+    #47749997271 / job 146400393812 completed/success with head_sha exactly equal to the
+    candidate; release panic/unsafe policy, Format, Clippy, Build, Test and dependency
+    license/advisory steps all succeeded; 186 tests passed and zero failed. The batch
+    fixes the Go-compatible 4-second Passport activation deadline and identity-refresh
+    owner cancellation with an independently cancelable parent-linked child token.
+    The M4 verifier and route/DRM/identity E2E remain synthetic/offline only. Candidate
+    is not independently audited, reviewed, accepted or merged. Next role is independent
+    AUDITOR; only after audit PASS may a separate REVIEWER decide. Keep PR #4 draft and
+    do not begin M5 until both roles accept. App-host default-phone CSPRNG wiring,
+    production Legacy signer, live service/device playback, global PM-FIXTURE-029 audit
+    and mandatory pre-Release AUD-M0-002 source-rights gate remain open. Obsolete M2/M3
+    and staging refs plus old draft PR #1 remain; the connector has no delete-ref action,
+    so branch hygiene is still noncompliant and unverified refs must not be discarded.
 
-base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 8cb90f0d46cdb04a6ee89ccd5068561b28dab4c4
+base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+code_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 patch_sha: 56151669782659dee65cd8139e595d8c7b64561c
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,8 +52,9 @@ latest_audit_report:
   path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-bc3e674.md
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
-  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-to-auditor-8cb90f0.md
-  handoff_commit_sha: ab8cb363f6a791109c0c22a708e3bb7448a46252
+  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-to-auditor-c041719.md
+  handoff_commit_sha: null
+  committed_with_state: true
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -4470,3 +4472,96 @@ current_m4_developer_handoff_2026_12_06_8cb90f0:
     fixtures, and exact run/job/log. Produce an append-only report on rotator-state. If any
     required finding remains open, return to Developer. If audit passes, hand to independent
     Reviewer; do not merge or start M5 before Reviewer approval.
+
+
+current_m4_developer_candidate_2026_12_06_c041719:
+  completed_role: DEVELOPER
+  next_role: AUDITOR
+  next_mode: AUDIT
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  pr_head_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+  code_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+  code_commit_parent: 56151669782659dee65cd8139e595d8c7b64561c
+  patch_sha: 56151669782659dee65cd8139e595d8c7b64561c
+  exact_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47749997271
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47749997271
+    job_id: 146400393812
+    head_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+    status: completed
+    conclusion: success
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+      - Post Run Swatinem/rust-cache@v2
+      - Post Run actions/checkout@v4
+    skipped_step:
+      - Report M0 seed state (not an M0 run)
+    tests:
+      core_model: 17
+      core_playback: 68
+      core_protocol: 74
+      series_batch: 10
+      series_detail: 4
+      parity_cli_unit: 4
+      cli_integration: 9
+      passed: 186
+      failed: 0
+  delivered:
+    - 4,000 ms Passport activation request deadline; override is capped by configured transport timeout; zero override rejected before signing/network
+    - resolver/transport E2E asserts 15,000 ms registration and 4,000 ms for both activation cycles in the registration -> activation 503 -> VideoTab 110001 -> re-register -> activate -> same-route Dynamic/DASH -> selected Spade key flow
+    - identity cache refresh uses independent child cancellation linked to owner operation; parent cancellation propagates, child invalidation/close does not cancel parent operation
+    - child/grandchild cancellation propagation and isolation test
+    - owner cancellation rejects late non-cooperative provider result; existing waiter, invalidation, close and generation tests retained
+    - one consolidated M4 code commit on existing PR #4 branch
+  ci_recovery_history:
+    - failed_sha: 55e2754efa0b3bcad2215e172e258d6aa94bf6a4
+      run_id: 47749468464
+      failure: three identity tests observed owner token aliasing; cache invalidation/close cancellation incorrectly aliased caller cancellation
+      resolution: replaced aliased token strategy with parent-linked independently cancelable child token
+    - failed_sha: 31d121ed20c52b792542287329feb0c19e0d4f9f
+      run_id: 47749676635
+      failure: Format only; one rustfmt line-wrap
+      resolution: rustfmt line-wrap corrected
+    - failed_sha: 8666110d8f1a35a2c806fb7f887f28d30113a809
+      run_id: 47749770805
+      failure: compile error; core_protocol::CancellationToken supports Default but not new()
+      resolution: switched to Default
+    - intermediate_green_sha: 251f34cf633814853afefe7996ea15c5db328cb6
+      run_id: 47749898305
+      conclusion: success; same tree as final squashed candidate; 186 passed / 0 failed
+    - final_candidate_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
+      run_id: 47749997271
+      conclusion: success; exact head SHA; 186 passed / 0 failed
+  independent_review:
+    auditor: PENDING
+    reviewer: PENDING
+    merge_authorized: false
+    acceptance_ledger_update: HOLD_UNTIL_AUDITOR_AND_REVIEWER_EVIDENCE
+  remaining_open_gates:
+    - Android/iOS app-host wiring and default-phone attachment of native Passport CSPRNG is unproven
+    - production Legacy signer remains absent and gated; FakeLegacySigner is test-only
+    - no live upstream, real Passport account, production credential, physical device or physical playback acceptance
+    - global PM-FIXTURE-029 remains PENDING_FIXTURE_AUDIT
+    - AUD-M0-002 remains mandatory before public Release
+    - branch hygiene remains noncompliant; obsolete M2/M3/staging refs and old draft PR #1 remain due no safe delete-ref connector operation
+  next_task: >-
+    Independently audit exact code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34 and current main base fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd against the complete
+    PR #4 diff, pinned Go source checkpoint, GO_API_INVENTORY, PARITY_MATRIX, source-to-test mapping,
+    JSON/wire/route/error semantics, identity lifecycle/cancellation/timeout, key isolation/redaction,
+    fixture provenance and license/source-rights boundaries. Write an append-only audit report on
+    rotator-state. If findings remain, return to DEVELOPER on the same PR #4 branch. If audit passes,
+    hand to a separate REVIEWER; do not update M4 acceptance to PASS, merge, or begin M5 before both
+    independent roles accept.
