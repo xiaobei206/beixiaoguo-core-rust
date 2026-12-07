@@ -1,0 +1,40 @@
+# M4 Developer Handoff — 2026-12-06 (candidate 8d2c188)
+
+## Role and current remote refs
+
+- Completed role: **DEVELOPER** / mode **BUILD**.
+- Next role: **DEVELOPER** / mode **BUILD**. The M4 candidate is not ready for AUDITOR.
+- Milestone/work item/failure group: `M4 / M4-PLAYBACK-DRM-001` (preserve the same failure_group_id).
+- Live main HEAD: `4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4`.
+- M4 branch: `rotator/m4-playback-drm-20261206`.
+- Current M4 candidate SHA: `8d2c1889f323506a63a29b7d2dc7b941f9e92aa2`.
+- PR #4: open, draft, unmerged; base SHA `4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4`. Do not merge.
+- rotator-state branch HEAD at handoff preparation: `5a37c91abd55c85e0dcd615ff4675f2b9b29eed6`. Re-fetch before updating.
+- State file blob at handoff preparation: `d4c7c335abe00282135201b527855c154c9e4ce1`.
+
+## Work completed in this slice
+
+- Inspected exact CI failure #236 (`47736559635`, head `d89ea680e65ffec85d6e9040dba9a69a40840b37`): Format passed; Clippy failed on unused V103 imports, unused `Signature`/`Mutex`, a needless `DeviceDescriptor::default()` update, and missing `PlaybackProtocol` trait import in transport tests.
+- Commit `2a7b50b323d9f09f3b443939c6cd713280fc1aa8` removed those unused/needless imports and brought the trait into test scope. Its exact CI #237 (`47737044819`) failed at Format because import ordering remained unformatted.
+- Commit `37197eb33e1543c9103f3d993cc66da0b477664b` added two transport tests: pre-cancelled operation exits before signing or HTTP; oversized response is rejected by Core HttpClient with the configured response bound. Exact CI #238 (`47737108791`) also failed at Format, with import order, test signature layout and trailing blank-line differences.
+- Commit `8d2c1889f323506a63a29b7d2dc7b941f9e92aa2` applies those exact rustfmt corrections on top of #238. This is the current PR head.
+- Current exact-head Rust Fast CI run #239: `47737304983`, head SHA `8d2c1889f323506a63a29b7d2dc7b941f9e92aa2`, status **in_progress** at checkpoint; job `146360238839`. Verify its final conclusion and each step. Do not claim green yet.
+- The run #237 and #238 engineering failures are now accounted as two new root attempts after the live state checkpoint at 85: current cumulative `root_attempt_count=87`; `same_root_failure_streak=2` for the consecutive Format/rustfmt root; `strategy_switch_count=4`; `infra_failure_count=1`; `last_deep_replan_at_root_attempt_count=100`; next deep replan threshold 150. Do not reset or reduce any counters. If another same-root failure makes the streak reach 3, follow the permanent policy and switch to a materially different validation/implementation route before continuing.
+- The previous live state checkpoint had root count 85 after CI #236; it listed #238 as pending before #238 had completed. #237 and #238 are therefore both newly counted engineering failures.
+- No GitHub auth or repository permission failure was encountered. A direct container clone was unavailable due runtime DNS/network resolution, but GitHub API/connector reads and writes are working; this is not NEEDS_HUMAN.
+
+## Current M4 candidate scope
+
+- Existing M4A/B/C work remains on the branch: playback models/selection and bounded Dynamic/DASH parsing; stream-scoped, redacted DRM KeyMaterial; process-local identity cache; resolver route ordering, bounded retries/fallback and request budget.
+- M4D V103 adapter and transport bridge are present: request mapping, V5 signing through the Core `V103Signer`, bounded `HttpClient`/RoundTripper path, redirect policy, response cap and explicit legacy signer injection (Legacy remains disabled without an explicit signer).
+- Transport regression tests now cover signing input/outbound body behavior, gzip body/signature path, signer authority/path restriction, signature header validation, redirects, concurrency/deadline/response bounds, pre-cancelled operation and oversized response.
+- M4E is **not complete**: confirm all Go Core route contracts and all enabled route payload/query/header/origin-failover variants, wire the actual adapter → resolver → parser → selector → diagnostics FakeTransport chain, exercise malformed/error/fallback and per-stream KeyMaterial lifecycle, and run `parity-cli verify-m4` plus applicable `verify-m1`, `verify-m2`, `verify-m3`.
+- Check the M3 acceptance append remains additive and exact. Preserve all KEEP rows, especially `PM-CATALOG-017` (M6 end-to-end non-resettable budget gate). `AUD-M0-002` remains the global mandatory pre-Release source-rights gate.
+- The only code scope remains `crates/core-playback/**`, `crates/parity-cli/**`, `fixtures/m4/**`; shared allowlist remains exactly `Cargo.toml`, `Cargo.lock`, `docs/PARITY_ACCEPTANCE.md`. MIT-only. Do not read `lvguo-core` in M4. Go Core pinned source baseline remains the behavior reference.
+
+## Next concrete actions
+
+1. Poll exact run #239 and inspect every job/step/log. If red, count this engineering/infra failure correctly, preserve the group/counters, fix or switch route per policy, and push a new exact candidate SHA. Never substitute a prior green run.
+2. Once Rust Fast CI passes on the exact candidate, independently verify all required M4 tests/fixture paths and close M4E gaps before updating the PR description and handing the precise candidate to **AUDITOR**.
+3. DEVELOPER must not self-audit, create an audit report, approve, merge or release. AUD-M0-002 still blocks public release.
+
