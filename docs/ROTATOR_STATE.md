@@ -6873,3 +6873,19 @@ This append records the fresh read-only revalidation from the Rotator execution 
 - The connected GitHub toolset available in this execution exposes no authorized safe DELETE-ref operation. No branch was deleted, force-updated, repointed or otherwise rewritten. Do not use update_ref as a deletion substitute; do not create an M5 branch or PR until the required two-permanent-plus-at-most-one-active layout is actually restored and re-queried.
 
 Reviewer disposition for this round: M4 remains accepted and merged; ROTATOR-OPS-P2-001 remains unresolved and continues to hard-block M5 branch creation. Next role remains REVIEWER / GOVERNANCE_CLEANUP, to resume only when an authorized safe ref-deletion capability is available. No background execution is claimed.
+
+
+## Reviewer revalidation — 2026-12-07 (verified by current execution node)
+
+This invocation independently re-fetched the permanent refs, branch collection, PR inventories, PR #4, exact M4 Action runs and the exact PR-head job/steps, plus the main parity matrix and acceptance ledger. No product source, test, fixture, Milestone branch or PR was modified.
+
+- `main` remains `e5c99a51d8f09bd0754a489dc82150191d47773b`; this state branch was `34f1d12a1558c28dcf2b07f1452de91084a9fa7b` before this append.
+- Live `ROTATOR_STATE` continues to specify `code_sha=36acb166f3c40148f941440d512a6366c7cdbd56`, `patch_sha=reviewed_sha=3f3c41b9422679f897fb4e181ab6d907602f35e8`. PR #4 is CLOSED / MERGED at `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; it is not an open continuation target and no replacement M4 branch/PR is warranted.
+- The exact code SHA CI is run `47753015330` / job `146409991525`, completed/success. The exact PR-head SHA CI is run `47753147625` / job `146410400520`, completed/success; its panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps are each completed/success. The 187-pass / 0-fail result and independent M4 Auditor/Reviewer dispositions remain recorded in the append-only acceptance row.
+- The live M4 matrix/ledger still shows PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030 and M4 scope of PM-IDENTITY-025 as KEEP and independently accepted. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains globally pending fixture audit; AUD-M0-002 remains a pre-public-Release rights gate.
+- Branch collection still has 8 refs: the two permanent refs plus six non-permanent refs (M2 compatibility, M2 parity-fixes, M2 transport-hardening, M3 catalog, M4 playback, and M2 payload staging). Open PR count is 0; PR #1–#4 are closed, with #2/#3/#4 merged and #1 unmerged/closed.
+- The available connected GitHub actions still expose no real delete-ref/delete-branch operation. GET-only `fetch` and ref-moving `update_ref` cannot safely remove branches. No ref was deleted, force-updated, repointed or worked around. This prevents restoring the required branch layout in this execution.
+- Governance state is unchanged: `status=M4_ACCEPTED_PR1_CLOSED_GOVERNANCE_CLEANUP_BLOCKED_M5`, `role=REVIEWER`, `mode=GOVERNANCE_CLEANUP`, `work_item_id=ROTATOR-OPS-P2-001`. M5 has not started and remains blocked until authorized safe ref deletion and a fresh inventory of exactly `main` + `rotator-state`.
+- Counters remain `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. No background execution is running or claimed.
+
+Next role: REVIEWER / GOVERNANCE_CLEANUP. Do not hand off to M5 DEVELOPER until the branch-layout gate is actually cleared.
