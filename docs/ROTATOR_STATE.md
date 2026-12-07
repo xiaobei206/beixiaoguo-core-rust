@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 93
+root_attempt_count: 94
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+code_sha: 8f5c078714962299d077de660da82483cec81175
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: e7dd13de319f7c2f519e2042a7b5330773b6489d
+  handoff_commit_sha: f8d6f334f20f3a682db331b65fb72110770d30f2
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3246,22 +3246,21 @@ current_ci_evidence:
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
   status: pending_candidate
-  code_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+  code_sha: 8f5c078714962299d077de660da82483cec81175
   run_id: null
   job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
-  previous_run_id: 47739148489
-  previous_run_conclusion: success
-  previous_code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
-  previous_tests_passed: 161
+  pr_head_sha: 8f5c078714962299d077de660da82483cec81175
+  previous_run_id: 47739360532
+  previous_run_conclusion: failure
+  previous_failure: Format rustfmt in identity cache parity tests
   tests_passed: null
   tests_failed: null
   url: null
   note: >-
-    Current candidate adds Go-parity identity cache TTL/invalid identity and canceled waiter coverage.
-    Await an exact-head run; no previous CI evidence is reused.
+    Current identity tests retain validation and waiter cancellation cases with all exact rustfmt
+    corrections applied. Exact-head CI is pending.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3365,8 +3364,8 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: null
-last_ci_status: pending_candidate
+last_ci_run_id: 47739360532
+last_ci_status: completed/failure
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3826,3 +3825,32 @@ current_m4_identity_parity_checkpoint_2026_12_06_b59e82e:
     last_deep_replan_at_root_attempt_count: 100
     next_deep_replan_at_root_attempt_count: 150
   next_task: verify exact CI and continue Go-to-Rust identity/route parity matrix; no self-audit or merge
+
+current_m4_identity_parity_checkpoint_2026_12_06_8f5c078:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 8f5c078714962299d077de660da82483cec81175
+  failed_candidate_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    previous_run_id: 47739360532
+    previous_head_sha: b59e82eaf8b46d133a077f76ae60a3301ad9b9b1
+    previous_conclusion: failure
+    failure_root: Format rustfmt
+    current_head_sha: 8f5c078714962299d077de660da82483cec81175
+    current_status: pending_candidate
+  counters:
+    root_attempt_count: 94
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  next_task: verify exact candidate CI, especially identity validation and waiter cancellation; no self-audit or merge
