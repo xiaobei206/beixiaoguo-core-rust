@@ -224,71 +224,81 @@ fn build_registration_request(
         ("package", APP_PACKAGE.to_owned()),
     ];
     let query = encode_query(pairs);
+    let mut header = serde_json::Map::new();
+    for (key, value) in [
+        ("aid", Value::from(8662)),
+        ("access", Value::from("wifi")),
+        ("app_version", Value::from(APP_VERSION_NAME)),
+        ("app_version_minor", Value::from(APP_VERSION_NAME)),
+        ("channel", Value::from(metadata.channel.clone())),
+        ("device_brand", Value::from(metadata.brand.clone())),
+        ("device_manufacturer", Value::from(metadata.brand.clone())),
+        ("device_model", Value::from(metadata.model.clone())),
+        ("device_category", Value::from("phone")),
+        ("device_platform", Value::from("android")),
+        ("os", Value::from("Android")),
+        ("os_api", Value::from(metadata.os_api)),
+        ("os_version", Value::from(metadata.os_version.clone())),
+        ("density_dpi", Value::from(metadata.dpi)),
+        ("display_density", Value::from("xhdpi")),
+        ("resolution", Value::from(metadata.resolution.clone())),
+        ("language", Value::from("zh")),
+        ("timezone", Value::from(8)),
+        ("tz_name", Value::from("Asia/Shanghai")),
+        ("tz_offset", Value::from(28800)),
+        ("region", Value::from("CN")),
+        ("package", Value::from(APP_PACKAGE)),
+        ("version_code", Value::from(APP_VERSION_CODE)),
+        ("manifest_version_code", Value::from(APP_VERSION_CODE)),
+        ("update_version_code", Value::from(APP_VERSION_CODE)),
+        ("apk_first_install_time", Value::from(now_unix_millis)),
+        ("cdid", Value::from(ids.cdid.clone())),
+        ("clientudid", Value::from(ids.client_udid.clone())),
+        ("openudid", Value::from(ids.open_udid.clone())),
+        ("cpu_abi", Value::from("arm64-v8a")),
+        ("display_name", Value::from(APP_DISPLAY_NAME)),
+        ("sdk_version", Value::from("3.7.2")),
+        ("sdk_target_version", Value::from(29)),
+        ("sdk_flavor", Value::from("china")),
+        ("guest_mode", Value::from(0)),
+        ("is_system_app", Value::from(0)),
+        ("not_request_sender", Value::from(0)),
+        ("oaid_may_support", Value::from(true)),
+        ("ipv6_list", Value::Array(Vec::new())),
+        ("sim_serial_number", Value::Array(Vec::new())),
+        ("device_id", Value::from("0")),
+        ("install_id", Value::from("0")),
+        ("req_id", Value::from(ids.client_udid.clone())),
+    ] {
+        header.insert(key.to_owned(), value);
+    }
+    header.insert(
+        "oaid".to_owned(),
+        json!({
+            "req_id": ids.cdid,
+            "hw_id_version_code": "0",
+            "take_ms": "6",
+            "is_track_limited": "false",
+            "query_times": "1",
+            "id": ids.cdid,
+            "time": oaid_time.to_string()
+        }),
+    );
+    header.insert(
+        "custom".to_owned(),
+        json!({
+            "is_android_fold": 0,
+            "filter_warn": 0,
+            "web_ua": "",
+            "is_android_pad": 0,
+            "client_ipv4": ""
+        }),
+    );
     let payload = json!({
         "magic_tag": "ss_app_log",
-        "header": {
-            "aid": 8662,
-            "access": "wifi",
-            "app_version": APP_VERSION_NAME,
-            "app_version_minor": APP_VERSION_NAME,
-            "channel": metadata.channel,
-            "device_brand": metadata.brand,
-            "device_manufacturer": metadata.brand,
-            "device_model": metadata.model,
-            "device_category": "phone",
-            "device_platform": "android",
-            "os": "Android",
-            "os_api": metadata.os_api,
-            "os_version": metadata.os_version,
-            "density_dpi": metadata.dpi,
-            "display_density": "xhdpi",
-            "resolution": metadata.resolution,
-            "language": "zh",
-            "timezone": 8,
-            "tz_name": "Asia/Shanghai",
-            "tz_offset": 28800,
-            "region": "CN",
-            "package": APP_PACKAGE,
-            "version_code": APP_VERSION_CODE,
-            "manifest_version_code": APP_VERSION_CODE,
-            "update_version_code": APP_VERSION_CODE,
-            "apk_first_install_time": now_unix_millis,
-            "cdid": ids.cdid,
-            "clientudid": ids.client_udid,
-            "openudid": ids.open_udid,
-            "cpu_abi": "arm64-v8a",
-            "display_name": APP_DISPLAY_NAME,
-            "sdk_version": "3.7.2",
-            "sdk_target_version": 29,
-            "sdk_flavor": "china",
-            "guest_mode": 0,
-            "is_system_app": 0,
-            "not_request_sender": 0,
-            "oaid_may_support": true,
-            "ipv6_list": [],
-            "sim_serial_number": [],
-            "device_id": "0",
-            "install_id": "0",
-            "req_id": ids.client_udid,
-            "oaid": {
-                "req_id": ids.cdid,
-                "hw_id_version_code": "0",
-                "take_ms": "6",
-                "is_track_limited": "false",
-                "query_times": "1",
-                "id": ids.cdid,
-                "time": oaid_time.to_string()
-            },
-            "custom": {
-                "is_android_fold": 0,
-                "filter_warn": 0,
-                "web_ua": "",
-                "is_android_pad": 0,
-                "client_ipv4": ""
-            }
-        },
+        "header": Value::Object(header),
         "_gen_time": now_unix_millis
-    });
+    });;
     let plaintext =
         serde_json::to_vec(&payload).map_err(|_| PlaybackIdentityError::InvalidResponse)?;
     let body = encrypt_tt_data(&plaintext, seed)?;
@@ -707,18 +717,6 @@ fn hex_nibble(byte: u8) -> Option<u8> {
         b'a'..=b'f' => Some(byte - b'a' + 10),
         b'A'..=b'F' => Some(byte - b'A' + 10),
         _ => None,
-    }
-}
-
-fn map_exchange_error(error: PlaybackError) -> PlaybackIdentityError {
-    match error {
-        PlaybackError::Canceled => PlaybackIdentityError::Canceled,
-        PlaybackError::RequestBudgetExceeded => PlaybackIdentityError::RequestBudgetExceeded,
-        PlaybackError::ResponseTooLarge => PlaybackIdentityError::ResponseTooLarge,
-        PlaybackError::Timeout => PlaybackIdentityError::Timeout,
-        PlaybackError::DeviceRejected => PlaybackIdentityError::DeviceRejected,
-        PlaybackError::InvalidResponse => PlaybackIdentityError::InvalidResponse,
-        _ => PlaybackIdentityError::RefreshFailed,
     }
 }
 
