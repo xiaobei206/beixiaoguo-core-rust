@@ -2,11 +2,11 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: REVIEWER
-mode: REVIEW
-milestone: M3
-work_item_id: M3-PROTOCOL-API-PARITY-001
-failure_group_id: M3-PROTOCOL-API-PARITY-001
+role: DEVELOPER
+mode: BUILD
+milestone: M4
+work_item_id: M4-PLAYBACK-DRM-001
+failure_group_id: M4-PLAYBACK-DRM-001
 root_attempt_count: 84
 strategy_switch_count: 4
 infra_failure_count: 1
@@ -36,22 +36,22 @@ automation_policy:
     root_attempt_count 84, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
     Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
-base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
-patch_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
-audit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
+base_sha: cb43301f2655d391210a92c4b8a24c63e6bcb60f
+code_sha: null
+patch_sha: null
+audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
 
-reviewer_disposition: PENDING_REVIEWER_DECISION
+reviewer_disposition: M3_TECHNICAL_ACCEPTED_AND_PR_MERGED
 latest_audit_report:
   path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-bc3e674.md
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-to-reviewer.md
-  handoff_commit_sha: f3fe9aa9a8f820c6b8128e8f8f93139a1b65dc4c
+  path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
+  handoff_commit_sha: 081d7677802f7fe3ee5b3d74e2600eeb1540a072
 
-current_ci_evidence:
+previous_m3_ci_evidence:
   workflow: Rust Fast CI
   code_run_id: 47729117653
   code_run_url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47729117653
@@ -295,12 +295,12 @@ ci_evidence:
     resolution_sha: dab91c5b333481443a3abc4815652ef610ec1872
 
 allowed_crates:
-  - core-protocol
+  - core-playback
   - parity-cli
 allowed_paths:
-  - crates/core-protocol/**
+  - crates/core-playback/**
   - crates/parity-cli/**
-  - fixtures/m3/**
+  - fixtures/m4/**
 shared_write_allowlist:
   - Cargo.toml
   - Cargo.lock
@@ -321,7 +321,7 @@ source_baselines:
     license_observed: GPL-3.0
     clean_room_status: TEXT_ONLY_AUDIT_PASS_NO_COPY_OBSERVED; NOT_A_LEGAL_CLEAN_ROOM_GUARANTEE
 
-main_head_at_handoff: 42e53ae9b1a2853578fa910d950cf8f531b9a97c
+main_head_at_handoff: cb43301f2655d391210a92c4b8a24c63e6bcb60f
 post_code_sha_docs_only_commits:
   - 10195103298256dafc78c05db99a2da7f0fbd873
   - 25a2664a5efd5e043c77e5bb919ee7946e482a3f
@@ -3238,3 +3238,114 @@ current_m3_auditor_evidence_2026_12_06:
     head, both exact-head Rust Fast CI runs, acceptance ledger, allowlist, retained
     M6 PM-CATALOG-017 gate and global AUD-M0-002 release gate. Decide whether M3
     advances; keep PR #3 draft/unmerged until the independent decision.
+
+current_ci_evidence:
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  workflow: Rust Fast CI
+  status: PENDING_CANDIDATE
+  code_sha: null
+  run_id: null
+  note: >-
+    M4 candidate has not yet been submitted. M3 exact-SHA CI evidence is preserved under
+    previous_m3_ci_evidence and in the final Reviewer report.
+
+current_m3_reviewer_evidence_2026_12_06:
+  completed_role: REVIEWER
+  decision: M3_TECHNICAL_ACCEPTANCE_PASS_AND_PR_MERGED
+  reviewed_main_before: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  accepted_code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+  exact_pr_head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+  audit_report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-bc3e674.md
+  audit_report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
+  reviewer_report_path: reviews/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-final.md
+  reviewer_report_commit_sha: 711d1fd6e2b516d28eaf713352d612127d186543
+  auditor_handoff_commit_sha: f3fe9aa9a8f820c6b8128e8f8f93139a1b65dc4c
+  pr_number: 3
+  pr_state: MERGED
+  merge_sha_and_new_main_sha: cb43301f2655d391210a92c4b8a24c63e6bcb60f
+  merge_tree_sha: 8efd73721d95f3cd0c6a2c417e46d8278086b64a
+  verified_pr_head_tree_sha: 8efd73721d95f3cd0c6a2c417e46d8278086b64a
+  exact_ci:
+    candidate_code:
+      workflow: Rust Fast CI
+      run_id: 47729117653
+      head_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+      status: completed
+      conclusion: success
+      job_id: 146334134934
+      tests_passed: 113
+      tests_failed: 0
+    final_pr_head:
+      workflow: Rust Fast CI
+      run_id: 47729257993
+      head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+      status: completed
+      conclusion: success
+      job_id: 146334598507
+      tests_passed: 113
+      tests_failed: 0
+    post_merge_push_run: NOT_RETURNED_BY_ACTIONS_QUERY
+    note: >-
+      Merge tree exactly equals the successful final PR-head CI tree. No separate post-merge
+      push run is claimed.
+  audit:
+    result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+    P0: 0
+    P1: 0
+    open_P2:
+      - AUD-M3-003
+    fixed:
+      - AUD-M3-001
+      - AUD-M3-002
+      - AUD-M3-004
+      - AUD-M3-005
+      - AUD-M3-006
+    accepted_M6_KEEP_gate: PM-CATALOG-017
+    global_pre_release_gate: AUD-M0-002_OPEN
+  acceptance_limits:
+    - Synthetic/offline protocol verification only.
+    - No live-upstream verification.
+    - No physical-device verification.
+    - PM-CATALOG-017 remains KEEP; M6 must wire one non-resettable request budget across device preflight, every chunk and every fallback attempt and add an aggregate Fake-Transport integration test.
+    - AUD-M0-002 remains mandatory before any public Release.
+  counters_preserved:
+    root_attempt_count: 84
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_work_item_id: M4-PLAYBACK-DRM-001
+
+current_work_item:
+  role: DEVELOPER
+  mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  base_main_sha: cb43301f2655d391210a92c4b8a24c63e6bcb60f
+  allowed_crates:
+    - core-playback
+    - parity-cli
+  allowed_paths:
+    - crates/core-playback/**
+    - crates/parity-cli/**
+    - fixtures/m4/**
+  shared_write_allowlist:
+    - Cargo.toml
+    - Cargo.lock
+    - docs/PARITY_ACCEPTANCE.md
+  required_ci_workflows:
+    - Rust Fast CI
+  handoff_path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
+  handoff_commit_sha: 081d7677802f7fe3ee5b3d74e2600eeb1540a072
+  next_role: DEVELOPER
+  next_mode: BUILD
+  next_task: >-
+    Implement M4 playback route selection, Dynamic/DASH parsing, playback identity, DRM/KeyMaterial
+    per-stream association and diagnostics. Start with failing synthetic fixture-backed tests.
+    Append the final M3 Reviewer acceptance row to docs/PARITY_ACCEPTANCE.md in the same code-bearing
+    M4 commit. Preserve PM-CATALOG-017 as an M6 KEEP gate and AUD-M0-002 as a mandatory pre-Release
+    source-rights gate. Do not read lvguo-core, self-audit, merge or release.
