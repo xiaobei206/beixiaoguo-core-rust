@@ -37,7 +37,7 @@ automation_policy:
     Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: d89ea680e65ffec85d6e9040dba9a69a40840b37
+code_sha: 37197eb33e1543c9103f3d993cc66da0b477664b
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -3350,5 +3350,5 @@ current_work_item:
     M4 commit. Preserve PM-CATALOG-017 as an M6 KEEP gate and AUD-M0-002 as a mandatory pre-Release
     source-rights gate. Do not read lvguo-core, self-audit, merge or release.
 
-last_ci_run_id: 47736559635
-last_ci_status: completed/failure
+last_ci_run_id: 47737108791
+last_ci_status: in_progress/pending
