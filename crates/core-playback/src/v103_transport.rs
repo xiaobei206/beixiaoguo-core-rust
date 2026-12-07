@@ -350,8 +350,12 @@ mod tests {
     use super::*;
     use crate::resolver::PlaybackProtocol;
     use crate::v103::V103DeviceMetadata;
-    use crate::{PlaybackIdentity, PlaybackProfile, V103PlaybackProfile};
+    use crate::{
+        PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackResolver, PlaybackRoute,
+        RequestBudget, V103PlaybackProfile,
+    };
     use core_protocol::{HttpResponse, Signature};
+    use std::collections::VecDeque;
     use std::sync::Mutex;
 
     #[derive(Clone, Default)]
@@ -723,4 +727,141 @@ mod tests {
         assert_eq!(sent[0].1.max_response_body_bytes, 8);
         Ok(())
     }
+
+    struct ScriptedRoundTripper {
+        responses: Arc<Mutex<VecDeque<(u16, Vec<u8>)>>>,
+        requests: Arc<Mutex<Vec<(HttpRequest, TransportLimits)>>>,
+    }
+
+    impl RoundTripper for ScriptedRoundTripper {
+        fn round_trip(
+            &self,
+            request: &HttpRequest,
+            cancellation: &CoreCancellationToken,
+            _deadline: Instant,
+            limits: TransportLimits,
+        ) -> Result<core_protocol::HttpResponse, CoreError> {
+            if cancellation.is_cancelled() {
+                return Err(CoreError::new(ErrorCode::Canceled, "test.scripted_http"));
+            }
+            self.requests
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.scripted_http.lock"))?
+                .push((request.clone(), limits));
+            let (status, body) = self
+                .responses
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.scripted_http.queue"))?
+                .pop_front()
+                .ok_or_else(|| {
+                    CoreError::new(ErrorCode::Transport, "test.scripted_http.exhausted")
+                })?;
+            Ok(HttpResponse {
+                status,
+                final_url: request.url.clone(),
+                headers: Vec::new(),
+                body,
+            })
+        }
+    }
+
+    #[test]
+    fn m4e_chain() -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let responses = Arc::new(Mutex::new(VecDeque::from([
+            (404, Vec::new()),
+            (404, Vec::new()),
+            (404, Vec::new()),
+            (
+                200,
+                include_bytes!("../../../fixtures/m4/dynamic_dash_response.json").to_vec(),
+            ),
+        ])));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(ScriptedRoundTripper {
+                responses,
+                requests: Arc::clone(&requests),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&signing_inputs),
+                rewrite_path: false,
+            }),
+        );
+        let protocol = crate::V103PlaybackProtocol::new();
+        let budget = RequestBudget::new(16)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_max_response_bytes(64 * 1024);
+        let result = resolver.resolve(
+            &profile,
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+
+        assert!(result.failure.is_none(), "resolver failure: {:?}", result.failure);
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::DynamicV5)
+        );
+        assert_eq!(result.resolution.diagnostics.requests, 4);
+        assert_eq!(result.resolution.diagnostics.request_budget, 16);
+        assert_eq!(result.resolution.diagnostics.attempts.len(), 4);
+        assert!(!result.resolution.diagnostics.fallback_used);
+
+        let playback = result
+            .resolution
+            .playback
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("resolver omitted playback"))?;
+        assert_eq!(playback.episode_id, "episode-m4-001");
+        assert!(playback.all_streams_protected());
+        assert_eq!(playback.streams.len(), 1);
+        assert!(playback.streams[0].dash);
+
+        let selection = result
+            .resolution
+            .selection
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("resolver omitted selection"))?;
+        assert!(selection.key_material().is_some());
+        assert!(!selection.derive_content_key()?.hex().is_empty());
+
+        let attempt_routes: Vec<_> = result
+            .resolution
+            .diagnostics
+            .attempts
+            .iter()
+            .map(|attempt| attempt.route)
+            .collect();
+        assert_eq!(
+            attempt_routes,
+            vec![
+                Some(PlaybackRoute::VideoTab),
+                Some(PlaybackRoute::VideoTab),
+                Some(PlaybackRoute::SingleV5),
+                Some(PlaybackRoute::DynamicV5),
+            ]
+        );
+
+        let sent = requests
+            .lock()
+            .map_err(|_| std::io::Error::other("scripted HTTP lock"))?;
+        assert_eq!(sent.len(), 4);
+        assert!(sent[0].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert!(sent[1].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert!(sent[2].0.url.contains("/novel/player/video_model/v1/"));
+        assert!(sent[3].0.url.contains("/novel/player/multi_video_model/player/v1/"));
+        assert!(sent[0].0.body.is_none());
+        assert!(sent[3].0.body.is_some());
+
+        let signed = signing_inputs
+            .lock()
+            .map_err(|_| std::io::Error::other("scripted signing lock"))?;
+        assert_eq!(signed.len(), 4);
+        Ok(())
+    }
+
 }

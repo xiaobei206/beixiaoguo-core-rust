@@ -1084,6 +1084,20 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn multi_body_uses_content_type_as_the_dynamic_map_key() -> Result<(), Box<dyn std::error::Error>> {
+        let body = multi_body("episode-content-1004", 1004)?;
+        let value: Value = serde_json::from_slice(&body)?;
+        assert_eq!(
+            value
+                .pointer("/mixed_video_id_map/1004/0")
+                .and_then(Value::as_str),
+            Some("episode-content-1004")
+        );
+        assert!(value.pointer("/mixed_video_id_map/content_type_key").is_none());
+        Ok(())
+    }
+
     struct FakeLegacySigner;
 
     impl V103LegacySigner for FakeLegacySigner {
