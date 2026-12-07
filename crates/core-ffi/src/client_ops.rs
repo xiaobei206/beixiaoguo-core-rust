@@ -1532,11 +1532,13 @@ mod mobile_argument_tests {
 
     #[test]
     fn profile_identity_compare_key_changes_when_registered_identity_changes() {
-        let mut original = DeviceProfile::default();
-        original.cdid = "cdid-a".to_owned();
-        original.device_id = "device-a".to_owned();
-        original.install_id = "install-a".to_owned();
-        original.clientudid = "client-a".to_owned();
+        let original = DeviceProfile {
+            cdid: "cdid-a".to_owned(),
+            device_id: "device-a".to_owned(),
+            install_id: "install-a".to_owned(),
+            clientudid: "client-a".to_owned(),
+            ..DeviceProfile::default()
+        };
 
         let mut replacement = original.clone();
         replacement.install_id = "install-b".to_owned();

@@ -723,7 +723,7 @@ mod callback_ownership_tests {
     }
 
     #[test]
-    fn close_callback_runs_once_for_explicit_close_and_final_drop() {
+    fn close_callback_runs_once_for_explicit_close_and_final_drop() -> Result<(), CoreError> {
         let close_count = AtomicUsize::new(0);
         let callbacks = BxgHostCallbacks {
             abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
@@ -735,9 +735,10 @@ mod callback_ownership_tests {
             cancel_all: None,
             close: Some(count_close),
         };
-        let host = CallbackHost::new(callbacks).expect("valid test callback table");
+        let host = CallbackHost::new(callbacks)?;
         host.close();
         drop(host);
         assert_eq!(close_count.load(Ordering::SeqCst), 1);
+        Ok(())
     }
 }

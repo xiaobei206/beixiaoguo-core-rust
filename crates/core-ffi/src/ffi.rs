@@ -95,6 +95,15 @@ fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
     }
 }
 
+/// Creates a client with platform-owned HTTP, signing, and registration callbacks.
+///
+/// # Safety
+/// `callbacks` must point to a readable, fully initialized callback table,
+/// and each non-null input pointer must be readable for its corresponding length.
+/// If the callback table has the supported ABI version/size and required `exchange`
+/// and `sign` functions, its context ownership transfers to Core for this create
+/// attempt. Core invokes `close` exactly once on rejected input or after client
+/// shutdown. A structurally invalid callback table remains caller-owned.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bxg_client_create_json_with_host(
     device_json: *const u8,
