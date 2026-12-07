@@ -1639,7 +1639,10 @@ mod tests {
             if cancellation.is_cancelled() {
                 return Err(PlaybackError::Canceled);
             }
-            let mut responses = self.responses.lock().map_err(|_| PlaybackError::Transport)?;
+            let mut responses = self
+                .responses
+                .lock()
+                .map_err(|_| PlaybackError::Transport)?;
             if responses.is_empty() {
                 return Err(PlaybackError::Transport);
             }
@@ -1910,7 +1913,10 @@ mod tests {
                 1_800_000_000_000,
                 &CancellationToken::new(),
             );
-            assert_eq!(result.failure.as_ref().map(|item| item.kind), Some(expected));
+            assert_eq!(
+                result.failure.as_ref().map(|item| item.kind),
+                Some(expected)
+            );
             assert_eq!(result.resolution.diagnostics.requests, 1);
         }
         Ok(())
@@ -1950,9 +1956,14 @@ mod tests {
         );
         assert_eq!(result.resolution.diagnostics.requests, 3);
         assert!(
-            result.resolution.diagnostics.attempts.iter().any(|attempt| {
-                attempt.route == Some(PlaybackRoute::SingleV5) && attempt.attempt == 2
-            })
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .iter()
+                .any(|attempt| {
+                    attempt.route == Some(PlaybackRoute::SingleV5) && attempt.attempt == 2
+                })
         );
         Ok(())
     }
@@ -1990,9 +2001,16 @@ mod tests {
         assert!(result.failure.is_none());
         assert!(result.resolution.diagnostics.fallback_used);
         assert_eq!(result.resolution.diagnostics.requests, 2);
-        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
-            attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 1
-        }));
+        assert!(
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .iter()
+                .any(|attempt| {
+                    attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 1
+                })
+        );
         Ok(())
     }
 
@@ -2019,9 +2037,16 @@ mod tests {
         );
         assert!(result.failure.is_none());
         assert_eq!(result.resolution.diagnostics.requests, 3);
-        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
-            attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 2
-        }));
+        assert!(
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .iter()
+                .any(|attempt| {
+                    attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 2
+                })
+        );
 
         let budget_limited_transport = FakeTransport::new(vec![200, 404, 200]);
         let limited_budget = RequestBudget::new(2)?;
@@ -2095,8 +2120,8 @@ mod tests {
             calls: std::sync::atomic::AtomicUsize::new(0),
             exchange_identity: false,
         };
-        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
-            .with_identity(&provider, &cache);
+        let resolver =
+            PlaybackResolver::new(&protocol, &transport, &budget).with_identity(&provider, &cache);
         let result = resolver.resolve(
             &Profile::default(),
             "episode-m4-001",
@@ -2180,15 +2205,16 @@ mod tests {
     }
 
     #[test]
-    fn response_limit_is_enforced_by_transport_boundary() -> Result<(), Box<dyn std::error::Error>> {
+    fn response_limit_is_enforced_by_transport_boundary() -> Result<(), Box<dyn std::error::Error>>
+    {
         let protocol = FakeProtocol;
         let transport = FakeTransport::with_responses(vec![PlaybackResponse {
             status_code: 200,
             body: b"oversized".to_vec(),
         }]);
         let budget = RequestBudget::new(4)?;
-        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
-            .with_max_response_bytes(4);
+        let resolver =
+            PlaybackResolver::new(&protocol, &transport, &budget).with_max_response_bytes(4);
         let result = resolver.resolve(
             &Profile::default(),
             "episode-m4-001",
