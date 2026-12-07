@@ -543,8 +543,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                         cancellation,
                         remaining: fallback_remaining,
                     });
-                    fallback_remaining =
-                        fallback_remaining.saturating_sub(fallback.attempts.len());
+                    fallback_remaining = fallback_remaining.saturating_sub(fallback.attempts.len());
                     result
                         .resolution
                         .diagnostics
