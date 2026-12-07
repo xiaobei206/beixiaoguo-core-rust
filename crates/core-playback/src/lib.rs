@@ -88,10 +88,22 @@ impl PlaybackRoute {
 
     pub const fn max_attempts(self, default_origin_failover: bool, content_type: i32) -> u8 {
         match self {
-            Self::VideoTab => if default_origin_failover { 2 } else { 1 },
+            Self::VideoTab => {
+                if default_origin_failover {
+                    2
+                } else {
+                    1
+                }
+            }
             Self::SingleV5 | Self::MultiV5 => 2,
             Self::DynamicV5 | Self::Legacy => 1,
-            Self::NoSceneMultiV5 => if content_type == 1 { 1 } else { 0 },
+            Self::NoSceneMultiV5 => {
+                if content_type == 1 {
+                    1
+                } else {
+                    0
+                }
+            }
         }
     }
 }
@@ -148,7 +160,11 @@ impl PlaybackProtocolError {
                 | PlaybackFailureKind::NoCompatibleStream
         );
         Self {
-            kind: if accepted { kind } else { PlaybackFailureKind::Protocol },
+            kind: if accepted {
+                kind
+            } else {
+                PlaybackFailureKind::Protocol
+            },
         }
     }
 
@@ -441,8 +457,15 @@ impl Playback {
                 .then_with(|| right.2.cmp(&left.2))
                 .then_with(|| right.3.cmp(&left.3))
         });
-        let index = usable.first().map(|item| item.0).ok_or(PlaybackError::NoCompatibleStream)?;
-        let stream = self.streams.get(index).cloned().ok_or(PlaybackError::NoCompatibleStream)?;
+        let index = usable
+            .first()
+            .map(|item| item.0)
+            .ok_or(PlaybackError::NoCompatibleStream)?;
+        let stream = self
+            .streams
+            .get(index)
+            .cloned()
+            .ok_or(PlaybackError::NoCompatibleStream)?;
         Ok(PlaybackSelection { stream })
     }
 }
@@ -471,7 +494,9 @@ impl PlaybackSelection {
     }
 
     pub fn derive_content_key(&self) -> Result<PlaybackDerivedKey, PlaybackError> {
-        let material = self.key_material().ok_or(PlaybackError::InvalidKeyMaterial)?;
+        let material = self
+            .key_material()
+            .ok_or(PlaybackError::InvalidKeyMaterial)?;
         derive_spade(material.encoded().as_str())
     }
 }
@@ -529,7 +554,10 @@ impl RequestBudget {
         if limit == 0 {
             return Err(PlaybackError::InvalidArgument);
         }
-        Ok(Self { limit, used: AtomicU32::new(0) })
+        Ok(Self {
+            limit,
+            used: AtomicU32::new(0),
+        })
     }
 
     pub fn consume(&self) -> Result<u32, PlaybackError> {
@@ -668,7 +696,8 @@ pub fn parse_v103_playback_response(
     if episode_id.trim().is_empty() || episode_id.len() > 128 || has_control_chars(episode_id) {
         return Err(PlaybackError::InvalidArgument);
     }
-    let envelope: Value = serde_json::from_slice(body).map_err(|_| PlaybackError::InvalidResponse)?;
+    let envelope: Value =
+        serde_json::from_slice(body).map_err(|_| PlaybackError::InvalidResponse)?;
     let envelope_object = envelope.as_object().ok_or(PlaybackError::InvalidResponse)?;
     if let Some(code) = envelope_object.get("code") {
         let code_text = if let Some(text) = code.as_str() {
@@ -686,7 +715,9 @@ pub fn parse_v103_playback_response(
             });
         }
     }
-    let data = envelope_object.get("data").ok_or(PlaybackError::InvalidResponse)?;
+    let data = envelope_object
+        .get("data")
+        .ok_or(PlaybackError::InvalidResponse)?;
     let data_object = data.as_object().ok_or(PlaybackError::InvalidResponse)?;
     let entry = select_episode_entry(data_object, episode_id)?;
     let fallback_api = entry
@@ -695,9 +726,13 @@ pub fn parse_v103_playback_response(
         .filter(|value| value.starts_with("https://"))
         .unwrap_or_default()
         .to_owned();
-    let model_value = entry.get("video_model").ok_or(PlaybackError::InvalidResponse)?;
+    let model_value = entry
+        .get("video_model")
+        .ok_or(PlaybackError::InvalidResponse)?;
     let parsed_model = parse_object_payload(model_value)?;
-    let model = parsed_model.as_object().ok_or(PlaybackError::InvalidResponse)?;
+    let model = parsed_model
+        .as_object()
+        .ok_or(PlaybackError::InvalidResponse)?;
     let video_id = string_field(model, "video_id").trim().to_owned();
     let media_type = string_field(model, "media_type").trim().to_owned();
     let duration_seconds = model
@@ -712,9 +747,15 @@ pub fn parse_v103_playback_response(
     if items.is_empty() {
         if let Some(dynamic_value) = model.get("dynamic_video") {
             let parsed_dynamic = parse_object_payload(dynamic_value)?;
-            let dynamic = parsed_dynamic.as_object().ok_or(PlaybackError::InvalidResponse)?;
+            let dynamic = parsed_dynamic
+                .as_object()
+                .ok_or(PlaybackError::InvalidResponse)?;
             items = parse_representation_list(dynamic.get("dynamic_video_list"), "dash")?;
-            if let Some(audio) = dynamic.get("dynamic_audio_list").and_then(Value::as_array).and_then(|v| v.first()) {
+            if let Some(audio) = dynamic
+                .get("dynamic_audio_list")
+                .and_then(Value::as_array)
+                .and_then(|v| v.first())
+            {
                 audio_url = first_valid_url(audio, &["main_url", "backup_url", "m3u8"]);
             }
         }
@@ -814,7 +855,10 @@ fn parse_representation_list<'a>(
         }
         let mut result = Vec::with_capacity(map.len());
         for (key, item) in map {
-            let mut normalized = item.as_object().cloned().ok_or(PlaybackError::InvalidResponse)?;
+            let mut normalized = item
+                .as_object()
+                .cloned()
+                .ok_or(PlaybackError::InvalidResponse)?;
             if string_field(&normalized, "definition").is_empty()
                 && normalized
                     .get("video_meta")
@@ -856,7 +900,11 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| {
                 let direct = string_field(object, name);
-                if !direct.is_empty() { direct.to_owned() } else { string_field(object, alternate).to_owned() }
+                if !direct.is_empty() {
+                    direct.to_owned()
+                } else {
+                    string_field(object, alternate).to_owned()
+                }
             })
     };
     let pick_i64 = |name: &str, meta_name: &str| -> i64 {
@@ -866,10 +914,25 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
             .unwrap_or(0)
     };
     let vtype = {
-        let from_meta = meta.map(|entry| string_field(entry, "vtype")).unwrap_or_default();
-        if !from_meta.is_empty() { from_meta } else { string_field(object, "vtype") }
+        let from_meta = meta
+            .map(|entry| string_field(entry, "vtype"))
+            .unwrap_or_default();
+        if !from_meta.is_empty() {
+            from_meta
+        } else {
+            string_field(object, "vtype")
+        }
     };
-    let url = first_valid_url(&item, &["main_url", "backup_url", "backup_url_1", "backup_url_2", "m3u8"]);
+    let url = first_valid_url(
+        &item,
+        &[
+            "main_url",
+            "backup_url",
+            "backup_url_1",
+            "backup_url_2",
+            "m3u8",
+        ],
+    );
     let backup_url = ["backup_url", "backup_url_1", "backup_url_2", "m3u8"]
         .iter()
         .map(|key| string_field(object, key))
@@ -945,7 +1008,11 @@ fn first_valid_url(object: &Value, keys: &[&str]) -> String {
 }
 
 fn valid_media_url(raw: &str) -> bool {
-    if raw.is_empty() || raw.len() > 8192 || raw.contains('#') || raw.chars().any(|character| character.is_whitespace()) {
+    if raw.is_empty()
+        || raw.len() > 8192
+        || raw.contains('#')
+        || raw.chars().any(|character| character.is_whitespace())
+    {
         return false;
     }
     let Some((scheme, remainder)) = raw.split_once("://") else {
@@ -966,11 +1033,15 @@ fn parse_expiry(value: Option<&Value>) -> Result<i64, PlaybackError> {
         return Ok(0);
     }
     if let Some(number) = value.as_i64() {
-        if number < 0 { return Err(PlaybackError::InvalidResponse); }
+        if number < 0 {
+            return Err(PlaybackError::InvalidResponse);
+        }
         return Ok(number);
     }
     if let Some(text) = value.as_str() {
-        return text.parse::<i64>().map_err(|_| PlaybackError::InvalidResponse);
+        return text
+            .parse::<i64>()
+            .map_err(|_| PlaybackError::InvalidResponse);
     }
     Err(PlaybackError::InvalidResponse)
 }
@@ -983,9 +1054,10 @@ fn truthy(value: Option<&Value>) -> bool {
     match value {
         None | Some(Value::Null) | Some(Value::Bool(false)) => false,
         Some(Value::Number(number)) => number.as_i64().map(|n| n != 0).unwrap_or(true),
-        Some(Value::String(text)) => {
-            !matches!(text.trim().to_ascii_lowercase().as_str(), "" | "0" | "false" | "null")
-        }
+        Some(Value::String(text)) => !matches!(
+            text.trim().to_ascii_lowercase().as_str(),
+            "" | "0" | "false" | "null"
+        ),
         Some(Value::Array(items)) => !items.is_empty(),
         Some(Value::Object(items)) => !items.is_empty(),
         Some(Value::Bool(true)) => true,
@@ -1017,8 +1089,11 @@ fn canonical_codec(codec: &str) -> String {
 }
 
 fn codec_supported(codec: &str, supported: &[String]) -> bool {
-    supported.is_empty() || (!canonical_codec(codec).is_empty()
-        && supported.iter().any(|item| canonical_codec(item) == canonical_codec(codec)))
+    supported.is_empty()
+        || (!canonical_codec(codec).is_empty()
+            && supported
+                .iter()
+                .any(|item| canonical_codec(item) == canonical_codec(codec)))
 }
 
 fn codec_preference(codec: &str, preferred: &[String]) -> i32 {
@@ -1034,7 +1109,11 @@ fn height_rank(stream: &PlaybackStream) -> i32 {
     if stream.height > 0 {
         return stream.height;
     }
-    let digits: String = stream.definition.chars().take_while(|character| character.is_ascii_digit()).collect();
+    let digits: String = stream
+        .definition
+        .chars()
+        .take_while(|character| character.is_ascii_digit())
+        .collect();
     digits.parse::<i32>().unwrap_or(0)
 }
 
@@ -1071,8 +1150,16 @@ fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
         if c_pad && (!d_pad || !final_chunk) || d_pad && !final_chunk {
             return Err(PlaybackError::InvalidKeyMaterial);
         }
-        let c = if c_pad { 0 } else { base64_digit(chunk[2]).ok_or(PlaybackError::InvalidKeyMaterial)? };
-        let d = if d_pad { 0 } else { base64_digit(chunk[3]).ok_or(PlaybackError::InvalidKeyMaterial)? };
+        let c = if c_pad {
+            0
+        } else {
+            base64_digit(chunk[2]).ok_or(PlaybackError::InvalidKeyMaterial)?
+        };
+        let d = if d_pad {
+            0
+        } else {
+            base64_digit(chunk[3]).ok_or(PlaybackError::InvalidKeyMaterial)?
+        };
         if (c_pad && b & 0x0f != 0) || (d_pad && !c_pad && c & 0x03 != 0) {
             return Err(PlaybackError::InvalidKeyMaterial);
         }
@@ -1104,7 +1191,9 @@ fn derive_spade(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
     let marker = usize::from(raw[0] ^ raw[1] ^ raw[2]);
-    let prefix_len = marker.checked_sub(0x30).ok_or(PlaybackError::InvalidKeyMaterial)?;
+    let prefix_len = marker
+        .checked_sub(0x30)
+        .ok_or(PlaybackError::InvalidKeyMaterial)?;
     if prefix_len == 0 || prefix_len > raw.len() {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
@@ -1138,13 +1227,22 @@ fn derive_spade(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
     let key_length = output_len - version_length;
-    let key_bytes = buffer.get(1..key_length).ok_or(PlaybackError::InvalidKeyMaterial)?;
-    if key_bytes.is_empty() || key_bytes.len() % 2 != 0 || key_bytes.iter().any(|b| hex_nibble(*b).is_none()) {
+    let key_bytes = buffer
+        .get(1..key_length)
+        .ok_or(PlaybackError::InvalidKeyMaterial)?;
+    if key_bytes.is_empty()
+        || key_bytes.len() % 2 != 0
+        || key_bytes.iter().any(|b| hex_nibble(*b).is_none())
+    {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
-    let version_bytes = buffer.get(key_length..).ok_or(PlaybackError::InvalidKeyMaterial)?;
-    let key = String::from_utf8(key_bytes.to_vec()).map_err(|_| PlaybackError::InvalidKeyMaterial)?;
-    let version = String::from_utf8(version_bytes.to_vec()).map_err(|_| PlaybackError::InvalidKeyMaterial)?;
+    let version_bytes = buffer
+        .get(key_length..)
+        .ok_or(PlaybackError::InvalidKeyMaterial)?;
+    let key =
+        String::from_utf8(key_bytes.to_vec()).map_err(|_| PlaybackError::InvalidKeyMaterial)?;
+    let version =
+        String::from_utf8(version_bytes.to_vec()).map_err(|_| PlaybackError::InvalidKeyMaterial)?;
     Ok(PlaybackDerivedKey {
         hex: key.to_ascii_lowercase(),
         version,
@@ -1166,14 +1264,18 @@ fn scramble_key(buffer: &mut [u8], v2: bool) {
         let term = 0_u8.wrapping_sub(0x15_u8.wrapping_add(index.count_ones() as u8));
         if index % 2 == 0 {
             *value = if v2 {
-                (current ^ original).wrapping_sub(previous).wrapping_add(term)
+                (current ^ original)
+                    .wrapping_sub(previous)
+                    .wrapping_add(term)
             } else {
                 term.wrapping_add(current ^ original)
             };
             current = original;
         } else {
             *value = if v2 {
-                (previous ^ original).wrapping_sub(previous).wrapping_add(term)
+                (previous ^ original)
+                    .wrapping_sub(previous)
+                    .wrapping_add(term)
             } else {
                 term.wrapping_add(previous ^ original)
             };
@@ -1194,9 +1296,9 @@ fn hex_nibble(value: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_playback, fallback_codec_variants, parse_v103_playback_response, route_order,
-        PlaybackError, PlaybackKeyMaterial, PlaybackOptions, PlaybackCapabilities, PlaybackRoute,
-        PlaybackStreamCandidate, RequestBudget,
+        PlaybackCapabilities, PlaybackError, PlaybackKeyMaterial, PlaybackOptions, PlaybackRoute,
+        PlaybackStreamCandidate, RequestBudget, build_playback, fallback_codec_variants,
+        parse_v103_playback_response, route_order,
     };
 
     fn fixture_text() -> Result<String, Box<dyn std::error::Error>> {
@@ -1224,7 +1326,8 @@ mod tests {
     }
 
     #[test]
-    fn dynamic_dash_fixture_derives_its_own_stream_key_and_redacts_it() -> Result<(), Box<dyn std::error::Error>> {
+    fn dynamic_dash_fixture_derives_its_own_stream_key_and_redacts_it()
+    -> Result<(), Box<dyn std::error::Error>> {
         let raw = fixture_text()?;
         let candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
         assert_eq!(candidate.streams.len(), 1);
@@ -1247,7 +1350,8 @@ mod tests {
     }
 
     #[test]
-    fn per_stream_material_does_not_cross_between_clear_and_protected_streams() -> Result<(), Box<dyn std::error::Error>> {
+    fn per_stream_material_does_not_cross_between_clear_and_protected_streams()
+    -> Result<(), Box<dyn std::error::Error>> {
         let raw = fixture_text()?;
         let mut candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
         let mut clear = PlaybackStreamCandidate {
@@ -1262,7 +1366,10 @@ mod tests {
         };
         candidate.streams.push(clear.clone());
         let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)?;
-        let protected = playback.select(&PlaybackOptions { quality: "720p".to_owned(), capabilities: PlaybackCapabilities::default() })?;
+        let protected = playback.select(&PlaybackOptions {
+            quality: "720p".to_owned(),
+            capabilities: PlaybackCapabilities::default(),
+        })?;
         assert!(protected.key_material().is_some());
         assert_eq!(protected.derive_content_key()?.hex(), "0123456789abcdef");
         clear.protected = true;
@@ -1285,7 +1392,10 @@ mod tests {
         )?;
         let clear_selection = clear_model.select(&PlaybackOptions::default())?;
         assert!(clear_selection.key_material().is_none());
-        assert_eq!(clear_selection.derive_content_key(), Err(PlaybackError::InvalidKeyMaterial));
+        assert_eq!(
+            clear_selection.derive_content_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        );
         Ok(())
     }
 
@@ -1326,11 +1436,14 @@ mod tests {
     }
 
     #[test]
-    fn playback_json_requires_protected_flag_and_redacts_key_material() -> Result<(), Box<dyn std::error::Error>> {
+    fn playback_json_requires_protected_flag_and_redacts_key_material()
+    -> Result<(), Box<dyn std::error::Error>> {
         let raw = fixture_text()?;
         let candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
         let value = serde_json::to_value(candidate)?;
-        let stream = value["streams"][0].as_object().ok_or("missing stream object")?;
+        let stream = value["streams"][0]
+            .as_object()
+            .ok_or("missing stream object")?;
         assert!(stream.contains_key("protected"));
         assert!(!stream.contains_key("key_material"));
         assert!(!value.to_string().contains("mb0T+lqz"));
@@ -1340,10 +1453,14 @@ mod tests {
     }
 
     #[test]
-    fn no_live_or_real_device_data_is_embedded_in_fixture() -> Result<(), Box<dyn std::error::Error>> {
+    fn no_live_or_real_device_data_is_embedded_in_fixture() -> Result<(), Box<dyn std::error::Error>>
+    {
         let raw = fixture_text()?;
         let parsed: Value = serde_json::from_str(&raw)?;
-        assert_eq!(parsed["data"]["1"]["video_model"]["video_id"], "video-m4-001");
+        assert_eq!(
+            parsed["data"]["1"]["video_model"]["video_id"],
+            "video-m4-001"
+        );
         assert!(!raw.to_ascii_lowercase().contains("token"));
         assert!(!raw.to_ascii_lowercase().contains("cookie"));
         Ok(())

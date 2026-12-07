@@ -9,7 +9,7 @@ use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
 };
-use core_playback::{build_playback, parse_v103_playback_response, PlaybackOptions};
+use core_playback::{PlaybackOptions, build_playback, parse_v103_playback_response};
 use core_protocol::verify::{verify_m2, verify_m3};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -146,8 +146,12 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
     if serde_json::to_value(&candidate)? != expected {
         return Err(io::Error::other("Dynamic/DASH candidate differs from golden fixture").into());
     }
-    if candidate.streams.len() != 1 || !candidate.streams[0].protected || !candidate.streams[0].dash {
-        return Err(io::Error::other("Dynamic/DASH fixture did not retain its protected representation").into());
+    if candidate.streams.len() != 1 || !candidate.streams[0].protected || !candidate.streams[0].dash
+    {
+        return Err(io::Error::other(
+            "Dynamic/DASH fixture did not retain its protected representation",
+        )
+        .into());
     }
     let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)
         .map_err(|error| io::Error::other(error.to_string()))?;
@@ -163,9 +167,15 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
     let serialized = serde_json::to_string(&playback)?;
     let debug = format!("{playback:?}");
-    if serialized.contains("mb0T+lqz") || debug.contains("mb0T+lqz") ||
-        serialized.contains("0123456789abcdef") || debug.contains("0123456789abcdef") {
-        return Err(io::Error::other("DRM material escaped a serialization or diagnostic boundary").into());
+    if serialized.contains("mb0T+lqz")
+        || debug.contains("mb0T+lqz")
+        || serialized.contains("0123456789abcdef")
+        || debug.contains("0123456789abcdef")
+    {
+        return Err(io::Error::other(
+            "DRM material escaped a serialization or diagnostic boundary",
+        )
+        .into());
     }
 
     println!("M4 verification passed: Dynamic/DASH, per-stream Spade key and redaction fixture.");
