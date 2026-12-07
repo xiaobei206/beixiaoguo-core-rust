@@ -7775,3 +7775,22 @@ execution_recheck_2026_12_07_1008z:
     deletion via force-update or ref repointing. Re-query all refs and open PRs after
     cleanup; proceed to one batched M5 work item only when inventory contains main,
     rotator-state, and at most one active Milestone branch.
+
+
+## Live execution recheck — 2026-12-07 (Reviewer / governance cleanup)
+
+This is an append-only observation. It does not rewrite prior milestone evidence or authorize a ref deletion.
+
+- Live `main` HEAD: `e5c99a51d8f09bd0754a489dc82150191d47773b`.
+- Live `rotator-state` HEAD before this note: `e1f8e2d9d89544684c4b45030b01f7f72bd6a3ca`.
+- Existing M4 PR #4 is **CLOSED and MERGED**, not an open candidate. Its exact reviewed head is `3f3c41b9422679f897fb4e181ab6d907602f35e8`; merge SHA is `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. Do not reopen/recreate a replacement PR or report the already-merged PR as currently open.
+- Re-fetched exact-SHA Actions evidence:
+  - code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`: Rust Fast CI run `47753015330`, job `146409991525`, completed/success; required panic/unsafe, Format, Clippy, Build, Test, and dependency license/advisory steps succeeded.
+  - reviewed PR head `3f3c41b9422679f897fb4e181ab6d907602f35e8`: Rust Fast CI run `47753147625`, job `146410400520`, completed/success; all required steps succeeded.
+  - merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`: Rust Fast CI run `47754815380`, job `146415662662`, completed/success; all required steps succeeded.
+  - lockfile reconciliation SHA `6909d726887ec2860bd75f3ee8322996a22a0bcd`: Rust Fast CI run `47754837935`, job `146415892753`, completed/success.
+  - `e5c99a51d8f09bd0754a489dc82150191d47773b` is the later docs-only append of final acceptance evidence; no code-CI claim is made for that docs-only SHA.
+- Live `docs/PARITY_MATRIX.md` blob SHA: `216db9974e58ad077259e1c22a5770d43518dc91`. Live `docs/PARITY_ACCEPTANCE.md` blob SHA: `668f0b35e33dd11ffb3e0dd21f353080f3212996`. The append-only final M4 acceptance row records M4 KEEP acceptance, independent audit P0/P1/P2 = 0, and retained global gates PM-FIXTURE-029 and AUD-M0-002.
+- Live branch inventory: 8 refs total, 4 PRs total, 0 open PRs. The two permanent refs are `main` and `rotator-state`; six non-permanent refs remain. Branch comparisons were refreshed; obsolete/merged-looking histories must still be deleted only through an authorized safe DELETE-ref operation, never via force-update or ref repointing.
+- The available GitHub connector exposes no safe branch/ref deletion operation. No branch deletion, force-update, ref repointing, code edit, replacement branch, or replacement PR was attempted. Therefore the branch invariant is still not restored and M5 branch creation remains blocked.
+- M4 is already accepted and merged; no new M4 candidate can safely be pushed to the closed PR. The next actionable role remains REVIEWER in GOVERNANCE_CLEANUP. Re-fetch the exact ref and linked PR immediately before each permitted deletion if a genuine authorized DELETE-ref capability becomes available; preserve unique unmerged work, then re-inventory all refs/PRs. Start one batched M5 work item only after the live inventory proves exactly `main`, `rotator-state`, and at most one legitimate active Milestone branch.
