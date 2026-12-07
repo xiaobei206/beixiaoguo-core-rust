@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
@@ -35,18 +35,19 @@ automation_policy:
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
 code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
 patch_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
-audit_sha: null
+audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_REAUDIT
+reviewer_disposition: PENDING_INDEPENDENT_REVIEWER_DECISION
 latest_audit_report:
-  path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
-  report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
-  candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-e494157.md
+  report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
+  candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-patch-reaudit-handoff.md
-  handoff_commit_sha: b2cc281af000316da330bb00b22320c9ba62324a
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-reviewer-handoff.md
+  handoff_commit_sha: 0f178fe23ae554e4a7e0f692628fbae57348cc25
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -85,32 +86,42 @@ current_ci_evidence:
     independent audit, live-upstream acceptance or physical-device verification.
 
 current_m3_auditor_evidence:
-  result: PENDING_INDEPENDENT_REAUDIT_OF_REMEDIATED_CANDIDATE
+  result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
   candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-e494157.md
+  report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
   previous_report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-audit.md
   previous_report_commit_sha: 294df2b75ce90476435ac143e136450573494cda
-  previous_report_candidate_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
-  previous_findings:
+  previous_candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
+  findings:
     P0: 0
-    P1: 2
-    P2: 2
-    ids:
+    P1: 0
+    P2: 3
+    fixed:
       - AUD-M3-001
       - AUD-M3-002
-      - AUD-M3-003
       - AUD-M3-004
-  remediation_submitted:
-    - AUD-M3-001: strict row/nested typed object/text validation and six synthetic negative fixtures, with null-row positive compatibility fixture.
-    - AUD-M3-002: exact-SHA M3 row appended to docs/PARITY_ACCEPTANCE.md; Auditor must independently confirm.
-    - AUD-M3-003: remains open as PM-CATALOG-017 M6 integration gate; KEEP unchanged.
-    - AUD-M3-004: PR #3 title/body refreshed to current candidate and CI.
-  next_role: AUDITOR
+    open:
+      - AUD-M3-003
+      - AUD-M3-005
+      - AUD-M3-006
+  next_role: REVIEWER
 
 current_m3_reviewer_evidence:
-  decision: NOT_YET_REVIEWED_AFTER_DEVELOPER_PATCH
+  decision: PENDING_INDEPENDENT_REVIEWER_DECISION
   prior_decision: RETURN_TO_DEVELOPER
   prior_reviewed_candidate_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
   current_candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  audit_report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
+  audit_result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+  findings:
+    P0: 0
+    P1: 0
+    P2: 3
+    open:
+      - AUD-M3-003
+      - AUD-M3-005
+      - AUD-M3-006
   candidate_branch: rotator/m3-catalog-api-parity-20261206
   candidate_branch_head_after_docs: 6eb5ff55729f952850e3c1d150b3f802b99141f9
   pr_number: 3
@@ -118,8 +129,8 @@ current_m3_reviewer_evidence:
   pr_draft: true
   pr_head_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
   merge_authorized: false
-  m3_acceptance: PENDING_AUDIT_AND_REVIEWER
-  next_role_after_audit: REVIEWER_IF_NO_P0_P1
+  m3_acceptance: PENDING_REVIEWER_DECISION
+  next_role_after_audit: REVIEWER
 
 current_m2_auditor_evidence:
   report_path: audits/M2-PROTOCOL-DEVICE-SIGN-001-2026-12-06-audit7.md
@@ -2978,3 +2989,52 @@ developer_patch_progress28:
     47727272070, Go-compatible Danmaku typed decoding and the appended M3 acceptance entry.
     Do not modify production code/tests. Keep PR #3 open/draft/unmerged and preserve PM-CATALOG-017
     as an M6 gate. Then hand off to REVIEWER or DEVELOPER according to evidence.
+
+
+auditor_reaudit_2026_12_06_e494157:
+  completed_role: AUDITOR
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  main_sha_at_audit: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  rotator_state_head_at_audit_start: 5dbb7b7b98a2d464ee9dfc627ee8f984bc6660e4
+  candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  pr_number: 3
+  pr_head_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
+  audit_report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-e494157.md
+  audit_report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
+  handoff_path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-reviewer-handoff.md
+  handoff_commit_sha: 0f178fe23ae554e4a7e0f692628fbae57348cc25
+  exact_ci:
+    workflow: Rust Fast CI
+    run_id: 47727272070
+    head_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+    status: completed
+    conclusion: success
+    job_id: 146328315875
+    tests_passed: 113
+    tests_failed: 0
+  findings:
+    P0: 0
+    P1: 0
+    P2: 3
+    fixed:
+      - AUD-M3-001
+      - AUD-M3-002
+      - AUD-M3-004
+    open:
+      - AUD-M3-003
+      - AUD-M3-005
+      - AUD-M3-006
+  counters_preserved:
+    root_attempt_count: 83
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  next_role: REVIEWER
+  next_mode: REVIEW
+  next_work_item: M3-PROTOCOL-API-PARITY-001
+  next_task: >-
+    Independently verify exact candidate code SHA, the AUDITOR report and the live PR/CI evidence.
+    Decide whether the three P2 follow-ups are acceptable for M3 progression; retain PM-CATALOG-017
+    as an M6 KEEP gate. Do not merge PR #3 unless all independent Reviewer gates are satisfied.
