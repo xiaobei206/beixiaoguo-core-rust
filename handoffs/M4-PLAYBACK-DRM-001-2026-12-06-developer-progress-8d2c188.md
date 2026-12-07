@@ -178,7 +178,15 @@
 ## M4 PM-PLAYBACK-023 JSON contract exact-head CI green — 2026-12-06
 
 - Rust Fast CI run #252 (47740023116) completed success on exact SHA 84825ee89e6dabb65301bf02915b6d6546736371; job 146368397282 success.
-- All workflow gates passed: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory; cleanup passed. Test suites 17 + 48 + 74 + 10 + 4 + 4 + 7 = 164 passed, 0 failed. Artifact count ${artifactCount}.
+- All workflow gates passed: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory; cleanup passed. Test suites 17 + 48 + 74 + 10 + 4 + 4 + 7 = 164 passed, 0 failed. Artifact count 0.
 - The PM-PLAYBACK-023 DTO JSON regression now passes. It verifies PlaybackStreamCandidate / PlaybackCandidate / PlaybackStream / Playback field serialization against Go: required Protected even false, required Playback episode_id and streams (including empty streams), omission semantics for optional fields, fallback_api exclusion, key_material exclusion, encoded key material absent from JSON/Debug, and media URL included in JSON but redacted from Debug.
 - The Format-only failure #251 is closed by this exact-head success. Cumulative counters root_attempt_count=95, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1, deep-replan marker100 / next150.
 - Current M4 code has concrete V103 primary/fallback/terminal status integration, M1-M4 parity CLI fixture tests, Go identity TTL/invalid identity/waiter cancellation parity tests, and the DTO JSON contract test. Remaining gates are a source-mapped route/error/response matrix closure plus PM-PLAYBACK-024/030 protected key lifecycle and PM-IDENTITY-025 full cache/rotation KEEP audit. Independent M4 AUDITOR and REVIEWER still required; PR #4 remains draft/open/unmerged.
+
+## M4 PM-PLAYBACK-024/030 explicit DRM accessor regression — 2026-12-06
+
+- Candidate `e9a975b981f2e15c71b9888af1307611dc8c469d` added `drm_sensitive_accessors_are_explicit_and_formatters_redact`: verifies KeyMaterial.is_zero/encoded, default-zero semantics, exact Display/Debug redaction, DerivedKey.hex/version explicit copies, and Display/Debug redaction of both derived values using the checked-in Dynamic/DASH fixture.
+- Exact Rust Fast CI run #253 (`47740584794`) on `e9a975b981f2e15c71b9888af1307611dc8c469d` failed at Format only. The three formatter differences were exact layout of the KeyMaterial Debug assertion and the Display/Debug assertions for DerivedKey. Clippy, Build and Test were skipped.
+- This is one new root attempt after #252 green: root_attempt_count=96, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; deep-replan marker100 / next150 unchanged.
+- Corrective commit `272544ae572dd0abc53593d333bffdeb932503a6` (parent `e9a975b981f2e15c71b9888af1307611dc8c469d`) applies only those rustfmt assertion layout changes; the test and protected-key logic are unchanged.
+- Exact-head Rust Fast CI for `272544ae572dd0abc53593d333bffdeb932503a6` is pending; previous #252 green does not certify this commit. PR #4 stays draft/open/unmerged.
