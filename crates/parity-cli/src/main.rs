@@ -1,4 +1,4 @@
-//! Fixture-driven M1-M5 compatibility verification.
+//! Fixture-driven M1-M6 compatibility verification.
 
 use std::error::Error;
 use std::fs;
@@ -17,7 +17,12 @@ use core_playback::{
     PlaybackRoute, PlaybackSigningMode, PlaybackStream, V103DeviceMetadata, V103PlaybackProfile,
     V103PlaybackProtocol, build_playback, parse_v103_playback_response,
 };
-use core_protocol::verify::{verify_m2, verify_m3};
+use core_protocol::{
+    V103CatalogProtocol,
+    verify::{verify_m2, verify_m3},
+};
+use core_runtime::{PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeLimits};
+use rpc_http::{RangeError, parse_single_range};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -669,6 +674,133 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     );
     Ok(())
 }
+/// Verifies M6 bounded runtime lifecycle, cache, prefetch, SeriesBatch budget
+/// inheritance and strict single-range parsing against synthetic fixtures.
+pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let limits_fixture: Value = read_fixture(directory, "runtime_limits.json")?;
+    let limits = RuntimeLimits::default();
+    if limits_fixture["max_concurrent_operations"].as_u64()
+        != Some(limits.max_concurrent_operations as u64)
+        || limits_fixture["max_cache_entries"].as_u64() != Some(limits.max_cache_entries as u64)
+        || limits_fixture["max_cache_bytes"].as_u64() != Some(limits.max_cache_bytes as u64)
+        || limits_fixture["cache_ttl_ms"].as_u64() != Some(limits.cache_ttl.as_millis() as u64)
+        || limits_fixture["max_prefetch_items"].as_u64() != Some(limits.max_prefetch_items as u64)
+        || limits_fixture["max_prefetch_bytes"].as_u64() != Some(limits.max_prefetch_bytes)
+        || limits_fixture["request_budget"].as_u64() != Some(8)
+    {
+        return Err(
+            io::Error::other("M6 runtime defaults differ from the synthetic fixture").into(),
+        );
+    }
+
+    let runtime = Runtime::new(limits, 8)?;
+    let lease = runtime.begin_operation()?;
+    let context = lease.context();
+    if runtime.active_operations() != 1 {
+        return Err(io::Error::other("M6 operation lease was not registered").into());
+    }
+    runtime.cancel_all();
+    if !context.is_cancelled() {
+        return Err(io::Error::other("M6 cancellation did not reach the operation context").into());
+    }
+    drop(lease);
+    if runtime.active_operations() != 0 {
+        return Err(io::Error::other("M6 operation lease did not release its slot").into());
+    }
+
+    runtime.cache_insert("synthetic-catalog-page".to_owned(), b"fixture".to_vec())?;
+    if runtime.cache_get("synthetic-catalog-page") != Some(b"fixture".to_vec()) {
+        return Err(io::Error::other("M6 bounded cache readback mismatch").into());
+    }
+    let queued = runtime.enqueue_prefetch(PrefetchRequest {
+        key: "synthetic-next-window".to_owned(),
+        estimated_bytes: 4096,
+        priority: 1,
+    })?;
+    if queued != PrefetchEnqueue::Queued
+        || runtime.enqueue_prefetch(PrefetchRequest {
+            key: "synthetic-next-window".to_owned(),
+            estimated_bytes: 4096,
+            priority: 1,
+        })? != PrefetchEnqueue::AlreadyOutstanding
+    {
+        return Err(io::Error::other("M6 prefetch deduplication mismatch").into());
+    }
+    let next = runtime
+        .take_next_prefetch()
+        .ok_or_else(|| io::Error::other("M6 prefetch item was not scheduled"))?;
+    if next.request().key != "synthetic-next-window"
+        || !runtime.complete_prefetch(&next.request().key)
+    {
+        return Err(io::Error::other("M6 prefetch completion mismatch").into());
+    }
+
+    // PM-CATALOG-017 remains a KEEP. This protocol-level plan tracker is a
+    // finite budget primitive; the real preflight/chunk/API-backup/legacy-fallback
+    // orchestration is exercised by core-runtime's SeriesBatch Fake-RoundTripper
+    // integration tests, not by manually replaying synthetic phase labels here.
+    let protocol = V103CatalogProtocol::default();
+    let ids = vec!["7100000000000201".to_owned(), "7100000000000202".to_owned()];
+    let plan = protocol.resolve_series_batch_plan(&ids, 0)?;
+    let mut batch_budget = plan.request_budget_tracker()?;
+    if batch_budget.limit() != 10 {
+        return Err(io::Error::other("PM-CATALOG-017 default budget mismatch").into());
+    }
+    for _ in 0..10 {
+        batch_budget.try_consume_request()?;
+    }
+    if batch_budget.remaining() != 0 || batch_budget.try_consume_request().is_ok() {
+        return Err(
+            io::Error::other("PM-CATALOG-017 total request budget was reset or exceeded").into(),
+        );
+    }
+
+    let ranges: Value = read_fixture(directory, "range_cases.json")?;
+    let rows = ranges
+        .as_array()
+        .ok_or_else(|| io::Error::other("M6 range fixture must be an array"))?;
+    if rows.is_empty() {
+        return Err(io::Error::other("M6 range fixture must not be empty").into());
+    }
+    for row in rows {
+        let header = row["header"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("M6 range fixture header is missing"))?;
+        let size = row["size"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other("M6 range fixture size is missing"))?;
+        let actual = parse_single_range(Some(header), size);
+        if let Some(expected_error) = row["error"].as_str() {
+            let matches = matches!(
+                (actual, expected_error),
+                (Err(RangeError::Malformed), "malformed")
+                    | (Err(RangeError::Unsatisfiable), "unsatisfiable")
+            );
+            if !matches {
+                return Err(io::Error::other("M6 invalid Range fixture mismatch").into());
+            }
+            continue;
+        }
+        let expected_start = row["start"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other("M6 expected range start is missing"))?;
+        let expected_end = row["end_inclusive"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other("M6 expected range end is missing"))?;
+        let actual_range = actual
+            .map_err(|_| io::Error::other("M6 valid Range fixture was rejected"))?
+            .ok_or_else(|| io::Error::other("M6 Range parser returned no range"))?;
+        if actual_range.start != expected_start || actual_range.end_inclusive != expected_end {
+            return Err(io::Error::other("M6 byte Range fixture result mismatch").into());
+        }
+    }
+
+    println!(
+        "M6 verification passed: bounded lifecycle/cache/prefetch, SeriesBatch plan budget primitive and HTTP byte-range fixtures."
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
@@ -676,6 +808,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let m3_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
     let m4_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
     let m5_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
+    let m6_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m6");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
@@ -687,9 +820,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command] if command == "verify-m4" => verify_m4(&m4_directory),
         [command, directory] if command == "verify-m4" => verify_m4(Path::new(directory)),
         [command] if command == "verify-m5" => verify_m5(&m5_directory),
+        [command] if command == "verify-m6" => verify_m6(&m6_directory),
         [command, directory] if command == "verify-m5" => verify_m5(Path::new(directory)),
+        [command, directory] if command == "verify-m6" => verify_m6(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6 [fixture-directory]",
         )
         .into()),
     }
@@ -697,7 +832,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5};
+    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6};
     use std::path::PathBuf;
 
     #[test]
@@ -754,6 +889,13 @@ mod tests {
     fn verifies_checked_in_m5_media_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
         let result = verify_m5(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m6_runtime_and_range_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m6");
+        let result = verify_m6(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
 
