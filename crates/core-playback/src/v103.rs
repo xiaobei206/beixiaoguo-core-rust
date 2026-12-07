@@ -6,9 +6,9 @@
 //! explicitly supplied signer so an unimplemented legacy algorithm is never
 //! silently presented as a valid signature.
 
-use crate::resolver::{PlaybackProfile, PlaybackProtocol, PlaybackResponse};
+use crate::resolver::{PlaybackProfile, PlaybackProtocol};
 use crate::{
-    PlaybackError, PlaybackIdentity, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute,
+    PlaybackError, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute,
     PlaybackSigningMode, parse_v103_playback_response_outcome,
 };
 use flate2::Compression;
@@ -590,7 +590,7 @@ fn query_pairs(
     } else {
         ("phone", "0")
     };
-    let mut query = vec![
+    let mut query: Vec<(String, String)> = vec![
         ("device_platform", "android"),
         ("os", "android"),
         ("ssmix", "a"),
@@ -806,8 +806,8 @@ fn parse_fallback_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::identity::CancellationToken;
     use crate::resolver::PlaybackProtocol;
+    use crate::PlaybackIdentity;
 
     #[derive(Clone, Default)]
     struct TestProfile {
