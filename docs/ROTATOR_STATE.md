@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_FINAL_PR_HEAD_CI_IN_PROGRESS
-role: DEVELOPER
-mode: M6_FINAL_HEAD_CI_VERIFY
+status: M6_AUDIT_PENDING
+role: AUDITOR
+mode: M6_INDEPENDENT_AUDIT
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -46,17 +46,17 @@ code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
 patch_sha: null
 acceptance_doc_sha: 1ca51f26520ff46d2212c12fe80aadeab61c56a5
 candidate_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
-candidate_ci_run_id: 47844333578
-candidate_ci_job_id: 146715964897
-candidate_ci_conclusion: IN_PROGRESS
+candidate_ci_run_id: 47843882363
+candidate_ci_job_id: 146714381793
+candidate_ci_conclusion: success
 exact_pr_head_ci_run_id: 47844333578
 exact_pr_head_ci_job_id: 146715964897
-exact_pr_head_ci_conclusion: IN_PROGRESS
+exact_pr_head_ci_conclusion: success
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M5_APPROVED_MERGED; M6_BRANCH_GOVERNANCE_VERIFIED
+reviewer_disposition: M6_EXACT_HEAD_CI_PASS; INDEPENDENT_AUDIT_PENDING
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -8422,4 +8422,44 @@ m6_final_doc_head_ci_checkpoint:
     head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
   next_role: DEVELOPER
   next_task: Verify exact final PR-head run 47844333578. If successful, hand the exact final diff and CI evidence to an independent AUDITOR; do not self-audit, self-approve, or merge.
+  background_worker: NONE
+
+
+# M6 final exact-head handoff — AUDITOR
+
+m6_auditor_handoff:
+  handoff_path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor.md
+  handoff_blob_sha: 9cd93169bbf683d927eed2837d34d4515281e2f0
+  committed_with_state: true
+  work_item_id: M6-RUNTIME-RPC-001
+  pr_number: 6
+  branch: rotator/m6-runtime-rpc-20261207
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  final_pr_head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+  code_ci:
+    run_id: 47843882363
+    job_id: 146714381793
+    head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+    status: completed
+    conclusion: success
+  final_pr_head_ci:
+    run_id: 47844333578
+    job_id: 146715964897
+    head_sha: 2ddd4cabb67811647e4c04bf2cf5d71fd422fd5b
+    status: completed
+    conclusion: success
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  acceptance_doc_blob_sha: 1ca51f26520ff46d2212c12fe80aadeab61c56a5
+  parity_matrix_blob_sha: 15db973b9444214b438559ad6d33265fcc03b909
+  audit_sha: null
+  reviewed_sha: null
+  next_role: AUDITOR
+  next_task: >-
+    Independently inspect the complete M6 diff from base_sha to final_pr_head_sha,
+    confirm each KEEP and the explicitly listed integration limits, verify final
+    exact-head CI and fixture/license policy, and record an audit decision. Do not
+    merge. Return any actionable findings to DEVELOPER on the same branch; only a
+    separate REVIEWER may accept and merge after an audit pass.
+  no_self_audit: true
   background_worker: NONE
