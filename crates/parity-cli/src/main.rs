@@ -1,10 +1,13 @@
-//! Fixture-driven M1-M4 compatibility verification.
+//! Fixture-driven M1-M5 compatibility verification.
 
 use std::error::Error;
 use std::fs;
-use std::io;
+use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use core_media::{
+    BoxInfo, CencReader, DecryptRequest, MediaError, MediaLimits, decrypt_range, parse_box_tree,
+};
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
@@ -298,12 +301,381 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn decode_hex(value: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    if value.len() % 2 != 0 {
+        return Err(io::Error::other("hex fixture has odd length").into());
+    }
+    value
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|p| {
+            let hi = (p[0] as char)
+                .to_digit(16)
+                .ok_or_else(|| io::Error::other("bad hex"))?;
+            let lo = (p[1] as char)
+                .to_digit(16)
+                .ok_or_else(|| io::Error::other("bad hex"))?;
+            Ok(((hi << 4) | lo) as u8)
+        })
+        .collect()
+}
+fn box_kind_name(kind: &[u8; 4]) -> Result<&str, Box<dyn Error>> {
+    Ok(std::str::from_utf8(kind)?)
+}
+fn collect_box_kinds(boxes: &[BoxInfo], all: &mut Vec<String>) -> Result<(), Box<dyn Error>> {
+    for b in boxes {
+        all.push(box_kind_name(&b.kind)?.to_owned());
+        collect_box_kinds(&b.children, all)?;
+    }
+    Ok(())
+}
+const M5_SAMPLE_REQUIRED_RANGES: [(u64, u64); 7] = [
+    (0, 143),
+    (0, 1),
+    (1, 15),
+    (15, 17),
+    (16, 48),
+    (31, 143),
+    (7, 51),
+];
+
+const M5_EIGHT_BYTE_IV_REQUIRED_RANGES: [(u64, u64); 7] = [
+    (0, 108),
+    (3, 18),
+    (15, 17),
+    (16, 48),
+    (29, 77),
+    (91, 108),
+    (7, 42),
+];
+
+fn require_m5_ranges(
+    fixture: &Value,
+    sample_len: usize,
+    expected: &[(u64, u64)],
+    label: &str,
+) -> Result<Vec<(u64, u64)>, Box<dyn Error>> {
+    let rows = fixture["test_ranges"]
+        .as_array()
+        .ok_or_else(|| io::Error::other(format!("{label} test_ranges must be an array")))?;
+    if rows.is_empty() || rows.len() != expected.len() {
+        return Err(io::Error::other(format!("{label} range coverage is incomplete")).into());
+    }
+    let sample_len = u64::try_from(sample_len)
+        .map_err(|_| io::Error::other(format!("{label} sample length overflow")))?;
+    let mut parsed = Vec::with_capacity(rows.len());
+    for row in rows {
+        let start = row["start"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other(format!("{label} range start missing")))?;
+        let finish = row["end"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other(format!("{label} range end missing")))?;
+        if start >= finish || finish > sample_len {
+            return Err(io::Error::other(format!("{label} range outside sample")).into());
+        }
+        parsed.push((start, finish));
+    }
+    if parsed.as_slice() != expected {
+        return Err(io::Error::other(format!("{label} range coverage contract mismatch")).into());
+    }
+    if !parsed.contains(&(0, sample_len)) {
+        return Err(io::Error::other(format!("{label} full-sample range is missing")).into());
+    }
+    if !parsed.iter().any(|(start, _)| *start % 16 != 0) {
+        return Err(io::Error::other(format!("{label} non-aligned range is missing")).into());
+    }
+    if !parsed
+        .iter()
+        .any(|(start, finish)| *start / 16 != (*finish - 1) / 16)
+    {
+        return Err(
+            io::Error::other(format!("{label} AES-block-crossing range is missing")).into(),
+        );
+    }
+    Ok(parsed)
+}
+
+pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let sample: Value = read_fixture(directory, "encrypted_sample.json")?;
+    let key: [u8; 16] = decode_hex(
+        sample["key_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing key"))?,
+    )?
+    .try_into()
+    .map_err(|_| io::Error::other("AES key must be 16 bytes"))?;
+    let iv = decode_hex(
+        sample["iv_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing IV"))?,
+    )?;
+    let plain = decode_hex(
+        sample["plaintext_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing plaintext"))?,
+    )?;
+    let encrypted = decode_hex(
+        sample["ciphertext_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing ciphertext"))?,
+    )?;
+    let source = decode_hex(
+        sample["source_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing source"))?,
+    )?;
+    let offset = sample["source_offset"]
+        .as_u64()
+        .ok_or_else(|| io::Error::other("missing source offset"))?;
+    let prefix_len = sample["source_prefix_hex"]
+        .as_str()
+        .ok_or_else(|| io::Error::other("missing prefix"))?
+        .len()
+        / 2;
+    let suffix_len = sample["source_suffix_hex"]
+        .as_str()
+        .ok_or_else(|| io::Error::other("missing suffix"))?
+        .len()
+        / 2;
+    let expected_len = offset
+        .checked_add(encrypted.len() as u64)
+        .and_then(|n| n.checked_add(suffix_len as u64))
+        .ok_or_else(|| io::Error::other("source length overflow"))?;
+    let at = usize::try_from(offset)
+        .map_err(|_| io::Error::other("offset does not fit this platform"))?;
+    let end = at
+        .checked_add(encrypted.len())
+        .ok_or_else(|| io::Error::other("range overflow"))?;
+    if plain.is_empty()
+        || encrypted.is_empty()
+        || source.is_empty()
+        || plain.len() != encrypted.len()
+        || offset != prefix_len as u64
+        || source.len() as u64 != expected_len
+        || source.get(at..end) != Some(encrypted.as_slice())
+    {
+        return Err(io::Error::other("synthetic encrypted sample layout mismatch").into());
+    }
+    let ranges = require_m5_ranges(
+        &sample,
+        plain.len(),
+        &M5_SAMPLE_REQUIRED_RANGES,
+        "16-byte-IV",
+    )?;
+    for (start, finish) in ranges {
+        let a = usize::try_from(start).map_err(|_| io::Error::other("range start overflow"))?;
+        let b = usize::try_from(finish).map_err(|_| io::Error::other("range end overflow"))?;
+        let mut source_reader = Cursor::new(source.clone());
+        let mut actual = Vec::new();
+        let count = decrypt_range(
+            &mut source_reader,
+            &mut actual,
+            &key,
+            &iv,
+            DecryptRequest {
+                source_offset: offset,
+                sample_len: plain.len() as u64,
+                range: start..finish,
+                chunk_size: 17,
+            },
+        )?;
+        if count != finish - start || actual != plain[a..b] {
+            return Err(io::Error::other("AES-CTR byte range mismatch").into());
+        }
+        let mut seek_reader = CencReader::new(
+            Cursor::new(source.clone()),
+            &key,
+            &iv,
+            offset,
+            plain.len() as u64,
+            19,
+        )?;
+        seek_reader.seek(SeekFrom::Start(start))?;
+        let mut random = vec![0u8; b - a];
+        seek_reader.read_exact(&mut random)?;
+        if random != plain[a..b] {
+            return Err(io::Error::other("random-seek plaintext mismatch").into());
+        }
+    }
+    // Independently generated 8-byte CENC IV oracle. The expected ciphertext was
+    // produced outside this Rust implementation using AES-128-CTR with IV || 0^64.
+    let eight: Value = read_fixture(directory, "cenc_8byte_iv.json")?;
+    let key8: [u8; 16] = decode_hex(
+        eight["key_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV key"))?,
+    )?
+    .try_into()
+    .map_err(|_| io::Error::other("8-byte-IV AES key must be 16 bytes"))?;
+    let iv8 = decode_hex(
+        eight["iv_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte CENC IV"))?,
+    )?;
+    if iv8.len() != 8 {
+        return Err(io::Error::other("8-byte-IV oracle must contain exactly 8 IV bytes").into());
+    }
+    let plain8 = decode_hex(
+        eight["plaintext_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV plaintext"))?,
+    )?;
+    let encrypted8 = decode_hex(
+        eight["ciphertext_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV ciphertext"))?,
+    )?;
+    let source8 = decode_hex(
+        eight["source_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV source"))?,
+    )?;
+    let prefix8 = decode_hex(
+        eight["source_prefix_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV prefix"))?,
+    )?;
+    let suffix8 = decode_hex(
+        eight["source_suffix_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing 8-byte-IV suffix"))?,
+    )?;
+    let offset8 = eight["source_offset"]
+        .as_u64()
+        .ok_or_else(|| io::Error::other("missing 8-byte-IV source offset"))?;
+    let expected_source_len8 = offset8
+        .checked_add(encrypted8.len() as u64)
+        .and_then(|n| n.checked_add(suffix8.len() as u64))
+        .ok_or_else(|| io::Error::other("8-byte-IV source length overflow"))?;
+    let start8 = usize::try_from(offset8)
+        .map_err(|_| io::Error::other("8-byte-IV source offset does not fit platform"))?;
+    let end8 = start8
+        .checked_add(encrypted8.len())
+        .ok_or_else(|| io::Error::other("8-byte-IV source range overflow"))?;
+    if plain8.is_empty()
+        || encrypted8.is_empty()
+        || source8.is_empty()
+        || plain8.len() != encrypted8.len()
+        || offset8 != prefix8.len() as u64
+        || source8.len() as u64 != expected_source_len8
+        || source8.get(..start8) != Some(prefix8.as_slice())
+        || source8.get(start8..end8) != Some(encrypted8.as_slice())
+        || source8.get(end8..) != Some(suffix8.as_slice())
+    {
+        return Err(io::Error::other("8-byte-IV synthetic vector layout mismatch").into());
+    }
+    let ranges8 = require_m5_ranges(
+        &eight,
+        plain8.len(),
+        &M5_EIGHT_BYTE_IV_REQUIRED_RANGES,
+        "8-byte-IV",
+    )?;
+    for (start, finish) in ranges8 {
+        let a = usize::try_from(start)
+            .map_err(|_| io::Error::other("8-byte-IV range start overflow"))?;
+        let b = usize::try_from(finish)
+            .map_err(|_| io::Error::other("8-byte-IV range end overflow"))?;
+        let mut range_source = Cursor::new(source8.clone());
+        let mut actual = Vec::new();
+        let count = decrypt_range(
+            &mut range_source,
+            &mut actual,
+            &key8,
+            &iv8,
+            DecryptRequest {
+                source_offset: offset8,
+                sample_len: plain8.len() as u64,
+                range: start..finish,
+                chunk_size: 13,
+            },
+        )?;
+        if count != finish - start || actual != plain8[a..b] {
+            return Err(io::Error::other("8-byte-IV AES-CTR byte-range mismatch").into());
+        }
+        let mut seek_reader = CencReader::new(
+            Cursor::new(source8.clone()),
+            &key8,
+            &iv8,
+            offset8,
+            plain8.len() as u64,
+            11,
+        )?;
+        seek_reader.seek(SeekFrom::Start(start))?;
+        let mut random = vec![0u8; b - a];
+        seek_reader.read_exact(&mut random)?;
+        if random != plain8[a..b] {
+            return Err(io::Error::other("8-byte-IV random-seek plaintext mismatch").into());
+        }
+    }
+
+    let boxes = decode_hex(
+        sample["boxes_hex"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("missing boxes"))?,
+    )?;
+    if boxes.is_empty() {
+        return Err(io::Error::other("MP4 box fixture must not be empty").into());
+    }
+    let tree = parse_box_tree(&boxes, &MediaLimits::default())?;
+    if tree.is_empty() {
+        return Err(io::Error::other("MP4 box parser produced an empty tree").into());
+    }
+    let expected_top: Vec<String> = serde_json::from_value(sample["expected_top_level"].clone())?;
+    if expected_top.len() < 2
+        || !["ftyp", "moov"]
+            .iter()
+            .all(|required| expected_top.iter().any(|kind| kind.as_str() == *required))
+    {
+        return Err(io::Error::other("MP4 expected top-level assertions are incomplete").into());
+    }
+    let got_top: Vec<String> = tree
+        .iter()
+        .map(|b| box_kind_name(&b.kind).map(str::to_owned))
+        .collect::<Result<_, _>>()?;
+    if got_top != expected_top {
+        return Err(io::Error::other("MP4 top-level box sequence mismatch").into());
+    }
+    let mut all = Vec::new();
+    collect_box_kinds(&tree, &mut all)?;
+    let expected_nested: Vec<String> = serde_json::from_value(sample["expected_nested"].clone())?;
+    if expected_nested.len() < 4
+        || !["mvhd", "trak", "mdia", "hdlr"].iter().all(|required| {
+            expected_nested
+                .iter()
+                .any(|kind| kind.as_str() == *required)
+        })
+    {
+        return Err(io::Error::other("MP4 expected nested assertions are incomplete").into());
+    }
+    if expected_nested.iter().any(|kind| !all.contains(kind)) {
+        return Err(io::Error::other("nested MP4 FourCC not parsed").into());
+    }
+    for field in ["invalid_box_size_hex", "truncated_extended_size_hex"] {
+        let invalid = decode_hex(
+            sample[field]
+                .as_str()
+                .ok_or_else(|| io::Error::other("malformed-box fixture missing"))?,
+        )?;
+        if !matches!(
+            parse_box_tree(&invalid, &MediaLimits::default()),
+            Err(MediaError::InvalidBox(_))
+        ) {
+            return Err(io::Error::other("malformed MP4 box was accepted").into());
+        }
+    }
+    println!(
+        "M5 verification passed: bounded MP4 boxes, independent AES-CTR vector, byte ranges, random seek and malformed-box rejection."
+    );
+    Ok(())
+}
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
     let m2_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
     let m3_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
     let m4_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
+    let m5_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
@@ -314,8 +686,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command, directory] if command == "verify-m3" => verify_m3(Path::new(directory)),
         [command] if command == "verify-m4" => verify_m4(&m4_directory),
         [command, directory] if command == "verify-m4" => verify_m4(Path::new(directory)),
+        [command] if command == "verify-m5" => verify_m5(&m5_directory),
+        [command, directory] if command == "verify-m5" => verify_m5(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5 [fixture-directory]",
         )
         .into()),
     }
@@ -323,7 +697,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m2, verify_m3, verify_m4};
+    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5};
     use std::path::PathBuf;
 
     #[test]
@@ -344,6 +718,42 @@ mod tests {
     fn verifies_checked_in_m3_search_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
         let result = verify_m3(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn m5_range_verifier_rejects_empty_missing_and_undersized_coverage() {
+        use super::{M5_SAMPLE_REQUIRED_RANGES, require_m5_ranges};
+        use serde_json::json;
+
+        let complete = json!({
+            "test_ranges": M5_SAMPLE_REQUIRED_RANGES
+                .iter()
+                .map(|(start, finish)| json!({"start": start, "end": finish}))
+                .collect::<Vec<_>>()
+        });
+        assert!(require_m5_ranges(&complete, 143, &M5_SAMPLE_REQUIRED_RANGES, "test").is_ok());
+
+        let empty = json!({"test_ranges": []});
+        let missing = json!({});
+        let undersized = json!({"test_ranges": [{"start": 0, "end": 143}]});
+        for (label, fixture) in [
+            ("empty", empty),
+            ("missing", missing),
+            ("undersized", undersized),
+        ] {
+            let result = require_m5_ranges(&fixture, 143, &M5_SAMPLE_REQUIRED_RANGES, label);
+            assert!(
+                result.is_err(),
+                "{label} range coverage unexpectedly passed"
+            );
+        }
+    }
+
+    #[test]
+    fn verifies_checked_in_m5_media_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
+        let result = verify_m5(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
 
