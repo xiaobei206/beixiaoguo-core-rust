@@ -6,11 +6,6 @@
 pub mod identity;
 pub mod resolver;
 pub mod v103;
-pub use v103::{
-    V103DeviceMetadata, V103LegacySigner, V103PlaybackProfile, V103PlaybackProtocol,
-    V103_PLAYBACK_DEFAULT_API_ORIGIN, V103_PLAYBACK_DYNAMIC_PATH, V103_PLAYBACK_LEGACY_PATH,
-    V103_PLAYBACK_VERSION_CODE, V103_PLAYBACK_VERSION_NAME, V103_PLAYBACK_VIDEO_TAB_PATH,
-};
 pub use identity::{
     CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
 };
@@ -18,6 +13,11 @@ pub use resolver::{
     PlaybackIdentityProvider, PlaybackProfile, PlaybackProtocol, PlaybackRequest,
     PlaybackResolveFailure, PlaybackResolveResult, PlaybackResolver, PlaybackResponse,
     PlaybackTransport,
+};
+pub use v103::{
+    V103_PLAYBACK_DEFAULT_API_ORIGIN, V103_PLAYBACK_DYNAMIC_PATH, V103_PLAYBACK_LEGACY_PATH,
+    V103_PLAYBACK_VERSION_CODE, V103_PLAYBACK_VERSION_NAME, V103_PLAYBACK_VIDEO_TAB_PATH,
+    V103DeviceMetadata, V103LegacySigner, V103PlaybackProfile, V103PlaybackProtocol,
 };
 
 use std::fmt::{self, Debug, Display, Formatter};
