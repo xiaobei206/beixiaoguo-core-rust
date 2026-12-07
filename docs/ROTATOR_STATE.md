@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 94
+root_attempt_count: 95
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -33,7 +33,7 @@ automation_policy:
     AUDIT_PASS_WITH_P2_FOLLOW_UPS: AUD-M3-005/006 fixed; AUD-M3-003 remains an explicit M6
     PM-CATALOG-017 KEEP gate. Exact candidate CI 47729117653 and PR-head CI 47729257993 passed.
     Current role is DEVELOPER on M4. Current cumulative counters are
-    root_attempt_count 94, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
+    root_attempt_count 95, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
     Deep-replan marker is 100; next threshold is 150. M4 candidate 8f5c078714962299d077de660da82483cec81175 passed exact-head Rust Fast CI #47739469254
     (163 tests, all workflow gates green). The new PM-PLAYBACK-023 JSON-contract candidate is
     1c50d8a9e67852f322351a1757afb0d1d609a9b0; exact-head CI #47739877911 is in progress.
@@ -42,7 +42,7 @@ automation_policy:
     Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 1c50d8a9e67852f322351a1757afb0d1d609a9b0
+code_sha: 84825ee89e6dabb65301bf02915b6d6546736371
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -3248,24 +3248,23 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: in_progress
-  code_sha: 1c50d8a9e67852f322351a1757afb0d1d609a9b0
-  run_id: 47739877911
-  job_id: 146368397282
+  status: pending_candidate
+  code_sha: 84825ee89e6dabb65301bf02915b6d6546736371
+  run_id: null
+  job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: 1c50d8a9e67852f322351a1757afb0d1d609a9b0
-  previous_run_id: 47739469254
-  previous_head_sha: 8f5c078714962299d077de660da82483cec81175
-  previous_conclusion: success
-  previous_tests_passed: 163
+  pr_head_sha: 84825ee89e6dabb65301bf02915b6d6546736371
+  previous_run_id: 47739877911
+  previous_head_sha: 1c50d8a9e67852f322351a1757afb0d1d609a9b0
+  previous_conclusion: failure
+  previous_failure: Format rustfmt assertion wrapping only
   tests_passed: null
   tests_failed: null
-  artifact_count: null
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47739877911
+  url: null
   note: >-
-    Candidate adds PM-PLAYBACK-023 field-level serialization contract coverage for the four Go DTOs.
-    Exact-head Actions run is still in progress; do not reuse parent CI.
+    Current code commit corrects rustfmt only; field-level Go JSON contract regression remains intact.
+    Await exact-head CI for this SHA.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3357,22 +3356,20 @@ current_work_item:
   required_ci_workflows:
     - Rust Fast CI
   handoff_path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-progress-8d2c188.md
-  handoff_commit_sha: e764de822179102be3b0ed19e2a000c5d7d26e4f
+  handoff_commit_sha: a4ca360cdc506c8a37c3202d18e6bc4002edb1d4
   next_role: DEVELOPER
   next_mode: BUILD
   next_task: >-
-    Continue M4E from candidate 1c50d8a9e67852f322351a1757afb0d1d609a9b0. Poll exact-head CI #47739877911;
-    M4 PM-PLAYBACK-023 now has a field-level JSON regression for all four Go DTOs, including required
-    protected/episode_id/streams keys, omitempty semantics, fallback_api/key_material exclusions and
-    Debug redaction. Existing M3 append-only final independent PASS row is already present on this M4
-    branch; do not duplicate or mark it pending. Continue PM-PLAYBACK-024/030 key-lifecycle and
-    PM-IDENTITY-025 source-to-test reconciliation; then close remaining route/error/response matrix.
-    After M4 evidence closes, hand off to independent AUDITOR; DEVELOPER must not self-audit, merge
-    or release. Preserve PM-CATALOG-017 as an M6 KEEP and AUD-M0-002 as mandatory pre-Release gate.
-    Do not read lvguo-core.
+    Continue M4 PM-PLAYBACK-023/024/030 and PM-IDENTITY-025 from 84825ee89e6dabb65301bf02915b6d6546736371.
+    CI #251 failed only at Format on parent candidate 1c50d8a; the exact rustfmt changes are applied.
+    Poll exact-head CI for this correction before claiming the JSON contract test green. M3 final
+    independent acceptance row is already present append-only on this feature branch.
+    After remaining Go-source KEEP evidence is closed, hand off to independent AUDITOR. Do not
+    self-audit, merge or release. Preserve PM-CATALOG-017 as M6 KEEP and AUD-M0-002 as the
+    mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
 last_ci_run_id: 47739877911
-last_ci_status: in_progress
+last_ci_status: completed/failure
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3938,3 +3935,39 @@ current_m4_json_contract_candidate_2026_12_06_1c50d8a:
     - independent M4 REVIEWER
     - AUD-M0-002 mandatory source-rights gate before Release
   next_task: poll exact-head CI and continue M4 KEEP closure; no self-audit or merge
+
+current_m4_json_contract_checkpoint_2026_12_06_84825ee:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  failed_candidate_sha: 1c50d8a9e67852f322351a1757afb0d1d609a9b0
+  candidate_code_sha: 84825ee89e6dabb65301bf02915b6d6546736371
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    failed_run_id: 47739877911
+    failed_head_sha: 1c50d8a9e67852f322351a1757afb0d1d609a9b0
+    failed_at: Format
+    conclusion: failure
+    corrected_head_sha: 84825ee89e6dabb65301bf02915b6d6546736371
+    corrected_status: pending_candidate
+  counters:
+    root_attempt_count: 95
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - exact-head CI for corrected JSON contract test
+    - PM-PLAYBACK-023 complete route/response/failure and model JSON matrix
+    - PM-PLAYBACK-024/030 complete protected per-stream key lifecycle and redaction audit
+    - PM-IDENTITY-025 complete cache/rotation source-to-test review
+    - independent M4 AUDITOR and REVIEWER
+    - AUD-M0-002 source-rights gate before public release
+  next_task: poll exact CI on 84825ee and continue M4 KEEP evidence; no self-audit or merge
