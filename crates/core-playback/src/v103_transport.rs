@@ -641,4 +641,87 @@ mod tests {
         assert_eq!(sent[0].1.max_redirects, 0);
         Ok(())
     }
+
+    #[test]
+    fn pre_cancelled_playback_never_signs_or_reaches_http()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::VideoTab,
+            "episode-transport-cancel",
+            1,
+            &profile,
+            1_800_000_000_000,
+        )?;
+        let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+        let http_requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&http_requests),
+                status: 200,
+                body: Vec::new(),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&signing_inputs),
+                rewrite_path: false,
+            }),
+        );
+        let cancellation = CancellationToken::new();
+        cancellation.cancel();
+
+        assert_eq!(
+            transport.execute(&request, &cancellation, 4096),
+            Err(PlaybackError::Canceled)
+        );
+        assert!(
+            signing_inputs
+                .lock()
+                .map_err(|_| std::io::Error::other("signing lock"))?
+                .is_empty()
+        );
+        assert!(
+            http_requests
+                .lock()
+                .map_err(|_| std::io::Error::other("http lock"))?
+                .is_empty()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn response_body_limit_is_enforced_by_core_http_client()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::VideoTab,
+            "episode-transport-size",
+            1,
+            &profile,
+            1_800_000_000_000,
+        )?;
+        let http_requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&http_requests),
+                status: 200,
+                body: vec![b'x'; 9],
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::new(Mutex::new(Vec::new())),
+                rewrite_path: false,
+            }),
+        );
+
+        assert_eq!(
+            transport.execute(&request, &CancellationToken::new(), 8),
+            Err(PlaybackError::ResponseTooLarge)
+        );
+        let sent = http_requests
+            .lock()
+            .map_err(|_| std::io::Error::other("http lock"))?;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].1.max_response_body_bytes, 8);
+        Ok(())
+    }
+
 }
