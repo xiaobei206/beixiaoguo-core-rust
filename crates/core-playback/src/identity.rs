@@ -61,18 +61,25 @@ impl PlaybackIdentity {
         client_udid: &str,
         egdi: &str,
     ) -> Result<Self, PlaybackIdentityError> {
-        let identity = Self {
+        let required = [device_id, install_id, cdid, open_udid, client_udid];
+        if required.iter().any(|value| {
+            value.is_empty()
+                || value.len() > MAX_ID_FIELD_BYTES
+                || value.chars().any(char::is_control)
+        }) || egdi.len() > MAX_EGDI_BYTES
+            || egdi.chars().any(char::is_control)
+            || egdi.contains(';')
+        {
+            return Err(PlaybackIdentityError::InvalidIdentity);
+        }
+        Ok(Self {
             device_id: device_id.to_owned(),
             install_id: install_id.to_owned(),
             cdid: cdid.to_owned(),
             open_udid: open_udid.to_owned(),
             client_udid: client_udid.to_owned(),
             egdi: egdi.to_owned(),
-        };
-        if !identity.is_valid() {
-            return Err(PlaybackIdentityError::InvalidIdentity);
-        }
-        Ok(identity)
+        })
     }
 
     pub fn device_id(&self) -> &str {
@@ -282,7 +289,7 @@ impl PlaybackIdentityCache {
             return Err(PlaybackIdentityError::Canceled);
         }
         let mut refresh_fn = Some(refresh);
-        let flight = {
+        let (flight, is_owner) = {
             let mut state = lock_unpoisoned(&self.state);
             if state.closed {
                 return Err(PlaybackIdentityError::CacheClosed);
@@ -302,22 +309,12 @@ impl PlaybackIdentityCache {
                 }
             }
             if let Some(in_flight) = state.refresh.as_ref() {
-                Arc::clone(in_flight)
+                (Arc::clone(in_flight), false)
             } else {
                 let next = Arc::new(RefreshFlight::new(caller_cancel.child()));
                 state.refresh = Some(Arc::clone(&next));
-                next
+                (next, true)
             }
-        };
-
-        let is_owner = {
-            let state = lock_unpoisoned(&self.state);
-            state
-                .refresh
-                .as_ref()
-                .map(|current| Arc::ptr_eq(current, &flight))
-                .unwrap_or(false)
-                && flight.current_result().is_none()
         };
         if !is_owner {
             return wait_for_flight(&flight, caller_cancel);
