@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_MOBILE_BINDINGS_IN_PROGRESS
-role: DEVELOPER
-mode: M7_BATCH_VERIFY
+status: M7_AWAITING_INDEPENDENT_AUDIT
+role: AUDITOR
+mode: M7_AUDIT
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -46,8 +46,8 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
 candidate_developer_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
-candidate_developer_status: M7_MOBILE_CONCURRENCY_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_EXACT_HEAD_IN_PROGRESS
+candidate_developer_status: M7_AWAITING_INDEPENDENT_AUDIT
+candidate_ci: RUST_FAST_AND_MOBILE_EXACT_HEAD_PASS
 candidate_workflow_sha: ad53125bf72f39e07a6147078f4289069109dc47
 candidate_ci_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
 candidate_rust_fast_run_id: 47945779644
@@ -2325,5 +2325,120 @@ next_task: >-
   existing branch/PR while preserving historical counters. Once both platform jobs complete
   successfully on this exact SHA, hand off the complete candidate to the independent AUDITOR.
   Do not merge or release.
+
+No background worker or future-session execution was started.
+
+
+## M7 developer checkpoint — exact-head CI passed; independent audit handoff (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_M7_EXACT_HEAD_CI_PASS_HANDOFF_TO_AUDITOR
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+status: M7_AWAITING_INDEPENDENT_AUDIT
+role: AUDITOR
+mode: M7_AUDIT
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 5d77fbdf7545164fabc054794dde3af359ec8aa2
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+pr_changed_files: 35
+pr_additions: 5068
+pr_deletions: 21
+implementation_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+workflow_concurrency_commit_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+candidate_acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+mobile_workflow_blob_sha: ad53125bf72f39e07a6147078f4289069109dc47
+
+exact_head_ci:
+  head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  rust_fast:
+    run_id: 47945779644
+    job_id: 147070756170
+    workflow: Rust Fast CI
+    status: completed
+    conclusion: success
+    steps: {panic_unsafe_policy: success, format: success, clippy: success, build: success, test: success, dependency_license_advisory: success}
+    cargo_deny: {advisories: ok, bans: ok, licenses: ok, sources: ok}
+  mobile_bindings:
+    run_id: 47945779698
+    status: completed
+    conclusion: success
+    head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+    ios:
+      job_id: 147070930744
+      status: completed
+      conclusion: success
+      checks: [generated_header_symbols, core_ffi_tests, verify_m7, ios15_device_and_simulator_xcframework_build_inspection, swift_typecheck, artifact_upload]
+      artifact_id: 16116922321
+      artifact_name: beixiaoguo-core-ios15-xcframework
+      artifact_size_bytes: 34627719
+      artifact_expires_at: 2026-12-21T23:38:54Z
+    android:
+      job_id: 147070931099
+      status: completed
+      conclusion: success
+      checks: [generated_header_symbols, core_ffi_tests, verify_m7, android_arm64_v8a_and_x86_64_native_build, aar_build_archive_inspection, artifact_upload]
+      artifact_id: 16116372387
+      artifact_name: beixiaoguo-core-android-aar
+      artifact_size_bytes: 1952787
+      artifact_expires_at: 2026-12-21T23:39:57Z
+    verifier_output: M7 verification passed for ABI contract, fixture provenance hashes, mobile API inventory and synthetic update-manifest validation
+  superseded_runs_not_evidence:
+    - {run_id: 47943318602, head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891, conclusion: cancelled}
+    - {run_id: 47944351828, head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea, conclusion: cancelled}
+
+observed_build_warnings_for_auditor:
+  - path: bindings/android/beixiaoguo-core/src/main/cpp/jni_bridge.c
+    approximate_line: 153
+    evidence: Android compiler warned about passing void** to AttachCurrentThread parameter JNIEnv**
+    classification: auditor_to_determine
+  - path: bindings/ios/Sources/BeixiaoguoCore/Client.swift
+    approximate_line: 288
+    evidence: Swift typecheck warned that result of unwrapEnvelope is unused
+    classification: auditor_to_determine
+
+required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+root_attempt_count: 143
+strategy_switch_count: 15
+infra_failure_count: 1
+same_root_failure_streak: 1
+counter_update: none; successful exact-head CI adds no failure count
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+local_preflight: NOT_CLAIMED; Rust/Android SDK/Xcode validation ran only in GitHub Actions
+background_worker: NONE
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-to-auditor-adc41462.md
+handoff_required: true
+next_role: AUDITOR
+next_task: >-
+  Independently re-fetch main, rotator-state, PR #7 full diff, exact current head
+  adc414620eb0ec9779c0786ef75e8fe32aef6e84, completed Rust Fast and Mobile Bindings
+  runs/jobs/steps/logs/artifacts and the specified baseline/KEEP records. Audit the full
+  35-file candidate including source/license/provenance, all mobile API mappings and JSON
+  contracts, FFI/JNI/Swift safety and lifecycle, resource/cancellation/concurrency,
+  device profile lifecycle, SeriesBatch total budget, playback key redaction, verifier
+  quality, manifest validation, and all required KEEPs. Inspect the Android JNI warning
+  at jni_bridge.c around line 153 and the Swift unused-result warning around line 288.
+  Write an independent report with P0/P1/P2 IDs, paths/lines, evidence, impact, reproduction
+  and fix criteria, then persist report/handoff/state and re-read. Return any P0/P1 as one
+  remediation batch to DEVELOPER on the existing branch/PR. If all gates pass, hand off to
+  independent REVIEWER. Do not self-approve, merge or release.
+
+The final exact-head CI completed successfully after the previous checkpoint that said the Mobile Bindings workflow was still in progress. This corrective checkpoint supersedes that stale status. No production code or tests were modified in this state-only role transition, and the PR head remains unchanged.
 
 No background worker or future-session execution was started.
