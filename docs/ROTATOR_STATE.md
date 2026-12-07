@@ -46,7 +46,7 @@ latest_audit_report:
   candidate_code_sha: 88ffdc1c01ba3c549cfce025c76ef9eea05a9f12
 latest_handoff:
   path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-patch-reaudit-handoff.md
-  handoff_commit_sha: c3e2d0b4dae4fa6e0bcbe9053048f739a75f33de
+  handoff_commit_sha: b2cc281af000316da330bb00b22320c9ba62324a
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -2934,7 +2934,7 @@ developer_patch_progress28:
   main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
   acceptance_docs_commit_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
-  state_handoff_commit_sha: c3e2d0b4dae4fa6e0bcbe9053048f739a75f33de
+  state_handoff_commit_sha: b2cc281af000316da330bb00b22320c9ba62324a
   pr_number: 3
   pr_state: open
   pr_draft: true
@@ -2974,7 +2974,7 @@ developer_patch_progress28:
   next_work_item: M3-PROTOCOL-API-PARITY-001
   next_task: >-
     Independently audit exact candidate code SHA e494157210bd8e0a579ad11c6e8aa82c1140bafb,
-    the 80-path compare (including allowed shared parity acceptance append), exact-head CI run
+    the 81-path final branch compare (87 commits ahead; includes the allowed shared parity acceptance append), exact-head CI run
     47727272070, Go-compatible Danmaku typed decoding and the appended M3 acceptance entry.
     Do not modify production code/tests. Keep PR #3 open/draft/unmerged and preserve PM-CATALOG-017
     as an M6 gate. Then hand off to REVIEWER or DEVELOPER according to evidence.
