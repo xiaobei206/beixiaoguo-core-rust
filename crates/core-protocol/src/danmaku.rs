@@ -586,8 +586,7 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
         page_size: DEFAULT_PAGE_SIZE,
         service_cursor: r#"{"end_offset_time":30000}"#.to_owned(),
     };
-    let request =
-        protocol.build_danmaku_request(&profile, &request_options, 1_796_292_672_000)?;
+    let request = protocol.build_danmaku_request(&profile, &request_options, 1_796_292_672_000)?;
     let parsed = parse_absolute_url(&request.url)
         .ok_or_else(|| std::io::Error::other("Danmaku URL invalid"))?;
     let query = parse_query(&parsed.query);
