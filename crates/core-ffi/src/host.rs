@@ -7,16 +7,16 @@
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{Instant};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use core_model::{CoreError, DeviceProfile, ErrorCode};
+use core_runtime::ManagedRoundTripper;
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RoundTripper, Signature,
     SignatureBackend, SigningFamily, SigningInput, TransportLimits,
 };
-use core_runtime::ManagedRoundTripper;
 use serde::{Deserialize, Serialize};
 
 pub const BXG_HOST_CALLBACKS_ABI_VERSION: u32 = 1;
@@ -102,7 +102,8 @@ impl CallbackHost {
         if self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, operation));
         }
-        if input.len() > MAX_CALLBACK_INPUT_BYTES || output_capacity == 0
+        if input.len() > MAX_CALLBACK_INPUT_BYTES
+            || output_capacity == 0
             || output_capacity > MAX_CALLBACK_OUTPUT_BYTES
         {
             return Err(CoreError::new(ErrorCode::ResponseTooLarge, operation));
@@ -136,8 +137,7 @@ impl CallbackHost {
             return Err(CoreError::new(ErrorCode::ResponseTooLarge, operation));
         }
         output.truncate(output_len);
-        String::from_utf8(output)
-            .map_err(|_| CoreError::new(ErrorCode::Protocol, operation))
+        String::from_utf8(output).map_err(|_| CoreError::new(ErrorCode::Protocol, operation))
     }
 
     pub fn exchange(&self, input: &str, output_capacity: usize) -> Result<String, CoreError> {
@@ -145,12 +145,7 @@ impl CallbackHost {
     }
 
     pub fn sign(&self, input: &str) -> Result<String, CoreError> {
-        self.call(
-            self.sign,
-            input,
-            MAX_SIGNING_OUTPUT_BYTES,
-            "host.sign",
-        )
+        self.call(self.sign, input, MAX_SIGNING_OUTPUT_BYTES, "host.sign")
     }
 
     pub fn cancel_all(&self) {
@@ -236,9 +231,10 @@ impl RoundTripper for CallbackRoundTripper {
         if self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, "host.exchange.closed"));
         }
-        let host = self.host.as_ref().ok_or_else(|| {
-            CoreError::new(ErrorCode::ProtocolUnavailable, "host.exchange")
-        })?;
+        let host = self
+            .host
+            .as_ref()
+            .ok_or_else(|| CoreError::new(ErrorCode::ProtocolUnavailable, "host.exchange"))?;
         if request.url.len() > 8192
             || request.headers.len() > MAX_HEADER_COUNT
             || request.body.as_ref().is_some_and(|body| body.len() > limits.max_request_body_bytes)
@@ -280,7 +276,10 @@ impl RoundTripper for CallbackRoundTripper {
             response.final_url
         };
         if final_url != request.url {
-            return Err(CoreError::new(ErrorCode::RedirectRejected, "host.exchange.redirect"));
+            return Err(CoreError::new(
+                ErrorCode::RedirectRejected,
+                "host.exchange.redirect",
+            ));
         }
         validate_headers(&response.headers, "host.exchange.headers")?;
         let body = base64_decode_bounded(
@@ -346,9 +345,10 @@ impl SignatureBackend for CallbackSignatureBackend {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "host.sign"));
         }
-        let host = self.host.as_ref().ok_or_else(|| {
-            CoreError::new(ErrorCode::SignerUnavailable, "host.sign")
-        })?;
+        let host = self
+            .host
+            .as_ref()
+            .ok_or_else(|| CoreError::new(ErrorCode::SignerUnavailable, "host.sign"))?;
         let family = match input.family {
             SigningFamily::Legacy => "legacy",
             SigningFamily::MobileSignV3 => "mobile_sign_v3",
@@ -372,7 +372,10 @@ impl SignatureBackend for CallbackSignatureBackend {
             || response.url.len() > 8192
             || response.headers.len() > MAX_HEADER_COUNT
         {
-            return Err(CoreError::new(ErrorCode::SignatureInvalid, "host.sign.result"));
+            return Err(CoreError::new(
+                ErrorCode::SignatureInvalid,
+                "host.sign.result",
+            ));
         }
         validate_headers(&response.headers, "host.sign.headers")?;
         if cancel.is_cancelled() {
@@ -385,7 +388,10 @@ impl SignatureBackend for CallbackSignatureBackend {
     }
 }
 
-fn validate_headers(headers: &[(String, String)], operation: &'static str) -> Result<(), CoreError> {
+fn validate_headers(
+    headers: &[(String, String)],
+    operation: &'static str,
+) -> Result<(), CoreError> {
     if headers.len() > MAX_HEADER_COUNT
         || headers.iter().any(|(name, value)| {
             name.is_empty()
@@ -459,8 +465,10 @@ fn base64_decode_bounded(
     let count = input.len() / 4;
     for (index, chunk) in chunks.enumerate() {
         let final_chunk = index + 1 == count;
-        let a = base64_value(chunk[0]).ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?;
-        let b = base64_value(chunk[1]).ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?;
+        let a =
+            base64_value(chunk[0]).ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?;
+        let b =
+            base64_value(chunk[1]).ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?;
         let (c, d, padding) = match (chunk[2], chunk[3]) {
             (b'=', b'=') if final_chunk => (0, 0, 2),
             (byte, b'=') if final_chunk => (
@@ -469,18 +477,18 @@ fn base64_decode_bounded(
                 1,
             ),
             (byte_c, byte_d) => (
-                base64_value(byte_c).ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?,
-                base64_value(byte_d).ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?,
+                base64_value(byte_c)
+                    .ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?,
+                base64_value(byte_d)
+                    .ok_or_else(|| CoreError::new(ErrorCode::Protocol, operation))?,
                 0,
             ),
         };
         if !final_chunk && (chunk[2] == b'=' || chunk[3] == b'=') {
             return Err(CoreError::new(ErrorCode::Protocol, operation));
         }
-        let combined = (u32::from(a) << 18)
-            | (u32::from(b) << 12)
-            | (u32::from(c) << 6)
-            | u32::from(d);
+        let combined =
+            (u32::from(a) << 18) | (u32::from(b) << 12) | (u32::from(c) << 6) | u32::from(d);
         output.push((combined >> 16) as u8);
         if padding < 2 {
             output.push((combined >> 8) as u8);
@@ -513,11 +521,17 @@ pub fn callbacks_configured(host: &Option<Arc<CallbackHost>>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{base64_decode_bounded, base64_encode, ascii_json};
+    use super::{ascii_json, base64_decode_bounded, base64_encode};
 
     #[test]
     fn base64_round_trips_binary_payloads() -> Result<(), Box<dyn std::error::Error>> {
-        for payload in [Vec::new(), vec![0], vec![0, 255], vec![1, 2, 3], b"synthetic-body".to_vec()] {
+        for payload in [
+            Vec::new(),
+            vec![0],
+            vec![0, 255],
+            vec![1, 2, 3],
+            b"synthetic-body".to_vec(),
+        ] {
             let encoded = base64_encode(&payload);
             assert_eq!(base64_decode_bounded(&encoded, 1024, "test")?, payload);
         }
@@ -531,7 +545,8 @@ mod tests {
     }
 
     #[test]
-    fn callback_input_is_ascii_without_changing_json_semantics() -> Result<(), Box<dyn std::error::Error>> {
+    fn callback_input_is_ascii_without_changing_json_semantics()
+    -> Result<(), Box<dyn std::error::Error>> {
         let encoded = ascii_json(r#"{"title":"红果 免费"}"#);
         assert!(encoded.is_ascii());
         let round_trip: serde_json::Value = serde_json::from_str(&encoded)?;

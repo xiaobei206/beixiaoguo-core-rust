@@ -18,9 +18,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::host::{BxgHostCallbacks, CallbackHost, CallbackRoundTripper};
 use core_model::{CoreError, DeviceDescriptor, DeviceProfile, GoTime};
 use core_runtime::{CoreConfig, CoreRuntime, RuntimeLimits};
-use crate::host::{CallbackHost, CallbackRoundTripper, BxgHostCallbacks};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -140,13 +140,17 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "Cancel" => {
-                if let Some(host) = &self.host { host.cancel_all(); }
+                if let Some(host) = &self.host {
+                    host.cancel_all();
+                }
                 self.runtime.runtime().cancel_all();
                 self.runtime.runtime().cancel_prefetch();
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
-                if let Some(host) = &self.host { host.cancel_all(); }
+                if let Some(host) = &self.host {
+                    host.cancel_all();
+                }
                 self.runtime.runtime().cancel_all();
                 self.runtime.runtime().cancel_prefetch();
                 *lock_unpoison(&self.profile) = None;
@@ -245,7 +249,11 @@ fn lookup_client(handle: u64) -> ApiResult<Arc<Client>> {
         .ok_or_else(|| ApiError::new("invalid_handle", "The client handle is invalid or closed."))
 }
 
-fn create_client(device_json: &str, profile_json: &str, callbacks: Option<BxgHostCallbacks>) -> ApiResult<Value> {
+fn create_client(
+    device_json: &str,
+    profile_json: &str,
+    callbacks: Option<BxgHostCallbacks>,
+) -> ApiResult<Value> {
     if device_json.is_empty()
         || device_json.len() > MAX_INPUT_BYTES
         || profile_json.len() > MAX_INPUT_BYTES
@@ -290,12 +298,8 @@ fn create_client(device_json: &str, profile_json: &str, callbacks: Option<BxgHos
         .transpose()
         .map_err(api_error_from_core)?;
     let transport = Arc::new(CallbackRoundTripper::new(host.clone()));
-    let runtime = CoreRuntime::new(
-        transport,
-        CoreConfig::default(),
-        RuntimeLimits::default(),
-    )
-    .map_err(api_error_from_core)?;
+    let runtime = CoreRuntime::new(transport, CoreConfig::default(), RuntimeLimits::default())
+        .map_err(api_error_from_core)?;
     let handle = allocate_handle()?;
     let client = Arc::new(Client {
         profile: Mutex::new(profile),
