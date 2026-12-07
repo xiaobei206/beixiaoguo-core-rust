@@ -144,3 +144,10 @@
 - Added `waiter_cancellation_does_not_abort_shared_refresh` matching Go's single-flight waiter cancellation behavior: a waiter is canceled while a shared refresh is in flight, the shared flight cancellation token remains live, no second refresh runs, and the owner subsequently publishes the valid identity.
 - Exact candidate CI is pending lookup; do not reuse #248 without exact head. Previous exact-head #248 passed 161 tests on SHA 43ff3a06ec791ddd3341407b2164a11f7b80e05d.
 - Counters remain root_attempt_count=93, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1; marker100/next150. PR #4 remains open/draft/unmerged.
+
+## M4 identity cache parity rustfmt correction — 2026-12-06
+
+- Exact Rust Fast CI run #249 (47739360532), SHA b59e82eaf8b46d133a077f76ae60a3301ad9b9b1, failed at Format only. Diff covered import ordering, waiter test signature layout, the owner get closure wrapping, the waiter channel send layout and the trailing blank line. Clippy/Build/Test were skipped; no behavior failure was observed.
+- Monotonic counters: root_attempt_count=94, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1, deep marker100 / next150.
+- Corrective commit 8f5c078714962299d077de660da82483cec81175 (parent b59e82eaf8b46d133a077f76ae60a3301ad9b9b1) applies the exact rustfmt output only. Exact-head CI is pending.
+- The new identity tests cover Go Core invalid TTL/identity and cancellable waiter semantics; do not claim validated until this SHA's tests run successfully.
