@@ -6909,3 +6909,57 @@ This checkpoint records fresh GitHub reads made during this invocation. It does 
 - No product code, tests, fixtures, PR metadata or non-state refs were changed. Historical counters remain unchanged. No background execution is running or claimed.
 
 Next role: REVIEWER / GOVERNANCE_CLEANUP. Keep M5 blocked until safe ref cleanup is authorized and verified.
+
+
+live_verification_checkpoint:
+  date_utc: "2026-12-07"
+  verified_main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  verified_rotator_state_parent_head: 3366ae3a504a65fc80b111d29962d136dcc89292
+  m4_live:
+    work_item_id: M4-PLAYBACK-DRM-001
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    code_ci:
+      workflow: Rust Fast CI
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      tests: "187 passed / 0 failed"
+    pr_number: 4
+    pr_state: CLOSED
+    merged: true
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      tests: "187 passed / 0 failed"
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    acceptance_ledger: docs/PARITY_ACCEPTANCE.md final M4 append-only row verified on main
+    auditor_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    scoped_findings: "P0=0, P1=0, P2=0"
+  governance_live:
+    branch_count: 8
+    permanent_branches: [main, rotator-state]
+    non_permanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    open_pr_count: 0
+    safe_delete_ref_capability: UNAVAILABLE
+    ref_delete_or_force_update_performed: false
+  next_role: REVIEWER
+  next_task: >-
+    Keep M5 blocked. Obtain an authorized genuine DELETE-ref capability; immediately
+    re-fetch each candidate ref and delete only after its safety is established.
+    Then re-inventory branches and open PRs. Do not emulate deletion with force
+    updates or create an M5 branch until only main, rotator-state and at most one
+    active Milestone branch remain.
