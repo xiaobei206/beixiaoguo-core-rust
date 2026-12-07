@@ -26,7 +26,6 @@ pub const V103_PLAYBACK_DYNAMIC_PATH: &str = "/novel/player/multi_video_model/pl
 pub const V103_PLAYBACK_VIDEO_TAB_PATH: &str = "/reading/bookapi/video_tab/video_model/v1/";
 const V103_PLAYBACK_SINGLE_PATH: &str = "/novel/player/video_model/v1/";
 const V103_PLAYBACK_MULTI_PATH: &str = "/novel/player/multi_video_model/v1/";
-const MAX_REPRESENTATIONS: usize = 32;
 
 /// Device and registered identity values used by the V103 playback adapter.
 /// Identity fields are process-local inputs and must not be persisted or logged.
