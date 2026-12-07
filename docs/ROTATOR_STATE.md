@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M6_REMEDIATION_REQUIRED
-role: DEVELOPER
-mode: M6_REMEDIATION_HANDOFF
+status: M6_AWAITING_INDEPENDENT_REAUDIT
+role: AUDITOR
+mode: M6_REAUDIT_HANDOFF
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -31,29 +31,31 @@ automation_policy:
 
 # Historical counters are preserved exactly from the prior live checkpoint.
 # The two intermediate CI failures below were engineering failures, not infrastructure failures.
-root_attempt_count: 131
-strategy_switch_count: 12
+root_attempt_count: 135
+strategy_switch_count: 13
 infra_failure_count: 1
-last_deep_replan_at_root_attempt_count: 131
+last_deep_replan_at_root_attempt_count: 135
 
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-code_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
 patch_sha: null
-acceptance_doc_sha: 5312f08b8d3c6fafbc6e1dc5c3605edec4efd6ed
+acceptance_doc_sha: c0228e9229b8af1f120ff401dc85b51652eeb1cb
 candidate_pr_number: 6
 candidate_branch: rotator/m6-runtime-rpc-20261207
 candidate_pr_state: OPEN_UNMERGED
 candidate_pr_base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-candidate_pr_head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
+candidate_pr_head_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
+candidate_developer_code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+candidate_developer_status: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
 
 candidate_ci:
   workflow: Rust Fast CI
-  run_id: 47870755747
-  job_id: 146809238739
-  head_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+  run_id: 47881968944
+  job_id: 146848818914
+  head_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
   status: completed
   conclusion: success
-  test_count: 221
+  test_count: 225
   failed_tests: 0
   required_steps:
     - Verify release panic and unsafe policy
@@ -66,12 +68,12 @@ candidate_ci:
 
 exact_pr_head_ci:
   workflow: Rust Fast CI
-  run_id: 47871065709
-  job_id: 146810358152
-  head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
+  run_id: 47882683160
+  job_id: 146851328630
+  head_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
   status: completed
   conclusion: success
-  test_count: 221
+  test_count: 225
   failed_tests: 0
   required_steps:
     - Verify release panic and unsafe policy
@@ -99,6 +101,36 @@ candidate_ci_history:
       - synthetic rejection codes 263175/263176 incorrectly typed as u16
     disposition: branches consolidated and test response codes widened to u32; current code and exact PR head workflows both passed.
 
+  - head_sha: 049a59bbb1c776c7a83052d4a73b6f0661a24fc7
+    run_id: 47880951606
+    job_id: 146845184650
+    conclusion: failure
+    failed_step: Format
+    classification: ENGINEERING
+    disposition: Applied CI formatter diff.
+  - head_sha: 1e6911c99e4afd67370ebedc9adf232dc74da38d
+    run_id: 47881291316
+    job_id: 146846406602
+    conclusion: failure
+    failed_step: Clippy
+    classification: ENGINEERING
+    root_causes: [CoreError conversion mismatch in two deterministic entropy closures, unused generation assignment]
+  - head_sha: 45495cee7df644f7acad2cf7ae8cfa7681f8cf50
+    run_id: 47881442261
+    job_id: 146846950666
+    conclusion: failure
+    failed_step: Clippy
+    classification: ENGINEERING
+    root_cause: Same CoreError conversion mismatch remained in this candidate; not infrastructure.
+  - head_sha: 6a1f3f7a321fd577de4004e4b6fb5c5a1e2d9f71
+    run_id: 47881531217
+    job_id: 146847263422
+    conclusion: failure
+    failed_step: Test
+    classification: ENGINEERING
+    root_cause: Fake heartbeat response was routed to activation URL, but heartbeat POST uses /service/2/device_register/.
+    disposition: Fake transport now injects one-shot heartbeat response on actual registration/heartbeat route; activation response is separate.
+
 audit_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
 previous_audit_sha: 2991c15a473de6e756fedc94ab0eba7146e77519
 reviewed_sha: null
@@ -120,11 +152,11 @@ latest_audit_report:
   next_role_after_audit: DEVELOPER
 
 latest_handoff:
-  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-516caca.md
-  handoff_blob_sha: c498a872ec6f26b663f9acd8f66c1b3a25c56b44
-  handoff_commit_sha: a362f79fa9bd7334e496580705bc85010e0a5223
-  committed_with_state: false
-  next_role: DEVELOPER
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-5ac534a.md
+  handoff_blob_sha: d2b49ec37aa347d6f3e0d926984fb06880ee1148
+  handoff_commit_sha: PENDING_STATE_COMMIT
+  committed_with_state: true
+  next_role: AUDITOR
 
 candidate_findings:
   P0: []
@@ -170,20 +202,17 @@ retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE
 merge_authorized: false
 release_authorized: false
 branch_cleanup: NOT_REQUIRED; PR #6 remains open/unmerged and no refs were deleted or repointed.
+validated_main_docs:
+  policy_sha: eceb2e80c9184b4f6deec47d598444a9045f88a9
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  acceptance_sha: c0228e9229b8af1f120ff401dc85b51652eeb1cb
 local_rust_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
 next_task: >-
-  DEVELOPER: perform one complete remediation batch on the existing M6 branch
-  rotator/m6-runtime-rpc-20261207 and PR #6 only. Close AUD-M6-008 and AUD-M6-009 P1 blockers,
-  finish the remaining AUD-M6-007 lifecycle contract, and fix AUD-M6-010 lock-across-I/O test
-  adapter behavior. Preserve PM-CLIENT-001, PM-CLIENT-002 and PM-CATALOG-017; retain host-owned
-  durable ProfileStore and MediaSource boundaries as explicitly disclosed integration contracts.
-  Update tests, synthetic fixtures/provenance and PARITY_ACCEPTANCE as needed without reducing
-  assertions. Complete the whole batch before one PR update. Verify the new exact PR-head SHA with
-  required Rust Fast CI and all relevant checks, then persist a developer-to-auditor handoff.
-  The next role is independent AUDITOR. Do not merge, tag, release, create another branch or PR,
-  or reset historical counters. Local Rust toolchain remains unavailable unless re-verified.
+  AUDITOR: independently re-fetch current main, rotator-state, the full PR #6 diff and exact final PR-head SHA 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be. Independently audit code SHA 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8 and the final docs-bearing PR HEAD, exact code run 47881968944/job 146848818914 and PR-head run 47882683160/job 146851328630, all 225 passing tests and required steps. Re-check Go identity recovery/heartbeat semantics, actual production registration encoder request, lifecycle mutex/generation/single-flight/cancellation behavior, all KEEP scope, source/provenance/license boundaries and host-owned persistence/MediaSource/transport disclosures. Produce a new independent P0/P1/P2 audit report and handoff on rotator-state. Do not edit production code/tests, approve, merge, tag or release. The previous AUD-M6-008/009 P1 and AUD-M6-007/010 P2 remain open until that independent review; no developer-side finding closure is asserted.
 
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
