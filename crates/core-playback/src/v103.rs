@@ -7,6 +7,7 @@
 //! silently presented as a valid signature.
 
 use crate::resolver::{PlaybackProfile, PlaybackProtocol};
+use core_model::{DeviceDescriptor, DeviceProfile};
 use crate::{
     PlaybackError, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute, PlaybackSigningMode,
     parse_v103_playback_response_outcome,
@@ -51,6 +52,36 @@ pub struct V103DeviceMetadata {
     pub guest_cookie: String,
 }
 
+impl V103DeviceMetadata {
+    /// Builds a transient Core signing snapshot; this is not persisted.
+    pub fn core_signing_profile(&self) -> DeviceProfile {
+        DeviceProfile {
+            schema_version: 1,
+            device: DeviceDescriptor {
+                brand: self.brand.clone(),
+                model: self.model.clone(),
+                os_version: self.os_version.clone(),
+                os_api: i64::from(self.os_api),
+                build: self.build.clone(),
+                rom_version: self.rom_version.clone(),
+                resolution: self.resolution.clone(),
+                dpi: i64::from(self.dpi),
+                channel: self.channel.clone(),
+                ..DeviceDescriptor::default()
+            },
+            cdid: self.cdid.clone(),
+            openudid: self.open_udid.clone(),
+            clientudid: self.client_udid.clone(),
+            device_id: self.device_id.clone(),
+            install_id: self.install_id.clone(),
+            klink_egdi: self.egdi.clone(),
+            store_region: self.store_region.clone(),
+            store_region_src: self.store_region_src.clone(),
+            ..DeviceProfile::default()
+        }
+    }
+}
+
 impl Debug for V103DeviceMetadata {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter
@@ -81,6 +112,10 @@ impl Debug for V103DeviceMetadata {
 /// PlaybackIdentity values only to request-local fields.
 pub trait V103PlaybackProfile: PlaybackProfile {
     fn v103_device_metadata(&self) -> &V103DeviceMetadata;
+
+    fn core_signing_profile(&self) -> DeviceProfile {
+        self.v103_device_metadata().core_signing_profile()
+    }
 }
 
 /// Legacy playback signing is intentionally injected. The adapter refuses to
@@ -270,6 +305,7 @@ impl<'a> V103PlaybackProtocol<'a> {
         let mut request = PlaybackRequest::new(method, &url, PlaybackSigningMode::V5);
         request.body = body;
         request.headers = v5_headers(metadata, now_unix_millis, method == "POST");
+        request.signing_profile = Some(profile.core_signing_profile());
         if route == PlaybackRoute::VideoTab {
             // V103 signs an explicit empty byte slice while transmitting no body.
             request.signing_body_override = Some(Vec::new());

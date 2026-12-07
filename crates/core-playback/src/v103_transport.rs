@@ -1,0 +1,573 @@
+//! Core signer and bounded HTTP bridge for the V103 playback protocol.
+
+use crate::identity::CancellationToken;
+use crate::resolver::{PlaybackRequest, PlaybackResponse, PlaybackTransport};
+use crate::{PlaybackError, PlaybackSigningMode};
+use crate::v103::{V103DeviceMetadata, V103PlaybackProfile};
+use core_model::{CoreError, ErrorCode};
+use core_protocol::{
+    CancellationToken as CoreCancellationToken, HttpClient, HttpRequest, RedirectPolicy,
+    RequestBudget as CoreRequestBudget, RoundTripper, Signature, SignatureBackend, SigningFamily,
+    SigningInput, TransportLimits, V103Signer,
+};
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct V103TransportConfig {
+    pub request_timeout_ms: u64,
+    pub max_request_body_bytes: usize,
+    pub max_concurrent_requests: usize,
+}
+
+impl Default for V103TransportConfig {
+    fn default() -> Self {
+        Self {
+            request_timeout_ms: 15_000,
+            max_request_body_bytes: 2 * 1024 * 1024,
+            max_concurrent_requests: 4,
+        }
+    }
+}
+
+impl V103TransportConfig {
+    fn validate(self) -> Result<Self, PlaybackError> {
+        if self.request_timeout_ms == 0
+            || self.max_request_body_bytes == 0
+            || self.max_request_body_bytes > 8 * 1024 * 1024
+            || self.max_concurrent_requests == 0
+            || self.max_concurrent_requests > 64
+        {
+            return Err(PlaybackError::InvalidArgument);
+        }
+        Ok(self)
+    }
+}
+
+/// Uses the real Core V103Signer backend and an injected single-exchange RoundTripper.
+pub struct V103PlaybackTransport<T: RoundTripper, B: SignatureBackend> {
+    round_tripper: Arc<T>,
+    signer: V103Signer<B>,
+    active_requests: Arc<AtomicUsize>,
+    config: V103TransportConfig,
+}
+
+impl<T: RoundTripper, B: SignatureBackend> V103PlaybackTransport<T, B> {
+    pub fn new(round_tripper: Arc<T>, signer: V103Signer<B>) -> Self {
+        Self {
+            round_tripper,
+            signer,
+            active_requests: Arc::new(AtomicUsize::new(0)),
+            config: V103TransportConfig::default(),
+        }
+    }
+
+    pub fn with_config(mut self, config: V103TransportConfig) -> Result<Self, PlaybackError> {
+        self.config = config.validate()?;
+        Ok(self)
+    }
+
+    pub fn config(&self) -> V103TransportConfig {
+        self.config
+    }
+}
+
+impl<T: RoundTripper, B: SignatureBackend> std::fmt::Debug for V103PlaybackTransport<T, B> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("V103PlaybackTransport")
+            .field("config", &self.config)
+            .field("active_requests", &self.active_requests.load(Ordering::Acquire))
+            .finish_non_exhaustive()
+    }
+}
+
+struct SharedRoundTripper<T: RoundTripper> {
+    inner: Arc<T>,
+    active: Arc<AtomicUsize>,
+    limit: usize,
+}
+
+struct ActiveRequestGuard(Arc<AtomicUsize>);
+
+impl Drop for ActiveRequestGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl<T: RoundTripper> RoundTripper for SharedRoundTripper<T> {
+    fn round_trip(
+        &self,
+        request: &HttpRequest,
+        cancellation: &CoreCancellationToken,
+        deadline: Instant,
+        limits: TransportLimits,
+    ) -> Result<core_protocol::HttpResponse, CoreError> {
+        let active = self.active.fetch_add(1, Ordering::AcqRel);
+        if active >= self.limit {
+            self.active.fetch_sub(1, Ordering::AcqRel);
+            return Err(CoreError::new(ErrorCode::ConcurrencyLimit, "playback.transport.concurrency"));
+        }
+        let _guard = ActiveRequestGuard(Arc::clone(&self.active));
+        self.inner.round_trip(request, cancellation, deadline, limits)
+    }
+}
+
+impl<T: RoundTripper, B: SignatureBackend> PlaybackTransport for V103PlaybackTransport<T, B> {
+    fn execute(
+        &self,
+        request: &PlaybackRequest,
+        cancellation: &CancellationToken,
+        max_response_bytes: usize,
+    ) -> Result<PlaybackResponse, PlaybackError> {
+        if cancellation.is_cancelled() {
+            return Err(PlaybackError::Canceled);
+        }
+        if max_response_bytes == 0
+            || request.body.len() > self.config.max_request_body_bytes
+            || signing_target(&request.url).is_none()
+            || !matches!(request.method.as_str(), "GET" | "POST")
+        {
+            return Err(PlaybackError::InvalidArgument);
+        }
+
+        let core_cancellation = cancellation.protocol_token();
+        let mut url = request.url.clone();
+        let mut headers = request
+            .headers
+            .iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect::<Vec<_>>();
+
+        match request.signing {
+            PlaybackSigningMode::V5 => {
+                let profile = request
+                    .signing_profile
+                    .as_ref()
+                    .ok_or(PlaybackError::InvalidArgument)?;
+                let signing_body = request
+                    .signing_body_override
+                    .clone()
+                    .unwrap_or_else(|| request.body.clone());
+                let input = SigningInput {
+                    method: request.method.clone(),
+                    url: request.url.clone(),
+                    body: Some(signing_body),
+                    profile: profile.clone(),
+                    family: SigningFamily::PlaybackV5,
+                };
+                let signature = self
+                    .signer
+                    .sign(&input, &core_cancellation)
+                    .map_err(map_core_error)?;
+                if !same_signing_target(&request.url, &signature.url) {
+                    return Err(PlaybackError::Signature);
+                }
+                headers = merge_signature_headers(headers, signature.headers)?;
+                url = signature.url;
+            }
+            PlaybackSigningMode::PreSigned => {
+                if request.signing_body_override.is_some() {
+                    return Err(PlaybackError::InvalidArgument);
+                }
+            }
+            PlaybackSigningMode::Unspecified => return Err(PlaybackError::InvalidArgument),
+        }
+
+        validate_headers(&headers)?;
+        let transmitted_body = if request.method == "GET" && request.body.is_empty() {
+            None
+        } else {
+            Some(request.body.clone())
+        };
+        let outbound = HttpRequest {
+            method: request.method.clone(),
+            url,
+            headers,
+            body: transmitted_body,
+            signed: true,
+        };
+
+        let limits = TransportLimits {
+            request_timeout_ms: self.config.request_timeout_ms,
+            max_response_body_bytes: max_response_bytes.min(4 * 1024 * 1024),
+            max_request_body_bytes: self.config.max_request_body_bytes,
+            max_concurrent_requests: self.config.max_concurrent_requests,
+            max_redirects: 0,
+        };
+        let bounded = SharedRoundTripper {
+            inner: Arc::clone(&self.round_tripper),
+            active: Arc::clone(&self.active_requests),
+            limit: self.config.max_concurrent_requests,
+        };
+        let client = HttpClient::new(Arc::new(bounded), limits).map_err(map_core_error)?;
+        // PlaybackResolver has already consumed its operation-wide budget unit.
+        // This one-exchange Core budget prevents hidden transport retries.
+        let one_exchange = CoreRequestBudget::new(1);
+        let response = client
+            .execute(
+                &outbound,
+                &core_cancellation,
+                &one_exchange,
+                RedirectPolicy::Deny,
+            )
+            .map_err(map_core_error)?;
+        Ok(PlaybackResponse {
+            status_code: response.status,
+            body: response.body,
+        })
+    }
+}
+
+fn map_core_error(error: CoreError) -> PlaybackError {
+    match error.code().as_str() {
+        "invalid_argument" => PlaybackError::InvalidArgument,
+        "canceled" => PlaybackError::Canceled,
+        "timeout" => PlaybackError::Timeout,
+        "request_budget_exceeded" => PlaybackError::RequestBudgetExceeded,
+        "response_too_large" => PlaybackError::ResponseTooLarge,
+        "concurrency_limit" => PlaybackError::ConcurrencyLimit,
+        "signature_invalid" | "signer_unavailable" => PlaybackError::Signature,
+        "redirect_rejected" => PlaybackError::RedirectRejected,
+        "device_rejected" => PlaybackError::DeviceRejected,
+        _ => PlaybackError::Transport,
+    }
+}
+
+fn merge_signature_headers(
+    request_headers: Vec<(String, String)>,
+    signature_headers: Vec<(String, String)>,
+) -> Result<Vec<(String, String)>, PlaybackError> {
+    let mut names = BTreeSet::new();
+    let mut merged = Vec::with_capacity(request_headers.len() + signature_headers.len());
+    for (name, value) in request_headers {
+        if !valid_header(&name, &value) || !names.insert(name.to_ascii_lowercase()) {
+            return Err(PlaybackError::InvalidArgument);
+        }
+        merged.push((name, value));
+    }
+    for (name, value) in signature_headers {
+        let lower = name.to_ascii_lowercase();
+        if !valid_header(&name, &value)
+            || value.trim().is_empty()
+            || matches!(
+                lower.as_str(),
+                "authorization"
+                    | "proxy-authorization"
+                    | "cookie"
+                    | "set-cookie"
+                    | "host"
+                    | "content-length"
+                    | "transfer-encoding"
+                    | "connection"
+            )
+            || !names.insert(lower)
+        {
+            return Err(PlaybackError::Signature);
+        }
+        merged.push((name, value));
+    }
+    Ok(merged)
+}
+
+fn validate_headers(headers: &[(String, String)]) -> Result<(), PlaybackError> {
+    let mut names = BTreeSet::new();
+    for (name, value) in headers {
+        if !valid_header(name, value) || !names.insert(name.to_ascii_lowercase()) {
+            return Err(PlaybackError::InvalidArgument);
+        }
+    }
+    Ok(())
+}
+
+fn valid_header(name: &str, value: &str) -> bool {
+    !name.is_empty()
+        && name.bytes().all(is_token_byte)
+        && value.chars().all(|ch| !ch.is_control() || ch == '\t')
+}
+
+fn is_token_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric()
+        || matches!(
+            byte,
+            0x21 | 0x23 | 0x24 | 0x25 | 0x26 | 0x27 | 0x2A | 0x2B | 0x2D | 0x2E | 0x5E
+                | 0x5F | 0x60 | 0x7C | 0x7E
+        )
+}
+
+fn same_signing_target(original: &str, signed: &str) -> bool {
+    match (signing_target(original), signing_target(signed)) {
+        (Some(left), Some(right)) => left == right,
+        _ => false,
+    }
+}
+
+fn signing_target(raw: &str) -> Option<(String, String)> {
+    let remainder = raw.strip_prefix("https://")?;
+    if raw.contains('#')
+        || raw.contains('\\')
+        || raw.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+    {
+        return None;
+    }
+    let authority_end = remainder.find(['/', '?']).unwrap_or(remainder.len());
+    let authority = &remainder[..authority_end];
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let tail = &remainder[authority_end..];
+    let path = if tail.is_empty() || tail.starts_with('?') {
+        "/"
+    } else {
+        tail.split('?').next().unwrap_or("/")
+    };
+    Some((authority.to_ascii_lowercase(), path.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::v103::V103DeviceMetadata;
+    use crate::{PlaybackIdentity, PlaybackProfile, V103PlaybackProfile};
+    use core_protocol::{HttpResponse, Signature};
+    use std::sync::Mutex;
+
+    #[derive(Clone, Default)]
+    struct TestProfile {
+        metadata: V103DeviceMetadata,
+    }
+
+    impl PlaybackProfile for TestProfile {
+        fn with_playback_identity(&self, identity: &PlaybackIdentity) -> Self {
+            let mut result = self.clone();
+            result.metadata.device_id = identity.device_id().to_owned();
+            result.metadata.install_id = identity.install_id().to_owned();
+            result.metadata.cdid = identity.cdid().to_owned();
+            result.metadata.open_udid = identity.open_udid().to_owned();
+            result.metadata.client_udid = identity.client_udid().to_owned();
+            result.metadata.egdi = identity.egdi().to_owned();
+            result
+        }
+    }
+
+    impl V103PlaybackProfile for TestProfile {
+        fn v103_device_metadata(&self) -> &V103DeviceMetadata {
+            &self.metadata
+        }
+    }
+
+    fn profile() -> TestProfile {
+        TestProfile {
+            metadata: V103DeviceMetadata {
+                device_id: "transport-device".to_owned(),
+                install_id: "transport-install".to_owned(),
+                cdid: "transport-cdid".to_owned(),
+                open_udid: "transport-open".to_owned(),
+                client_udid: "transport-client".to_owned(),
+                egdi: "transport-egdi".to_owned(),
+                channel: "demo".to_owned(),
+                resolution: "2400*1080".to_owned(),
+                dpi: 420,
+                model: "Model-T".to_owned(),
+                brand: "Synthetic".to_owned(),
+                os_api: 35,
+                os_version: "17".to_owned(),
+                build: "BUILD.T".to_owned(),
+                rom_version: "rom-t".to_owned(),
+                store_region: "US".to_owned(),
+                store_region_src: "synthetic".to_owned(),
+                guest_cookie: "session=transport-test".to_owned(),
+            },
+        }
+    }
+
+    struct TestBackend {
+        inputs: Arc<Mutex<Vec<SigningInput>>>,
+        rewrite_path: bool,
+    }
+
+    impl SignatureBackend for TestBackend {
+        fn sign(
+            &self,
+            input: &SigningInput,
+            cancellation: &CoreCancellationToken,
+        ) -> Result<Signature, CoreError> {
+            if cancellation.is_cancelled() {
+                return Err(CoreError::new(ErrorCode::Canceled, "test.sign"));
+            }
+            self.inputs
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.sign.lock"))?
+                .push(input.clone());
+            let url = if self.rewrite_path {
+                input.url.replace(
+                    "/reading/bookapi/video_tab/video_model/v1/",
+                    "/unexpected/",
+                )
+            } else {
+                input.url.clone()
+            };
+            Ok(Signature {
+                url,
+                headers: vec![("x-test-signature".to_owned(), "synthetic".to_owned())],
+            })
+        }
+    }
+
+    struct TestRoundTripper {
+        requests: Arc<Mutex<Vec<(HttpRequest, TransportLimits)>>>,
+        status: u16,
+        body: Vec<u8>,
+    }
+
+    impl RoundTripper for TestRoundTripper {
+        fn round_trip(
+            &self,
+            request: &HttpRequest,
+            cancellation: &CoreCancellationToken,
+            _deadline: Instant,
+            limits: TransportLimits,
+        ) -> Result<core_protocol::HttpResponse, CoreError> {
+            if cancellation.is_cancelled() {
+                return Err(CoreError::new(ErrorCode::Canceled, "test.http"));
+            }
+            self.requests
+                .lock()
+                .map_err(|_| CoreError::new(ErrorCode::Transport, "test.http.lock"))?
+                .push((request.clone(), limits));
+            Ok(HttpResponse {
+                status: self.status,
+                final_url: request.url.clone(),
+                headers: Vec::new(),
+                body: self.body.clone(),
+            })
+        }
+    }
+
+    #[test]
+    fn video_tab_signs_empty_but_sends_no_body_and_merges_headers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::VideoTab, "episode-transport-1", 1, &profile, 1_800_000_000_000
+        )?;
+        let inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&requests),
+                status: 200,
+                body: br#"{"ok":true}"#.to_vec(),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&inputs),
+                rewrite_path: false,
+            }),
+        );
+        assert_eq!(transport.execute(&request, &CancellationToken::new(), 4096)?.status_code, 200);
+        let signed = inputs.lock().map_err(|_| std::io::Error::other("signing lock"))?;
+        assert_eq!(signed.len(), 1);
+        assert_eq!(signed[0].body, Some(Vec::new()));
+        assert_eq!(signed[0].family, SigningFamily::PlaybackV5);
+        drop(signed);
+        let sent = requests.lock().map_err(|_| std::io::Error::other("http lock"))?;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].0.body, None);
+        assert!(sent[0].0.signed);
+        assert!(sent[0].0.headers.iter().any(|(name, _)| name == "User-Agent"));
+        assert!(sent[0].0.headers.iter().any(|(name, _)| name == "Cookie"));
+        assert!(sent[0].0.headers.iter().any(|(name, _)| name == "x-test-signature"));
+        assert_eq!(sent[0].1.max_response_body_bytes, 4096);
+        Ok(())
+    }
+
+    #[test]
+    fn signed_post_transmits_the_exact_gzip_body_given_to_signer()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::SingleV5, "episode-transport-2", 1, &profile, 1_800_000_000_000
+        )?;
+        let inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&requests),
+                status: 200,
+                body: Vec::new(),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&inputs),
+                rewrite_path: false,
+            }),
+        );
+        transport.execute(&request, &CancellationToken::new(), 8192)?;
+        let signed = inputs.lock().map_err(|_| std::io::Error::other("signing lock"))?;
+        let sent = requests.lock().map_err(|_| std::io::Error::other("http lock"))?;
+        assert_eq!(signed[0].body.as_ref(), Some(&request.body));
+        assert_eq!(sent[0].0.body.as_ref(), Some(&request.body));
+        assert_eq!(
+            sent[0].0.headers.iter().find(|(name, _)| name == "Content-Encoding").map(|(_, value)| value.as_str()),
+            Some("gzip")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn signer_cannot_change_authority_or_path() -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::VideoTab, "episode-transport-3", 1, &profile, 1_800_000_000_000
+        )?;
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&requests),
+                status: 200,
+                body: Vec::new(),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::new(Mutex::new(Vec::new())),
+                rewrite_path: true,
+            }),
+        );
+        assert_eq!(
+            transport.execute(&request, &CancellationToken::new(), 4096),
+            Err(PlaybackError::Signature)
+        );
+        assert!(requests.lock().map_err(|_| std::io::Error::other("http lock"))?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn redirects_are_denied_and_response_bound_is_forwarded()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = profile();
+        let request = crate::V103PlaybackProtocol::new().build_playback_request(
+            crate::PlaybackRoute::VideoTab, "episode-transport-4", 1, &profile, 1_800_000_000_000
+        )?;
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(TestRoundTripper {
+                requests: Arc::clone(&requests),
+                status: 302,
+                body: Vec::new(),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::new(Mutex::new(Vec::new())),
+                rewrite_path: false,
+            }),
+        );
+        assert_eq!(
+            transport.execute(&request, &CancellationToken::new(), 1024),
+            Err(PlaybackError::RedirectRejected)
+        );
+        let sent = requests.lock().map_err(|_| std::io::Error::other("http lock"))?;
+        assert_eq!(sent[0].1.max_response_body_bytes, 1024);
+        assert_eq!(sent[0].1.max_redirects, 0);
+        Ok(())
+    }
+}

@@ -5,7 +5,6 @@
 //! invalidation or close.
 
 use std::fmt::{self, Debug, Display, Formatter};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -139,16 +138,9 @@ impl Debug for PlaybackIdentity {
     }
 }
 
-#[derive(Default)]
-struct CancellationInner {
-    canceled: AtomicBool,
-}
-
-/// Cloneable cooperative cancellation token. Cache invalidation owns the flight
-/// token separately from each caller's token, so one canceled waiter cannot
-/// cancel a shared refresh needed by other callers.
+/// Wrapper over Core cancellation so identity, signing and HTTP share one token.
 #[derive(Clone, Default)]
-pub struct CancellationToken(Arc<CancellationInner>);
+pub struct CancellationToken(core_protocol::CancellationToken);
 
 impl CancellationToken {
     pub fn new() -> Self {
@@ -156,11 +148,15 @@ impl CancellationToken {
     }
 
     pub fn cancel(&self) {
-        self.0.canceled.store(true, Ordering::Release);
+        self.0.cancel();
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.canceled.load(Ordering::Acquire)
+        self.0.is_cancelled()
+    }
+
+    pub(crate) fn protocol_token(&self) -> core_protocol::CancellationToken {
+        self.0.clone()
     }
 }
 

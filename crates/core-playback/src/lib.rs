@@ -6,6 +6,7 @@
 pub mod identity;
 pub mod resolver;
 pub mod v103;
+pub mod v103_transport;
 pub use identity::{
     CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
 };
@@ -19,6 +20,7 @@ pub use v103::{
     V103_PLAYBACK_VERSION_CODE, V103_PLAYBACK_VERSION_NAME, V103_PLAYBACK_VIDEO_TAB_PATH,
     V103DeviceMetadata, V103LegacySigner, V103PlaybackProfile, V103PlaybackProtocol,
 };
+pub use v103_transport::{V103PlaybackTransport, V103TransportConfig};
 
 use std::fmt::{self, Debug, Display, Formatter};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -49,6 +51,9 @@ pub enum PlaybackError {
     Timeout,
     Transport,
     ResponseTooLarge,
+    Signature,
+    ConcurrencyLimit,
+    RedirectRejected,
 }
 
 impl Display for PlaybackError {
@@ -64,6 +69,9 @@ impl Display for PlaybackError {
             Self::Timeout => "timeout",
             Self::Transport => "transport",
             Self::ResponseTooLarge => "response_too_large",
+            Self::Signature => "signature",
+            Self::ConcurrencyLimit => "concurrency_limit",
+            Self::RedirectRejected => "redirect_rejected",
         };
         formatter.write_str(code)
     }

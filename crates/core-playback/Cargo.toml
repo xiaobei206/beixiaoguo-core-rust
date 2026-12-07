@@ -8,6 +8,8 @@ publish.workspace = true
 description = "Playback selection, protected stream handling and V103 parsing."
 
 [dependencies]
+core-model = { path = "../core-model" }
+core-protocol = { path = "../core-protocol" }
 serde.workspace = true
 serde_json.workspace = true
 flate2.workspace = true

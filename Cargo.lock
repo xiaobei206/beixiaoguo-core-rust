@@ -78,6 +78,9 @@ dependencies = [
 name = "core-playback"
 version = "0.1.0"
 dependencies = [
+ "core-model",
+ "core-protocol",
+ "flate2",
  "serde",
  "serde_json",
 ]

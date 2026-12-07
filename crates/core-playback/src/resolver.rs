@@ -37,6 +37,8 @@ pub struct PlaybackRequest {
     pub signing: PlaybackSigningMode,
     /// The video_tab route signs an explicit empty body while sending a bodyless GET.
     pub signing_body_override: Option<Vec<u8>>,
+    /// Transient V103 signing profile; intentionally excluded from Debug output.
+    pub(crate) signing_profile: Option<core_model::DeviceProfile>,
 }
 
 impl PlaybackRequest {
@@ -48,6 +50,7 @@ impl PlaybackRequest {
             body: Vec::new(),
             signing,
             signing_body_override: None,
+            signing_profile: None,
         }
     }
 
@@ -1391,6 +1394,9 @@ fn error_kind(error: PlaybackError, stage: &str) -> PlaybackFailureKind {
         PlaybackError::Timeout => PlaybackFailureKind::Timeout,
         PlaybackError::RequestBudgetExceeded => PlaybackFailureKind::RequestBudget,
         PlaybackError::ResponseTooLarge => PlaybackFailureKind::ResponseTooLarge,
+        PlaybackError::Signature => PlaybackFailureKind::Signature,
+        PlaybackError::ConcurrencyLimit => PlaybackFailureKind::ConcurrencyLimit,
+        PlaybackError::RedirectRejected => PlaybackFailureKind::Transport,
         PlaybackError::DeviceRejected => PlaybackFailureKind::DeviceRejected,
         PlaybackError::NoCompatibleStream => PlaybackFailureKind::NoCompatibleStream,
         PlaybackError::InvalidResponse | PlaybackError::InvalidKeyMaterial
