@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 87
+root_attempt_count: 88
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+code_sha: d864facf44dbd730107e9e1310372fa5807f93b8
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 452e44c221a6574ddb55342f9603df0a73b93d77
+  handoff_commit_sha: bbbf65347d9d92e81298e7d8257280ef0578cffa
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3245,21 +3245,24 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: in_progress
-  code_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
-  run_id: 47737939563
-  job_id: 146362267598
+  status: pending_candidate
+  code_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+  run_id: null
+  job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+  pr_head_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+  previous_run_id: 47737939563
+  previous_run_conclusion: failure
+  previous_failure: Format rustfmt only; fixed in current candidate
   tests_passed: null
   tests_failed: null
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47737939563
+  url: null
   note: >-
-    M4E adapter -> Core signer/transport -> resolver -> parser -> selector -> diagnostics integration test
-    and dynamic content_type map-key regression test added. Exact-head Rust Fast CI is still running.
-    The prior 8d2c188 exact-head CI success remains recorded in current_m4_developer_evidence_2026_12_06_8d2c188.
-    
+    Exact candidate commit now contains the dynamic MultiV5 content-type map-key expression fix
+    and formatting corrections. Await a workflow run on this exact SHA; never infer green status
+    from the prior candidate.
+
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
   decision: M3_TECHNICAL_ACCEPTANCE_PASS_AND_PR_MERGED
@@ -3363,7 +3366,7 @@ current_work_item:
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
 last_ci_run_id: 47737939563
-last_ci_status: in_progress
+last_ci_status: completed/failure
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3450,3 +3453,33 @@ current_m4e_developer_checkpoint_2026_12_06_5281363:
     - independent REVIEWER decision
     - AUD-M0-002 mandatory pre-Release source-rights audit
   next_task: poll run 47737939563 and continue M4E; do not self-audit, merge or release
+
+current_m4e_developer_checkpoint_2026_12_06_d864fac:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+  failed_candidate_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  merge_authorized: false
+  ci:
+    previous_run_id: 47737939563
+    previous_head_sha: 5281363a96e4abad7dd9babec51d6ea858c08783
+    previous_conclusion: failure
+    failure_root: Format rustfmt
+    current_head_sha: d864facf44dbd730107e9e1310372fa5807f93b8
+    current_run_status: pending_candidate
+  counters:
+    root_attempt_count: 88
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  next_task: poll exact SHA CI and continue M4E error/fallback parity tests; do not self-audit or merge
