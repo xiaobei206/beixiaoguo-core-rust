@@ -115,10 +115,12 @@ impl RuntimeError {
         let code = match self {
             Self::Closed => ErrorCode::Canceled,
             Self::Saturated => ErrorCode::ConcurrencyLimit,
-            Self::InvalidLimits | Self::InvalidKey | Self::ValueTooLarge
-            | Self::PrefetchQueueFull | Self::PrefetchItemTooLarge | Self::PrefetchNotFound => {
-                ErrorCode::InvalidArgument
-            }
+            Self::InvalidLimits
+            | Self::InvalidKey
+            | Self::ValueTooLarge
+            | Self::PrefetchQueueFull
+            | Self::PrefetchItemTooLarge
+            | Self::PrefetchNotFound => ErrorCode::InvalidArgument,
         };
         CoreError::new(code, operation)
     }
@@ -455,10 +457,7 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    pub fn new(
-        limits: RuntimeLimits,
-        request_budget_limit: usize,
-    ) -> Result<Self, RuntimeError> {
+    pub fn new(limits: RuntimeLimits, request_budget_limit: usize) -> Result<Self, RuntimeError> {
         limits.validate()?;
         if request_budget_limit == 0 {
             return Err(RuntimeError::InvalidLimits);
@@ -844,7 +843,10 @@ mod tests {
         })?;
         let lease = runtime.begin_operation()?;
         let context = lease.context();
-        assert!(matches!(runtime.begin_operation(), Err(RuntimeError::Saturated)));
+        assert!(matches!(
+            runtime.begin_operation(),
+            Err(RuntimeError::Saturated)
+        ));
         assert!(!context.is_cancelled());
         assert!(!runtime.close(Duration::ZERO));
         assert!(context.is_cancelled());
@@ -855,13 +857,16 @@ mod tests {
         assert!(runtime.close(Duration::from_millis(20)));
         assert_eq!(runtime.cache_stats().entries, 0);
         assert_eq!(runtime.prefetch_stats().queued, 0);
-        assert!(matches!(runtime.begin_operation(), Err(RuntimeError::Closed)));
+        assert!(matches!(
+            runtime.begin_operation(),
+            Err(RuntimeError::Closed)
+        ));
         Ok(())
     }
 
     #[test]
-    fn cache_evicts_oldest_and_rejects_oversized_values()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn cache_evicts_oldest_and_rejects_oversized_values() -> Result<(), Box<dyn std::error::Error>>
+    {
         let limits = RuntimeLimits {
             max_cache_entries: 2,
             max_cache_bytes: 4,
@@ -990,7 +995,8 @@ mod tests {
 
     impl super::ManagedRoundTripper for FakeTransport {
         fn close(&self) {
-            self.closed.store(true, std::sync::atomic::Ordering::Release);
+            self.closed
+                .store(true, std::sync::atomic::Ordering::Release);
         }
     }
 
@@ -1064,13 +1070,21 @@ mod tests {
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"synthetic");
         assert_eq!(signer_calls.load(std::sync::atomic::Ordering::Acquire), 1);
-        assert!(operation.execute(&request, core_protocol::RedirectPolicy::Deny).is_err());
+        assert!(
+            operation
+                .execute(&request, core_protocol::RedirectPolicy::Deny)
+                .is_err()
+        );
         assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 1);
         drop(operation);
         assert_eq!(client.runtime().active_operations(), 0);
         assert!(client.close(Duration::from_millis(10)));
         assert!(closed.load(std::sync::atomic::Ordering::Acquire));
-        assert!(client.execute(&request, core_protocol::RedirectPolicy::Deny).is_err());
+        assert!(
+            client
+                .execute(&request, core_protocol::RedirectPolicy::Deny)
+                .is_err()
+        );
         Ok(())
     }
 
@@ -1078,10 +1092,7 @@ mod tests {
     fn m6_batch_budget_preserves_catalog_series_batch_keep()
     -> Result<(), Box<dyn std::error::Error>> {
         let protocol = V103CatalogProtocol::default();
-        let ids = vec![
-            "7100000000000201".to_owned(),
-            "7100000000000202".to_owned(),
-        ];
+        let ids = vec!["7100000000000201".to_owned(), "7100000000000202".to_owned()];
         let plan = protocol.resolve_series_batch_plan(&ids, 0)?;
         let mut tracker = catalog_series_batch_budget(&plan)?;
         assert_eq!(tracker.limit(), 10);

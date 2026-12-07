@@ -17,9 +17,14 @@ use core_playback::{
     PlaybackRoute, PlaybackSigningMode, PlaybackStream, V103DeviceMetadata, V103PlaybackProfile,
     V103PlaybackProtocol, build_playback, parse_v103_playback_response,
 };
-use core_protocol::{V103CatalogProtocol, verify::{verify_m2, verify_m3}};
-use core_runtime::{catalog_series_batch_budget, PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeLimits};
-use rpc_http::{parse_single_range, RangeError};
+use core_protocol::{
+    V103CatalogProtocol,
+    verify::{verify_m2, verify_m3},
+};
+use core_runtime::{
+    PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeLimits, catalog_series_batch_budget,
+};
+use rpc_http::{RangeError, parse_single_range};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -678,17 +683,16 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
     let limits = RuntimeLimits::default();
     if limits_fixture["max_concurrent_operations"].as_u64()
         != Some(limits.max_concurrent_operations as u64)
-        || limits_fixture["max_cache_entries"].as_u64()
-            != Some(limits.max_cache_entries as u64)
+        || limits_fixture["max_cache_entries"].as_u64() != Some(limits.max_cache_entries as u64)
         || limits_fixture["max_cache_bytes"].as_u64() != Some(limits.max_cache_bytes as u64)
-        || limits_fixture["cache_ttl_ms"].as_u64()
-            != Some(limits.cache_ttl.as_millis() as u64)
-        || limits_fixture["max_prefetch_items"].as_u64()
-            != Some(limits.max_prefetch_items as u64)
+        || limits_fixture["cache_ttl_ms"].as_u64() != Some(limits.cache_ttl.as_millis() as u64)
+        || limits_fixture["max_prefetch_items"].as_u64() != Some(limits.max_prefetch_items as u64)
         || limits_fixture["max_prefetch_bytes"].as_u64() != Some(limits.max_prefetch_bytes)
         || limits_fixture["request_budget"].as_u64() != Some(8)
     {
-        return Err(io::Error::other("M6 runtime defaults differ from the synthetic fixture").into());
+        return Err(
+            io::Error::other("M6 runtime defaults differ from the synthetic fixture").into(),
+        );
     }
 
     let runtime = Runtime::new(limits, 8)?;
@@ -736,10 +740,7 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
     // PM-CATALOG-017 remains a KEEP: nested batch, host fallback and legacy
     // fallback phases share this one non-resettable operation budget.
     let protocol = V103CatalogProtocol::default();
-    let ids = vec![
-        "7100000000000201".to_owned(),
-        "7100000000000202".to_owned(),
-    ];
+    let ids = vec!["7100000000000201".to_owned(), "7100000000000202".to_owned()];
     let plan = protocol.resolve_series_batch_plan(&ids, 0)?;
     let mut batch_budget = catalog_series_batch_budget(&plan)?;
     if batch_budget.limit() != 10 {
@@ -749,7 +750,9 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
         batch_budget.try_consume_request()?;
     }
     if batch_budget.remaining() != 0 || batch_budget.try_consume_request().is_ok() {
-        return Err(io::Error::other("PM-CATALOG-017 total request budget was reset or exceeded").into());
+        return Err(
+            io::Error::other("PM-CATALOG-017 total request budget was reset or exceeded").into(),
+        );
     }
 
     let ranges: Value = read_fixture(directory, "range_cases.json")?;

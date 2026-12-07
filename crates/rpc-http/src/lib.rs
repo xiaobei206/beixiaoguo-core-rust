@@ -10,8 +10,8 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -42,11 +42,7 @@ pub struct MediaHandle {
 pub trait MediaSource: Send + Sync {
     /// Receives the owning request context so blocking source adapters can
     /// cooperatively stop before opening or fetching a media resource.
-    fn open(
-        &self,
-        media_id: &str,
-        context: &OperationContext,
-    ) -> Result<MediaHandle, RpcError>;
+    fn open(&self, media_id: &str, context: &OperationContext) -> Result<MediaHandle, RpcError>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -137,7 +133,9 @@ pub struct ByteRange {
 
 impl ByteRange {
     pub fn length(self) -> u64 {
-        self.end_inclusive.saturating_sub(self.start).saturating_add(1)
+        self.end_inclusive
+            .saturating_sub(self.start)
+            .saturating_add(1)
     }
 }
 
@@ -341,8 +339,8 @@ fn read_request(
         }
     };
 
-    let header_text = std::str::from_utf8(&bytes[..header_end])
-        .map_err(|_| RpcError::InvalidRequest)?;
+    let header_text =
+        std::str::from_utf8(&bytes[..header_end]).map_err(|_| RpcError::InvalidRequest)?;
     let mut lines = header_text.split("\r\n");
     let request_line = lines.next().ok_or(RpcError::InvalidRequest)?;
     let mut request_parts = request_line.split_whitespace();
@@ -371,10 +369,9 @@ fn read_request(
         }
         let (name, value) = line.split_once(':').ok_or(RpcError::InvalidRequest)?;
         if name.is_empty()
-            || !name.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'-' | b'_')
-            })
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
             || value
                 .chars()
                 .any(|character| character.is_control() && character != '\t')
@@ -390,7 +387,9 @@ fn read_request(
         return Err(RpcError::InvalidRequest);
     }
     let content_length = match headers.get("content-length") {
-        Some(value) => value.parse::<usize>().map_err(|_| RpcError::InvalidRequest)?,
+        Some(value) => value
+            .parse::<usize>()
+            .map_err(|_| RpcError::InvalidRequest)?,
         None => 0,
     };
     if content_length > options.max_body_bytes {
@@ -613,7 +612,11 @@ fn serve_media(
             end_inclusive: media.length - 1,
         }
     });
-    let content_length = if media.length == 0 { 0 } else { selected.length() };
+    let content_length = if media.length == 0 {
+        0
+    } else {
+        selected.length()
+    };
     media
         .reader
         .seek(SeekFrom::Start(selected.start))
@@ -738,10 +741,7 @@ fn write_response_head(
     Ok(())
 }
 
-fn reap_workers(
-    workers: &mut Vec<(JoinHandle<()>, OperationContext)>,
-    worker_failed: &mut bool,
-) {
+fn reap_workers(workers: &mut Vec<(JoinHandle<()>, OperationContext)>, worker_failed: &mut bool) {
     let mut index = 0;
     while index < workers.len() {
         if workers[index].0.is_finished() {
@@ -758,16 +758,16 @@ fn reap_workers(
 #[cfg(test)]
 mod tests {
     use super::{
-        ByteRange, MediaHandle, MediaSource, RangeError, RpcError, RpcServer,
-        RpcServerOptions, parse_single_range,
+        ByteRange, MediaHandle, MediaSource, RangeError, RpcError, RpcServer, RpcServerOptions,
+        parse_single_range,
     };
     use core_runtime::{Runtime, RuntimeLimits};
     use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
     use std::net::{Shutdown, SocketAddr, TcpStream};
-    use std::time::Duration;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::thread;
+    use std::time::Duration;
     struct MemorySource;
 
     impl MediaSource for MemorySource {
@@ -938,9 +938,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
         client.write_all(
@@ -973,9 +972,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let body = br#"{"method":"runtime.stats"}"#;
         let mut client = TcpStream::connect(address)?;
@@ -1010,9 +1008,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let first = thread::spawn(move || fetch_range(address, "bytes=0-1"));
         let second = thread::spawn(move || fetch_range(address, "bytes=8-9"));
@@ -1050,9 +1047,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
         client.write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost")?;
@@ -1093,14 +1089,11 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(LargeSource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
-        client.write_all(
-            b"GET /v1/media/large HTTP/1.1\r\nHost: localhost\r\n\r\n",
-        )?;
+        client.write_all(b"GET /v1/media/large HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
         for _ in 0..100 {
             if runtime.active_operations() == 1 {
                 break;
@@ -1136,9 +1129,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
         client.write_all(
@@ -1167,9 +1159,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || {
-            server.serve_until(runtime_server, source, &stop_server)
-        });
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
 
         let mut client = TcpStream::connect(address)?;
         client.write_all(
@@ -1185,5 +1176,4 @@ mod tests {
         worker.join().map_err(|_| "RPC accept loop panicked")??;
         Ok(())
     }
-
 }
