@@ -5392,3 +5392,64 @@ live_governance_recheck_2026_12_07:
     safely remove only refs proven redundant, deliberately handle PR #1, re-query refs and open
     PRs, then hand off to DEVELOPER for one batched M5 work item. Do not create M5 branch/PR
     until the required branch layout is compliant.
+
+live_tree_comparison_2026_12_07:
+  verified_date_utc: "2026-12-07"
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  main_tree_sha: 2258e7d680df0323d2352101304404460d5e0a3d
+  recursive_tree_comparison:
+    m4_playback:
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      tree_sha: ac9a679ca2eb0c9fbd0863e1d5bec01da755c9a4
+      entries: 179
+      branch_only_paths: 0
+      changed_common_files: 7
+      changed_files: [AGENTS.md, Cargo.lock, docs/GPT_HANDOFF_PROMPT.md, docs/PARITY_ACCEPTANCE.md, docs/ROADMAP.md, docs/ROTATOR_AUTOMATION_POLICY.md, docs/ROTATOR_PROMPT.md]
+      disposition: content_redundant_after_pr4_merge; deletion_candidate_if_safe_ref_delete_becomes_available
+    m3_catalog:
+      head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+      tree_sha: 8efd73721d95f3cd0c6a2c417e46d8278086b64a
+      entries: 161
+      branch_only_paths: 0
+      changed_common_files: 11
+      changed_files: [AGENTS.md, Cargo.lock, Cargo.toml, crates/parity-cli/Cargo.toml, crates/parity-cli/src/main.rs, crates/parity-cli/tests/cli.rs, docs/GPT_HANDOFF_PROMPT.md, docs/PARITY_ACCEPTANCE.md, docs/ROADMAP.md, docs/ROTATOR_AUTOMATION_POLICY.md, docs/ROTATOR_PROMPT.md]
+      disposition: M3_work_already_accepted_and_merged; no branch-only paths; candidate redundant after final main comparison
+    m2_go_parity_fixes:
+      head_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+      tree_sha: e54c448a2969e91b7218416a7089f514efd18cdd
+      compare_main: {status: behind, ahead_by: 0, behind_by: 11}
+      branch_only_paths: 0
+      disposition: no unique commits by compare; deletion candidate
+    m2_payload_staging:
+      head_sha: bfe3a1dd9a4709091c02caded254eef028930a6a
+      tree_sha: ca75796ab53102f1d8dab312a3cd9fd93f314d6d
+      compare_main: {status: behind, ahead_by: 0, behind_by: 34}
+      branch_only_paths: 0
+      disposition: no unique commits by compare; deletion candidate
+    m2_go_compat_transport:
+      head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+      tree_sha: 0547db3599a6a2a13bb4f4a79f303ebec3236114
+      compare_main: {status: diverged, ahead_by: 19, behind_by: 11}
+      branch_only_paths: 0
+      changed_common_files: [crates/core-protocol/src/lib.rs, crates/core-protocol/src/signing.rs, crates/core-protocol/src/verify.rs, crates/parity-cli/src/main.rs, crates/parity-cli/tests/cli.rs, fixtures/m2/signing_vectors.json]
+      disposition: preserve_until_semantic_review_confirms_all_behavior_is_present_on_main
+    m2_transport_hardening:
+      head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+      tree_sha: 4dd57ac8f101e23fbd9f9f7b4b1cc65caafc73fe
+      compare_main: {status: diverged, ahead_by: 4, behind_by: 15}
+      unique_paths: [crates/core-protocol/src/device.rs, crates/core-protocol/src/transport.rs]
+      pull_request: 1
+      disposition: preserve_unique_transport_work; do_not_close_or_delete_without_independent_review
+    m2_parity_and_m2_staging_branch_tree_note: >-
+      They are older snapshots, so they differ from main because they lack later main paths;
+      lack of branch-only paths plus zero ahead commits indicates redundant candidates, but
+      deletion was not performed because the available connector exposes no safe ref-delete.
+  safe_ref_deletion_tool_available: false
+  destructive_mutations_performed: false
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: >-
+    Once safe ref deletion is available, remove the proven redundant candidates first
+    (m2-go-parity-fixes, m2-payload-staging, merged M3/M4 branches after one final ref/PR check),
+    preserve M2 compatibility and PR #1 transport work pending semantic review, then verify
+    only main, rotator-state and at most one active milestone branch remain before starting M5.
