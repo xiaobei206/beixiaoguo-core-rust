@@ -1574,8 +1574,8 @@ fn hex_nibble(value: u8) -> Option<u8> {
 mod tests {
     use super::{
         PlaybackCapabilities, PlaybackError, PlaybackKeyMaterial, PlaybackOptions, PlaybackRoute,
-        PlaybackStreamCandidate, RequestBudget, MAX_KEY_ENCODED, build_playback,
-        fallback_codec_variants, parse_v103_playback_response, route_order,
+        PlaybackStreamCandidate, RequestBudget, build_playback, fallback_codec_variants,
+        parse_v103_playback_response, route_order,
     };
     use serde_json::Value;
 
@@ -1697,7 +1697,7 @@ mod tests {
                 "accepted {invalid:?}"
             );
         }
-        assert!(PlaybackKeyMaterial::new(&"A".repeat(MAX_KEY_ENCODED + 4)).is_err());
+        assert!(PlaybackKeyMaterial::new(&"A".repeat(super::MAX_KEY_ENCODED + 4)).is_err());
         assert!(PlaybackKeyMaterial::new(&"A".repeat(21_848)).is_err());
         let mut invalid = PlaybackStreamCandidate {
             definition: "720p".to_owned(),
