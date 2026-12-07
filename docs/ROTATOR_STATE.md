@@ -7592,3 +7592,26 @@ This checkpoint records a fresh read of the live repository after the previous s
 - Next task: obtain a genuinely authorized safe DELETE-ref capability; immediately re-fetch each exact candidate ref and its associated PR before each deletion; delete only refs whose disposition is independently verified; then re-query all branches and PRs. Transfer to DEVELOPER for one batched M5 work item only after the live layout is `main` + `rotator-state` + at most one legitimate active Milestone branch.
 - Historical counters remain unchanged: `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. This is not an engineering failure. No background process is running or claimed.
 - Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+
+## Rotator live verification — 2026-12-07 (REVIEWER / governance checkpoint)
+
+This append-only checkpoint records the current read-only verification. No M4 source, M4 branch, main ref, PR metadata, or non-state branch ref was changed.
+
+### M4 current truth
+
+- `main` HEAD: `e5c99a51d8f09bd0754a489dc82150191d47773b`; `rotator-state` HEAD before this note: `048fb8884ccc1450b333d5d375251a53948f1fc4`.
+- `code_sha`: `36acb166f3c40148f941440d512a6366c7cdbd56`. Its exact SHA Rust Fast CI run `47753015330`, job `146409991525`, has `head_sha` equal to `code_sha` and `completed/success`. Panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps all succeeded; 187 passed / 0 failed.
+- PR #4 live state: `closed`, `merged=true`; branch `rotator/m4-playback-drm-20261206` / exact PR HEAD `3f3c41b9422679f897fb4e181ab6d907602f35e8`; merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`.
+- Exact PR-head Rust Fast CI run `47753147625`, job `146410400520`, has exact `head_sha` match and `completed/success`; required steps succeeded and 187 passed / 0 failed. Merge CI `47754815380` exactly matches merge SHA and succeeded. Lockfile reconciliation run `47754837935` exactly matches `6909d726887ec2860bd75f3ee8322996a22a0bcd` and succeeded.
+- `docs/PARITY_MATRIX.md` remains blob `216db9974e58ad077259e1c22a5770d43518dc91`; M4 rows PM-PLAYBACK-023/024/030 and PM-IDENTITY-025 remain KEEP/SOURCE-MAPPED. `docs/PARITY_ACCEPTANCE.md` remains blob `668f0b35e33dd11ffb3e0dd21f353080f3212996` with the final append-only M4 acceptance row.
+- Independent M4 AUDITOR report commit: `7404234c9ecece985c79b48abe5decd4f5ff9265`, M4 P0/P1/P2 = 0. Independent REVIEWER report commit: `d248b914ad3fe7b73b15baaece7a9589f6f93ff3`, decision `APPROVE_M4_MERGE`. No M4 KEEP gap or ledger repair remains recorded; do not reopen or replace the merged PR.
+- Retained non-M4 gates are unchanged: PM-CATALOG-017 remains M6 KEEP; global PM-FIXTURE-029 remains pending; AUD-M0-002 remains mandatory before public Release; production Legacy signing and Android/iOS host CSPRNG wiring are unproven.
+
+### Governance blocker and handoff
+
+- Fresh branch inventory remains 8 refs: `main`, `rotator-state`, and six non-permanent refs (`rotator/m2-go-compat-transport-20261206`, `rotator/m2-go-parity-fixes-20261206`, `rotator/m2-transport-hardening-20261206`, `rotator/m3-catalog-api-parity-20261206`, `rotator/m4-playback-drm-20261206`, `rotator-m2-payload-staging`). All-state PR inventory is 4 total / 0 open; PR #1 is closed unmerged, PRs #2–#4 are merged.
+- The connected GitHub toolset exposes branch/ref reads and updates but no genuine safe DELETE-ref/delete-branch operation. `update_ref` is not deletion and is not an acceptable substitute. No force-update, ref repoint, branch rewrite, or deletion attempt was made.
+- Governance work item `ROTATOR-OPS-P2-001` remains `OPEN_HARD_BLOCK_BEFORE_M5_BRANCH_CREATION`. Do not create M5 or any replacement branch until a genuinely authorized safe deletion path is available, each candidate ref/PR is freshly verified, and a post-cleanup inventory proves only the two permanent refs plus at most one legitimate active Milestone branch.
+- Current/next role: `REVIEWER / GOVERNANCE_CLEANUP`. Historical counters stay unchanged (`root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`). No background process is running or claimed.
+- Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
