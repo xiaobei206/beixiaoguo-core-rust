@@ -3,7 +3,7 @@
 本文件是 M0–M8 编号、目标、允许 Crate 和退出标准的唯一真源。ROTATOR_STATE 引用本表，不得重编号、跳级或降低 KEEP。
 
 ## 共享写入白名单
-当前阶段确有必要时，可受控修改 \`Cargo.toml\`（只添加本阶段 crate/member/依赖）、\`Cargo.lock\` 和 \`docs/PARITY_ACCEPTANCE.md\)。其余代码严格受当前状态文件的 \`allowed_crates\` / \`allowed_paths\` 约束。治理文档的维护者授权变更不构成业务代码越界。
+当前阶段确有必要时，可受控修改 `Cargo.toml`（只添加本阶段 crate/member/依赖）、`Cargo.lock` 和 `docs/PARITY_ACCEPTANCE.md\)。其余代码严格受当前状态文件的 `allowed_crates` / `allowed_paths` 约束。治理文档的维护者授权变更不构成业务代码越界。
 
 ## M0–M8 总控表
 
@@ -28,13 +28,13 @@
    - **M4B**：播放身份与持久化设备画像隔离；TTL、generation、single-flight、失效/关闭、迟到结果防发布；调用者取消与共享刷新取消分别验证。
    - **M4C**：通用路线顺序、每路线尝试上限、单一不可重置请求预算、响应体上限、错误分类、降级条件和诊断；认证/限流/服务端/超时/取消等终止性错误不得静默降级。
    - **M4D**：V103 VideoTab、SingleV5、DynamicV5、MultiV5、NoSceneMultiV5、Legacy 请求方法、路径、Query、Gzip body、headers、origin failover 和 fallback URL；必须验证与 M2 签名器/Transport 的真实接线，无可验证签名后端时 Legacy 禁用。
-   - **M4E**：脱敏 Golden/Fake Transport 覆盖真实 adapter → resolver → parser → selection → diagnostics；执行 \`parity-cli verify-m4\`、全 KEEP 对账和精确候选 SHA CI。
+   - **M4E**：脱敏 Golden/Fake Transport 覆盖真实 adapter → resolver → parser → selection → diagnostics；执行 `parity-cli verify-m4`、全 KEEP 对账和精确候选 SHA CI。
 4. 当前 M4 候选的已有实现只算代码进度，不自动构成 M4D/M4E 完成。仍须逐项核对 PM-PLAYBACK-023、PM-PLAYBACK-024/030、PM-IDENTITY-025 及 M3 验收账本同步。
 
 ## 统一退出条件
 
-1. 交付的代码、测试和 Fixture 绑定唯一精确 \`code_sha\`；适用 CI 必须在该 SHA 上 completed/success。
-2. \`parity-cli verify-mN\` 和必要的前序 verifier 全部通过；PARITY_ACCEPTANCE 追加源 SHA、矩阵 ID、命令/Fixture、CI、AUDITOR、REVIEWER 和限制。
+1. 交付的代码、测试和 Fixture 绑定唯一精确 `code_sha`；适用 CI 必须在该 SHA 上 completed/success。
+2. `parity-cli verify-mN` 和必要的前序 verifier 全部通过；PARITY_ACCEPTANCE 追加源 SHA、矩阵 ID、命令/Fixture、CI、AUDITOR、REVIEWER 和限制。
 3. AUDITOR 审同一精确 SHA，报告 P0/P1/P2、路径/证据/影响/修复标准；REVIEWER 独立确认。
 4. P0/P1 必须关闭。P2 可由 REVIEWER 明确接受为有 owner、截止 Milestone 和验证条件的后续门禁；不得默默忽略。
 5. 不得把 CI 绿描述为真实线上/真机验证。当前 Milestone 通过后，REVIEWER 才更新状态并推进下一阶段。

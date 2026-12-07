@@ -1,12 +1,12 @@
 # AGENTS.md — beixiaoguo-core-rust 工程约束
 
-本文件定义仓库工程边界。Rotator 的执行、分支、批量提交、CI、失败恢复与交接规则统一以 \`docs/ROTATOR_AUTOMATION_POLICY.md\` 为唯一真源；里程碑范围以 \`docs/ROADMAP.md\` 为准，实时任务以 \`rotator-state/docs/ROTATOR_STATE.md\` 为准。维护者在对话中的明确指令优先。
+本文件定义仓库工程边界。Rotator 的执行、分支、批量提交、CI、失败恢复与交接规则统一以 `docs/ROTATOR_AUTOMATION_POLICY.md` 为唯一真源；里程碑范围以 `docs/ROADMAP.md` 为准，实时任务以 `rotator-state/docs/ROTATOR_STATE.md` 为准。维护者在对话中的明确指令优先。
 
 ## 1. 项目定位
-- 仓库：\`xiaobei206/beixiaoguo-core-rust\`，默认分支 \`main\`。
+- 仓库：`xiaobei206/beixiaoguo-core-rust`，默认分支 `main`。
 - 交付平台无关 Rust Core：本地 HTTP RPC、C-ABI、JNI、iOS 15.0 XCFramework、Android AAR 及 SDK 文档。
 - 不实现 Android/iOS UI、播放器渲染、客户端倍速控制或 App 生命周期。
-- Go Core \`xiaobei206/beixiaoguo-core\` 是业务兼容基线。不得以其他项目或个人假设覆盖 Go Core 已验证的行为。
+- Go Core `xiaobei206/beixiaoguo-core` 是业务兼容基线。不得以其他项目或个人假设覆盖 Go Core 已验证的行为。
 
 ## 2. 许可证与来源
 - 本仓库及 Cargo 包保持 MIT-only；不得改为双许可证或其他许可证。
@@ -22,10 +22,10 @@
 - 明确区分 Observed、Hypothesis、Tested、Live-upstream-verified、Physical-device-verified。CI 通过不等于真实线上或真机通过。
 
 ## 4. Rust、安全与资源边界
-- Workspace lint 保持 \`unsafe_code = "deny"\`；Clippy 至少拒绝 unwrap/expect/panic/todo/unimplemented 并使用 \`-D warnings\`。
-- Release profile 必须使用 \`panic = "unwind"\`。unsafe 仅允许在最小 FFI 边界局部注明理由并证明指针、长度、别名、生命周期、线程安全及所有权不变量。
+- Workspace lint 保持 `unsafe_code = "deny"`；Clippy 至少拒绝 unwrap/expect/panic/todo/unimplemented 并使用 `-D warnings`。
+- Release profile 必须使用 `panic = "unwind"`。unsafe 仅允许在最小 FFI 边界局部注明理由并证明指针、长度、别名、生命周期、线程安全及所有权不变量。
 - C ABI/JNI 入口校验指针、长度、UTF-8、句柄状态与线程/重入限制；panic 不得穿越 ABI；损坏句柄须 poisoned。
-- 跨 FFI 返回的堆字符串统一由 \`bxg_free_string\` 释放，不混用分配器。
+- 跨 FFI 返回的堆字符串统一由 `bxg_free_string` 释放，不混用分配器。
 - MP4/CENC/Range 必须分块、有界缓冲、支持正确 Seek；禁止整集读入单个 Vec 或将明文/密文媒体落盘。
 - Tokio、预加载、缓存、请求数、响应体、CPU/阻塞池、并发和内存都必须有限且可取消。
 - 热更新 Core 只负责版本、ABI、Manifest、长度、SHA-256、平台校验和状态；动态库安全切换、探活、attempt 标记和崩溃回退由宿主负责。

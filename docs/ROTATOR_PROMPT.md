@@ -1,9 +1,9 @@
 # ROTATOR_PROMPT — 单里程碑批量交付手册
 
-完整执行规则以 \`docs/ROTATOR_AUTOMATION_POLICY.md\` 为准。每轮先读取 GitHub 实时 \`main\`、\`rotator-state\` 和唯一状态文件，再按状态中的角色行动。
+完整执行规则以 `docs/ROTATOR_AUTOMATION_POLICY.md` 为准。每轮先读取 GitHub 实时 `main`、`rotator-state` 和唯一状态文件，再按状态中的角色行动。
 
 ## 每轮共同步骤
-1. 读取 \`main\` / \`rotator-state\` 最新 HEAD、\`docs/ROTATOR_AUTOMATION_POLICY.md\`、\`AGENTS.md\`、\`docs/ROADMAP.md\`、\`PARITY_MATRIX.md\`、\`PARITY_ACCEPTANCE.md\` 和当前 handoff。
+1. 读取 `main` / `rotator-state` 最新 HEAD、`docs/ROTATOR_AUTOMATION_POLICY.md`、`AGENTS.md`、`docs/ROADMAP.md`、`PARITY_MATRIX.md`、`PARITY_ACCEPTANCE.md` 和当前 handoff。
 2. 核验 PR、活动分支、diff、commit、CI run/job/log 和状态文件中的 SHA；历史描述不能代替实时事实。
 3. 验证当前分支布局：main + rotator-state + 最多一个活动 Milestone 分支。不新建切片分支、不新开审计分支、不堆叠并行 PR。
 4. 只执行 ROTATOR_STATE 指定的角色；普通技术失败不得 NEEDS_HUMAN。对安全、来源权利或权限问题只局部阻断直接受影响操作。
@@ -31,13 +31,13 @@
 - M8 通过后进入 Release 状态机；来源权利/许可证未通过不得公开发布，不得提前 DONE。
 
 ## 当前 M4 专项续作
-- 继续使用现有 \`rotator/m4-playback-drm-20261206\` 和 PR #4；禁止新建替代分支、拆 M4A–M4E 为多个远端任务或再开 PR。
-- 先核验当前 PR HEAD 和最新 CI。已记录的候选 \`84825ee89e6dabb65301bf02915b6d6546736371\` 对应 Run #252；必须重新读取实时状态，不能假定 Run 已完成。
+- 继续使用现有 `rotator/m4-playback-drm-20261206` 和 PR #4；禁止新建替代分支、拆 M4A–M4E 为多个远端任务或再开 PR。
+- 先核验当前 PR HEAD 和最新 CI。已记录的候选 `84825ee89e6dabb65301bf02915b6d6546736371` 对应 Run #252；必须重新读取实时状态，不能假定 Run 已完成。
 - 在同一个 M4 work item 内一次完成：PM-PLAYBACK-023 route/JSON/null/omitempty/error 矩阵；PM-PLAYBACK-024/030 每流 KeyMaterial 关联、生命周期与 JSON/Debug 脱敏；PM-IDENTITY-025 TTL/generation/single-flight/取消/invalidate/close/迟到结果并发对账；V103 adapter → resolver → parser → selection → diagnostics 端到端 parity；M3 最终验收账本同步。
 - 不得将 M4 已有部分实现描述为 M4 通过。不得跳过 M2 签名接线、Legacy 安全门控、终止性错误行为或任何 KEEP。
 - 完成所有剩余差距后，进行一次完整本地预检/静态复核，形成一个完整候选提交并核验精确 SHA CI，再转 AUDITOR。不要为每个 M4 子切片单独提交、跑 CI 或交接。
 
 ## 交接回显
 会话结束前将事实、精确 SHA、CI、未完成项和下一角色写入 rotator-state，并重新读取核验。若仍有可执行任务，最终回复最后一行单独输出：
-\`CORE_NEXT_SESSION_TRIGGER_8246\`
+`CORE_NEXT_SESSION_TRIGGER_8246`
 无可执行后续工作时不输出。

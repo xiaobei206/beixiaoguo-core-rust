@@ -8,12 +8,12 @@
 
 1. 优先级：维护者当前明确指令 > 本政策 > AGENTS.md > ROADMAP.md > 已批准 ADR > rotator-state 当前工作状态。里程碑技术范围仍以 ROADMAP 为准。
 2. **常驻分支只保留两个**：
-   - \`main\`：已接受的代码、测试、项目规范和文档。
-   - \`rotator-state\`：\`docs/ROTATOR_STATE.md\`、独立审计/Reviewer 报告、失败证据与交接。
-3. **最多一个活动开发分支**：\`rotator/mN-short-name\`。当前 Milestone 未完成前复用该分支；不得为 M4A/M4B/M4C、单个修复、Auditor 或 Reviewer 创建分支。角色报告写入 rotator-state，不开审计分支。
+   - `main`：已接受的代码、测试、项目规范和文档。
+   - `rotator-state`：`docs/ROTATOR_STATE.md`、独立审计/Reviewer 报告、失败证据与交接。
+3. **最多一个活动开发分支**：`rotator/mN-short-name`。当前 Milestone 未完成前复用该分支；不得为 M4A/M4B/M4C、单个修复、Auditor 或 Reviewer 创建分支。角色报告写入 rotator-state，不开审计分支。
 4. 一个 Milestone 对应一个开发分支和一个 PR。后续 Milestone 在上一个 PR 合并后，从最新 main 创建新分支；不得提前并行开发依赖尚未验收的阶段。
 5. 新 Milestone 先在唯一活动分支完成开发与本地预检，再创建一个 Draft PR 触发候选 CI。不得为每个小切片创建 PR。**当前已经存在的 M4 PR #4 必须沿用，不得关闭重建或另开替代 PR。**
-6. 已合并或确定废弃的旧分支先做 \`compare\`：确认没有唯一未合并改动、未解决 PR 或需保留证据，才可关闭过期 PR/删除分支。不得仅凭分支名或久未更新就删除。M2/M3 历史分支不再作为活动开发入口。
+6. 已合并或确定废弃的旧分支先做 `compare`：确认没有唯一未合并改动、未解决 PR 或需保留证据，才可关闭过期 PR/删除分支。不得仅凭分支名或久未更新就删除。M2/M3 历史分支不再作为活动开发入口。
 7. 禁止强推、改写历史或绕过分支保护。写入前核对远端 HEAD；提交后重新读取并验证分支和精确 SHA。
 
 ## 2. 一个里程碑一个完整交付包
@@ -22,7 +22,7 @@
 2. DEVELOPER 开始先读取当前状态、最新 main、当前开发分支、ROADMAP、PARITY_MATRIX、PARITY_ACCEPTANCE 和相关 Go 基线；列出所有适用 KEEP、差距、测试、依赖和文件边界。
 3. 先做完整设计，再按模块在本地实施。优先一次性添加失败测试/Fixture、实现、错误边界、诊断和 verifier；不得边写一行就提交或把纯格式修复当作交付进度。
 4. 一个候选提交必须尽可能包含该 Milestone 全部代码、测试、合成 Fixture、verifier 和对应验收证据。GitHub API 写文件时优先用 blob + tree + 单个 commit 原子提交多个文件，避免逐文件 Contents API 产生多个提交。
-5. 提交前完成一次完整预检：\`cargo fmt --all -- --check\`、\`cargo clippy --workspace --all-targets -- -D warnings\`、\`cargo build --workspace --all-targets --locked\`、\`cargo test --workspace --all-targets --locked\`、所有适用 \`parity-cli verify-mN\` 和依赖/许可证检查。可用环境缺少 Rust 工具链时如实说明，不得声称本地通过；尽量先完成静态检查和代码复核。
+5. 提交前完成一次完整预检：`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo build --workspace --all-targets --locked`、`cargo test --workspace --all-targets --locked`、所有适用 `parity-cli verify-mN` 和依赖/许可证检查。可用环境缺少 Rust 工具链时如实说明，不得声称本地通过；尽量先完成静态检查和代码复核。
 6. 完整候选准备好后再推送/更新 PR，一次触发精确候选 SHA CI。CI 是最终机器证据，不是开发过程中的即时格式化工具。
 7. 当前 PR 已打开时，任何 push/synchronize 都可能触发 CI；因此必须先在本地/工作区积累完整改动，再批量提交一次。不要为了追求“一个 PR”而制造没有实际必要的远端中间提交。
 8. 失败时先收集该 Run 的全部失败 job/step/log，按根因聚类，再一次性修复同一候选中所有已知问题。不要针对一次失败拆成多个格式、Clippy、测试小提交。修复后新 SHA 必须重新通过精确 SHA CI。
@@ -30,11 +30,11 @@
 
 ## 3. 失败记录与自动换路
 
-1. \`root_attempt_count\`、\`strategy_switch_count\`、\`infra_failure_count\` 和 \`failure_group_id\` 是历史记录，永不清零、伪造或通过拆 work item 规避。
-2. 只有 Runner、GitHub API、网络或服务不可用等可证明的基础设施问题增加 \`infra_failure_count\`；编译、格式、Clippy、测试、架构和兼容性缺陷计入工程失败。
+1. `root_attempt_count`、`strategy_switch_count`、`infra_failure_count` 和 `failure_group_id` 是历史记录，永不清零、伪造或通过拆 work item 规避。
+2. 只有 Runner、GitHub API、网络或服务不可用等可证明的基础设施问题增加 `infra_failure_count`；编译、格式、Clippy、测试、架构和兼容性缺陷计入工程失败。
 3. 同一根因连续失败两次，必须先停止表面修补，检查是否是设计、工具链、生成步骤或验证顺序的系统问题，并采用实质不同方案后再继续。仅重排代码、改变量名或再次运行相同命令不算换路。
 4. 一个 Milestone 的候选 CI 出现三次失败（无论根因是否相同），必须重新检查开发粒度、预检质量、测试组织和工具链；记录 RCA 和修订方案，然后继续，不得熔断、不要求维护者手工解锁。
-5. 过去的“每 50 次失败强制深度重规划”不再作为等待阈值。当前 95 次历史计数说明需要立即采用批量工作模式；以后由连续相同根因、单阶段失败密度或架构证据触发重规划，而不是等计数器到下一个整数门槛。旧字段 \`last_deep_replan_at_root_attempt_count\` 可保留作历史兼容，不作为执行阻塞条件。
+5. 过去的“每 50 次失败强制深度重规划”不再作为等待阈值。当前 95 次历史计数说明需要立即采用批量工作模式；以后由连续相同根因、单阶段失败密度或架构证据触发重规划，而不是等计数器到下一个整数门槛。旧字段 `last_deep_replan_at_root_attempt_count` 可保留作历史兼容，不作为执行阻塞条件。
 6. 普通技术失败永远不能进入 NEEDS_HUMAN。只有证据确认且不存在自动恢复路径的外部 GitHub 凭证失效、必要仓库权限缺失或 API 明确拒绝写入，才可阻断受影响操作；必须记录真实错误和已尝试恢复路径。可安全进行的独立任务继续推进。
 
 ## 4. CI 与精确 SHA
@@ -42,7 +42,7 @@
 1. 代码候选 CI 必须绑定 PR 当前精确 head SHA；不能用父提交、近似提交或旧绿色 Run 代替。核验 workflow、job、step、状态、结论和 head_sha。
 2. 必需步骤至少包括 unsafe/panic policy、Format、Clippy、Build、Test、依赖 license/advisory；另需当前 Milestone verifier 和适用平台 CI。
 3. CI 绿只证明对应自动化检查，不等于 Go KEEP 全覆盖、独立审计、真实线上或真机通过。
-4. docs-only 提交受 \`paths-ignore\` 影响时，不要添加空提交或无意义代码触发 CI。明确记录文档 SHA 和已有代码 CI SHA 分别对应什么；除非有适用的文档 workflow，不要求为纯文档重跑 Rust CI。
+4. docs-only 提交受 `paths-ignore` 影响时，不要添加空提交或无意义代码触发 CI。明确记录文档 SHA 和已有代码 CI SHA 分别对应什么；除非有适用的文档 workflow，不要求为纯文档重跑 Rust CI。
 5. 当前 PR 候选通过后，进入独立 AUDITOR；若审计修复改动了代码/测试/依赖，必须对修复后的新 SHA 重新跑 CI 和审计。
 
 ## 5. 角色接力 — 每个里程碑只做必要交接
@@ -69,4 +69,4 @@
 
 旧六次熔断、授权等待、策略切换上限和固定 50 次深度重规划只作为历史信息保留。当前执行必须按本政策解释；不得把旧交接文字当作门禁。状态中兼容保留的字段不得重置或伪造。
 
-Rotator 是按调用执行的工作节点，不是常驻守护进程。会话结束时写好下一角色和 \`CORE_NEXT_SESSION_TRIGGER_8246\`，但不得宣称已经在后台启动了下一会话或保证未来自动运行。若外部调度器触发下一轮，按状态继续；未触发时如实说明待下一次调用。
+Rotator 是按调用执行的工作节点，不是常驻守护进程。会话结束时写好下一角色和 `CORE_NEXT_SESSION_TRIGGER_8246`，但不得宣称已经在后台启动了下一会话或保证未来自动运行。若外部调度器触发下一轮，按状态继续；未触发时如实说明待下一次调用。
