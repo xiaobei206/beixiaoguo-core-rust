@@ -154,7 +154,7 @@ latest_audit_report:
 latest_handoff:
   path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-5ac534a.md
   handoff_blob_sha: d2b49ec37aa347d6f3e0d926984fb06880ee1148
-  handoff_commit_sha: PENDING_STATE_COMMIT
+  handoff_commit_sha: e6900746df1e3aaa015f52a2a02ea7125dd166f0
   committed_with_state: true
   next_role: AUDITOR
 
