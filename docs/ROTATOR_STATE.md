@@ -2,8 +2,8 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: AUDITOR
-mode: AUDIT
+role: REVIEWER
+mode: REVIEW
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
@@ -29,22 +29,27 @@ automation_policy:
     09389e7eba680838db6587e457ea9b970df9bbb4; M2 technical acceptance is PASS and recorded in
     docs/PARITY_ACCEPTANCE.md. The current M3 candidate code SHA is
     bc3e674501736d8474cfd0d78c54b21ec2faf0cf with exact code CI 47729117653 successful.
-    Current role is AUDITOR for M3-PROTOCOL-API-PARITY-001. Live cumulative counters are
+    Independent re-audit report 20755e99fbeba2b5dc58b65bdae12c46a6369ebf records
+    AUDIT_PASS_WITH_P2_FOLLOW_UPS: AUD-M3-005/006 fixed; AUD-M3-003 remains an explicit M6
+    PM-CATALOG-017 KEEP gate. Exact candidate CI 47729117653 and PR-head CI 47729257993 passed.
+    Current role is REVIEWER. Live cumulative counters are
     root_attempt_count 84, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
     Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
 code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
 patch_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
-audit_sha: null
+audit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
 
-reviewer_disposition: PENDING_INDEPENDENT_AUDIT
-latest_audit_report: null
+reviewer_disposition: PENDING_REVIEWER_DECISION
+latest_audit_report:
+  path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-bc3e674.md
+  report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-to-auditor.md
-  handoff_commit_sha: e87fe95a78a042758a5f935bf2d223b9abd1f326
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-to-reviewer.md
+  handoff_commit_sha: f3fe9aa9a8f820c6b8128e8f8f93139a1b65dc4c
 
 current_ci_evidence:
   workflow: Rust Fast CI
@@ -3170,3 +3175,66 @@ current_m3_developer_evidence_2026_12_06:
     verifies Go row-skip semantics and test fixture, confirms allowed-path/MIT/KEEP compliance,
     and writes a fresh audit report on rotator-state. Keep PR #3 draft/unmerged pending Reviewer.
 
+
+current_m3_auditor_evidence_2026_12_06:
+  completed_role: AUDITOR
+  next_role: REVIEWER
+  next_mode: REVIEW
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  rotator_state_head_at_audit_start: 4742f66ac40447a615f3def737feb15ccd30a8db
+  code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+  patch_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  merge_authorized: false
+  audit_report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-bc3e674.md
+  audit_report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
+  result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+  findings:
+    P0: 0
+    P1: 0
+    P2_open:
+      - AUD-M3-003
+    verified_fixed:
+      - AUD-M3-001
+      - AUD-M3-002
+      - AUD-M3-004
+      - AUD-M3-005
+      - AUD-M3-006
+  retained_gate:
+    PM-CATALOG-017: KEEP; M6 must wire one non-resettable request budget across device preflight, every chunk and every fallback attempt.
+    AUD-M0-002: OPEN; mandatory pre-Release source-rights gate.
+  exact_code_ci:
+    workflow: Rust Fast CI
+    run_id: 47729117653
+    head_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+    status: completed
+    conclusion: success
+    job_id: 146334134934
+    tests_passed: 113
+    tests_failed: 0
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47729257993
+    head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+    status: completed
+    conclusion: success
+    job_id: 146334598507
+    tests_passed: 113
+    tests_failed: 0
+  counters_preserved:
+    root_attempt_count: 84
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  handoff_path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-auditor-to-reviewer.md
+  handoff_commit_sha: f3fe9aa9a8f820c6b8128e8f8f93139a1b65dc4c
+  next_task: >-
+    REVIEWER independently verifies current main/state, code_sha, report commit, PR #3
+    head, both exact-head Rust Fast CI runs, acceptance ledger, allowlist, retained
+    M6 PM-CATALOG-017 gate and global AUD-M0-002 release gate. Decide whether M3
+    advances; keep PR #3 draft/unmerged until the independent decision.
