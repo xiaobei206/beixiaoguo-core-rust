@@ -801,7 +801,11 @@ mod tests {
             &CancellationToken::new(),
         );
 
-        assert!(result.failure.is_none(), "resolver failure: {:?}", result.failure);
+        assert!(
+            result.failure.is_none(),
+            "resolver failure: {:?}",
+            result.failure
+        );
         assert_eq!(
             result.resolution.diagnostics.selected_route,
             Some(PlaybackRoute::DynamicV5)
@@ -850,10 +854,25 @@ mod tests {
             .lock()
             .map_err(|_| std::io::Error::other("scripted HTTP lock"))?;
         assert_eq!(sent.len(), 4);
-        assert!(sent[0].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
-        assert!(sent[1].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert!(
+            sent[0]
+                .0
+                .url
+                .contains("/reading/bookapi/video_tab/video_model/v1/")
+        );
+        assert!(
+            sent[1]
+                .0
+                .url
+                .contains("/reading/bookapi/video_tab/video_model/v1/")
+        );
         assert!(sent[2].0.url.contains("/novel/player/video_model/v1/"));
-        assert!(sent[3].0.url.contains("/novel/player/multi_video_model/player/v1/"));
+        assert!(
+            sent[3]
+                .0
+                .url
+                .contains("/novel/player/multi_video_model/player/v1/")
+        );
         assert!(sent[0].0.body.is_none());
         assert!(sent[3].0.body.is_some());
 
@@ -863,5 +882,4 @@ mod tests {
         assert_eq!(signed.len(), 4);
         Ok(())
     }
-
 }

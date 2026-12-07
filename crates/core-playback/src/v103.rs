@@ -553,7 +553,7 @@ fn multi_body(episode_id: &str, content_type: i32) -> Result<Vec<u8>, PlaybackEr
             "video_platform": 1024,
             "caller_scene": "player"
         },
-        "mixed_video_id_map": { content_type_key: [episode_id] },
+        "mixed_video_id_map": { (content_type_key): [episode_id] },
         "dr_scene": "player"
     }))
     .map_err(|_| PlaybackError::InvalidResponse)
@@ -1085,7 +1085,9 @@ mod tests {
     }
 
     #[test]
-    fn multi_body_uses_content_type_as_the_dynamic_map_key() -> Result<(), Box<dyn std::error::Error>> {
+    fn multi_body_uses_content_type_as_the_dynamic_map_key()
+    -> Result<(), Box<dyn std::error::Error>>
+    {
         let body = multi_body("episode-content-1004", 1004)?;
         let value: Value = serde_json::from_slice(&body)?;
         assert_eq!(
@@ -1094,7 +1096,11 @@ mod tests {
                 .and_then(Value::as_str),
             Some("episode-content-1004")
         );
-        assert!(value.pointer("/mixed_video_id_map/content_type_key").is_none());
+        assert!(
+            value
+                .pointer("/mixed_video_id_map/content_type_key")
+                .is_none()
+        );
         Ok(())
     }
 
