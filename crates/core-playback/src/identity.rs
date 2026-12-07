@@ -119,8 +119,7 @@ impl PlaybackIdentity {
             !value.is_empty()
                 && value.len() <= MAX_ID_FIELD_BYTES
                 && !value.chars().any(char::is_control)
-        })
-            && self.egdi.len() <= MAX_EGDI_BYTES
+        }) && self.egdi.len() <= MAX_EGDI_BYTES
             && !self.egdi.chars().any(char::is_control)
             && !self.egdi.contains(';')
     }
@@ -166,7 +165,9 @@ impl CancellationToken {
                 .0
                 .parent
                 .as_ref()
-                .map(|parent| parent.canceled.load(Ordering::Acquire) || Self(parent.clone()).is_cancelled())
+                .map(|parent| {
+                    parent.canceled.load(Ordering::Acquire) || Self(parent.clone()).is_cancelled()
+                })
                 .unwrap_or(false)
     }
 
@@ -201,9 +202,7 @@ impl RefreshFlight {
         self.ready.notify_all();
     }
 
-    fn current_result(
-        &self,
-    ) -> Option<Result<(PlaybackIdentity, u64), PlaybackIdentityError>> {
+    fn current_result(&self) -> Option<Result<(PlaybackIdentity, u64), PlaybackIdentityError>> {
         lock_unpoisoned(&self.outcome).clone()
     }
 }
@@ -265,13 +264,7 @@ impl PlaybackIdentityCache {
     where
         F: FnOnce(CancellationToken) -> Result<PlaybackIdentity, PlaybackIdentityError>,
     {
-        self.get_internal(
-            true,
-            Some(failed_generation),
-            now,
-            caller_cancel,
-            refresh,
-        )
+        self.get_internal(true, Some(failed_generation), now, caller_cancel, refresh)
     }
 
     fn get_internal<F>(
@@ -438,7 +431,9 @@ fn wait_for_flight(
 }
 
 fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[cfg(test)]
@@ -471,10 +466,14 @@ mod tests {
         assert_eq!(first.1, 1);
         let cached = cache.get(false, now, &token, |_| identity("unused"))?;
         assert_eq!(cached, first);
-        let refreshed = cache.get(true, now + Duration::from_secs(1), &token, |_| identity("two"))?;
+        let refreshed = cache.get(true, now + Duration::from_secs(1), &token, |_| {
+            identity("two")
+        })?;
         assert_eq!(refreshed.1, 2);
         assert_eq!(refreshed.0.device_id(), "device-two");
-        let expired = cache.get(false, now + Duration::from_secs(120), &token, |_| identity("three"))?;
+        let expired = cache.get(false, now + Duration::from_secs(120), &token, |_| {
+            identity("three")
+        })?;
         assert_eq!(expired.1, 3);
         Ok(())
     }
@@ -499,12 +498,15 @@ mod tests {
         let token = CancellationToken::new();
         let now = Instant::now();
         let first = cache.get(false, now, &token, |_| identity("one"))?;
-        let second = cache.get(true, now + Duration::from_secs(1), &token, |_| identity("two"))?;
-        let calls = AtomicUsize::new(0);
-        let latest = cache.refresh_if_generation(first.1, now + Duration::from_secs(2), &token, |_| {
-            calls.fetch_add(1, Ordering::Relaxed);
-            identity("should-not-run")
+        let second = cache.get(true, now + Duration::from_secs(1), &token, |_| {
+            identity("two")
         })?;
+        let calls = AtomicUsize::new(0);
+        let latest =
+            cache.refresh_if_generation(first.1, now + Duration::from_secs(2), &token, |_| {
+                calls.fetch_add(1, Ordering::Relaxed);
+                identity("should-not-run")
+            })?;
         assert_eq!(latest, second);
         assert_eq!(calls.load(Ordering::Relaxed), 0);
         Ok(())
@@ -521,7 +523,9 @@ mod tests {
         let first = thread::spawn(move || {
             first_cache.get(false, Instant::now(), &CancellationToken::new(), |cancel| {
                 first_calls.fetch_add(1, Ordering::Relaxed);
-                started_tx.send(()).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                started_tx
+                    .send(())
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
                 loop {
                     if cancel.is_cancelled() {
                         return Err(PlaybackIdentityError::Canceled);
@@ -559,14 +563,17 @@ mod tests {
     }
 
     #[test]
-    fn invalidate_cancels_refresh_and_prevents_late_publication() -> Result<(), Box<dyn std::error::Error>> {
+    fn invalidate_cancels_refresh_and_prevents_late_publication()
+    -> Result<(), Box<dyn std::error::Error>> {
         let cache = Arc::new(PlaybackIdentityCache::new(Duration::from_secs(60))?);
         let (started_tx, started_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel();
         let worker_cache = Arc::clone(&cache);
         let worker = thread::spawn(move || {
             worker_cache.get(false, Instant::now(), &CancellationToken::new(), |cancel| {
-                started_tx.send(()).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                started_tx
+                    .send(())
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
                 loop {
                     if cancel.is_cancelled() {
                         return Err(PlaybackIdentityError::Canceled);
@@ -601,7 +608,9 @@ mod tests {
         let worker_cache = Arc::clone(&cache);
         let worker = thread::spawn(move || {
             worker_cache.get(false, Instant::now(), &CancellationToken::new(), |cancel| {
-                started_tx.send(()).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                started_tx
+                    .send(())
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
                 loop {
                     if cancel.is_cancelled() {
                         return Err(PlaybackIdentityError::Canceled);
@@ -625,7 +634,9 @@ mod tests {
             .map_err(|_| std::io::Error::other("refresh worker panicked"))?;
         assert_eq!(result, Err(PlaybackIdentityError::CacheClosed));
         assert_eq!(
-            cache.get(false, Instant::now(), &CancellationToken::new(), |_| identity("later")),
+            cache.get(false, Instant::now(), &CancellationToken::new(), |_| {
+                identity("later")
+            }),
             Err(PlaybackIdentityError::CacheClosed)
         );
         Ok(())
