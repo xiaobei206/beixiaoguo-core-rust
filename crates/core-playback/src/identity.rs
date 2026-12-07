@@ -142,11 +142,11 @@ impl Debug for PlaybackIdentity {
 #[derive(Default)]
 struct CancellationInner {
     canceled: AtomicBool,
-    parent: Option<Arc<CancellationInner>>,
 }
 
-/// Cloneable cooperative cancellation token. Child tokens inherit cancellation
-/// from their parent but can also be canceled independently by cache invalidation.
+/// Cloneable cooperative cancellation token. Cache invalidation owns the flight
+/// token separately from each caller's token, so one canceled waiter cannot
+/// cancel a shared refresh needed by other callers.
 #[derive(Clone, Default)]
 pub struct CancellationToken(Arc<CancellationInner>);
 
@@ -161,21 +161,6 @@ impl CancellationToken {
 
     pub fn is_cancelled(&self) -> bool {
         self.0.canceled.load(Ordering::Acquire)
-            || self
-                .0
-                .parent
-                .as_ref()
-                .map(|parent| {
-                    parent.canceled.load(Ordering::Acquire) || Self(parent.clone()).is_cancelled()
-                })
-                .unwrap_or(false)
-    }
-
-    fn child(&self) -> Self {
-        Self(Arc::new(CancellationInner {
-            canceled: AtomicBool::new(false),
-            parent: Some(self.0.clone()),
-        }))
     }
 }
 
