@@ -7,8 +7,8 @@ mode: VALIDATE
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 108
-strategy_switch_count: 7
+root_attempt_count: 109
+strategy_switch_count: 8
 infra_failure_count: 1
 authorization_to_resume: true
 same_root_failure_streak: 0
@@ -23,26 +23,28 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    Maintainer-authorized automatic recovery remains active. One M4 work item continues on
-    existing PR #4 / branch rotator/m4-playback-drm-20261206. Latest candidate code SHA:
-    49f44f2938c846c2ae0c6c36efca3196175877d5. The batched M4 implementation covers native OS CSPRNG-backed opt-in Passport
-    construction, activation-timeout behavior, phone wire assertions, zeroizing wrappers for DRM
-    and Passport transient secrets, per-stream key isolation, late non-cooperative identity
-    invalidation race, Dynamic/DASH resolver E2E, and synthetic six-route by five terminal HTTP
-    status matrix. Legacy production signing remains gated; the fake signer is confined to route
-    tests. CI 47747032217 failed at Format; the full rustfmt diff and malformed WASI checksum were
-    corrected. CI 47747364872 passed Format but failed on one remaining cfg export ordering; exact
-    rustfmt output corrected it. CI 47747491538 on d08fc538 passed Format and failed compile/Clippy
-    on an out-of-scope test constant and Clippy type_complexity; the latest batch imports the
-    constant in the test module and introduces a named zeroizing TT key tuple type. Exact-SHA CI
-    for 49f44f2938c846c2ae0c6c36efca3196175877d5 is pending/awaiting workflow publication. Root attempt count is preserved
-    cumulatively at 108; no same-root streak is active. Next action: verify exact-SHA Rust Fast CI
-    through Format, Clippy, Build, Test and license/advisory checks. Acceptance remains pending
-    independent AUDITOR and REVIEWER; real service/device playback and production Legacy signer
-    parity remain unverified. AUD-M0-002 is a mandatory pre-Release source-rights gate.
+    Maintainer-authorized M4 work continues on the existing PR #4 / branch
+    rotator/m4-playback-drm-20261206. Latest code SHA 5e882db09b58e49f68072423b67f3bffc6bd9775. The batch adds native OS
+    CSPRNG-backed opt-in Passport construction, best-effort activation-timeout behavior,
+    phone-profile wire assertions, zeroizing wrappers for DRM and Passport transient secrets,
+    per-stream key isolation, a non-cooperative stale identity invalidation race regression,
+    Dynamic/DASH resolver E2E, and six-route by five terminal-status synthetic behavior coverage.
+    Legacy production signing remains gated; FakeLegacySigner is used only within synthetic tests.
+    Exact CI 47747032217 on 4aca7104 failed Format broadly and exposed a malformed Cargo.lock WASI
+    checksum; both corrected. CI 47747364872 on bfd746ec passed Format but exposed one cfg export
+    ordering diff; corrected using the exact rustfmt output. CI 47747491538 on d08fc538 passed
+    Format and failed Clippy/compile for an out-of-scope test constant and a type-complexity lint;
+    those were repaired with a test-local fully-qualified constant and a named zeroizing TT key
+    alias. CI 47747638618 on 49f44f2 failed Format only on rustfmt import ordering; the approach
+    was materially changed to avoid extending a sorted import list and reference the private limit
+    via super:: instead. Current exact-SHA Rust Fast CI for 5e882db09b58e49f68072423b67f3bffc6bd9775 is pending. Cumulative root
+    attempts are 109; strategy switch count is 8; same-root streak is 0. Next: verify exact SHA
+    Format, Clippy, Build, Test, and license/advisory CI. No independent AUDITOR, REVIEWER, real
+    service/device acceptance, nor production Legacy signing parity is claimed. AUD-M0-002 remains
+    mandatory before any public release.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 49f44f2938c846c2ae0c6c36efca3196175877d5
+code_sha: 5e882db09b58e49f68072423b67f3bffc6bd9775
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
