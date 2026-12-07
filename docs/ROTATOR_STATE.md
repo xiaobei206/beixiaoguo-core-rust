@@ -6431,3 +6431,33 @@ This checkpoint records the live GitHub reads from this invocation. It does not 
 - Next role remains REVIEWER / GOVERNANCE_CLEANUP. No M5 branch or replacement M4 PR was created.
 - Historical counters remain unchanged: `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. This read-only revalidation and state-only checkpoint is not an engineering failure.
 - No background process is running or claimed.
+
+## Live Rotator checkpoint — 2026-12-07T07:50Z (fresh M4 exact-SHA and governance revalidation)
+
+This invocation re-read the live refs, current state file, governing policy, project constraints, roadmap, parity matrix, acceptance ledger, M4 Auditor and Reviewer reports, PR #4, Actions runs/jobs/steps, all branch refs, and all-state PR inventory. It made no product-code change, did not reopen or mutate the merged M4 PR, did not create an alternate M4 branch/PR, and did not mutate or repoint any non-state ref.
+
+### Exact live refs and M4 disposition
+
+- Live main HEAD: e5c99a51d8f09bd0754a489dc82150191d47773b.
+- Live rotator-state HEAD before this append: ebb4572c79b750878610bd11c340c1984abde4a8; current state-file blob before this append: 6fb974df1cce3a970d3aee9f2943255da7ec3dbc.
+- Persisted M4 identifiers unchanged: code_sha=36acb166f3c40148f941440d512a6366c7cdbd56; patch_sha=reviewed_sha=3f3c41b9422679f897fb4e181ab6d907602f35e8.
+- Fresh PR #4: CLOSED / merged=true; base main; branch rotator/m4-playback-drm-20261206; exact head 3f3c41b9422679f897fb4e181ab6d907602f35e8; merge SHA 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. All-state PR inventory contains #1–#4 and zero open PRs. PR #4 is already merged; the requested continuation target does not exist. Do not reopen, replace, or create another M4 PR.
+- Fresh exact code-SHA run: Rust Fast CI #47753015330, job #146409991525, run completed/success, exact head_sha=36acb166f3c40148f941440d512a6366c7cdbd56. Release panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps all completed/success; M0-seed reporting is the only skipped non-M4 step.
+- Fresh exact PR-head run: Rust Fast CI #47753147625, job #146410400520, run completed/success, exact head_sha=3f3c41b9422679f897fb4e181ab6d907602f35e8; the same six required steps completed/success. The acceptance ledger records 187 passed / 0 failed for both SHA scopes. These are separately fetched current exact-SHA records, not inferred from a historical parent run.
+- Main parity matrix blob 216db9974e58ad077259e1c22a5770d43518dc91: PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030 and PM-IDENTITY-025 remain KEEP / SOURCE-MAPPED. PM-FIXTURE-029 remains globally PENDING_FIXTURE_AUDIT; PM-CATALOG-017 remains a separately retained later-stage KEEP.
+- Main acceptance ledger blob 668f0b35e33dd11ffb3e0dd21f353080f3212996 contains the append-only final M4 Reviewer acceptance row with exact code/head/merge SHAs, exact candidate/head/post-merge CI, 187 passed / 0 failed, independent Auditor PASS and independent Reviewer PASS. Historical PENDING rows remain historical and were not overwritten.
+- Re-read independent M4 Auditor report (blob 8fa1966a9ed116c32021c18a10b2145257efa12f, report commit 7404234c9ecece985c79b48abe5decd4f5ff9265): AUDIT_PASS_WITH_P2_FOLLOW_UPS, M4-scoped P0=0/P1=0/P2=0. Re-read independent Reviewer report (blob 80c17d6a6e13eb702240823d918fce506b69594f, report commit d248b914ad3fe7b73b15baaece7a9589f6f93ff3): M4 technical acceptance PASS; approved merge at exact reviewed head. No new M4 KEEP gap or acceptance-ledger repair gap was evidenced.
+- Boundaries remain unchanged: production Legacy signing and Android/iOS host CSPRNG wiring are unproven; no live-upstream, production-account, physical-device or physical-playback claim; AUD-M0-002 remains mandatory before public Release.
+
+### Fresh branch and PR inventory — M5 remains hard-blocked
+
+- Live branch inventory contains eight refs: main=e5c99a51d8f09bd0754a489dc82150191d47773b; rotator-state=ebb4572c79b750878610bd11c340c1984abde4a8; rotator/m2-go-compat-transport-20261206=9c3dece32bb0e1ff4367044a27662a4dc396f1fe; rotator/m2-go-parity-fixes-20261206=261827bf45fe4e018c10a03d35f90d1c5f690f0e; rotator/m2-transport-hardening-20261206=498998106d8d5ac44b4c2c1d4151dfd4060efcce; rotator/m3-catalog-api-parity-20261206=500f773c4f9b26a5b5a4be5bd538b21582751f3c; rotator/m4-playback-drm-20261206=3f3c41b9422679f897fb4e181ab6d907602f35e8; rotator-m2-payload-staging=bfe3a1dd9a4709091c02caded254eef028930a6a. Six non-permanent refs remain, violating the required two-permanent-plus-at-most-one-active-Milestone layout.
+- Fresh all-state PR inventory: #1–#4 only; zero open PRs. PR #1 remains closed unmerged; #2/#3/#4 are merged.
+- The currently exposed GitHub connector has no genuine DELETE-ref / delete-branch action. Its generic fetch is GET-only; update_ref moves refs and is not deletion; file deletion is not branch deletion. No authorized safe deletion path is available in this invocation. No force-update, ref repoint, contents deletion, workflow workaround or other destructive substitute was attempted.
+- Therefore M5 branch creation remains blocked. Use only a genuine authorized safe DELETE-ref capability; immediately before each deletion re-fetch the exact ref and related PR, remove only independently verified obsolete/ancestor refs, then re-query every branch and all-state PRs. Transfer to DEVELOPER for one batched M5 work item (core-media + parity-cli) only after the invariant is proven. M6, M7 and M8 remain sequential after predecessor acceptance.
+
+### Handoff
+
+- Keep status=M4_ACCEPTED_PR1_CLOSED_GOVERNANCE_CLEANUP_BLOCKED_M5, role=REVIEWER, mode=GOVERNANCE_CLEANUP, milestone=M4, work_item_id=ROTATOR-OPS-P2-001.
+- Historical counters unchanged: root_attempt_count=119, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. This read-only revalidation/state append is not an engineering failure.
+- No background process is running or claimed.
