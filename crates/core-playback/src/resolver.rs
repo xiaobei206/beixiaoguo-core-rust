@@ -490,12 +490,11 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                                 // identity-profile routes remain bounded to one attempt.
                                 let refreshed_declared =
                                     self.protocol.max_route_attempts(route, &profile);
-                                let refreshed_attempts =
-                                    if route != PlaybackRoute::VideoTab {
-                                        refreshed_declared.min(1)
-                                    } else {
-                                        refreshed_declared
-                                    };
+                                let refreshed_attempts = if route != PlaybackRoute::VideoTab {
+                                    refreshed_declared.min(1)
+                                } else {
+                                    refreshed_declared
+                                };
                                 if !valid_route_attempts(
                                     route,
                                     refreshed_declared,

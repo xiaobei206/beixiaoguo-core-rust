@@ -1277,7 +1277,12 @@ mod tests {
         assert!(sent[4].0.url.contains("/service/2/app_alert_check/"));
         assert_eq!(sent[4].1.request_timeout_ms, 4_000);
         assert_eq!(sent[5].0.method, "GET");
-        assert!(sent[5].0.url.contains("api5-normal-sinfonlineb.fqnovel.com"));
+        assert!(
+            sent[5]
+                .0
+                .url
+                .contains("api5-normal-sinfonlineb.fqnovel.com")
+        );
         assert!(
             sent[5]
                 .0
@@ -1285,27 +1290,46 @@ mod tests {
                 .contains("/reading/bookapi/video_tab/video_model/v1/")
         );
         assert_eq!(sent[6].0.method, "GET");
-        assert!(sent[6].0.url.contains("api5-normal-sinfonlinea.fqnovel.com"));
+        assert!(
+            sent[6]
+                .0
+                .url
+                .contains("api5-normal-sinfonlinea.fqnovel.com")
+        );
         assert!(
             sent[6]
                 .0
                 .url
                 .contains("/reading/bookapi/video_tab/video_model/v1/")
         );
-        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
-            attempt.route == Some(PlaybackRoute::VideoTab)
-                && attempt.attempt == 1
-                && attempt.stage == "response"
-                && attempt.failure == Some(crate::PlaybackFailureKind::RouteUnavailable)
-                && attempt.http_status == 404
-        }));
-        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
-            attempt.route == Some(PlaybackRoute::VideoTab)
-                && attempt.attempt == 2
-                && attempt.stage == "parsed"
-                && attempt.failure.is_none()
-                && attempt.http_status == 200
-        }));
+        assert!(
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .iter()
+                .any(|attempt| {
+                    attempt.route == Some(PlaybackRoute::VideoTab)
+                        && attempt.attempt == 1
+                        && attempt.stage == "response"
+                        && attempt.failure == Some(crate::PlaybackFailureKind::RouteUnavailable)
+                        && attempt.http_status == 404
+                })
+        );
+        assert!(
+            result
+                .resolution
+                .diagnostics
+                .attempts
+                .iter()
+                .any(|attempt| {
+                    attempt.route == Some(PlaybackRoute::VideoTab)
+                        && attempt.attempt == 2
+                        && attempt.stage == "parsed"
+                        && attempt.failure.is_none()
+                        && attempt.http_status == 200
+                })
+        );
 
         let signed = signing_inputs
             .lock()
