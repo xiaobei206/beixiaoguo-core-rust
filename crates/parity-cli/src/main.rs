@@ -1,4 +1,4 @@
-//! Fixture-driven M1 compatibility verification.
+//! Fixture-driven M1-M4 compatibility verification.
 
 use std::error::Error;
 use std::fs;
@@ -8,6 +8,11 @@ use std::path::{Path, PathBuf};
 use core_model::{
     CatalogItem, CatalogPage, CatalogSearchOptions, CoreConfig, DeviceDescriptor, DeviceProfile,
     ErrorCode, RegistrationResult,
+};
+use core_playback::{
+    PlaybackCandidate, PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackProtocol,
+    PlaybackRoute, PlaybackSigningMode, PlaybackStream, V103DeviceMetadata, V103PlaybackProfile,
+    V103PlaybackProtocol, build_playback, parse_v103_playback_response,
 };
 use core_protocol::verify::{verify_m2, verify_m3};
 use serde::Serialize;
@@ -136,21 +141,181 @@ pub fn verify_m1(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[derive(Clone, Default)]
+struct M4SyntheticProfile {
+    metadata: V103DeviceMetadata,
+}
+
+impl PlaybackProfile for M4SyntheticProfile {
+    fn with_playback_identity(&self, identity: &PlaybackIdentity) -> Self {
+        let mut next = self.clone();
+        next.metadata.device_id = identity.device_id().to_owned();
+        next.metadata.install_id = identity.install_id().to_owned();
+        next.metadata.cdid = identity.cdid().to_owned();
+        next.metadata.open_udid = identity.open_udid().to_owned();
+        next.metadata.client_udid = identity.client_udid().to_owned();
+        next.metadata.egdi = identity.egdi().to_owned();
+        next
+    }
+}
+
+impl V103PlaybackProfile for M4SyntheticProfile {
+    fn v103_device_metadata(&self) -> &V103DeviceMetadata {
+        &self.metadata
+    }
+}
+
+fn verify_v103_request_contract() -> Result<(), Box<dyn Error>> {
+    let profile = M4SyntheticProfile {
+        metadata: V103DeviceMetadata {
+            device_id: "synthetic-device".to_owned(),
+            install_id: "synthetic-install".to_owned(),
+            cdid: "synthetic-cdid".to_owned(),
+            open_udid: "synthetic-open".to_owned(),
+            client_udid: "synthetic-client".to_owned(),
+            channel: "demo".to_owned(),
+            resolution: "2400*1080".to_owned(),
+            dpi: 420,
+            model: "Model-X".to_owned(),
+            brand: "Synthetic".to_owned(),
+            os_api: 35,
+            os_version: "17".to_owned(),
+            build: "BUILD.123".to_owned(),
+            rom_version: "synthetic-rom".to_owned(),
+            store_region: "US".to_owned(),
+            store_region_src: "synthetic".to_owned(),
+            ..V103DeviceMetadata::default()
+        },
+    };
+    let protocol = V103PlaybackProtocol::new();
+    if protocol.max_route_attempts(PlaybackRoute::VideoTab, &profile) != 2
+        || protocol.max_route_attempts(PlaybackRoute::SingleV5, &profile) != 2
+        || protocol.max_route_attempts(PlaybackRoute::DynamicV5, &profile) != 1
+        || protocol.max_route_attempts(PlaybackRoute::NoSceneMultiV5, &profile) != 1
+        || protocol.max_route_attempts(PlaybackRoute::Legacy, &profile) != 0
+    {
+        return Err(io::Error::other("V103 route attempts differ from the Go baseline").into());
+    }
+
+    let now = 1_800_000_000_000;
+    let video_tab = protocol.build_playback_request(
+        PlaybackRoute::VideoTab,
+        "episode-m4-001",
+        1,
+        &profile,
+        now,
+    )?;
+    if video_tab.method != "GET"
+        || video_tab.signing != PlaybackSigningMode::V5
+        || !video_tab.body.is_empty()
+        || video_tab.signing_body_override != Some(Vec::new())
+        || !video_tab.url.contains("api5-normal-sinfonlineb")
+    {
+        return Err(io::Error::other("V103 video_tab request contract mismatch").into());
+    }
+
+    let dynamic = protocol.build_playback_request(
+        PlaybackRoute::DynamicV5,
+        "episode-m4-001",
+        1,
+        &profile,
+        now,
+    )?;
+    if dynamic.method != "POST"
+        || dynamic.signing != PlaybackSigningMode::V5
+        || !dynamic
+            .url
+            .contains("/novel/player/multi_video_model/player/v1/")
+        || dynamic.body.is_empty()
+        || dynamic.headers.get("Content-Encoding").map(String::as_str) != Some("gzip")
+    {
+        return Err(io::Error::other("V103 Dynamic request contract mismatch").into());
+    }
+    Ok(())
+}
+
+/// Verifies Dynamic/DASH parsing, protected-stream association and secret boundaries.
+pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
+    verify_v103_request_contract()?;
+    let null_body = fs::read(directory.join("playback_json_nulls.json"))?;
+    let null_expected: Value = read_fixture(directory, "playback_json_nulls_expected.json")?;
+    let null_candidate: PlaybackCandidate = serde_json::from_slice(&null_body)?;
+    if serde_json::to_value(&null_candidate)? != null_expected {
+        return Err(io::Error::other("Go playback DTO null/omitempty contract mismatch").into());
+    }
+    let stream_null_body = fs::read(directory.join("playback_stream_json_nulls.json"))?;
+    let stream_null_expected: Value =
+        read_fixture(directory, "playback_stream_json_nulls_expected.json")?;
+    let stream_null: PlaybackStream = serde_json::from_slice(&stream_null_body)?;
+    if serde_json::to_value(&stream_null)? != stream_null_expected {
+        return Err(
+            io::Error::other("Go playback stream null/omitempty DTO contract mismatch").into(),
+        );
+    }
+
+    let body = fs::read(directory.join("dynamic_dash_response.json"))?;
+    let expected: Value = read_fixture(directory, "dynamic_dash_expected.json")?;
+    let candidate = parse_v103_playback_response(&body, "episode-m4-001")
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    if serde_json::to_value(&candidate)? != expected {
+        return Err(io::Error::other("Dynamic/DASH candidate differs from golden fixture").into());
+    }
+    if candidate.streams.len() != 1 || !candidate.streams[0].protected || !candidate.streams[0].dash
+    {
+        return Err(io::Error::other(
+            "Dynamic/DASH fixture did not retain its protected representation",
+        )
+        .into());
+    }
+    let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let selection = playback
+        .select(&PlaybackOptions::default())
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let derived = selection
+        .derive_content_key()
+        .map_err(|error| io::Error::other(error.to_string()))?;
+    let expected_key: Value = read_fixture(directory, "spade_expected.json")?;
+    if serde_json::json!({"hex": derived.hex(), "version": derived.version()}) != expected_key {
+        return Err(io::Error::other("synthetic Spade key derivation mismatch").into());
+    }
+    let serialized = serde_json::to_string(&playback)?;
+    let debug = format!("{playback:?}");
+    if serialized.contains("mb0T+lqz")
+        || debug.contains("mb0T+lqz")
+        || serialized.contains("0123456789abcdef")
+        || debug.contains("0123456789abcdef")
+    {
+        return Err(io::Error::other(
+            "DRM material escaped a serialization or diagnostic boundary",
+        )
+        .into());
+    }
+
+    println!(
+        "M4 verification passed: candidate/stream null DTO contracts, Dynamic/DASH, per-stream Spade key and redaction fixtures."
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
     let m2_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
     let m3_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
+    let m4_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
         [command, directory] if command == "verify-m1" => verify_m1(Path::new(directory)),
         [command] if command == "verify-m2" => verify_m2(&m2_directory),
+        [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
         [command] if command == "verify-m3" => verify_m3(&m3_directory),
         [command, directory] if command == "verify-m3" => verify_m3(Path::new(directory)),
-        [command, directory] if command == "verify-m2" => verify_m2(Path::new(directory)),
+        [command] if command == "verify-m4" => verify_m4(&m4_directory),
+        [command, directory] if command == "verify-m4" => verify_m4(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4 [fixture-directory]",
         )
         .into()),
     }
@@ -158,13 +323,34 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::verify_m1;
+    use super::{verify_m1, verify_m2, verify_m3, verify_m4};
     use std::path::PathBuf;
 
     #[test]
     fn verifies_checked_in_m1_golden_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
         let result = verify_m1(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m2_signing_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
+        let result = verify_m2(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m3_search_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m3");
+        let result = verify_m3(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m4_dynamic_dash_and_drm_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
+        let result = verify_m4(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
 }

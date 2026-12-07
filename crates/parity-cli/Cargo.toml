@@ -10,6 +10,7 @@ description = "Fixture-driven compatibility verification for Beixiaoguo Core."
 [dependencies]
 core-protocol = { path = "../core-protocol" }
 core-model = { path = "../core-model" }
+core-playback = { path = "../core-playback" }
 serde.workspace = true
 serde_json.workspace = true
 
