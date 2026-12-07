@@ -1887,7 +1887,6 @@ mod tests {
         Ok(())
     }
 
-
     #[test]
     fn two_protected_streams_keep_distinct_key_material_associations()
     -> Result<(), Box<dyn std::error::Error>> {

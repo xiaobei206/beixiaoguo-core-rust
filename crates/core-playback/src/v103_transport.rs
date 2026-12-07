@@ -899,7 +899,6 @@ mod tests {
         Ok(())
     }
 
-
     struct SyntheticPassportProvider {
         calls: AtomicUsize,
     }
