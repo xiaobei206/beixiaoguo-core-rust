@@ -183,6 +183,7 @@ pub trait PlaybackIdentityProvider<P: PlaybackProfile>: Send + Sync {
     fn refresh_playback_identity(
         &self,
         profile: &P,
+        now_unix_millis: u64,
         cancellation: &CancellationToken,
         exchange: &mut dyn FnMut(PlaybackRequest) -> Result<PlaybackResponse, PlaybackError>,
     ) -> Result<PlaybackIdentity, PlaybackIdentityError>;
@@ -1205,9 +1206,8 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 return Err(PlaybackError::InvalidArgument);
             }
             self.execute(&request, cancellation)
-                .map_err(|_| PlaybackError::Transport)
         };
-        provider.refresh_playback_identity(profile, cancellation, &mut exchange)
+        provider.refresh_playback_identity(profile, _now_unix_millis, cancellation, &mut exchange)
     }
 
     fn execute(
@@ -1419,6 +1419,12 @@ fn identity_error_kind(error: PlaybackIdentityError) -> PlaybackFailureKind {
         | PlaybackIdentityError::InvalidIdentity
         | PlaybackIdentityError::TtlOutOfRange
         | PlaybackIdentityError::RefreshFailed => PlaybackFailureKind::DevicePrecondition,
+        PlaybackIdentityError::EmptyResponse => PlaybackFailureKind::EmptyResponse,
+        PlaybackIdentityError::InvalidResponse => PlaybackFailureKind::InvalidResponse,
+        PlaybackIdentityError::DeviceRejected => PlaybackFailureKind::DeviceRejected,
+        PlaybackIdentityError::RequestBudgetExceeded => PlaybackFailureKind::RequestBudget,
+        PlaybackIdentityError::ResponseTooLarge => PlaybackFailureKind::ResponseTooLarge,
+        PlaybackIdentityError::Timeout => PlaybackFailureKind::Timeout,
         PlaybackIdentityError::HttpStatus(status) => status_kind(status, false),
     }
 }
@@ -1829,6 +1835,7 @@ mod tests {
         fn refresh_playback_identity(
             &self,
             _profile: &Profile,
+            _now_unix_millis: u64,
             _cancellation: &CancellationToken,
             _exchange: &mut dyn FnMut(PlaybackRequest) -> Result<PlaybackResponse, PlaybackError>,
         ) -> Result<PlaybackIdentity, PlaybackIdentityError> {
@@ -1852,6 +1859,7 @@ mod tests {
         fn refresh_playback_identity(
             &self,
             _profile: &Profile,
+            _now_unix_millis: u64,
             _cancellation: &CancellationToken,
             exchange: &mut dyn FnMut(PlaybackRequest) -> Result<PlaybackResponse, PlaybackError>,
         ) -> Result<PlaybackIdentity, PlaybackIdentityError> {

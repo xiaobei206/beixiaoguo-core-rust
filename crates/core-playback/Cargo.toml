@@ -10,6 +10,11 @@ description = "Playback selection, protected stream handling and V103 parsing."
 [dependencies]
 core-model = { path = "../core-model" }
 core-protocol = { path = "../core-protocol" }
+aes.workspace = true
+cbc.workspace = true
+flate2.workspace = true
+md-5.workspace = true
+sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 flate2.workspace = true

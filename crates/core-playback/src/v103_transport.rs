@@ -907,6 +907,7 @@ mod tests {
         fn refresh_playback_identity(
             &self,
             _profile: &TestProfile,
+            _now_unix_millis: u64,
             _cancellation: &CancellationToken,
             exchange: &mut dyn FnMut(
                 PlaybackRequest,
@@ -1118,6 +1119,93 @@ mod tests {
                 .len(),
             3
         );
+        Ok(())
+    }
+
+    #[test]
+    fn m4e_concrete_passport_provider_survives_activation_503_and_110001()
+    -> Result<(), Box<dyn std::error::Error>> {
+        struct TestEntropy;
+
+        impl crate::PassportEntropy for TestEntropy {
+            fn fill_bytes(&self, output: &mut [u8]) -> Result<(), PlaybackIdentityError> {
+                for (index, byte) in output.iter_mut().enumerate() {
+                    *byte = ((index.wrapping_mul(29) + 7) & 0xff) as u8;
+                }
+                Ok(())
+            }
+        }
+
+        let profile = profile();
+        let signing_inputs = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let responses = Arc::new(Mutex::new(VecDeque::from([
+            (200, br#"{"code":0,"device_id_str":"12345678901","install_id_str":"23456789012","klink_egdi":"synthetic-egdi-one"}"#.to_vec()),
+            (503, b"activation is best effort".to_vec()),
+            (200, br#"{"code":110001,"data":{}}"#.to_vec()),
+            (200, br#"{"code":"0","device_id_str":"34567890123","install_id_str":"45678901234","egdi":"synthetic-egdi-two"}"#.to_vec()),
+            (200, b"activation accepted".to_vec()),
+            (200, include_bytes!("../../../fixtures/m4/dynamic_dash_response.json").to_vec()),
+        ])));
+        let transport = V103PlaybackTransport::new(
+            Arc::new(ScriptedRoundTripper {
+                responses,
+                requests: Arc::clone(&requests),
+            }),
+            V103Signer::new(TestBackend {
+                inputs: Arc::clone(&signing_inputs),
+                rewrite_path: false,
+            }),
+        );
+        let protocol = crate::V103PlaybackProtocol::new();
+        let budget = RequestBudget::new(8)?;
+        let cache = PlaybackIdentityCache::new(Duration::from_secs(2 * 60 * 60))?;
+        let provider = crate::PassportMiniReelIdentityProvider::new(TestEntropy);
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&provider, &cache)
+            .with_max_response_bytes(64 * 1024);
+        let result = resolver.resolve(
+            &profile,
+            "episode-m4-passport-e2e",
+            &PlaybackOptions::default(),
+            1_800_000_000_123,
+            &CancellationToken::new(),
+        );
+
+        assert!(result.failure.is_none(), "Passport resolver failure: {:?}", result.failure);
+        assert_eq!(result.resolution.diagnostics.selected_route, Some(PlaybackRoute::VideoTab));
+        assert_eq!(result.resolution.diagnostics.requests, 6);
+        assert_eq!(budget.used(), 6);
+        assert_eq!(cache.cached(Instant::now()).map(|value| value.1), Some(2));
+        assert_eq!(profile.metadata.device_id, "transport-device");
+        let playback = result.resolution.playback.as_ref().ok_or("Passport E2E omitted playback")?;
+        assert!(playback.all_streams_protected());
+        let selection = result.resolution.selection.as_ref().ok_or("Passport E2E omitted selection")?;
+        assert_eq!(selection.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
+
+        let sent = requests.lock().map_err(|_| std::io::Error::other("Passport HTTP log"))?;
+        assert_eq!(sent.len(), 6);
+        assert_eq!(sent[0].0.method, "POST");
+        assert!(sent[0].0.url.contains("/service/2/device_register/"));
+        assert!(sent[0].0.headers.iter().any(|(key, _)| key == "X-Gorgon"));
+        assert!(sent[0].0.headers.iter().any(|(key, _)| key == "X-SS-STUB"));
+        assert_eq!(sent[1].0.method, "GET");
+        assert!(sent[1].0.url.contains("/service/2/app_alert_check/"));
+        assert!(sent[1].0.body.is_none());
+        assert_eq!(sent[2].0.method, "GET");
+        assert!(sent[2].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert_eq!(sent[3].0.method, "POST");
+        assert!(sent[3].0.url.contains("/service/2/device_register/"));
+        assert_eq!(sent[4].0.method, "GET");
+        assert!(sent[4].0.url.contains("/service/2/app_alert_check/"));
+        assert_eq!(sent[5].0.method, "GET");
+        assert!(sent[5].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+
+        let signed = signing_inputs.lock().map_err(|_| std::io::Error::other("Passport signing log"))?;
+        assert_eq!(signed.len(), 2);
+        assert_ne!(signed[0].profile.device_id, profile.metadata.device_id);
+        assert_ne!(signed[0].profile.device_id, signed[1].profile.device_id);
+        assert_ne!(signed[0].profile.cdid, profile.metadata.cdid);
         Ok(())
     }
 

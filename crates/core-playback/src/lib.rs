@@ -4,12 +4,14 @@
 //! ordinary formatting/serialization path.
 
 pub mod identity;
+pub mod passport_identity;
 pub mod resolver;
 pub mod v103;
 pub mod v103_transport;
 pub use identity::{
     CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
 };
+pub use passport_identity::{PassportEntropy, PassportMiniReelIdentityProvider};
 pub use resolver::{
     PlaybackIdentityProvider, PlaybackProfile, PlaybackProtocol, PlaybackRequest,
     PlaybackResolveFailure, PlaybackResolveResult, PlaybackResolver, PlaybackResponse,

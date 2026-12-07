@@ -22,6 +22,12 @@ pub enum PlaybackIdentityError {
     Invalidated,
     Canceled,
     RefreshFailed,
+    EmptyResponse,
+    InvalidResponse,
+    DeviceRejected,
+    RequestBudgetExceeded,
+    ResponseTooLarge,
+    Timeout,
     HttpStatus(u16),
 }
 
@@ -35,6 +41,12 @@ impl Display for PlaybackIdentityError {
             Self::Invalidated => "invalidated",
             Self::Canceled => "canceled",
             Self::RefreshFailed => "refresh_failed",
+            Self::EmptyResponse => "empty_response",
+            Self::InvalidResponse => "invalid_response",
+            Self::DeviceRejected => "device_rejected",
+            Self::RequestBudgetExceeded => "request_budget_exceeded",
+            Self::ResponseTooLarge => "response_too_large",
+            Self::Timeout => "timeout",
             Self::HttpStatus(_) => "http_status",
         };
         if let Self::HttpStatus(status) = self {
