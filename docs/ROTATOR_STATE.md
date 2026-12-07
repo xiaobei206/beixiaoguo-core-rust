@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_READY_FOR_DEVELOPER
+status: M7_DEVELOPER_IMPLEMENTATION_PENDING
 role: DEVELOPER
 mode: M7_BATCH_BUILD
 milestone: M7
@@ -46,7 +46,7 @@ candidate_pr_state: NOT_CREATED
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_developer_code_sha: null
-candidate_developer_status: M7_PREFLIGHT_RESEARCH_COMPLETE_IMPLEMENTATION_PENDING
+candidate_developer_status: M7_CORE_FACADE_GAP_CONFIRMED_IMPLEMENTATION_PENDING
 
 previous_m6_code_ci:
   workflow: Rust Fast CI
@@ -533,7 +533,7 @@ active_work_item:
   milestone: M7
   work_item_id: M7-FFI-MOBILE-001
   failure_group_id: M7-FFI-MOBILE-001
-  status: READY_FOR_DEVELOPER
+  status: IMPLEMENTATION_IN_PROGRESS
   role: DEVELOPER
   mode: BATCH_BUILD
   branch: rotator/m7-ffi-mobile-bindings-20261207
@@ -587,3 +587,62 @@ branch_cleanup:
   related_pr_state: CLOSED_MERGED
   deletion_attempted: false
   blocks_next_milestone: false
+
+
+m7_developer_architecture_checkpoint:
+  recorded_at: 2026-12-07
+  role: DEVELOPER
+  decision: CORE_FACADE_GAP_CONFIRMED_IMPLEMENTATION_PENDING
+  work_item_id: M7-FFI-MOBILE-001
+  failure_group_id: M7-FFI-MOBILE-001
+  branch: rotator/m7-ffi-mobile-bindings-20261207
+  branch_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  pr_number: null
+  pr_state: NOT_CREATED
+  main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  rotator_state_parent_sha: 842f5974ac0c757e3a388684a9a755c8e3807d8f
+  findings:
+    - "The exact PM-MOBILE-026/027/028 public method contract is 30 façade methods in docs/GO_API_INVENTORY.md §5; these must all be backed by real operations on both platforms."
+    - "Main contains no crates/core-ffi tree and no bindings tree; the M7 branch remains identical to main. There are no M7 fixture files or implementation candidate."
+    - "core-model contains the device/catalog DTOs and CoreConfig; core-protocol contains real V103 catalog request builders/parsers, danmaku parsers, device request/response contracts, injected SignatureBackend and bounded RoundTripper interfaces."
+    - "core-runtime exposes bounded Runtime/CoreRuntime and a specialized typed SeriesBatch execution path with an explicit SeriesBatchDeviceLifecycleHost contract, but no general mobile Client façade that maps all §5 calls."
+    - "core-playback contains response parsing, validation, stream selection and key-derivation/redaction contracts; no complete V103 playback-route request/attempt/fallback orchestrator was found in the existing core crates. ResolvePlayback therefore cannot be honestly implemented as a thin symbol wrapper."
+    - "The network transport and signature algorithms are intentionally injected interfaces. The mobile bridge must bind real host adapters to RoundTripper and SignatureBackend while keeping the actual endpoint orchestration and response parsing in Rust; a bridge-only callback that simply returns fabricated operation JSON is not acceptable."
+    - "The current mobile-bindings-ci.yml has one ubuntu-latest job and the iOS XCFramework step is gated on runner.os == macOS, so the iOS build is unreachable until this exact authorized workflow is split into platform-capable jobs."
+    - "Local cargo, rustc and rustfmt remain unavailable; the state is CI-only. No local Rust command was run or claimed."
+  implementation_constraints:
+    - "Keep all product implementation inside the active M7 allowed paths; shared edits are limited to Cargo.toml, Cargo.lock and docs/PARITY_ACCEPTANCE.md."
+    - "Use a narrow documented unsafe boundary in crates/core-ffi; preserve workspace unsafe_code=deny, release panic=unwind, and catch_unwind at every exported ABI entry point."
+    - "Use a single bxg_free_string allocator and validate every pointer/length/UTF-8 boundary; invalid handles must be rejected without dereferencing caller-controlled pointers."
+    - "Document callback lifetime, thread-safety, cancellation, deadline, reentrancy and close semantics. No callback may be invoked while holding a registry/profile mutex."
+    - "Provide real typed method implementations for every §5 method, including EnsureActiveDevice/ResetProfile/ReplaceDeviceProfile, SeriesBatch and ResolvePlayback; no TODO/placeholder success path."
+    - "Generate and verify C header/symbol ABI; expose identical compatible Kotlin and Swift façades; iOS deployment target remains 15.0."
+    - "Add synthetic M7 fixtures with per-file provenance and a meaningful parity-cli verify-m7 command; tests must fail on missing/empty fixture coverage."
+    - "Split Mobile Bindings CI into Linux/Android AAR and macOS/iOS XCFramework jobs, and verify exact candidate SHA in both workflows."
+  retained:
+    required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+    follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+    open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  counters_unchanged:
+    root_attempt_count: 136
+    strategy_switch_count: 13
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+  candidate_code_sha: null
+  candidate_ci: NOT_RUN
+  audit_sha: null
+  reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+  next_role: DEVELOPER
+  next_task: >-
+    Continue one complete M7 implementation batch on the existing branch. Build the Rust mobile
+    façade and real endpoint operation mappings for every inventory §5 API; then implement the
+    C ABI, generated header, Kotlin/Swift wrappers, update-manifest verification, synthetic
+    fixtures, verify-m7, platform package/smoke scripts and split mobile-bindings-ci workflow.
+    Preserve all listed KEEPs and the M8 AUD-M6-007 follow-up. Do not create a PR or candidate
+    commit until the full implementation and static validation batch is complete. Then make one
+    atomic candidate commit, create one Draft PR and run exact-head Rust Fast CI plus both
+    platform build jobs before independent audit.
+  handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-architecture-checkpoint.md
