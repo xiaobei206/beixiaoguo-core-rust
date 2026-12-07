@@ -3,15 +3,15 @@
 state_version: 1
 status: IN_PROGRESS
 role: DEVELOPER
-mode: BUILD
+mode: VALIDATE
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 96
-strategy_switch_count: 4
+root_attempt_count: 99
+strategy_switch_count: 5
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 3
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -24,21 +24,22 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     Maintainer-authorized automatic recovery remains active. M2 and M3 technical acceptances and
-    merge evidence above remain historical facts. The governing operating policy is now main
-    commit ff619f98b5763d457c5b80fea7b0c1cdb024dcc0: one Milestone, one active development
-    branch, one candidate PR, batched implementation/commit, exact-SHA CI, independent AUDITOR,
-    and independent REVIEWER. M4A-M4E are internal checklists, not separate branches or handoffs.
-    Current role is DEVELOPER on M4; root_attempt_count=96, strategy_switch_count=4,
-    infra_failure_count=1, same_root_failure_streak=1. The old fixed 50/100/150 deep-replan
-    thresholds are historical only and are not execution gates. Candidate 272544ae572dd0abc53593d333bffdeb932503a6
-    is the current M4 code_sha and awaits its exact-head CI. Existing PR #4 and branch
-    rotator/m4-playback-drm-20261206 must be reused; do not create a replacement branch/PR.
-    Remaining M4 work includes PM-PLAYBACK-023, PM-PLAYBACK-024/030, PM-IDENTITY-025,
-    end-to-end M4E parity, M3 acceptance ledger synchronization, and independent audit/review.
+    merge evidence above remain historical facts. The governing operating policy is one Milestone,
+    one active development branch, one candidate PR, batched implementation/commit, exact-SHA CI,
+    independent AUDITOR, and independent REVIEWER. M4A-M4E are internal checklists, not separate
+    branches or handoffs. Current role is DEVELOPER validating M4 candidate
+    c8bcac1472006f848770675228e6e35f9770e5fa on the existing PR #4 and branch
+    rotator/m4-playback-drm-20261206. Three exact-SHA Rust Fast CI runs after the 272544 green
+    checkpoint failed only at Format; the third failure was reduced to two extra blank lines and
+    corrected using the exact rustfmt diff from that run. Exact CI for c8bcac1472006f848770675228e6e35f9770e5fa
+    is pending. The code batch now covers additional Go DTO null/zero-value behavior, separate
+    protected-stream key isolation/redaction, identity rotation/retry end-to-end, and identity
+    refresh HTTP-status diagnostics. Remaining M4 route/error/source KEEP reconciliation,
+    acceptance ledger synchronization, independent audit and independent review are still open.
     Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 272544ae572dd0abc53593d333bffdeb932503a6
+code_sha: c8bcac1472006f848770675228e6e35f9770e5fa
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -4039,3 +4040,65 @@ current_m4_drm_accessors_checkpoint_2026_12_06_272544a:
     - independent M4 AUDITOR and REVIEWER
     - AUD-M0-002 mandatory source-rights gate before Release
   next_task: verify exact-head CI for 272544ae572dd0abc53593d333bffdeb932503a6; then complete all remaining M4 KEEP and M4E parity in one consolidated batch on the existing PR #4 branch, perform one full preflight, and submit one candidate before independent audit; no per-slice commits, branches, PRs, self-audit, or merge
+
+
+current_m4_batch_checkpoint_2026_12_06_c8bcac:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VALIDATE
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  candidate_code_sha: c8bcac1472006f848770675228e6e35f9770e5fa
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  batch_commits:
+    - 4a30ba3f2202e09702f8aa20b62a9dc99551531d
+    - fc15bcb7fbbf827d5d8816703a373b34582fe3ae
+    - ac659d492676e0cab226a6a7c072a223cee2d920
+    - c8bcac1472006f848770675228e6e35f9770e5fa
+  previous_ci_failures:
+    - run_id: 47742674813
+      head_sha: 4a30ba3f2202e09702f8aa20b62a9dc99551531d
+      conclusion: failure
+      failed_step: Format
+    - run_id: 47742757062
+      head_sha: fc15bcb7fbbf827d5d8816703a373b34582fe3ae
+      conclusion: failure
+      failed_step: Format
+    - run_id: 47743030282
+      head_sha: ac659d492676e0cab226a6a7c072a223cee2d920
+      conclusion: failure
+      failed_step: Format
+  exact_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47743177977
+    job_id: 146378887075
+    head_sha: c8bcac1472006f848770675228e6e35f9770e5fa
+    status: in_progress
+    conclusion: null
+  implemented_in_batch:
+    - Go-compatible null-to-zero deserialization for playback candidate, stream candidate and stream output DTOs, plus synthetic null fixture and verifier
+    - missing protected bool follows Go zero-value false behavior while preserving non-omitempty protected output
+    - two protected stream entries retain separate KeyMaterial; serialization omits both materials
+    - identity provider registration -> VideoTab 110001 -> refresh -> same-route retry -> Dynamic/DASH fixture parse -> protected selection -> synthetic Spade derivation
+    - failed identity refresh HTTP 503 remains redacted and is surfaced as safe status diagnostics without route downgrade
+  validation_history:
+    root_failure_count_for_current_batch: 3
+    root_failure: rustfmt Format check
+    strategy_switch:
+      count: 1
+      method: apply exact Rustfmt-generated diff hunks from failing Actions output rather than manual formatting guesses
+      result_pending_exact_sha_ci: true
+  open_gates:
+    - exact-head CI for c8bcac1472006f848770675228e6e35f9770e5fa
+    - finish source-to-test reconciliation of all remaining M4 playback route/response/error KEEP rows
+    - reconcile complete identity cache, rotation, cancellation, close, invalidate and late-publish KEEP matrix
+    - update docs/PARITY_ACCEPTANCE.md from verified M3 record and record M4 evidence without marking audit/review PASS prematurely
+    - independent M4 AUDITOR and independent REVIEWER
+    - mandatory AUD-M0-002 source-rights gate before Release
+  limitation:
+    - identity provider path is validated with synthetic provider and fake HTTP responses only; no real Passport credentials, upstream account or device acceptance was exercised
+  next_task: poll exact-SHA Rust Fast CI; if green, continue remaining M4 KEEP reconciliation before handing the final candidate to independent AUDITOR. Do not self-audit, merge or begin M5.
