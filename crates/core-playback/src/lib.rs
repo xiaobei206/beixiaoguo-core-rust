@@ -2094,6 +2094,7 @@ mod tests {
         unprotected.definition = "720p".to_owned();
         unprotected.protected = false;
         unprotected.encryption.clear();
+        unprotected.key_material = PlaybackKeyMaterial::default();
         candidate.streams.push(unprotected);
 
         let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)?;
