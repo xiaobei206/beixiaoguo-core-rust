@@ -1172,18 +1172,38 @@ mod tests {
             &CancellationToken::new(),
         );
 
-        assert!(result.failure.is_none(), "Passport resolver failure: {:?}", result.failure);
-        assert_eq!(result.resolution.diagnostics.selected_route, Some(PlaybackRoute::VideoTab));
+        assert!(
+            result.failure.is_none(),
+            "Passport resolver failure: {:?}",
+            result.failure
+        );
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::VideoTab)
+        );
         assert_eq!(result.resolution.diagnostics.requests, 6);
         assert_eq!(budget.used(), 6);
         assert_eq!(cache.cached(Instant::now()).map(|value| value.1), Some(2));
         assert_eq!(profile.metadata.device_id, "transport-device");
-        let playback = result.resolution.playback.as_ref().ok_or("Passport E2E omitted playback")?;
+        let playback = result
+            .resolution
+            .playback
+            .as_ref()
+            .ok_or("Passport E2E omitted playback")?;
         assert!(playback.all_streams_protected());
-        let selection = result.resolution.selection.as_ref().ok_or("Passport E2E omitted selection")?;
-        assert_eq!(selection.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
+        let selection = result
+            .resolution
+            .selection
+            .as_ref()
+            .ok_or("Passport E2E omitted selection")?;
+        assert_eq!(
+            selection.derive_content_key()?.hex(),
+            "0123456789abcdef0123456789abcdef"
+        );
 
-        let sent = requests.lock().map_err(|_| std::io::Error::other("Passport HTTP log"))?;
+        let sent = requests
+            .lock()
+            .map_err(|_| std::io::Error::other("Passport HTTP log"))?;
         assert_eq!(sent.len(), 6);
         assert_eq!(sent[0].0.method, "POST");
         assert!(sent[0].0.url.contains("/service/2/device_register/"));
@@ -1193,15 +1213,27 @@ mod tests {
         assert!(sent[1].0.url.contains("/service/2/app_alert_check/"));
         assert!(sent[1].0.body.is_none());
         assert_eq!(sent[2].0.method, "GET");
-        assert!(sent[2].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert!(
+            sent[2]
+                .0
+                .url
+                .contains("/reading/bookapi/video_tab/video_model/v1/")
+        );
         assert_eq!(sent[3].0.method, "POST");
         assert!(sent[3].0.url.contains("/service/2/device_register/"));
         assert_eq!(sent[4].0.method, "GET");
         assert!(sent[4].0.url.contains("/service/2/app_alert_check/"));
         assert_eq!(sent[5].0.method, "GET");
-        assert!(sent[5].0.url.contains("/reading/bookapi/video_tab/video_model/v1/"));
+        assert!(
+            sent[5]
+                .0
+                .url
+                .contains("/reading/bookapi/video_tab/video_model/v1/")
+        );
 
-        let signed = signing_inputs.lock().map_err(|_| std::io::Error::other("Passport signing log"))?;
+        let signed = signing_inputs
+            .lock()
+            .map_err(|_| std::io::Error::other("Passport signing log"))?;
         assert_eq!(signed.len(), 2);
         assert_ne!(signed[0].profile.device_id, profile.metadata.device_id);
         assert_ne!(signed[0].profile.device_id, signed[1].profile.device_id);

@@ -145,7 +145,11 @@ impl EphemeralIds {
         // req_id to ClientUDID, but the anonymous profile still mints both.
         let _oaid = uuid_v4(&raw[40..56])?;
         let _request_id = uuid_v4(&raw[56..72])?;
-        Ok(Self { cdid, open_udid, client_udid })
+        Ok(Self {
+            cdid,
+            open_udid,
+            client_udid,
+        })
     }
 }
 
@@ -167,7 +171,9 @@ fn validate_metadata(metadata: &crate::V103DeviceMetadata) -> Result<(), Playbac
         dpi: i64::from(metadata.dpi),
         channel: metadata.channel.clone(),
     };
-    descriptor.validate().map_err(|_| PlaybackIdentityError::InvalidArgument)
+    descriptor
+        .validate()
+        .map_err(|_| PlaybackIdentityError::InvalidArgument)
 }
 
 fn build_registration_request(
@@ -183,7 +189,8 @@ fn build_registration_request(
     validate_metadata(metadata)?;
     let timestamp = u32::try_from(now_unix_millis / 1000)
         .map_err(|_| PlaybackIdentityError::InvalidArgument)?;
-    let oaid_time = now_unix_millis.checked_sub(200)
+    let oaid_time = now_unix_millis
+        .checked_sub(200)
         .ok_or(PlaybackIdentityError::InvalidArgument)?;
 
     let pairs = vec![
@@ -282,7 +289,8 @@ fn build_registration_request(
         },
         "_gen_time": now_unix_millis
     });
-    let plaintext = serde_json::to_vec(&payload).map_err(|_| PlaybackIdentityError::InvalidResponse)?;
+    let plaintext =
+        serde_json::to_vec(&payload).map_err(|_| PlaybackIdentityError::InvalidResponse)?;
     let body = encrypt_tt_data(&plaintext, seed)?;
 
     let mut request = PlaybackRequest::new(
@@ -293,24 +301,42 @@ fn build_registration_request(
     request.body = body.clone();
     request.headers = BTreeMap::from([
         ("User-Agent".to_owned(), user_agent(metadata)),
-        ("Content-Type".to_owned(), "application/octet-stream;tt-data=a".to_owned()),
-        ("Accept".to_owned(), "application/json; charset=utf-8,application/x-protobuf".to_owned()),
+        (
+            "Content-Type".to_owned(),
+            "application/octet-stream;tt-data=a".to_owned(),
+        ),
+        (
+            "Accept".to_owned(),
+            "application/json; charset=utf-8,application/x-protobuf".to_owned(),
+        ),
         ("Content-Encoding".to_owned(), "gzip".to_owned()),
         ("X-Tt-Request-Tag".to_owned(), "t=0;n=1".to_owned()),
         ("Log-Encode-Type".to_owned(), "gzip".to_owned()),
         ("Lc".to_owned(), "102".to_owned()),
         ("Sdk-Version".to_owned(), "2".to_owned()),
         ("Passport-Sdk-Version".to_owned(), "60755".to_owned()),
-        ("Passport-Sdk-Settings".to_owned(), "device_transfer_s_0,device_transfer_ab_1".to_owned()),
+        (
+            "Passport-Sdk-Settings".to_owned(),
+            "device_transfer_s_0,device_transfer_ab_1".to_owned(),
+        ),
         ("X-SS-DP".to_owned(), "8662".to_owned()),
-        ("X-Vc-Bdturing-Sdk-Version".to_owned(), "4.0.3.cn".to_owned()),
+        (
+            "X-Vc-Bdturing-Sdk-Version".to_owned(),
+            "4.0.3.cn".to_owned(),
+        ),
         ("X-Tt-Store-Region".to_owned(), "cn".to_owned()),
         ("X-Tt-Store-Region-Src".to_owned(), "did".to_owned()),
         ("X-Khronos".to_owned(), timestamp.to_string()),
-        ("X-Argus".to_owned(), base64_standard(&timestamp.to_le_bytes())),
+        (
+            "X-Argus".to_owned(),
+            base64_standard(&timestamp.to_le_bytes()),
+        ),
         ("X-SS-Req-Ticket".to_owned(), now_unix_millis.to_string()),
         ("X-SS-STUB".to_owned(), hex_lower(&Md5::digest(&body))),
-        ("X-Gorgon".to_owned(), passport_gorgon(&query, &body, timestamp, nonce)),
+        (
+            "X-Gorgon".to_owned(),
+            passport_gorgon(&query, &body, timestamp, nonce),
+        ),
     ]);
     Ok(request)
 }
@@ -369,9 +395,11 @@ fn parse_registration_response(body: &[u8]) -> Result<Registration, PlaybackIden
     } else {
         body.to_vec()
     };
-    let value: Value = serde_json::from_slice(&plaintext)
-        .map_err(|_| PlaybackIdentityError::InvalidResponse)?;
-    let object = value.as_object().ok_or(PlaybackIdentityError::InvalidResponse)?;
+    let value: Value =
+        serde_json::from_slice(&plaintext).map_err(|_| PlaybackIdentityError::InvalidResponse)?;
+    let object = value
+        .as_object()
+        .ok_or(PlaybackIdentityError::InvalidResponse)?;
     let code = wire_string(object.get("code"))?;
     if !code.is_empty() && code != "0" {
         return Err(PlaybackIdentityError::DeviceRejected);
@@ -395,7 +423,11 @@ fn parse_registration_response(body: &[u8]) -> Result<Registration, PlaybackIden
     if egdi.len() > 4096 || egdi.chars().any(char::is_control) || egdi.contains(';') {
         return Err(PlaybackIdentityError::InvalidResponse);
     }
-    Ok(Registration { device_id, install_id, egdi })
+    Ok(Registration {
+        device_id,
+        install_id,
+        egdi,
+    })
 }
 
 fn wire_string(value: Option<&Value>) -> Result<String, PlaybackIdentityError> {
@@ -437,8 +469,11 @@ fn encrypt_tt_data(plaintext: &[u8], seed: &[u8]) -> Result<Vec<u8>, PlaybackIde
         .mtime(0)
         .operating_system(0)
         .write(Vec::new(), Compression::best());
-    gzip.write_all(plaintext).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
-    let mut compressed = gzip.finish().map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+    gzip.write_all(plaintext)
+        .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+    let mut compressed = gzip
+        .finish()
+        .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
     if compressed.len() >= 10 {
         compressed[..10].copy_from_slice(&[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0]);
     }
@@ -546,7 +581,16 @@ fn passport_gorgon(query: &str, body: &[u8], timestamp: u32, nonce: u16) -> Stri
     data[12..16].copy_from_slice(&67_503_104u32.to_le_bytes());
     data[16..20].copy_from_slice(&timestamp.to_be_bytes());
 
-    let key = [0x4a, 0, 0x16, (nonce >> 8) as u8, 0x47, 0x6c, 0, nonce as u8];
+    let key = [
+        0x4a,
+        0,
+        0x16,
+        (nonce >> 8) as u8,
+        0x47,
+        0x6c,
+        0,
+        nonce as u8,
+    ];
     let mut state = [0u8; 256];
     for (index, item) in state.iter_mut().enumerate() {
         *item = index as u8;
@@ -589,15 +633,24 @@ fn base64_standard(input: &[u8]) -> String {
         ];
         output.push(char::from(TABLE[usize::from(indexes[0])]));
         output.push(char::from(TABLE[usize::from(indexes[1])]));
-        output.push(if chunk.len() > 1 { char::from(TABLE[usize::from(indexes[2])]) } else { '=' });
-        output.push(if chunk.len() > 2 { char::from(TABLE[usize::from(indexes[3])]) } else { '=' });
+        output.push(if chunk.len() > 1 {
+            char::from(TABLE[usize::from(indexes[2])])
+        } else {
+            '='
+        });
+        output.push(if chunk.len() > 2 {
+            char::from(TABLE[usize::from(indexes[3])])
+        } else {
+            '='
+        });
     }
     output
 }
 
 fn encode_query(mut pairs: Vec<(&str, String)>) -> String {
     pairs.sort_by(|left, right| left.0.cmp(right.0));
-    pairs.into_iter()
+    pairs
+        .into_iter()
         .map(|(key, value)| format!("{}={}", query_escape(key), query_escape(&value)))
         .collect::<Vec<_>>()
         .join("&")
@@ -630,7 +683,11 @@ fn uuid_v4(raw: &[u8]) -> Result<String, PlaybackIdentityError> {
     let encoded = hex_lower(&value);
     Ok(format!(
         "{}-{}-{}-{}-{}",
-        &encoded[0..8], &encoded[8..12], &encoded[12..16], &encoded[16..20], &encoded[20..32]
+        &encoded[0..8],
+        &encoded[8..12],
+        &encoded[12..16],
+        &encoded[16..20],
+        &encoded[20..32]
     ))
 }
 
@@ -731,8 +788,8 @@ mod tests {
     }
 
     #[test]
-    fn passport_tt_data_round_trip_and_tamper_detection()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn passport_tt_data_round_trip_and_tamper_detection() -> Result<(), Box<dyn std::error::Error>>
+    {
         let seed = [0x31u8; 32];
         let plaintext = br#"{"fixture":"mini-reel-tt-data","synthetic":true}"#;
         let encoded = encrypt_tt_data(plaintext, &seed)?;
@@ -742,7 +799,10 @@ mod tests {
         if let Some(last) = tampered.last_mut() {
             *last ^= 0x80;
         }
-        assert_eq!(decrypt_tt_data(&tampered), Err(PlaybackIdentityError::InvalidResponse));
+        assert_eq!(
+            decrypt_tt_data(&tampered),
+            Err(PlaybackIdentityError::InvalidResponse)
+        );
         assert_eq!(
             encrypt_tt_data(plaintext, &[0u8; 31]),
             Err(PlaybackIdentityError::InvalidArgument)
@@ -758,9 +818,17 @@ mod tests {
             1_800_000_000,
             0x2345,
         );
-        assert_eq!(value, "8404452300000d7908be43fcc6cfbef084d969a3a98502ecb4db");
+        assert_eq!(
+            value,
+            "8404452300000d7908be43fcc6cfbef084d969a3a98502ecb4db"
+        );
         assert_ne!(
-            passport_gorgon("m4.synthetic=2", b"synthetic-passport-gorgon-vector", 1_800_000_000, 0x2345),
+            passport_gorgon(
+                "m4.synthetic=2",
+                b"synthetic-passport-gorgon-vector",
+                1_800_000_000,
+                0x2345
+            ),
             value
         );
     }
@@ -779,14 +847,23 @@ mod tests {
 
     #[test]
     fn passport_registration_parser_classifies_bad_payloads() {
-        assert_eq!(parse_registration_response(&[]).err(), Some(PlaybackIdentityError::EmptyResponse));
-        assert_eq!(parse_registration_response(b"invalid").err(), Some(PlaybackIdentityError::InvalidResponse));
+        assert_eq!(
+            parse_registration_response(&[]).err(),
+            Some(PlaybackIdentityError::EmptyResponse)
+        );
+        assert_eq!(
+            parse_registration_response(b"invalid").err(),
+            Some(PlaybackIdentityError::InvalidResponse)
+        );
         assert_eq!(
             parse_registration_response(br#"{"code":110001}"#).err(),
             Some(PlaybackIdentityError::DeviceRejected)
         );
         assert_eq!(
-            parse_registration_response(br#"{"code":0,"device_id_str":"abc","install_id_str":"123"}"#).err(),
+            parse_registration_response(
+                br#"{"code":0,"device_id_str":"abc","install_id_str":"123"}"#
+            )
+            .err(),
             Some(PlaybackIdentityError::InvalidResponse)
         );
     }
@@ -830,7 +907,10 @@ mod tests {
         let decrypted = decrypt_tt_data(&requests[0].body)?;
         let payload: Value = serde_json::from_slice(&decrypted)?;
         let header = payload.get("header").ok_or("missing Passport header")?;
-        assert_eq!(header.get("package").and_then(Value::as_str), Some(APP_PACKAGE));
+        assert_eq!(
+            header.get("package").and_then(Value::as_str),
+            Some(APP_PACKAGE)
+        );
         assert_eq!(header.get("req_id"), header.get("clientudid"));
         assert_eq!(
             header.get("oaid").and_then(|value| value.get("id")),
