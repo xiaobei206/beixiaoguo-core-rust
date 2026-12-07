@@ -8632,3 +8632,76 @@ m6_auditor_return_2026_12_07:
 - Next role: AUDITOR; audit the complete current PR #6 diff and both exact-SHA CI evidence sets before any REVIEWER handoff.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+# Rotator governance correction — branch cleanup is non-blocking — 2026-12-07
+
+governance_policy_correction_2026_12_07:
+  purpose: >-
+    Permanently remove remote-ref deletion as a prerequisite for starting the next
+    Milestone. Historical checkpoints that waited for M5 ref deletion are superseded
+    by the live branch semantics in docs/ROTATOR_AUTOMATION_POLICY.md.
+  historical_gate_superseded:
+    old_value: BLOCKED_UNTIL_M5_REF_DELETION
+    replacement: CLEANUP_DEFERRED_DOES_NOT_BLOCK_NEXT_MILESTONE
+    reason: >-
+      The old gate conflated the number of remote refs with the number of active
+      Milestone work items. A merged/ref-retained branch is history, not active work.
+  repository_state_at_checkpoint:
+    live_main_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+    active_branch: rotator/m6-runtime-rpc-20261207
+    active_branch_head_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+    pr_number: 6
+    pr_state: OPEN_UNMERGED
+    branch_inventory:
+      - main
+      - rotator-state
+      - rotator/m6-runtime-rpc-20261207
+    comparison_main_to_active:
+      status: ahead
+      ahead_by: 10
+      behind_by: 0
+    code_candidate_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+    docs_policy_commit_sha: 58bfdbaa13be5c0224866c124a381b3a4690b806
+    docs_prompt_commit_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+  governance_changes:
+    policy_path: docs/ROTATOR_AUTOMATION_POLICY.md
+    policy_blob_sha: 7abe17a94f0edc66fc6abc398fbe319468063e87
+    prompt_path: docs/ROTATOR_PROMPT.md
+    prompt_blob_sha: 60bee295e18a076f401788c90c80f93950c7ab39
+    rules:
+      - "Only unfinished Milestone work counts toward the one-active-branch cap."
+      - "A merged branch ref may remain remotely without blocking the next Milestone."
+      - "Branch deletion is optional cleanup; record CLEANUP_DEFERRED if unavailable."
+      - "Do not make maintainers manually delete branches to unlock progression."
+      - "Always create the next branch from the freshly verified main SHA."
+    prompt_is_milestone_agnostic: true
+    old_hardcoded_m4_instructions_removed: true
+  verification:
+    latest_code_candidate_ci:
+      workflow: Rust Fast CI
+      run_id: 47852925478
+      head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+      status: completed
+      conclusion: success
+    policy_and_prompt_commits_are_docs_only: true
+    rust_ci_for_docs_commits: NOT_REQUIRED_PER_PATHS_IGNORE_POLICY
+    local_rust_preflight: NOT_AVAILABLE
+    no_local_build_or_test_claim: true
+    old_audit_reports_do_not_auto_apply_to_new_pr_head: true
+  next_role: AUDITOR
+  next_task: >-
+    Independently audit the current complete PR #6 diff at
+    2f40479561a27621cea7568b399baef38bd0b79d, including the policy and prompt
+    changes. Verify the documented branch lifecycle against the policy and live refs.
+    The Rust code candidate remains 0cc9df540253065d040dc053cb650bd58c5bfc4b;
+    validate its exact successful CI run 47852925478. Do not claim that the docs-only
+    PR head had a Rust CI run. Do not merge; hand off to REVIEWER only after an
+    independent audit pass, otherwise return all findings as one remediation batch.
+  background_worker: NONE
+  claim_boundary: >-
+    No branch was deleted, no PR was merged or closed, and no existing M6 code was
+    modified by this governance correction. The policy and prompt changes are on
+    the existing M6 branch and remain unmerged pending independent audit/review.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
