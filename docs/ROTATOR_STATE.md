@@ -7,11 +7,11 @@ mode: VALIDATE
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 99
+root_attempt_count: 101
 strategy_switch_count: 5
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 3
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -27,19 +27,17 @@ automation_policy:
     merge evidence above remain historical facts. The governing operating policy is one Milestone,
     one active development branch, one candidate PR, batched implementation/commit, exact-SHA CI,
     independent AUDITOR, and independent REVIEWER. M4A-M4E are internal checklists, not separate
-    branches or handoffs. Current role is DEVELOPER validating M4 candidate
-    c8bcac1472006f848770675228e6e35f9770e5fa on the existing PR #4 and branch
-    rotator/m4-playback-drm-20261206. Three exact-SHA Rust Fast CI runs after the 272544 green
-    checkpoint failed only at Format; the third failure was reduced to two extra blank lines and
-    corrected using the exact rustfmt diff from that run. Exact CI for c8bcac1472006f848770675228e6e35f9770e5fa
-    is pending. The code batch now covers additional Go DTO null/zero-value behavior, separate
-    protected-stream key isolation/redaction, identity rotation/retry end-to-end, and identity
-    refresh HTTP-status diagnostics. Remaining M4 route/error/source KEEP reconciliation,
-    acceptance ledger synchronization, independent audit and independent review are still open.
-    Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
+    branches or handoffs. Current role is DEVELOPER validating the same M4 PR #4 and branch
+    rotator/m4-playback-drm-20261206. Candidate 6278d9b748301d85970c1389b8abf8560dabe562 passed
+    exact-head Rust Fast CI run 47743433686. Candidate 50c588fa9b39e2c2c4ee5f611007bc7dc87084e0
+    adds actual default/explicit parity-cli verify-m4 integration tests and a stream null/omitempty
+    golden contract; exact-head CI run 47743628803 is pending. Remaining work includes complete
+    route/error/source KEEP reconciliation, concrete Passport MiniReel provider parity (the current
+    identity E2E uses a synthetic provider only), final acceptance evidence, and independent audit
+    and review. Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: c8bcac1472006f848770675228e6e35f9770e5fa
+code_sha: 50c588fa9b39e2c2c4ee5f611007bc7dc87084e0
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -4102,3 +4100,72 @@ current_m4_batch_checkpoint_2026_12_06_c8bcac:
   limitation:
     - identity provider path is validated with synthetic provider and fake HTTP responses only; no real Passport credentials, upstream account or device acceptance was exercised
   next_task: poll exact-SHA Rust Fast CI; if green, continue remaining M4 KEEP reconciliation before handing the final candidate to independent AUDITOR. Do not self-audit, merge or begin M5.
+
+
+current_m4_cli_parity_checkpoint_2026_12_06_50c588:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VALIDATE
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  candidate_code_sha: 50c588fa9b39e2c2c4ee5f611007bc7dc87084e0
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  exact_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47743628803
+    head_sha: 50c588fa9b39e2c2c4ee5f611007bc7dc87084e0
+    status: in_progress
+    conclusion: null
+  previous_exact_head_green:
+    workflow: Rust Fast CI
+    run_id: 47743433686
+    head_sha: 6278d9b748301d85970c1389b8abf8560dabe562
+    status: completed
+    conclusion: success
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+  latest_batch:
+    - parity-cli verify-m4 is covered by default fixture-directory integration test
+    - parity-cli verify-m4 is covered by explicit fixture-directory integration test
+    - PlaybackStream JSON null/omitempty behavior now has a committed synthetic fixture and expected golden
+    - verify-m4 reads and checks the new PlaybackStream null contract in addition to PlaybackCandidate null, Dynamic/DASH, per-stream Spade derivation and redaction
+  historical_failure_recovery:
+    root_attempt_count: 101
+    strategy_switch_count: 5
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    format_failures:
+      - run_id: 47742674813
+        head_sha: 4a30ba3f2202e09702f8aa20b62a9dc99551531d
+      - run_id: 47742757062
+        head_sha: fc15bcb7fbbf827d5d8816703a373b34582fe3ae
+      - run_id: 47743030282
+        head_sha: ac659d492676e0cab226a6a7c072a223cee2d920
+    compiler_failure:
+      run_id: 47743177977
+      head_sha: c8bcac1472006f848770675228e6e35f9770e5fa
+      root: moved String values in test assertions
+      repair_sha: 6278d9b748301d85970c1389b8abf8560dabe562
+      repair_ci_run_id: 47743433686
+      repair_ci_conclusion: success
+  remaining_keep_gaps:
+    - PM-PLAYBACK-023: reconcile every route x response/error branch in source and prove Fake Transport matrix including status, parse, empty, malformed, unavailable, fallback and terminal cases; keep per-field JSON/null/omitempty rules
+    - PM-PLAYBACK-024 and PM-PLAYBACK-030: verify selected-stream-only KeyMaterial lifecycle, all accessor behavior, malformed/oversized envelope rejection and no Debug/JSON/log leak across every playback result shape
+    - PM-IDENTITY-025: source-to-test reconciliation for singleflight, cache invalidation/close races, generation, owner/waiter cancellation, late publication, and Passport MiniReel registration/activation/response parsing; current E2E identity provider is synthetic and does not prove the concrete Go Passport provider contract
+    - update docs/PARITY_ACCEPTANCE.md with an append-only M4 evidence row only after exact candidate CI, independent AUDITOR and independent REVIEWER are available
+    - independent AUDITOR report on the exact final candidate
+    - independent REVIEWER decision; no self-review and no merge before it
+    - AUD-M0-002 remains mandatory pre-Release source-rights gate
+  limitation:
+    - No live upstream request, real Passport identity, actual account/device, or physical playback acceptance was performed.
+    - No Go implementation, Go test or captured credential was copied into the Rust candidate.
+  next_task: poll exact-head run 47743628803; continue M4 KEEP/source reconciliation on the same branch and PR #4; do not self-audit, merge or begin M5.
