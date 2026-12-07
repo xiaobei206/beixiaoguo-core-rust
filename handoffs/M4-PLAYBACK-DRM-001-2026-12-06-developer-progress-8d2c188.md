@@ -122,3 +122,10 @@
 - New code candidate 68f1a01d7da6d914982414ef57ecaf4cca7df814 (parent 3e1b8a073959019c3d47f365c143ec8adafc62d4). Added `v103_terminal_http_statuses_do_not_downgrade_routes`, iterating 401/403→Authentication, 429→RateLimited, 500/503→Server. Each case builds the concrete V103 protocol + Core V103 signer/bounded transport + scripted RoundTripper + real PlaybackResolver; assertions verify terminal route failure, one HTTP request only, one V5 signing call, no selected route and no fallback/downgrade.
 - Existing generic resolver tests already exercise auth/rate/server terminal handling; this new concrete V103-level test closes the adapter mapping gap. Exact candidate CI lookup has not yet returned a run; check branch Actions list and exact SHA runs. No green claim is made for this candidate.
 - Current counters remain root_attempt_count=92, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1, deep marker100 / next150. PR #4 remains draft/open/unmerged.
+
+## M4E terminal-status test rustfmt checkpoint — 2026-12-06
+
+- Exact Rust Fast CI run #247 (47739065617), head 68f1a01d7da6d914982414ef57ecaf4cca7df814, failed at Format only. Diff consisted of: compacting the one-element scripted response queue, matching rustfmt's selected_route assert argument layout, and removing the extra final blank line. No Clippy/Build/Test was executed.
+- Counter update: root_attempt_count=93, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; deep marker100 / next150 unchanged. This was one new formatting failure after #246 exact-head green.
+- Corrective commit 43ff3a06ec791ddd3341407b2164a11f7b80e05d (parent 68f1a01d7da6d914982414ef57ecaf4cca7df814) applies the exact three rustfmt changes only. Exact-head CI for this candidate is pending.
+- The concrete test covers 401/403 Authentication, 429 RateLimited, 500/503 Server and asserts a single GET + single V5 signature, selected_route=None and no fallback. Keep PR #4 draft/open; no audit or merge.
