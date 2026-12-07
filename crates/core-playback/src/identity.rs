@@ -304,7 +304,7 @@ impl PlaybackIdentityCache {
             if let Some(in_flight) = state.refresh.as_ref() {
                 (Arc::clone(in_flight), false)
             } else {
-                let next = Arc::new(RefreshFlight::new(caller_cancel.child()));
+                let next = Arc::new(RefreshFlight::new(CancellationToken::new()));
                 state.refresh = Some(Arc::clone(&next));
                 (next, true)
             }
@@ -364,7 +364,11 @@ impl PlaybackIdentityCache {
             }
         }
         flight.complete(result.clone());
-        result
+        if caller_cancel.is_cancelled() {
+            Err(PlaybackIdentityError::Canceled)
+        } else {
+            result
+        }
     }
 
     pub fn cached(&self, now: Instant) -> Option<(PlaybackIdentity, u64)> {
@@ -559,6 +563,60 @@ mod tests {
             .map_err(|_| std::io::Error::other("waiter worker panicked"))??;
         assert_eq!(first_result, second_result);
         assert_eq!(calls.load(Ordering::Relaxed), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn owner_cancellation_does_not_abort_shared_identity_refresh()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cache = Arc::new(PlaybackIdentityCache::new(Duration::from_secs(60))?);
+        let owner_cancel = CancellationToken::new();
+        let worker_cancel = owner_cancel.clone();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let owner_cache = Arc::clone(&cache);
+        let owner = thread::spawn(move || {
+            owner_cache.get(false, Instant::now(), &worker_cancel, |cache_cancel| {
+                started_tx
+                    .send(())
+                    .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                loop {
+                    if cache_cancel.is_cancelled() {
+                        return Err(PlaybackIdentityError::Canceled);
+                    }
+                    match release_rx.recv_timeout(Duration::from_millis(10)) {
+                        Ok(()) => break,
+                        Err(mpsc::RecvTimeoutError::Timeout) => {}
+                        Err(mpsc::RecvTimeoutError::Disconnected) => {
+                            return Err(PlaybackIdentityError::RefreshFailed);
+                        }
+                    }
+                }
+                identity("shared-after-owner-cancel")
+            })
+        });
+        started_rx.recv()?;
+
+        let waiter_cache = Arc::clone(&cache);
+        let waiter = thread::spawn(move || {
+            waiter_cache.get(false, Instant::now(), &CancellationToken::new(), |_| {
+                identity("unexpected-second-refresh")
+            })
+        });
+
+        owner_cancel.cancel();
+        let _ = release_tx.send(());
+
+        let owner_result = owner
+            .join()
+            .map_err(|_| std::io::Error::other("owner worker panicked"))?;
+        let waiter_result = waiter
+            .join()
+            .map_err(|_| std::io::Error::other("waiter worker panicked"))??;
+
+        assert_eq!(owner_result, Err(PlaybackIdentityError::Canceled));
+        assert_eq!(waiter_result.0.device_id(), "shared-after-owner-cancel");
+        assert_eq!(cache.cached(Instant::now()), Some(waiter_result));
         Ok(())
     }
 
