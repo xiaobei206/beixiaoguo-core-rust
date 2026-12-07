@@ -141,6 +141,49 @@ branch_governance:
     emulate deletion with force-updates or ref repointing. M5 remains blocked until
     authorized cleanup removes the six non-permanent refs and a fresh inventory confirms
     the two-permanent-plus-at-most-one-active-branch invariant.
+last_live_reviewer_recheck:
+  checked_on_utc: 2026-12-07
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  rotator_state_head_before_this_note: 21af02f5166a4966678419db2e6ca3931df09089
+  pr4:
+    state: CLOSED_MERGED
+    merged: true
+    head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+  exact_ci:
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    code_run_id: 47753015330
+    code_job_id: 146409991525
+    code_head_sha_match: true
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    pr_head_run_id: 47753147625
+    pr_head_job_id: 146410400520
+    pr_head_sha_match: true
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    required_steps_conclusion: success
+  branch_inventory:
+    live_count: 8
+    open_pr_count: 0
+    refs:
+      - main: e5c99a51d8f09bd0754a489dc82150191d47773b
+      - rotator-state: 21af02f5166a4966678419db2e6ca3931df09089
+      - rotator/m2-go-compat-transport-20261206: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+      - rotator/m2-go-parity-fixes-20261206: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+      - rotator/m2-transport-hardening-20261206: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+      - rotator/m3-catalog-api-parity-20261206: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+      - rotator/m4-playback-drm-20261206: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      - rotator-m2-payload-staging: bfe3a1dd9a4709091c02caded254eef028930a6a
+  ref_cleanup:
+    safe_delete_ref_operation_available: false
+    action_taken: READ_ONLY_NO_REF_MUTATION
+    m5_branch_creation: BLOCKED
+  next_role: REVIEWER
+  next_task: >-
+    Continue governance cleanup with a genuine authorized DELETE-ref capability only.
+    Re-fetch each exact ref and linked PR immediately before deletion. Do not emulate
+    deletion through force-update/ref repointing. Keep M5 blocked until a fresh inventory
+    contains only main, rotator-state and at most one active Milestone branch.
+
 next_task: >-
   REVIEWER: obtain/use an authorized safe DELETE-ref capability. Immediately before each
   deletion, re-fetch the exact branch ref and relevant PR state. The five merged/ancestor
