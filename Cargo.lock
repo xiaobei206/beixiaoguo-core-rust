@@ -78,11 +78,15 @@ dependencies = [
 name = "core-playback"
 version = "0.1.0"
 dependencies = [
+ "aes",
+ "cbc",
  "core-model",
  "core-protocol",
  "flate2",
+ "md-5",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
