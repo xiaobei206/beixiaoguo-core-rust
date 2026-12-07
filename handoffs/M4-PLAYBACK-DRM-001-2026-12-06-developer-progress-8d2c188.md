@@ -86,3 +86,11 @@
 - New total root_attempt_count=91. The immediately preceding root was Clippy type_complexity; the current failure root is an incorrect test expectation about diagnostics, so same_root_failure_streak is 1 (not chained to the Clippy or rustfmt roots). strategy_switch_count=4; infra_failure_count=1; deep marker100 / next150 preserved.
 - Corrective commit cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee (parent 385e9e41f4a4d31eda329507eedd324b7891a570) now asserts five diagnostic rows and filters stage=complete when comparing the four route request attempts; it also explicitly asserts the terminal completion row is present.
 - Exact-head Rust Fast CI for cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee is pending. The MultiV5 dynamic content_type key regression passed in the previous #243 Test run. Keep PR #4 open/draft/unmerged.
+
+## M4E exact-head CI green checkpoint — 2026-12-06
+
+- Rust Fast CI run #244 (47738507181) completed success on exact candidate SHA cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee; job 146364058174 success.
+- Verified all workflow gates: panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory; post-job cleanup also passed. Test suites report 17 + 43 + 74 + 10 + 4 + 2 + 7 = 157 passed, 0 failed. No workflow artifacts were produced.
+- This exact-head pass covers the integration chain through V103 adapter, Core signer/transport, resolver, parser, playback selection, per-stream protected KeyMaterial/Spade derivation and diagnostics; it also verifies the dynamic MultiV5 content_type map key. The diagnostic assertion correctly accounts for the resolver's final stage=complete row.
+- The candidate's previous root failure was corrected and CI is green, so same_root_failure_streak resets to 0. Cumulative root_attempt_count remains 91, strategy_switch_count 4, infra_failure_count 1, last deep-replan marker100 / next threshold150.
+- M4E remains open: add an end-to-end V103 fallback API integration case (ByteVC2-only primary -> bounded signed-query-preserving H264 fallback), expand terminal response coverage as needed, and ensure parity-cli verifies M1/M2/M3/M4. Then recheck all PM-PLAYBACK-023/024/025 and applicable KEEP/allowed-path/MIT-only evidence. Independent AUDITOR and REVIEWER remain mandatory; no self-audit, merge or release.
