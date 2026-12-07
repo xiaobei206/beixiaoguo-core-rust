@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+status: M7_DEVELOPER_MOBILE_BINDINGS_IN_PROGRESS
 role: DEVELOPER
 mode: M7_BATCH_VERIFY
 milestone: M7
@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
 candidate_developer_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
 candidate_developer_status: M7_MOBILE_CONCURRENCY_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_AND_MOBILE_EXACT_HEAD_IN_PROGRESS
+candidate_ci: RUST_FAST_PASS_MOBILE_EXACT_HEAD_IN_PROGRESS
 candidate_workflow_sha: ad53125bf72f39e07a6147078f4289069109dc47
 candidate_ci_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
 candidate_rust_fast_run_id: 47945779644
@@ -2212,5 +2212,118 @@ next_task: >-
   job/step/log evidence and remediate the known batch on the same M7 branch/PR with
   historical counters retained. Hand off to the independent AUDITOR only after both
   workflows have completed successfully on this exact head. Do not merge or release.
+
+No background worker or future-session execution was started.
+
+
+## M7 developer checkpoint — Rust Fast exact-head pass; mobile packaging remains active (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_RUST_FAST_PASS_MOBILE_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: d49f9d90583bcabf76df6cf95d4951ac6459a3bc
+verified_state_blob_before_checkpoint: fe6d9e2b8c85855dd66e58f38ed29d6377a09280
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+pr_changed_files: 35
+pr_additions: 5068
+pr_deletions: 21
+implementation_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+workflow_config_commit_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+mobile_workflow_blob_sha: ad53125bf72f39e07a6147078f4289069109dc47
+pr_description_updated_at: 2026-12-07T23:37:14Z
+
+latest_exact_head_ci:
+  code_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  rust_fast:
+    run_id: 47945779644
+    job_id: 147070756170
+    workflow: Rust Fast CI
+    status: completed
+    conclusion: success
+    head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+    required_steps:
+      - Verify release panic and unsafe policy: success
+      - Format: success
+      - Clippy: success
+      - Build: success
+      - Test: success
+      - Dependency license and advisory checks: success
+    notes: "Report M0 seed state was skipped as not applicable; all required Rust Fast gates passed."
+  mobile_bindings:
+    run_id: 47945779698
+    workflow: Mobile Bindings CI
+    status: in_progress
+    conclusion: null
+    head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+    ios_job:
+      id: 147070930744
+      name: iOS 15 XCFramework (device + simulator)
+      status: in_progress
+      completed_steps:
+        - checkout: success
+        - Rust toolchain: success
+        - pinned header generator: success
+        - generated header symbol validation: success
+        - cargo test -p core-ffi and parity-cli verify-m7: success
+      current_step: Build and inspect iOS 15 XCFramework
+      remaining_steps: [XCFramework build/inspection, artifact upload]
+    android_job:
+      id: 147070931099
+      name: Android AAR (arm64-v8a + x86_64)
+      status: in_progress
+      completed_steps:
+        - checkout: success
+        - Rust toolchain: success
+        - Java 17 setup: success
+        - Android SDK/NDK/CMake setup: success
+        - Gradle setup: success
+      current_step: Install pinned header generator
+      remaining_steps: [generated header symbol validation, cargo test -p core-ffi and parity-cli verify-m7, AAR build/inspection, artifact upload]
+    interpretation: >-
+      No mobile failure is currently visible. Required packaging/smoke jobs remain incomplete,
+      so no platform pass or independent AUDITOR handoff is authorized yet.
+
+ci_queue_remediation:
+  workflow_change: .github/workflows/mobile-bindings-ci.yml
+  change: "cancel-in-progress: false -> true"
+  commit_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  effect: >-
+    Superseded mobile workflow run 47943318602 (head c71e4d2c87c0deee9790f72d9f840748bdef9891)
+    was cancelled during its iOS XCFramework build; pending run 47944351828 on SHA
+    621f15a2a265608051c93d7787c28d6a2a59c1ea was cancelled. Both mobile jobs started on
+    the latest head after this workflow-only correction. This is a scheduling-design fix,
+    not a failed CI attempt or an infrastructure failure.
+
+historical_counters_unchanged_except_strategy_switch:
+  root_attempt_count: 143
+  strategy_switch_count: 15
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_change: >-
+    The substantive concurrency strategy change is recorded. No CI failure or infrastructure
+    failure was added; all historical counters remain monotonic.
+
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch Mobile Bindings CI run 47945779698 for exact current PR head adc414620eb0ec9779c0786ef75e8fe32aef6e84.
+  Inspect every job/step/log, including complete iOS XCFramework build and artifact upload,
+  Android header/symbol validation, verify-m7, AAR build/inspection and artifact upload.
+  On any failure, collect all failed step/log evidence and remediate the known batch on the
+  existing branch/PR while preserving historical counters. Once both platform jobs complete
+  successfully on this exact SHA, hand off the complete candidate to the independent AUDITOR.
+  Do not merge or release.
 
 No background worker or future-session execution was started.
