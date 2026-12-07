@@ -11,7 +11,7 @@ root_attempt_count: 91
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: b2c1b90cf678ec9ad98fd2ffb188ed36deaf5b22
+  handoff_commit_sha: 617371664dca9982bfce9034c31526d68b86da49
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3245,22 +3245,28 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: pending_candidate
+  status: completed/success
   code_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
-  run_id: null
-  job_id: null
+  run_id: 47738507181
+  job_id: 146364058174
   event: pull_request
   pr_number: 4
   pr_head_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
-  previous_run_id: 47738304444
-  previous_run_conclusion: failure
-  previous_failure: Test assertion expected four diagnostics but resolver appends stage=complete
-  tests_passed: null
-  tests_failed: null
-  url: null
+  tests_passed: 157
+  tests_failed: 0
+  verified_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  artifact_count: 0
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47738507181
   note: >-
-    The route request count four was correct. The diagnostics list correctly includes four per-route
-    attempts plus one final completion record; the current assertion fix distinguishes both.
+    Exact candidate includes V103 adapter -> Core signer/transport -> resolver -> parser -> selector
+    integration and MultiV5 dynamic content_type key regression. M4E fallback/error matrix and
+    applicable CLI verification remain open. Prior exact-head green 8d2c188 CI remains preserved.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3364,8 +3370,8 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47738304444
-last_ci_status: completed/failure
+last_ci_run_id: 47738507181
+last_ci_status: completed/success
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3569,3 +3575,39 @@ current_m4e_developer_checkpoint_2026_12_06_cf2a153:
     last_deep_replan_at_root_attempt_count: 100
     next_deep_replan_at_root_attempt_count: 150
   next_task: poll exact SHA CI then add V103 fallback integration; do not self-audit or merge
+
+current_m4e_developer_checkpoint_2026_12_06_cf2a153_ci_green:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    run_id: 47738507181
+    job_id: 146364058174
+    head_sha: cf2a153268ec139b05e714a2f5b2e9c14e6ec5ee
+    conclusion: success
+    tests_passed: 157
+    tests_failed: 0
+    artifact_count: 0
+  counters:
+    root_attempt_count: 91
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - V103 end-to-end fallback API and terminal error integration coverage
+    - parity-cli verify-m1/m2/m3/m4 exact test invocation
+    - complete PM-PLAYBACK-023/024/025 KEEP evidence
+    - exact candidate handoff to independent AUDITOR
+    - independent REVIEWER decision
+    - mandatory AUD-M0-002 pre-Release source-rights audit
+  next_task: continue M4E fallback and CLI parity closure; do not self-audit, merge or release
