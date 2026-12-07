@@ -83,3 +83,31 @@ Current repair after #214 changes the Option branch to `code.as_i64()?.to_string
 - No live credentials, real identity material or production DRM blobs in fixtures/logs.
 - No lvguo-core reads outside M0 clean-room. No source copy from Go Core.
 - Main remains `cb43301f2655d391210a92c4b8a24c63e6bcb60f`; candidate PR branch is not main.
+
+
+## Rotator checkpoint — 2026-12-06 17:56 America/Los_Angeles
+
+- Role at checkpoint: DEVELOPER (verified from rotator-state).
+- Main base SHA: `4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4`.
+- Work branch head SHA: `d89ea680e65ffec85d6e9040dba9a69a40840b37`.
+- PR #4 head SHA: `d89ea680e65ffec85d6e9040dba9a69a40840b37` expected; re-check before any merge.
+- Latest CI run matching this exact head: #47736559635 (completed/failure).
+- M4 production work present on branch: bounded PlaybackResolver, process-local identity cache/singleflight, V103 request protocol and response parser, Core V103Signer + bounded HttpClient/RoundTripper bridge, and resolver/transport fixture tests. No legacy signing algorithm is fabricated; Legacy remains disabled unless an explicit V103LegacySigner is injected.
+- Acceptance: not yet independently audited or reviewer-approved. Do not merge or claim M4 complete until roadmap acceptance and independent role transition are satisfied.
+- Failure accounting checkpoint: counted CI failure 47736559635 once; root=85, same-root streak=1. Latest CI diagnostics (when failed):
+
+```
+2026-12-07T02:35:25.5543797Z error: unused imports: `V103DeviceMetadata` and `V103PlaybackProfile`
+2026-12-07T02:35:25.5584188Z error: unused import: `Signature`
+2026-12-07T02:35:25.5587911Z error: unused import: `Mutex`
+2026-12-07T02:35:25.8331479Z error: struct update has no effect, all the fields in the struct have already been specified
+2026-12-07T02:35:25.8718830Z error: could not compile `core-playback` (lib) due to 4 previous errors
+2026-12-07T02:35:25.9569886Z error[E0599]: no method named `build_playback_request` found for struct `v103::V103PlaybackProtocol<'a>` in the current scope
+2026-12-07T02:35:25.9694621Z error[E0599]: no method named `build_playback_request` found for struct `v103::V103PlaybackProtocol<'a>` in the current scope
+2026-12-07T02:35:25.9746232Z error[E0599]: no method named `build_playback_request` found for struct `v103::V103PlaybackProtocol<'a>` in the current scope
+2026-12-07T02:35:25.9782486Z error[E0599]: no method named `build_playback_request` found for struct `v103::V103PlaybackProtocol<'a>` in the current scope
+2026-12-07T02:35:26.2043211Z error: could not compile `core-playback` (lib test) due to 7 previous errors
+2026-12-07T02:35:26.2099140Z ##[error]Process completed with exit code 101.
+```
+
+- Next action: continue DEVELOPER work only while rotator-state keeps this role; inspect the exact latest CI head and close any compile/clippy/test failures, then update evidence and hand off to the role prescribed by rotator-state. Preserve MIT-only licensing and all KEEP items.
