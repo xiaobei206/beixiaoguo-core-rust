@@ -73,7 +73,7 @@ latest_audit_report:
 latest_handoff:
   path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-0124dded.md
   handoff_blob_sha: 3a494ca98c4c9d61b6953a8947f1e58b541519ca
-  handoff_commit_sha: null
+  handoff_commit_sha: e0a03332953002ea39271954a159e3d5b7a12da4
   committed_with_state: true
   next_role: AUDITOR
 
@@ -8847,6 +8847,7 @@ m6_developer_remediation_2026_12_07:
   acceptance_doc_blob_sha: 3f4c82c1935556a647607020421bcbe436937b6f
   handoff_path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-0124dded.md
   handoff_blob_sha: 3a494ca98c4c9d61b6953a8947f1e58b541519ca
+  handoff_commit_sha: e0a03332953002ea39271954a159e3d5b7a12da4
   code_ci: {workflow: Rust Fast CI, run_id: 47862582688, job_id: 146780311362, head_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f, status: completed, conclusion: success}
   exact_pr_head_ci:
     workflow: Rust Fast CI
