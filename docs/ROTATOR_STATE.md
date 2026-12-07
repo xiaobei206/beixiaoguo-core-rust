@@ -27,10 +27,11 @@ automation_policy:
     AUDITOR review (report c1950d34a02fd28d64f12311f573557f9b5fbf78), exact candidate CI
     47691757865, and post-merge exact-main CI 47692830541. PR #2 was merged at
     09389e7eba680838db6587e457ea9b970df9bbb4; M2 technical acceptance is PASS and recorded in
-    docs/PARITY_ACCEPTANCE.md. Current role is DEVELOPER for M3 work item
-    M3-PROTOCOL-API-PARITY-001. Counters remain root_attempt_count 22, strategy_switch_count 1,
-    infra_failure_count 1, same-root streak 0. Global AUD-M0-002 remains a mandatory pre-Release
-    source-rights gate and does not block M3 technical development.
+    docs/PARITY_ACCEPTANCE.md. The current M3 candidate code SHA is
+    bc3e674501736d8474cfd0d78c54b21ec2faf0cf with exact code CI 47729117653 successful.
+    Current role is AUDITOR for M3-PROTOCOL-API-PARITY-001. Live cumulative counters are
+    root_attempt_count 84, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
+    Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
 code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
