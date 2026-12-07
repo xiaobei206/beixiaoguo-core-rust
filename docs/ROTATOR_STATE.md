@@ -1786,7 +1786,7 @@ latest_reviewer_progress:
   m2_acceptance: PASS
   next_work_item_id: M3-PROTOCOL-API-PARITY-001
 
-current_work_item:
+previous_m3_work_item:
   milestone: M3
   work_item_id: M3-PROTOCOL-API-PARITY-001
   failure_group_id: M3-PROTOCOL-API-PARITY-001
