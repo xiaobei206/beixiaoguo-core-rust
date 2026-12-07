@@ -208,8 +208,7 @@ impl RpcServer {
         let listener = TcpListener::bind(address)?;
         listener.set_nonblocking(true)?;
         let mut capability = [0_u8; 32];
-        getrandom::getrandom(&mut capability)
-            .map_err(|_| RpcError::CapabilityUnavailable)?;
+        getrandom::getrandom(&mut capability).map_err(|_| RpcError::CapabilityUnavailable)?;
         Ok(Self {
             listener,
             options,
@@ -364,9 +363,14 @@ fn request_origin_is_allowed(
 ) -> bool {
     match headers.get("origin") {
         Some(origin) => allowed_origin(origin, bind_address),
-        None => !["sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "referer"]
-            .iter()
-            .any(|name| headers.contains_key(*name)),
+        None => ![
+            "sec-fetch-site",
+            "sec-fetch-mode",
+            "sec-fetch-dest",
+            "referer",
+        ]
+        .iter()
+        .any(|name| headers.contains_key(*name)),
     }
 }
 
@@ -961,8 +965,7 @@ mod tests {
         write!(
             client,
             "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: {}\r\n\r\n",
-            capability,
-            range
+            capability, range
         )?;
         let mut response = Vec::new();
         client.read_to_end(&mut response)?;
@@ -1374,35 +1377,62 @@ mod tests {
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
         let body = br#"{"method":"prefetch.enqueue","key":"auth-regression","estimated_bytes":1,"priority":1}"#;
 
-        let unauthenticated =
-            rpc_post(address, "localhost", None, None, None, "application/json", body)?;
+        let unauthenticated = rpc_post(
+            address,
+            "localhost",
+            None,
+            None,
+            None,
+            "application/json",
+            body,
+        )?;
         assert!(unauthenticated.contains("HTTP/1.1 401 Unauthorized"));
         assert_eq!(runtime.prefetch_stats().queued, 0);
 
         let foreign_origin = rpc_post(
-            address, "localhost", Some(&capability), Some("http://evil.example"),
-            None, "application/json", body,
+            address,
+            "localhost",
+            Some(&capability),
+            Some("http://evil.example"),
+            None,
+            "application/json",
+            body,
         )?;
         assert!(foreign_origin.contains("HTTP/1.1 403 Forbidden"));
         assert_eq!(runtime.prefetch_stats().queued, 0);
 
         let missing_browser_origin = rpc_post(
-            address, "localhost", Some(&capability), None,
-            Some("cross-site"), "application/json", body,
+            address,
+            "localhost",
+            Some(&capability),
+            None,
+            Some("cross-site"),
+            "application/json",
+            body,
         )?;
         assert!(missing_browser_origin.contains("HTTP/1.1 403 Forbidden"));
         assert_eq!(runtime.prefetch_stats().queued, 0);
 
         let forged_host = rpc_post(
-            address, "evil.example", Some(&capability), None,
-            None, "application/json", body,
+            address,
+            "evil.example",
+            Some(&capability),
+            None,
+            None,
+            "application/json",
+            body,
         )?;
         assert!(forged_host.contains("HTTP/1.1 403 Forbidden"));
         assert_eq!(runtime.prefetch_stats().queued, 0);
 
         let wrong_content_type = rpc_post(
-            address, "localhost", Some(&capability), None,
-            None, "text/plain", body,
+            address,
+            "localhost",
+            Some(&capability),
+            None,
+            None,
+            "text/plain",
+            body,
         )?;
         assert!(wrong_content_type.contains("HTTP/1.1 415 Unsupported Media Type"));
         assert_eq!(runtime.prefetch_stats().queued, 0);
@@ -1417,16 +1447,22 @@ mod tests {
         assert!(unauthenticated_media.contains("HTTP/1.1 401 Unauthorized"));
 
         let authorized_native = rpc_post(
-            address, "localhost", Some(&capability), None,
-            None, "application/json; charset=utf-8", body,
+            address,
+            "localhost",
+            Some(&capability),
+            None,
+            None,
+            "application/json; charset=utf-8",
+            body,
         )?;
         assert!(authorized_native.contains("HTTP/1.1 202 Accepted"));
         assert_eq!(runtime.prefetch_stats().queued, 1);
 
         stop.store(true, Ordering::Release);
-        worker.join().map_err(|_| std::io::Error::other("RPC accept loop panicked"))??;
+        worker
+            .join()
+            .map_err(|_| std::io::Error::other("RPC accept loop panicked"))??;
         assert_eq!(runtime.active_operations(), 0);
         Ok(())
     }
-
 }

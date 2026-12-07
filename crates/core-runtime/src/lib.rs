@@ -1216,8 +1216,8 @@ mod tests {
     #[test]
     fn m6_series_batch_budget_is_shared_by_preflight_chunks_and_fallbacks()
     -> Result<(), Box<dyn std::error::Error>> {
-        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
         use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
         let protocol = V103CatalogProtocol::default();
         let ids = (1..=11)
