@@ -298,7 +298,7 @@ fn build_registration_request(
         "magic_tag": "ss_app_log",
         "header": Value::Object(header),
         "_gen_time": now_unix_millis
-    });;
+    });
     let plaintext =
         serde_json::to_vec(&payload).map_err(|_| PlaybackIdentityError::InvalidResponse)?;
     let body = encrypt_tt_data(&plaintext, seed)?;
