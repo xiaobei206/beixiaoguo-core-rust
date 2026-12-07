@@ -58,60 +58,54 @@ reviewed_sha: null
 
 reviewer_disposition: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS; P0=0; P1=2; P2=1
 latest_audit_report:
-  path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
-  report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
-  report_commit_sha: null
-  candidate_code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
-  candidate_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
-  decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE
+  path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-3af2991.md
+  report_blob_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
+  report_commit_sha: ba3f161db7431fb78767bff151f2499431b0a9a0
+  candidate_code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
+  candidate_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS
   p0: 0
-  p1: 0
-  p2: 0
-  next_role: REVIEWER
-  atomic_commit_note: >-
-    Audit report, Reviewer handoff and state are committed atomically. Resolve the
-    containing commit from the live rotator-state branch HEAD after this write.latest_handoff:
+  p1: 2
+  p2: 1
+  next_role: DEVELOPER
+
+latest_handoff:
   path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-3af2991.md
   handoff_blob_sha: bdc7865a940fc367682fb275c43ec26e2dc0cd3b
-  handoff_commit_sha: null
+  handoff_commit_sha: ba3f161db7431fb78767bff151f2499431b0a9a0
   committed_with_state: true
   next_role: DEVELOPER
-  atomic_commit_note: >-
-    Handoff and state are committed atomically; resolve handoff_commit_sha from
-    this rotator-state checkpoint commit.
+
 latest_candidate_evidence:
-  milestone: M5
-  work_item_id: M5-MEDIA-CENC-RANGE-001
-  code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+  milestone: M6
+  work_item_id: M6-RUNTIME-RPC-001
+  code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
   code_ci:
     workflow: Rust Fast CI
-    run_id: 47806518079
-    job_id: 146585737144
-    head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+    run_id: 47843882363
+    job_id: 146714381793
+    head_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  acceptance_doc_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
+  acceptance_doc_sha: b04e8e8016cdc9fbced5da7599dc4cc1a0b4e1ab
   exact_pr_head_ci:
-    run_id: 47818298210
-    job_id: 146625984194
-    head_sha: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
+    workflow: Rust Fast CI
+    run_id: 47845011043
+    job_id: 146718365276
+    head_sha: 3af2991693a6ccf01702133025272fad62596cf2
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  tests_passed: 198
+  tests_passed: 215
   tests_failed: 0
-  parity_matrix_status: VERIFIED
-  parity_matrix_path: docs/PARITY_MATRIX.md
-  parity_matrix_path_authorized_for_m5: true
-  parity_matrix_gate: CLEARED_BY_MAINTAINER_AUTHORIZATION_AND_EVIDENCE
-  decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE
+  current_pr_number: 6
+  current_pr_state: OPEN_UNMERGED
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS
   p0: 0
-  p1: 0
-  p2: 0
-  current_pr_number: 5
-  current_pr_state: CLOSED_MERGED
-  next_role: REVIEWER
+  p1: 2
+  p2: 1
+  next_role: DEVELOPER
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
