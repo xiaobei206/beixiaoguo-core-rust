@@ -389,7 +389,9 @@ fn require_m5_ranges(
         .iter()
         .any(|(start, finish)| *start / 16 != (*finish - 1) / 16)
     {
-        return Err(io::Error::other(format!("{label} AES-block-crossing range is missing")).into());
+        return Err(
+            io::Error::other(format!("{label} AES-block-crossing range is missing")).into(),
+        );
     }
     Ok(parsed)
 }
@@ -621,11 +623,9 @@ pub fn verify_m5(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
     let expected_top: Vec<String> = serde_json::from_value(sample["expected_top_level"].clone())?;
     if expected_top.len() < 2
-        || !["ftyp", "moov"].iter().all(|required| {
-            expected_top
-                .iter()
-                .any(|kind| kind.as_str() == *required)
-        })
+        || !["ftyp", "moov"]
+            .iter()
+            .all(|required| expected_top.iter().any(|kind| kind.as_str() == *required))
     {
         return Err(io::Error::other("MP4 expected top-level assertions are incomplete").into());
     }
@@ -732,9 +732,7 @@ mod tests {
                 .map(|(start, finish)| json!({"start": start, "end": finish}))
                 .collect::<Vec<_>>()
         });
-        assert!(
-            require_m5_ranges(&complete, 143, &M5_SAMPLE_REQUIRED_RANGES, "test").is_ok()
-        );
+        assert!(require_m5_ranges(&complete, 143, &M5_SAMPLE_REQUIRED_RANGES, "test").is_ok());
 
         let empty = json!({"test_ranges": []});
         let missing = json!({});
@@ -744,9 +742,11 @@ mod tests {
             ("missing", missing),
             ("undersized", undersized),
         ] {
-            let result =
-                require_m5_ranges(&fixture, 143, &M5_SAMPLE_REQUIRED_RANGES, label);
-            assert!(result.is_err(), "{label} range coverage unexpectedly passed");
+            let result = require_m5_ranges(&fixture, 143, &M5_SAMPLE_REQUIRED_RANGES, label);
+            assert!(
+                result.is_err(),
+                "{label} range coverage unexpectedly passed"
+            );
         }
     }
 
