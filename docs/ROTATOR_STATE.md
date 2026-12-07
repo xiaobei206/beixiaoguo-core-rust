@@ -1734,3 +1734,89 @@ next_task: >-
   Fix any new failures in one remediation batch on the existing branch/PR. Do not hand
   off to AUDITOR until Rust Fast CI, verify-m7, generated-header validation, Android AAR
   and iOS 15 device/simulator XCFramework all pass on the same final head SHA.
+
+
+## M7 developer checkpoint — final documentation consistency update (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_CI_PENDING
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_LATEST_HEAD_EXACT_SHA_CI_PENDING
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: e72961f7f1afa4daccbe83f435a5160bc697d1b7
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+
+last_documentation_change:
+  commit_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  path: bindings/ios/README.md
+  purpose: >-
+    Remove stale wording that suggested the typed protocol mapping remained unimplemented;
+    document that the application supplies HTTP, signing and registration callbacks through
+    BeixiaoguoHostCallbacks, and that missing/failed adapters never fabricate success.
+  code_behavior_changed: false
+
+previous_candidate_ci:
+  code_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+  rust_fast:
+    run_id: 47944169601
+    status: completed
+    conclusion: success
+    head_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+  mobile_bindings:
+    run_id: 47944169584
+    status: cancelled
+    head_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+    disposition: SUPERSEDED_BEFORE_PLATFORM_JOBS_STARTED
+    use_as_latest_head_evidence: false
+
+latest_exact_sha_ci:
+  code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  rust_fast:
+    run_id: 47944352030
+    status_at_checkpoint: in_progress
+    conclusion: null
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  mobile_bindings:
+    run_id: 47944351828
+    status_at_checkpoint: pending
+    conclusion: null
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  prior_known_ios_failure:
+    run_id: 47942893323
+    head_sha: dc727cc73676cf728287b8976e0c7dff8691ba3d
+    failed_step: Build and inspect iOS 15 XCFramework
+    root_cause: swiftc target typecheck lacked explicit iPhoneOS SDK
+    remediation_commit: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+    latest_script_fix_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+    retest_required_on_latest_head: true
+
+acceptance_gates:
+  required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  candidate_audit_sha: null
+  reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+
+historical_counters:
+  root_attempt_count: 143
+  strategy_switch_count: 14
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+next_role: DEVELOPER
+next_task: >-
+  Verify Rust Fast run 47944352030 and Mobile Bindings CI run 47944351828 against the
+  exact PR head 621f15a2a265608051c93d7787c28d6a2a59c1ea. Inspect all jobs/steps/logs,
+  especially the iOS Swift typecheck with explicit iPhoneOS SDK, Android AAR packaging,
+  header symbol verification and verify-m7. If any failure appears, collect full root
+  evidence and fix the known batch on the existing branch/PR. Do not hand off to AUDITOR
+  until all required gates pass on the same final head SHA.
