@@ -4,6 +4,12 @@
 //! ordinary formatting/serialization path.
 
 pub mod identity;
+pub mod resolver;
+pub use resolver::{
+    PlaybackIdentityProvider, PlaybackProfile, PlaybackProtocol, PlaybackRequest,
+    PlaybackResolveFailure, PlaybackResolveResult, PlaybackResolver, PlaybackResponse,
+    PlaybackTransport,
+};
 pub use identity::{
     CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
 };
