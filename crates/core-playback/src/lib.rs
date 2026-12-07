@@ -696,7 +696,8 @@ pub fn parse_v103_playback_response(
         .unwrap_or_default()
         .to_owned();
     let model_value = entry.get("video_model").ok_or(PlaybackError::InvalidResponse)?;
-    let model = parse_object_payload(model_value)?;
+    let parsed_model = parse_object_payload(model_value)?;
+    let model = parsed_model.as_object().ok_or(PlaybackError::InvalidResponse)?;
     let video_id = string_field(model, "video_id").trim().to_owned();
     let media_type = string_field(model, "media_type").trim().to_owned();
     let duration_seconds = model
@@ -710,7 +711,8 @@ pub fn parse_v103_playback_response(
     let mut audio_url = String::new();
     if items.is_empty() {
         if let Some(dynamic_value) = model.get("dynamic_video") {
-            let dynamic = parse_object_payload(dynamic_value)?;
+            let parsed_dynamic = parse_object_payload(dynamic_value)?;
+            let dynamic = parsed_dynamic.as_object().ok_or(PlaybackError::InvalidResponse)?;
             items = parse_representation_list(dynamic.get("dynamic_video_list"), "dash")?;
             if let Some(audio) = dynamic.get("dynamic_audio_list").and_then(Value::as_array).and_then(|v| v.first()) {
                 audio_url = first_valid_url(audio, &["main_url", "backup_url", "m3u8"]);
@@ -773,15 +775,17 @@ fn select_episode_entry<'a>(
         .ok_or(PlaybackError::InvalidResponse)
 }
 
-fn parse_object_payload(value: &Value) -> Result<&serde_json::Map<String, Value>, PlaybackError> {
-    if let Some(object) = value.as_object() {
-        return Ok(object);
+fn parse_object_payload(value: &Value) -> Result<Value, PlaybackError> {
+    let parsed = if let Some(encoded) = value.as_str() {
+        serde_json::from_str(encoded).map_err(|_| PlaybackError::InvalidResponse)?
+    } else {
+        value.clone()
+    };
+    if parsed.is_object() {
+        Ok(parsed)
+    } else {
+        Err(PlaybackError::InvalidResponse)
     }
-    if let Some(encoded) = value.as_str() {
-        let parsed: Value = serde_json::from_str(encoded).map_err(|_| PlaybackError::InvalidResponse)?;
-        return parse_object_payload(&parsed);
-    }
-    Err(PlaybackError::InvalidResponse)
 }
 
 fn parse_representation_list<'a>(
@@ -798,7 +802,11 @@ fn parse_representation_list<'a>(
         if items.len() > MAX_STREAMS {
             return Err(PlaybackError::InvalidResponse);
         }
-        return Ok(items.clone());
+        return items
+            .iter()
+            .cloned()
+            .map(|item| apply_forced_vtype(item, forced_vtype))
+            .collect();
     }
     if let Some(map) = value.as_object() {
         if map.len() > MAX_STREAMS {
@@ -816,12 +824,28 @@ fn parse_representation_list<'a>(
             {
                 normalized.insert("definition".to_owned(), Value::String(key.clone()));
             }
-            result.push(Value::Object(normalized));
+            result.push(apply_forced_vtype(Value::Object(normalized), forced_vtype)?);
         }
         return Ok(result);
     }
-    let _ = forced_vtype;
     Err(PlaybackError::InvalidResponse)
+}
+
+fn apply_forced_vtype(mut item: Value, forced_vtype: &str) -> Result<Value, PlaybackError> {
+    if forced_vtype.is_empty() {
+        return Ok(item);
+    }
+    let object = item.as_object_mut().ok_or(PlaybackError::InvalidResponse)?;
+    let direct_vtype = string_field(object, "vtype");
+    let nested_vtype = object
+        .get("video_meta")
+        .and_then(Value::as_object)
+        .map(|meta| string_field(meta, "vtype"))
+        .unwrap_or_default();
+    if direct_vtype.is_empty() && nested_vtype.is_empty() {
+        object.insert("vtype".to_owned(), Value::String(forced_vtype.to_owned()));
+    }
+    Ok(item)
 }
 
 fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
@@ -845,7 +869,7 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         let from_meta = meta.map(|entry| string_field(entry, "vtype")).unwrap_or_default();
         if !from_meta.is_empty() { from_meta } else { string_field(object, "vtype") }
     };
-    let url = first_valid_url(item_ref(&item), &["main_url", "backup_url", "backup_url_1", "backup_url_2", "m3u8"]);
+    let url = first_valid_url(&item, &["main_url", "backup_url", "backup_url_1", "backup_url_2", "m3u8"]);
     let backup_url = ["backup_url", "backup_url_1", "backup_url_2", "m3u8"]
         .iter()
         .map(|key| string_field(object, key))
@@ -872,6 +896,7 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         .unwrap_or(false)
         || !wrapped.is_empty()
         || !encryption.is_empty()
+        || truthy(encrypt_info)
         || truthy(object.get("encrypt"))
         || !string_field(object, "gear_des_key").is_empty()
         || !string_field(object, "kid").is_empty()
@@ -911,10 +936,6 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     Ok(candidate)
 }
 
-fn item_ref(value: &Value) -> &Value {
-    value
-}
-
 fn first_valid_url(object: &Value, keys: &[&str]) -> String {
     keys.iter()
         .map(|key| string_field(object, key))
@@ -924,7 +945,7 @@ fn first_valid_url(object: &Value, keys: &[&str]) -> String {
 }
 
 fn valid_media_url(raw: &str) -> bool {
-    if raw.is_empty() || raw.len() > 8192 || raw.contains('#') || raw.chars().any(char::is_whitespace) {
+    if raw.is_empty() || raw.len() > 8192 || raw.contains('#') || raw.chars().any(|character| character.is_whitespace()) {
         return false;
     }
     let Some((scheme, remainder)) = raw.split_once("://") else {
@@ -1013,12 +1034,12 @@ fn height_rank(stream: &PlaybackStream) -> i32 {
     if stream.height > 0 {
         return stream.height;
     }
-    let digits: String = stream.definition.chars().take_while(char::is_ascii_digit).collect();
+    let digits: String = stream.definition.chars().take_while(|character| character.is_ascii_digit()).collect();
     digits.parse::<i32>().unwrap_or(0)
 }
 
 fn has_control_chars(value: &str) -> bool {
-    value.chars().any(char::is_control)
+    value.chars().any(|character| character.is_control())
 }
 
 fn is_false(value: &bool) -> bool {
