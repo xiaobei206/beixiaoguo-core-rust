@@ -1018,9 +1018,7 @@ mod tests {
                 .attempts
                 .iter()
                 .any(|attempt| {
-                    attempt.fallback
-                        && attempt.stage == "fallback_complete"
-                        && attempt.variant == 1
+                    attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 1
                 })
         );
 
@@ -1043,5 +1041,4 @@ mod tests {
         assert_eq!(signed.len(), 3);
         Ok(())
     }
-
 }

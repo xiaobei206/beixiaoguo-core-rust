@@ -315,7 +315,6 @@ mod tests {
         assert!(result.is_ok(), "{result:?}");
     }
 
-
     #[test]
     fn verifies_checked_in_m2_signing_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m2");
