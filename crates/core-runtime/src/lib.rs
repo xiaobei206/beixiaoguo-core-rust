@@ -24,6 +24,48 @@ pub use core_media as media;
 pub use core_playback as playback;
 pub use core_protocol as protocol;
 
+/*
+ * Host-owned device lifecycle boundary for SeriesBatch.
+ *
+ * The host remains the owner of ProfileStore persistence and the Go-compatible
+ * heartbeat due/attempt policy. prepare_profile MUST serialize profile lifecycle
+ * transitions; register missing identities; persist heartbeat-attempt timestamps
+ * before a heartbeat request and successful timestamps afterwards; apply only
+ * allowlisted guest cookies returned by the callback; and activate an unchanged
+ * identity at most once. It MUST invalidate activation state when identity changes.
+ *
+ * recover_rejected_profile MUST compare the rejected identity with the currently
+ * persisted identity atomically. If another operation already replaced it, return
+ * that committed profile without registering again. Otherwise register one fresh
+ * identity and atomically publish the replacement. The callbacks perform actual
+ * requests through this operation's non-resettable budget. Implementations should
+ * coordinate concurrent rotations without holding a global profile lock over I/O.
+ *
+ * The contract deliberately leaves persistence/scheduling with the host; the
+ * runtime does not pretend its in-memory test adapters are durable storage.
+ */
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DeviceLifecycleAction {
+    Register,
+    Heartbeat,
+    Activate,
+}
+
+pub trait SeriesBatchDeviceLifecycleHost: Send + Sync {
+    fn prepare_profile(
+        &self,
+        candidate: &DeviceProfile,
+        now_ms: i64,
+        action: &mut dyn FnMut(DeviceLifecycleAction, &DeviceProfile) -> Result<DeviceProfile, CoreError>,
+    ) -> Result<DeviceProfile, CoreError>;
+
+    fn recover_rejected_profile(
+        &self,
+        rejected: &DeviceProfile,
+        register: &mut dyn FnMut(&DeviceProfile) -> Result<DeviceProfile, CoreError>,
+    ) -> Result<DeviceProfile, CoreError>;
+}
+
 const MAX_RUNTIME_CONCURRENCY: usize = 256;
 const MAX_CACHE_ENTRIES: usize = 4096;
 const MAX_CACHE_BYTES: usize = 64 * 1024 * 1024;
@@ -747,12 +789,17 @@ impl<'runtime, T: ManagedRoundTripper> CoreOperation<'runtime, T> {
     }
 }
 
-/// One completed SeriesBatch result. The host retains its existing persistence
-/// boundary and may atomically persist the returned, newly registered profile.
+/// One completed SeriesBatch result. The profile is the exact identity snapshot
+/// used for the returned items; its durable lifecycle is owned by the host contract.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CatalogSeriesBatchResult {
     pub profile: DeviceProfile,
     pub items: Vec<CatalogSeriesDetail>,
+}
+
+enum SeriesBatchChunkOutcome {
+    Parsed(BTreeMap<String, CatalogSeriesDetail>),
+    DeviceRejected,
 }
 
 /// Typed, one-shot SeriesBatch execution. Every actual HTTP attempt—registration,
@@ -791,6 +838,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
         &mut self,
         protocol: &V103CatalogProtocol,
         device_protocol: &dyn DeviceProtocol,
+        lifecycle_host: &dyn SeriesBatchDeviceLifecycleHost,
         profile: &DeviceProfile,
         signer: &V103Signer<B>,
         timestamp_ms: u64,
@@ -815,41 +863,106 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             ));
         }
         self.next_timestamp_ms = timestamp_ms;
+        let host_now_ms = i64::try_from(timestamp_ms).map_err(|_| {
+            CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.host_timestamp")
+        })?;
 
-        let active_profile = self.ensure_active_device(device_protocol, profile)?;
-        let mut rows = BTreeMap::new();
-        for chunk_index in 0..self.plan.chunks.len() {
-            if chunk_index != self.next_chunk_index {
-                return Err(CoreError::new(
-                    ErrorCode::Protocol,
-                    "runtime.series_batch.chunk_order",
-                ));
-            }
-            let chunk = self.plan.chunks.get(chunk_index).cloned().ok_or_else(|| {
-                CoreError::new(ErrorCode::Protocol, "runtime.series_batch.chunk_missing")
-            })?;
-            let chunk_rows =
-                self.execute_chunk(protocol, &active_profile, signer, chunk_index, &chunk)?;
-            for (id, detail) in chunk_rows {
-                if rows.insert(id, detail).is_some() {
+        let mut active_profile =
+            self.ensure_active_device(lifecycle_host, device_protocol, profile, host_now_ms)?;
+        let mut recovery_attempted = false;
+        loop {
+            self.next_chunk_index = 0;
+            let mut rows = BTreeMap::new();
+            let mut device_rejected = false;
+            for chunk_index in 0..self.plan.chunks.len() {
+                if chunk_index != self.next_chunk_index {
                     return Err(CoreError::new(
                         ErrorCode::Protocol,
-                        "runtime.series_batch.duplicate_result",
+                        "runtime.series_batch.chunk_order",
                     ));
                 }
+                let chunk = self.plan.chunks.get(chunk_index).cloned().ok_or_else(|| {
+                    CoreError::new(ErrorCode::Protocol, "runtime.series_batch.chunk_missing")
+                })?;
+                match self.execute_chunk(protocol, &active_profile, signer, chunk_index, &chunk)? {
+                    SeriesBatchChunkOutcome::Parsed(chunk_rows) => {
+                        for (id, detail) in chunk_rows {
+                            if rows.insert(id, detail).is_some() {
+                                return Err(CoreError::new(
+                                    ErrorCode::Protocol,
+                                    "runtime.series_batch.duplicate_result",
+                                ));
+                            }
+                        }
+                        self.next_chunk_index += 1;
+                    }
+                    SeriesBatchChunkOutcome::DeviceRejected => {
+                        device_rejected = true;
+                        break;
+                    }
+                }
             }
-            self.next_chunk_index += 1;
+            if !device_rejected {
+                return Ok(CatalogSeriesBatchResult {
+                    profile: active_profile,
+                    items: self.plan.ordered_results(&rows)?,
+                });
+            }
+            if recovery_attempted {
+                return Err(CoreError::new(
+                    ErrorCode::DeviceRegistration,
+                    "runtime.series_batch.device_rejected_after_recovery",
+                ));
+            }
+
+            recovery_attempted = true;
+            self.preflight_complete = false;
+            let rejected_profile = active_profile.clone();
+            let mut registration_callback_called = false;
+            let mut register = |candidate: &DeviceProfile| {
+                if registration_callback_called {
+                    return Err(CoreError::new(
+                        ErrorCode::DeviceRegistration,
+                        "runtime.series_batch.recovery_registration_repeated",
+                    ));
+                }
+                registration_callback_called = true;
+                self.perform_device_lifecycle_action(
+                    device_protocol,
+                    DeviceLifecycleAction::Register,
+                    candidate,
+                )
+            };
+            let replacement =
+                lifecycle_host.recover_rejected_profile(&rejected_profile, &mut register)?;
+            replacement.validate()?;
+            if replacement.device_id.is_empty()
+                || replacement.install_id.is_empty()
+                || (replacement.device_id == rejected_profile.device_id
+                    && replacement.install_id == rejected_profile.install_id)
+            {
+                return Err(CoreError::new(
+                    ErrorCode::DeviceRegistration,
+                    "runtime.series_batch.recovery_identity_unchanged",
+                ));
+            }
+            active_profile = self.ensure_active_device(
+                lifecycle_host,
+                device_protocol,
+                &replacement,
+                host_now_ms,
+            )?;
+            // The same RequestBudget instance remains in force for replacement,
+            // re-preflight, full-plan retry and all fallback requests.
         }
-        Ok(CatalogSeriesBatchResult {
-            profile: active_profile,
-            items: self.plan.ordered_results(&rows)?,
-        })
     }
 
     fn ensure_active_device(
         &mut self,
+        lifecycle_host: &dyn SeriesBatchDeviceLifecycleHost,
         device_protocol: &dyn DeviceProtocol,
         profile: &DeviceProfile,
+        now_ms: i64,
     ) -> Result<DeviceProfile, CoreError> {
         if self.preflight_complete {
             return Err(CoreError::new(
@@ -858,35 +971,72 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             ));
         }
         profile.validate()?;
-        let mut active = profile.clone();
-        if active.device_id.is_empty() && active.install_id.is_empty() {
-            let timestamp = i64::try_from(self.take_timestamp_ms()?).map_err(|_| {
-                CoreError::new(
-                    ErrorCode::InvalidArgument,
-                    "runtime.series_batch.registration_timestamp",
-                )
-            })?;
-            let request = device_protocol.build_registration_request(&active, timestamp)?;
-            let response = self.execute_unsigned_request(&request)?;
-            let registration = device_protocol.parse_registration_response(&response)?;
-            active.device_id = registration.device_id;
-            active.install_id = registration.install_id;
-            active.klink_egdi = registration.klink_egdi;
-            active.validate()?;
-        }
-        // Activation is never redirected and shares the same batch budget.
-        let timestamp = i64::try_from(self.take_timestamp_ms()?).map_err(|_| {
-            CoreError::new(
-                ErrorCode::InvalidArgument,
-                "runtime.series_batch.activation_timestamp",
-            )
-        })?;
-        let request = device_protocol.build_activation_request(&active, timestamp)?;
-        let response = self.execute_unsigned_request(&request)?;
-        device_protocol.validate_activation_response(&response)?;
+        let mut action = |kind, candidate: &DeviceProfile| {
+            self.perform_device_lifecycle_action(device_protocol, kind, candidate)
+        };
+        let active = lifecycle_host.prepare_profile(profile, now_ms, &mut action)?;
         active.validate()?;
+        if active.device_id.is_empty() || active.install_id.is_empty() {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "runtime.series_batch.host_profile_unregistered",
+            ));
+        }
         self.preflight_complete = true;
         Ok(active)
+    }
+
+    fn perform_device_lifecycle_action(
+        &mut self,
+        device_protocol: &dyn DeviceProtocol,
+        action: DeviceLifecycleAction,
+        profile: &DeviceProfile,
+    ) -> Result<DeviceProfile, CoreError> {
+        profile.validate()?;
+        let timestamp = i64::try_from(self.take_timestamp_ms()?).map_err(|_| {
+            CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.lifecycle_timestamp")
+        })?;
+        match action {
+            DeviceLifecycleAction::Register => {
+                let mut unregistered = profile.clone();
+                unregistered.device_id.clear();
+                unregistered.install_id.clear();
+                unregistered.klink_egdi.clear();
+                let request = device_protocol.build_registration_request(&unregistered, timestamp)?;
+                let response = self.execute_unsigned_request(&request)?;
+                if !(200..300).contains(&response.status) {
+                    return Err(CoreError::new(ErrorCode::HttpStatus, "runtime.series_batch.registration_status"));
+                }
+                let registration = device_protocol.parse_registration_response(&response)?;
+                let mut registered = unregistered;
+                registered.device_id = registration.device_id;
+                registered.install_id = registration.install_id;
+                registered.klink_egdi = registration.klink_egdi;
+                merge_allowlisted_guest_cookies(&mut registered, &response.headers)?;
+                registered.validate()?;
+                Ok(registered)
+            }
+            DeviceLifecycleAction::Heartbeat => {
+                let request = device_protocol.build_heartbeat_request(profile, timestamp)?;
+                let response = self.execute_unsigned_request(&request)?;
+                if !(200..300).contains(&response.status) {
+                    return Err(CoreError::new(ErrorCode::HttpStatus, "runtime.series_batch.heartbeat_status"));
+                }
+                let mut updated = profile.clone();
+                merge_allowlisted_guest_cookies(&mut updated, &response.headers)?;
+                updated.validate()?;
+                Ok(updated)
+            }
+            DeviceLifecycleAction::Activate => {
+                let request = device_protocol.build_activation_request(profile, timestamp)?;
+                let response = self.execute_unsigned_request(&request)?;
+                device_protocol.validate_activation_response(&response)?;
+                let mut activated = profile.clone();
+                merge_allowlisted_guest_cookies(&mut activated, &response.headers)?;
+                activated.validate()?;
+                Ok(activated)
+            }
+        }
     }
 
     fn take_timestamp_ms(&mut self) -> Result<u64, CoreError> {
@@ -913,7 +1063,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
         signer: &V103Signer<B>,
         chunk_index: usize,
         chunk: &[String],
-    ) -> Result<BTreeMap<String, CatalogSeriesDetail>, CoreError> {
+    ) -> Result<SeriesBatchChunkOutcome, CoreError> {
         if !self.preflight_complete || chunk_index != self.next_chunk_index {
             return Err(CoreError::new(
                 ErrorCode::InvalidArgument,
@@ -959,6 +1109,9 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                 "runtime.series_batch.http_status",
             ));
         }
+        if core_protocol::is_v103_device_rejection(response.status, &response.body) {
+            return Ok(SeriesBatchChunkOutcome::DeviceRejected);
+        }
         let parsed = protocol.parse_series_batch_response(response.status, &response.body)?;
         if parsed.len() > chunk.len() {
             return Err(CoreError::new(
@@ -975,7 +1128,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                 ));
             }
         }
-        Ok(parsed)
+        Ok(SeriesBatchChunkOutcome::Parsed(parsed))
     }
 
     fn execute_api_backup<B: SignatureBackend>(
@@ -1067,6 +1220,38 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
         }
         Ok(response)
     }
+}
+
+fn merge_allowlisted_guest_cookies(
+    profile: &mut DeviceProfile,
+    headers: &[(String, String)],
+) -> Result<(), CoreError> {
+    for (header_name, header_value) in headers {
+        if !header_name.eq_ignore_ascii_case("set-cookie") {
+            continue;
+        }
+        let Some((cookie_name, raw_cookie_value)) = header_value.split_once('=') else {
+            continue;
+        };
+        let cookie_name = cookie_name.trim();
+        if !matches!(cookie_name, "ttreq" | "store-region" | "store-region-src") {
+            continue;
+        }
+        let cookie_value = raw_cookie_value.split(';').next().unwrap_or_default().trim();
+        if cookie_value.len() > 4096 || cookie_value.chars().any(char::is_control) || cookie_value.contains(';') {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "runtime.series_batch.guest_cookie_invalid",
+            ));
+        }
+        match cookie_name {
+            "ttreq" => profile.ttreq = cookie_value.to_owned(),
+            "store-region" => profile.store_region = cookie_value.to_owned(),
+            "store-region-src" => profile.store_region_src = cookie_value.to_owned(),
+            _ => {}
+        }
+    }
+    profile.validate()
 }
 
 fn merge_series_batch_signature_headers(
@@ -1647,6 +1832,9 @@ mod tests {
     struct SeriesBatchFakeTransport {
         closed: std::sync::atomic::AtomicBool,
         primary_batch_calls: std::sync::atomic::AtomicUsize,
+        registration_calls: std::sync::atomic::AtomicUsize,
+        device_rejection_mode: bool,
+        device_rejection_codes: std::sync::Mutex<Vec<u16>>,
         requests: std::sync::Mutex<Vec<core_protocol::HttpRequest>>,
     }
 
@@ -1655,6 +1843,19 @@ mod tests {
             Self {
                 closed: std::sync::atomic::AtomicBool::new(false),
                 primary_batch_calls: std::sync::atomic::AtomicUsize::new(0),
+                registration_calls: std::sync::atomic::AtomicUsize::new(0),
+                device_rejection_mode: false,
+                device_rejection_codes: std::sync::Mutex::new(Vec::new()),
+                requests: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+        fn with_device_rejections(codes: Vec<u16>) -> Self {
+            Self {
+                closed: std::sync::atomic::AtomicBool::new(false),
+                primary_batch_calls: std::sync::atomic::AtomicUsize::new(0),
+                registration_calls: std::sync::atomic::AtomicUsize::new(0),
+                device_rejection_mode: true,
+                device_rejection_codes: std::sync::Mutex::new(codes),
                 requests: std::sync::Mutex::new(Vec::new()),
             }
         }
@@ -1756,9 +1957,22 @@ mod tests {
                 .push(request.clone());
 
             let response = if request.url.contains("/service/2/device_register/") {
+                let attempt = self.registration_calls.fetch_add(1, Ordering::AcqRel);
+                let (device_id, install_id) = if attempt == 0 {
+                    ("7100000000000101", "7200000000000202")
+                } else {
+                    ("7100000000000102", "7200000000000203")
+                };
                 core_protocol::HttpResponse {
-                    status: 200, final_url: request.url.clone(), headers: Vec::new(),
-                    body: br#"{"code":0,"device_id_str":"7100000000000101","install_id_str":"7200000000000202","klink_egdi":"synthetic-egdi"}"#.to_vec(),
+                    status: 200,
+                    final_url: request.url.clone(),
+                    headers: vec![
+                        ("Set-Cookie".to_owned(), "ttreq=synthetic-ttreq; Path=/".to_owned()),
+                        ("Set-Cookie".to_owned(), "store-region=synthetic-region; Path=/".to_owned()),
+                        ("Set-Cookie".to_owned(), "store-region-src=synthetic-source; Path=/".to_owned()),
+                        ("Set-Cookie".to_owned(), "unrelated=must-not-persist; Path=/".to_owned()),
+                    ],
+                    body: format!(r#"{{"code":0,"device_id_str":"{device_id}","install_id_str":"{install_id}","klink_egdi":"synthetic-egdi"}}"#).into_bytes(),
                 }
             } else if request.url.contains("/service/2/app_alert_check/") {
                 core_protocol::HttpResponse {
@@ -1779,24 +1993,32 @@ mod tests {
                 let is_legacy = query
                     .split('&')
                     .any(|pair| pair.split_once('=').is_some_and(|(name, _)| name == "ts"));
-                if request
-                    .url
-                    .starts_with("https://api3-normal-sinfonlinea.fqnovel.com/")
-                    || is_legacy
-                {
+                let rejection_code = {
+                    let mut codes = self.device_rejection_codes.lock().map_err(|_| core_model::CoreError::new(
+                        core_model::ErrorCode::Transport, "test.series_batch.rejection_lock"))?;
+                    if codes.is_empty() { None } else { Some(codes.remove(0)) }
+                };
+                if let Some(code) = rejection_code {
+                    self.primary_batch_calls.fetch_add(1, Ordering::AcqRel);
                     core_protocol::HttpResponse {
-                        status: 200,
-                        final_url: request.url.clone(),
-                        headers: Vec::new(),
+                        status: 200, final_url: request.url.clone(), headers: Vec::new(),
+                        body: format!(r#"{{"code":0,"BaseResp":{{"StatusCode":{code}}}}}"#).into_bytes(),
+                    }
+                } else if self.device_rejection_mode {
+                    core_protocol::HttpResponse {
+                        status: 200, final_url: request.url.clone(), headers: Vec::new(),
+                        body: series_batch_fixture_response(request)?,
+                    }
+                } else if request.url.starts_with("https://api3-normal-sinfonlinea.fqnovel.com/") || is_legacy {
+                    core_protocol::HttpResponse {
+                        status: 200, final_url: request.url.clone(), headers: Vec::new(),
                         body: series_batch_fixture_response(request)?,
                     }
                 } else {
                     let attempt = self.primary_batch_calls.fetch_add(1, Ordering::AcqRel);
                     core_protocol::HttpResponse {
                         status: if attempt == 0 { 503 } else { 404 },
-                        final_url: request.url.clone(),
-                        headers: Vec::new(),
-                        body: Vec::new(),
+                        final_url: request.url.clone(), headers: Vec::new(), body: Vec::new(),
                     }
                 }
             } else {
@@ -1813,6 +2035,105 @@ mod tests {
         fn close(&self) {
             self.closed
                 .store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+
+    #[derive(Default)]
+    struct SeriesBatchTestLifecycleState {
+        profile: Option<core_model::DeviceProfile>,
+        activated: std::collections::HashSet<(String, String)>,
+        registration_calls: usize,
+        heartbeat_calls: usize,
+        activation_calls: usize,
+        recovery_calls: usize,
+        heartbeat_due: bool,
+    }
+
+    struct SeriesBatchTestLifecycle {
+        state: std::sync::Mutex<SeriesBatchTestLifecycleState>,
+    }
+
+    impl SeriesBatchTestLifecycle {
+        fn new(profile: Option<core_model::DeviceProfile>) -> Self {
+            Self { state: std::sync::Mutex::new(SeriesBatchTestLifecycleState {
+                profile, ..SeriesBatchTestLifecycleState::default()
+            }) }
+        }
+        fn set_heartbeat_due(&self) -> Result<(), std::io::Error> {
+            self.state.lock().map_err(|_| std::io::Error::other("lifecycle state poisoned"))?.heartbeat_due = true;
+            Ok(())
+        }
+        fn stats(&self) -> Result<(usize, usize, usize, usize), std::io::Error> {
+            let s = self.state.lock().map_err(|_| std::io::Error::other("lifecycle state poisoned"))?;
+            Ok((s.registration_calls, s.heartbeat_calls, s.activation_calls, s.recovery_calls))
+        }
+    }
+
+    impl super::SeriesBatchDeviceLifecycleHost for SeriesBatchTestLifecycle {
+        fn prepare_profile(
+            &self, candidate: &core_model::DeviceProfile, now_ms: i64,
+            action: &mut dyn FnMut(super::DeviceLifecycleAction, &core_model::DeviceProfile)
+                -> Result<core_model::DeviceProfile, core_model::CoreError>,
+        ) -> Result<core_model::DeviceProfile, core_model::CoreError> {
+            let mut s = self.state.lock().map_err(|_| core_model::CoreError::new(
+                core_model::ErrorCode::ProfileStore, "test.series_batch.lifecycle_lock"))?;
+            let mut profile = s.profile.clone().unwrap_or_else(|| candidate.clone());
+            s.profile = Some(profile.clone());
+            if profile.device_id.is_empty() && profile.install_id.is_empty() {
+                profile = action(super::DeviceLifecycleAction::Register, &profile)?;
+                s.registration_calls += 1;
+                s.profile = Some(profile.clone());
+            }
+            if s.heartbeat_due {
+                profile.last_device_heartbeat_attempt_at = now_ms;
+                s.profile = Some(profile.clone());
+                profile = action(super::DeviceLifecycleAction::Heartbeat, &profile)?;
+                profile.last_device_heartbeat_at = now_ms;
+                s.heartbeat_calls += 1;
+                s.heartbeat_due = false;
+            }
+            let key = (profile.device_id.clone(), profile.install_id.clone());
+            if !s.activated.contains(&key) {
+                profile = action(super::DeviceLifecycleAction::Activate, &profile)?;
+                s.activation_calls += 1;
+                s.activated.insert(key);
+            }
+            profile.validate()?;
+            s.profile = Some(profile.clone());
+            Ok(profile)
+        }
+        fn recover_rejected_profile(
+            &self, rejected: &core_model::DeviceProfile,
+            register: &mut dyn FnMut(&core_model::DeviceProfile)
+                -> Result<core_model::DeviceProfile, core_model::CoreError>,
+        ) -> Result<core_model::DeviceProfile, core_model::CoreError> {
+            let mut s = self.state.lock().map_err(|_| core_model::CoreError::new(
+                core_model::ErrorCode::ProfileStore, "test.series_batch.recovery_lock"))?;
+            if let Some(current) = s.profile.as_ref() {
+                if current.device_id != rejected.device_id || current.install_id != rejected.install_id {
+                    return Ok(current.clone());
+                }
+            }
+            s.recovery_calls += 1;
+            s.registration_calls += 1;
+            let old_key = (rejected.device_id.clone(), rejected.install_id.clone());
+            let mut candidate = rejected.clone();
+            candidate.device_id.clear();
+            candidate.install_id.clear();
+            candidate.klink_egdi.clear();
+            candidate.ttreq.clear();
+            candidate.store_region.clear();
+            candidate.store_region_src.clear();
+            let next = register(&candidate)?;
+            next.validate()?;
+            if next.device_id.is_empty() || next.install_id.is_empty()
+                || (next.device_id == rejected.device_id && next.install_id == rejected.install_id) {
+                return Err(core_model::CoreError::new(
+                    core_model::ErrorCode::DeviceRegistration, "test.series_batch.recovery_identity"));
+            }
+            s.activated.remove(&old_key);
+            s.profile = Some(next.clone());
+            Ok(next)
         }
     }
 
@@ -1861,15 +2182,10 @@ mod tests {
         });
         let device_protocol = core_protocol::V103DeviceProtocol::new_default();
         let profile = series_batch_test_profile(true)?;
-        let mut batch = runtime
-            .begin_operation()?
-            .begin_catalog_series_batch(&plan)?;
+        let lifecycle = SeriesBatchTestLifecycle::new(None);
+        let mut batch = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
         let result = batch.execute_series_batch(
-            &protocol,
-            &device_protocol,
-            &profile,
-            &signer,
-            1_796_379_072_345,
+            &protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_072_345,
         )?;
 
         assert_eq!(result.items.len(), ids.len());
@@ -1883,6 +2199,10 @@ mod tests {
         );
         assert_eq!(result.profile.device_id, "7100000000000101");
         assert_eq!(result.profile.install_id, "7200000000000202");
+        assert_eq!(result.profile.ttreq, "synthetic-ttreq");
+        assert_eq!(result.profile.store_region, "synthetic-region");
+        assert_eq!(result.profile.store_region_src, "synthetic-source");
+        assert_eq!(lifecycle.stats()?, (1, 0, 1, 0));
         assert_eq!(batch.request_budget_used(), 6);
         assert_eq!(batch.request_budget_remaining(), 0);
         assert_eq!(signer_calls.load(Ordering::Acquire), 4);
@@ -1962,6 +2282,116 @@ mod tests {
     }
 
     #[test]
+    fn m6_series_batch_recovers_both_v103_device_rejections_once() -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::Arc;
+        for rejection_code in [263175_u16, 263176_u16] {
+            let protocol = V103CatalogProtocol::default();
+            let ids = vec!["7100000000000201".to_owned()];
+            let plan = protocol.resolve_series_batch_plan(&ids, 5)?;
+            let transport = Arc::new(SeriesBatchFakeTransport::with_device_rejections(vec![rejection_code]));
+            let runtime = super::CoreRuntime::new(Arc::clone(&transport),
+                core_model::CoreConfig { request_budget: 1, series_batch_request_budget: 5, ..core_model::CoreConfig::default() },
+                RuntimeLimits::default())?;
+            let signer = core_protocol::V103Signer::new(FakeSignatureBackend { calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)) });
+            let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+            let profile = series_batch_test_profile(false)?;
+            let old_identity = (profile.device_id.clone(), profile.install_id.clone());
+            let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
+            let mut batch = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+            let result = batch.execute_series_batch(&protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_072_345)?;
+            assert_eq!(result.items.len(), 1);
+            assert_ne!((result.profile.device_id.clone(), result.profile.install_id.clone()), old_identity);
+            assert_eq!(result.profile.ttreq, "synthetic-ttreq");
+            assert_eq!(result.profile.store_region, "synthetic-region");
+            assert_eq!(result.profile.store_region_src, "synthetic-source");
+            assert_eq!(batch.request_budget_used(), 5);
+            assert_eq!(batch.request_budget_remaining(), 0);
+            assert_eq!(transport.requests()?.len(), 5);
+            assert_eq!(lifecycle.stats()?, (1, 0, 2, 1));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn m6_series_batch_second_device_rejection_is_terminal_without_budget_reset()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::Arc;
+        let protocol = V103CatalogProtocol::default();
+        let ids = vec!["7100000000000201".to_owned()];
+        let plan = protocol.resolve_series_batch_plan(&ids, 5)?;
+        let transport = Arc::new(SeriesBatchFakeTransport::with_device_rejections(vec![263175, 263176]));
+        let runtime = super::CoreRuntime::new(Arc::clone(&transport),
+            core_model::CoreConfig { request_budget: 1, series_batch_request_budget: 5, ..core_model::CoreConfig::default() },
+            RuntimeLimits::default())?;
+        let signer = core_protocol::V103Signer::new(FakeSignatureBackend { calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)) });
+        let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+        let profile = series_batch_test_profile(false)?;
+        let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
+        let mut batch = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+        let error = batch.execute_series_batch(&protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_072_345)
+            .err().ok_or_else(|| std::io::Error::other("expected repeated rejection"))?;
+        assert_eq!(error.code().as_str(), core_model::ErrorCode::DeviceRegistration);
+        assert_eq!(batch.request_budget_used(), 5);
+        assert_eq!(batch.request_budget_remaining(), 0);
+        assert_eq!(transport.requests()?.len(), 5);
+        assert_eq!(lifecycle.stats()?, (1, 0, 2, 1));
+        Ok(())
+    }
+
+    #[test]
+    fn m6_series_batch_recovery_cannot_replenish_exhausted_budget()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::Arc;
+        let protocol = V103CatalogProtocol::default();
+        let ids = vec!["7100000000000201".to_owned()];
+        let plan = protocol.resolve_series_batch_plan(&ids, 4)?;
+        let transport = Arc::new(SeriesBatchFakeTransport::with_device_rejections(vec![263175]));
+        let runtime = super::CoreRuntime::new(Arc::clone(&transport),
+            core_model::CoreConfig { request_budget: 1, series_batch_request_budget: 4, ..core_model::CoreConfig::default() },
+            RuntimeLimits::default())?;
+        let signer = core_protocol::V103Signer::new(FakeSignatureBackend { calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)) });
+        let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+        let profile = series_batch_test_profile(false)?;
+        let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
+        let mut batch = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+        let error = batch.execute_series_batch(&protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_072_345)
+            .err().ok_or_else(|| std::io::Error::other("expected shared budget exhaustion"))?;
+        assert_eq!(error.code().as_str(), core_model::ErrorCode::RequestBudgetExceeded);
+        assert_eq!(batch.request_budget_used(), 4);
+        assert_eq!(batch.request_budget_remaining(), 0);
+        assert_eq!(transport.requests()?.len(), 4);
+        assert_eq!(lifecycle.stats()?, (1, 0, 2, 1));
+        Ok(())
+    }
+
+    #[test]
+    fn m6_series_batch_reuses_activation_and_runs_host_scheduled_heartbeat()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::Arc;
+        let protocol = V103CatalogProtocol::default();
+        let ids = vec!["7100000000000201".to_owned()];
+        let plan = protocol.resolve_series_batch_plan(&ids, 4)?;
+        let transport = Arc::new(SeriesBatchFakeTransport::new());
+        let runtime = super::CoreRuntime::new(Arc::clone(&transport),
+            core_model::CoreConfig { request_budget: 1, series_batch_request_budget: 4, ..core_model::CoreConfig::default() },
+            RuntimeLimits::default())?;
+        let signer = core_protocol::V103Signer::new(FakeSignatureBackend { calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)) });
+        let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+        let profile = series_batch_test_profile(false)?;
+        let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
+        let mut first = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+        first.execute_series_batch(&protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_072_345)?;
+        assert_eq!(lifecycle.stats()?, (0, 0, 1, 0));
+        lifecycle.set_heartbeat_due()?;
+        let mut second = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+        let result = second.execute_series_batch(&protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_172_345)?;
+        assert_eq!(result.profile.last_device_heartbeat_attempt_at, 1_796_379_172_345);
+        assert_eq!(result.profile.last_device_heartbeat_at, 1_796_379_172_345);
+        assert_eq!(lifecycle.stats()?, (0, 1, 1, 0));
+        Ok(())
+    }
+
+    #[test]
     fn m6_series_batch_budget_exhaustion_stops_before_legacy_transport()
     -> Result<(), Box<dyn std::error::Error>> {
         use std::sync::Arc;
@@ -1983,16 +2413,11 @@ mod tests {
         });
         let device_protocol = core_protocol::V103DeviceProtocol::new_default();
         let profile = series_batch_test_profile(true)?;
-        let mut batch = runtime
-            .begin_operation()?
-            .begin_catalog_series_batch(&plan)?;
+        let lifecycle = SeriesBatchTestLifecycle::new(None);
+        let mut batch = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
         let error = batch
             .execute_series_batch(
-                &protocol,
-                &device_protocol,
-                &profile,
-                &signer,
-                1_796_379_072_345,
+                &protocol, &device_protocol, &lifecycle, &profile, &signer, 1_796_379_072_345,
             )
             .err()
             .ok_or_else(|| std::io::Error::other("expected request-budget exhaustion"))?;
