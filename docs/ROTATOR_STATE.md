@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_AUDIT_PENDING
-role: AUDITOR
-mode: INDEPENDENT_REAUDIT_M5_VERIFIER_HARDENING
+status: M5_TECHNICAL_AUDIT_PASS_REVIEW_PENDING_RU001
+role: REVIEWER
+mode: INDEPENDENT_REVIEW_M5_RU001_GATE
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
@@ -17,35 +17,31 @@ execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  effective_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 2
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 is complete, independently audited/reviewed and merged at PR #4 merge SHA
-    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. M5 remains the sole active Milestone
-    branch and Draft PR #5. Current code SHA fdabe1771221a6404d69f6b14a2b04a84c2f4559
-    passed exact Rust Fast CI #47806518079 / job 146585737144: release panic/unsafe
-    policy, Format, Clippy, Build, Test and dependency license/advisory all succeeded;
-    198 passed, 0 failed; cargo-deny advisories/bans/licenses/sources all ok.
-    Append-only acceptance evidence is at PR head
-    3f0a32926214f9afa0ddb3310c61d029544416bb; its exact-head Rust Fast CI
-    #47806894750 / job 146587030697 completed/success with all required steps.
-    The first pre-rustfmt batch ad9d164d8455e9446e6832779022d72062b869c0 failed
-    Format only; it was corrected in fdabe1771221a6404d69f6b14a2b04a84c2f4559.
-    Independent Auditor re-review of AUD-M5-004 is now the next role. Main's RU-001
-    row in docs/PARITY_MATRIX.md remains PLANNED and that path is outside M5
-    allowed_paths/shared_write_allowlist; do not edit it or merge before an authorized
-    disposition. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains pending
-    global fixture audit; AUD-M0-002 remains mandatory before public Release. Production
-    Legacy signing and host CSPRNG wiring remain unproven; no live-upstream,
-    physical-device or actual playback claim is made.
+    M4 is already independently audited, reviewed and merged at PR #4 merge SHA
+    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. No active M4 PR exists; do not reopen
+    or replace it. M5 is the sole active Milestone on branch
+    rotator/m5-media-cenc-range-20261207 / PR #5. Current code SHA fdabe1771221a6404d69f6b14a2b04a84c2f4559
+    and PR-head SHA 3f0a32926214f9afa0ddb3310c61d029544416bb both have exact Rust Fast CI completed/success,
+    including panic/unsafe policy, Format, Clippy, Build, Test and dependency
+    license/advisory steps. Independent Auditor re-review reports P0=0/P1=0/P2=0
+    and closes AUD-M5-004. Final M5 acceptance and merge remain blocked because
+    main docs/PARITY_MATRIX.md RU-001 is still PLANNED and outside this work item's
+    allowed paths; only an authorized matrix update or equivalent approved
+    governance disposition can clear it. PM-CATALOG-017 remains an M6 KEEP;
+    PM-FIXTURE-029 remains pending global fixture audit; AUD-M0-002 remains
+    mandatory before public Release. No live-upstream, production DRM, physical
+    device or actual playback claim is made.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
 code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
 patch_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
-acceptance_doc_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+acceptance_doc_sha: b213643f2359d0b96f72ec362d57212a6a40edf1
 candidate_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
 candidate_ci_run_id: 47806518079
 candidate_ci_job_id: 146585737144
@@ -57,7 +53,7 @@ audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: PENDING_AUDITOR_REAUDIT
+reviewer_disposition: PENDING_INDEPENDENT_REVIEW_RU001_GATE
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-a9b4f15.md
   report_blob_sha: 74c0d12b750c57eafc0e3bd7914e72f04b2aa931
@@ -73,8 +69,8 @@ latest_audit_report:
     Audit report, Developer handoff and state are committed atomically. Resolve the
     containing commit from the live rotator-state branch HEAD after this write.
 latest_handoff:
-  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-reauditor-to-developer.md
-  handoff_blob_sha: 49cc521b2b0f75dd477b02126370080c4f465daf
+  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-reviewer-fdabe177.md
+  handoff_blob_sha: 36b0285f9e052b25b0d82510997bb6597ad1e793
   handoff_commit_sha: null
   committed_with_state: true
   atomic_commit_note: >-
@@ -84,41 +80,36 @@ latest_handoff:
 latest_candidate_evidence:
   milestone: M5
   work_item_id: M5-MEDIA-CENC-RANGE-001
-  code_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+  code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
   code_ci:
     workflow: Rust Fast CI
-    run_id: 47802671448
-    job_id: 146572493769
-    head_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+    run_id: 47806518079
+    job_id: 146585737144
+    head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
     status: completed
     conclusion: success
-  acceptance_doc_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  acceptance_doc_sha: b213643f2359d0b96f72ec362d57212a6a40edf1
   exact_pr_head_ci:
-    run_id: 47803595461
-    job_id: 146575650917
-    head_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
+    run_id: 47806894750
+    job_id: 146587030697
+    head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
     status: completed
     conclusion: success
-  previous_ledger_snapshot_ci:
-    run_id: 47802864153
-    job_id: 146573154726
-    head_sha: 05ab0a08d2272c2dd72f826bd69168bc44233a39
-    status: completed
-    conclusion: success
-  tests_passed: 197
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  tests_passed: 198
   tests_failed: 0
-  required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
   parity_matrix_status: PLANNED
   parity_matrix_path: docs/PARITY_MATRIX.md
   parity_matrix_path_authorized_for_m5: false
-  parity_matrix_gate: OPEN_REVIEW_REQUIRED
-  decision: AUDIT_RETURN_TO_DEVELOPER
+  parity_matrix_gate: BLOCKS_FINAL_ACCEPTANCE_AND_MERGE
+  decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE
   p0: 0
   p1: 0
-  p2: 1
+  p2: 0
   current_pr_number: 5
   current_pr_state: OPEN_DRAFT
-  next_role: DEVELOPER
+  next_role: REVIEWER
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
@@ -7917,5 +7908,22 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Handoff created at `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor-aud-m5-004.md`, commit `27ffbf8ea133a17b80413d6e4c2a8eb7114fd6a5`. AUDITOR must inspect the exact current PR diff and independently decide AUD-M5-004 closure; no Developer self-audit/approval/merge was performed.
 - RU-001 in main `docs/PARITY_MATRIX.md` remains PLANNED and outside M5 write authorization. This is still a blocking governance gate; do not fully accept or merge M5 until authorized disposition exists. Preserve PM-CATALOG-017, PM-FIXTURE-029 and AUD-M0-002 as above.
 - Current role: AUDITOR. Reviewer remains pending and may act only after the independent Auditor's result, with RU-001 still treated as a merge gate.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+## M5 independent Auditor re-review — 2026-12-07
+
+- Live main HEAD: `e5c99a51d8f09bd0754a489dc82150191d47773b`; rotator-state parent HEAD before this atomic report/state write: `110527cb5343bde9d03f7aeeabc9aa614c52d10d`.
+- M4 is already technically accepted and merged: PR #4 head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; final independent Auditor and Reviewer evidence remains recorded above. No M4 changes were made.
+- Current M5 code SHA `fdabe1771221a6404d69f6b14a2b04a84c2f4559`; PR #5 is OPEN/DRAFT on `rotator/m5-media-cenc-range-20261207`, exact HEAD `3f0a32926214f9afa0ddb3310c61d029544416bb`. Live branch inventory is exactly main, rotator-state and the single M5 branch.
+- Code exact CI: Rust Fast CI #47806518079/job 146585737144, exact head SHA, completed/success; all required panic/unsafe, Format, Clippy, Build, Test and dependency license/advisory steps success; 198 passed/0 failed.
+- PR-head exact CI: Rust Fast CI #47806894750/job 146587030697, exact head SHA, completed/success; the same required steps all success.
+- The complete 11-path PR diff is within M5 allowed paths/shared allowlist. AUD-M5-001/002/003 remain fixed. AUD-M5-004 is fixed by exact/non-empty range coverage assertions, 7 required ranges per IV mode, fixture structure non-empty guards and empty/missing/undersized range negative tests. Independent audit decision: P0=0/P1=0/P2=0.
+- **Final M5 acceptance/merge remains blocked:** live main `docs/PARITY_MATRIX.md` still marks RU-001 PLANNED, and that path is outside M5 authorization. This node did not modify the matrix or broaden scope. Reviewer must HOLD until an authorized disposition exists.
+- Preserve PM-CATALOG-017 as M6 KEEP, PM-FIXTURE-029 as pending global fixture audit, AUD-M0-002 as mandatory pre-public-Release rights gate. No production DRM, live-upstream, device or physical-playback claim.
+- Current / next role: REVIEWER / INDEPENDENT_REVIEW_M5_RU001_GATE. Do not merge PR #5 while RU-001 remains unresolved. No background worker is running or claimed.
+- Audit report: `audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md`; Reviewer handoff: `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-reviewer-fdabe177.md`. Both are committed atomically with this state.
+- Historical counters preserved: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
