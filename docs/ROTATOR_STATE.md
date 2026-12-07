@@ -5857,3 +5857,50 @@ This append-only checkpoint records a fresh live verification. No production cod
 - Next task: obtain/use a genuine authorized GitHub ref-deletion capability, safely remove only the independently reviewed stale refs after immediate revalidation, then re-query all branches and open PRs. Hand off to DEVELOPER for one batched M5 work item only after the branch invariant is restored.
 - Historical counters remain unchanged: `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. This live read and state-only checkpoint is not an engineering failure.
 - No background process is running or claimed.
+
+latest_execution:
+  verification_date_local: 2026-12-06
+  role_executed: REVIEWER
+  disposition: M4_ALREADY_ACCEPTED_AND_MERGED; M5_BLOCKED_BY_GOVERNANCE
+  verified_main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  verified_rotator_state_parent_head: d6d78f3c6a716ac61460fb45589ca7057a913538
+  m4:
+    pr_number: 4
+    pr_state: closed
+    merged: true
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_ci_run: 47753015330
+    code_ci_job: 146409991525
+    pr_head_ci_run: 47753147625
+    pr_head_ci_job: 146410400520
+    merge_ci_run: 47754815380
+    merge_ci_job: 146415662662
+    reconciliation_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+    reconciliation_ci_run: 47754837935
+    reconciliation_ci_job: 146415892753
+    ci_conclusion: completed_success
+    tests: 187_passed_0_failed
+    auditor_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    reviewer_disposition: APPROVE_M4_MERGE
+  branch_inventory:
+    total_branch_refs: 8
+    permanent_branches: [main, rotator-state]
+    open_pr_count: 0
+    non_permanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+  governance_gate:
+    id: ROTATOR-OPS-P2-001
+    safe_delete_ref_capability: UNAVAILABLE
+    refs_modified_or_deleted: false
+    m5_branch_creation: BLOCKED
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  next_task: Obtain a genuinely authorized safe DELETE-ref capability; re-fetch each candidate ref and PR state immediately before each deletion; delete only proven candidates; re-query inventory and unblock M5 only at main + rotator-state + at most one active Milestone branch.
