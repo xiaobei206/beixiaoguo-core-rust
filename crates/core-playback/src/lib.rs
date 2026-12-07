@@ -1339,14 +1339,14 @@ mod tests {
         let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)?;
         let selection = playback.select(&PlaybackOptions::default())?;
         let derived = selection.derive_content_key()?;
-        assert_eq!(derived.hex(), "0123456789abcdef");
-        assert_eq!(derived.version(), "v1");
+        assert_eq!(derived.hex(), "0123456789abcdef0123456789abcdef");
+        assert_eq!(derived.version(), "version-123456");
         let debug = format!("{playback:?}");
         let json = serde_json::to_string(&playback)?;
         assert!(!debug.contains("mb0T+lqz"));
         assert!(!json.contains("mb0T+lqz"));
-        assert!(!debug.contains("0123456789abcdef"));
-        assert!(!json.contains("0123456789abcdef"));
+        assert!(!debug.contains("0123456789abcdef0123456789abcdef"));
+        assert!(!json.contains("0123456789abcdef0123456789abcdef"));
         Ok(())
     }
 
@@ -1372,7 +1372,7 @@ mod tests {
             capabilities: PlaybackCapabilities::default(),
         })?;
         assert!(protected.key_material().is_some());
-        assert_eq!(protected.derive_content_key()?.hex(), "0123456789abcdef");
+        assert_eq!(protected.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
         clear.protected = true;
         assert_eq!(clear.key_material(), None);
         let clear_model = build_playback(
