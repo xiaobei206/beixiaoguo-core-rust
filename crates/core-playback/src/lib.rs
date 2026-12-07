@@ -1752,6 +1752,55 @@ mod tests {
     }
 
     #[test]
+    fn drm_sensitive_accessors_are_explicit_and_formatters_redact()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let raw = fixture_text()?;
+        let candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
+        let material = candidate
+            .streams
+            .first()
+            .and_then(PlaybackStreamCandidate::key_material)
+            .cloned()
+            .ok_or("fixture omitted protected stream key material")?;
+
+        assert!(!material.is_zero());
+        let encoded = material.encoded();
+        assert!(!encoded.is_empty());
+        assert_eq!(format!("{material}"), "[REDACTED]");
+        assert_eq!(
+            format!("{material:?}"),
+            "PlaybackKeyMaterial([REDACTED])"
+        );
+        assert!(!format!("{material}").contains(&encoded));
+        assert!(!format!("{material:?}").contains(&encoded));
+
+        let empty = PlaybackKeyMaterial::default();
+        assert!(empty.is_zero());
+        assert_eq!(empty.encoded(), "");
+
+        let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)?;
+        let selection = playback.select(&PlaybackOptions::default())?;
+        let derived = selection.derive_content_key()?;
+        let hex = derived.hex();
+        let version = derived.version();
+        assert_eq!(hex, "0123456789abcdef0123456789abcdef");
+        assert_eq!(version, "version-123456");
+        assert_eq!(
+            format!("{derived}"),
+            "PlaybackDerivedKey([REDACTED])"
+        );
+        assert_eq!(
+            format!("{derived:?}"),
+            "PlaybackDerivedKey([REDACTED])"
+        );
+        assert!(!format!("{derived}").contains(&hex));
+        assert!(!format!("{derived}").contains(&version));
+        assert!(!format!("{derived:?}").contains(&hex));
+        assert!(!format!("{derived:?}").contains(&version));
+        Ok(())
+    }
+
+    #[test]
     fn no_live_or_real_device_data_is_embedded_in_fixture() -> Result<(), Box<dyn std::error::Error>>
     {
         let raw = fixture_text()?;
