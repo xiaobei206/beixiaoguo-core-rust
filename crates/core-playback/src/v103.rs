@@ -67,7 +67,6 @@ impl V103DeviceMetadata {
                 resolution: self.resolution.clone(),
                 dpi: i64::from(self.dpi),
                 channel: self.channel.clone(),
-                ..DeviceDescriptor::default()
             },
             cdid: self.cdid.clone(),
             openudid: self.open_udid.clone(),

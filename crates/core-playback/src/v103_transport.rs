@@ -2,17 +2,16 @@
 
 use crate::identity::CancellationToken;
 use crate::resolver::{PlaybackRequest, PlaybackResponse, PlaybackTransport};
-use crate::v103::{V103DeviceMetadata, V103PlaybackProfile};
 use crate::{PlaybackError, PlaybackSigningMode};
 use core_model::{CoreError, ErrorCode};
 use core_protocol::{
     CancellationToken as CoreCancellationToken, HttpClient, HttpRequest, RedirectPolicy,
-    RequestBudget as CoreRequestBudget, RoundTripper, Signature, SignatureBackend, SigningFamily,
+    RequestBudget as CoreRequestBudget, RoundTripper, SignatureBackend, SigningFamily,
     SigningInput, TransportLimits, V103Signer,
 };
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -350,6 +349,7 @@ fn signing_target(raw: &str) -> Option<(String, String)> {
 mod tests {
     use super::*;
     use crate::v103::V103DeviceMetadata;
+    use crate::resolver::PlaybackProtocol;
     use crate::{PlaybackIdentity, PlaybackProfile, V103PlaybackProfile};
     use core_protocol::{HttpResponse, Signature};
     use std::sync::Mutex;
