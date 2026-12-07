@@ -438,27 +438,52 @@ impl V103CatalogProtocol {
         }
         let mut items = Vec::with_capacity(rows.len().min(page_size));
         for row in rows {
+            // Go unmarshals each row into a struct: null rows are zero-valued,
+            // but every non-null row must be a JSON object.
+            let row = match row {
+                Value::Null => continue,
+                Value::Object(_) => row,
+                _ => return Err(protocol("catalog.danmaku.row")),
+            };
             let comment = match row.get("comment") {
                 Some(Value::Object(value)) => value,
                 None | Some(Value::Null) => continue,
                 _ => return Err(protocol("catalog.danmaku.comment")),
             };
-            let offset = comment
-                .get("expand")
+            // These fields are non-pointer Go structs. Missing/null values
+            // retain their zero value, while present non-objects fail decoding.
+            let common = match comment.get("common") {
+                None | Some(Value::Null) => None,
+                Some(Value::Object(value)) => Some(value),
+                _ => return Err(protocol("catalog.danmaku.comment_common")),
+            };
+            let content = match common.and_then(|value| value.get("content")) {
+                None | Some(Value::Null) => None,
+                Some(Value::Object(value)) => Some(value),
+                _ => return Err(protocol("catalog.danmaku.comment_content")),
+            };
+            let expand = match comment.get("expand") {
+                None | Some(Value::Null) => None,
+                Some(Value::Object(value)) => Some(value),
+                _ => return Err(protocol("catalog.danmaku.comment_expand")),
+            };
+            let stat = match comment.get("stat") {
+                None | Some(Value::Null) => None,
+                Some(Value::Object(value)) => Some(value),
+                _ => return Err(protocol("catalog.danmaku.comment_stat")),
+            };
+            let offset = expand
                 .and_then(|v| v.get("offset_time"))
                 .and_then(|v| wire_i64(Some(v)).ok())
                 .filter(|v| *v >= 0);
             let Some(offset_ms) = offset else {
                 continue;
             };
-            let text = comment
-                .get("common")
-                .and_then(|v| v.get("content"))
-                .and_then(|v| v.get("text"))
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .trim()
-                .to_owned();
+            let text = match content.and_then(|value| value.get("text")) {
+                None | Some(Value::Null) => String::new(),
+                Some(Value::String(value)) => value.trim().to_owned(),
+                _ => return Err(protocol("catalog.danmaku.text_type")),
+            };
             if text.is_empty() {
                 continue;
             }
@@ -473,21 +498,18 @@ impl V103CatalogProtocol {
             if id.len() > MAX_ID || id.chars().any(char::is_control) {
                 continue;
             }
-            let created = comment
-                .get("common")
+            let created = common
                 .and_then(|v| v.get("create_timestamp"))
                 .and_then(|v| wire_i64(Some(v)).ok())
                 .filter(|v| *v > 0 && *v <= 253_402_300_799)
                 .and_then(unix_to_go_time)
                 .unwrap_or_default();
-            let likes = comment
-                .get("stat")
+            let likes = stat
                 .and_then(|v| v.get("digg_count"))
                 .and_then(|v| wire_i64(Some(v)).ok())
                 .filter(|v| *v > 0)
                 .unwrap_or(0);
-            let plus_ones = comment
-                .get("stat")
+            let plus_ones = stat
                 .and_then(|v| v.get("add_one_count"))
                 .and_then(|v| wire_i64(Some(v)).ok())
                 .filter(|v| *v > 0)
@@ -576,6 +598,24 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
         .is_ok()
     {
         return Err("Danmaku service error fixture was accepted".into());
+    }
+    for fixture in [
+        "danmaku_malformed_scalar_row_response.json",
+        "danmaku_malformed_text_response.json",
+        "danmaku_malformed_common_response.json",
+        "danmaku_malformed_content_response.json",
+        "danmaku_malformed_expand_response.json",
+        "danmaku_malformed_stat_response.json",
+    ] {
+        let malformed = std::fs::read(directory.join(fixture))?;
+        if protocol
+            .parse_danmaku_response(200, &malformed, &base_options)
+            .is_ok()
+        {
+            return Err(std::io::Error::other(format!(
+                "Danmaku malformed fixture {fixture} was accepted"
+            )).into());
+        }
     }
 
     let request_options = DanmakuResolvedOptions {
