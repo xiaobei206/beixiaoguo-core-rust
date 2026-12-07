@@ -151,3 +151,11 @@
 - Monotonic counters: root_attempt_count=94, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1, deep marker100 / next150.
 - Corrective commit 8f5c078714962299d077de660da82483cec81175 (parent b59e82eaf8b46d133a077f76ae60a3301ad9b9b1) applies the exact rustfmt output only. Exact-head CI is pending.
 - The new identity tests cover Go Core invalid TTL/identity and cancellable waiter semantics; do not claim validated until this SHA's tests run successfully.
+
+## M4 identity cache parity exact-head CI green — 2026-12-06
+
+- Rust Fast CI run #250 (47739469254) completed success on exact candidate SHA 8f5c078714962299d077de660da82483cec81175; job 146367085739 success.
+- Verified all workflow gates: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory. Test suites: 17 + 47 + 74 + 10 + 4 + 4 + 7 = 163 passed, zero failed. This includes rejects_invalid_ttl_and_identity_values and waiter_cancellation_does_not_abort_shared_refresh (both passed), parity-cli M1/M2/M3/M4 fixture verifier tests and CLI integration tests. Artifact count: ${artifactR.result.artifacts?.length||0}.
+- The Format-only failure #249 is closed by this exact-head pass. Cumulative counters remain root_attempt_count=94, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1; marker100 / next150.
+- Current M4 implementation now includes end-to-end primary route, ByteVC2 fallback, terminal HTTP status handling, dynamic content-type map-key regression, and Go identity-cache TTL/validation/waiter-cancellation regressions. Remaining DEVELOPER work: complete exact field/JSON and route/error matrix reconciliation for PM-PLAYBACK-023, key lifecycle and identity KEEP rows PM-PLAYBACK-024/025, and verify parity-cli M4 fixture evidence. M3 final acceptance remains PENDING until the separately required independent auditor/reviewer act; no fabricated M3 PASS.
+- PR #4 remains open/draft/unmerged. Only after M4 evidence is complete may this candidate be handed to independent AUDITOR, followed by independent REVIEWER. AUD-M0-002 blocks Release.
