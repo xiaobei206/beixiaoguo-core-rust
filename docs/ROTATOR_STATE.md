@@ -7,11 +7,11 @@ mode: PATCH_M5_AUDIT_FINDING_BATCH
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
-root_attempt_count: 122
+root_attempt_count: 123
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -42,16 +42,16 @@ automation_policy:
     physical-device playback claim is made.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-code_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
-patch_sha: a9b4f15ba59f7c8f7f3a0887177277fbea5793ce
+code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+patch_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
 acceptance_doc_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
-candidate_pr_head_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
-candidate_ci_run_id: 47802671448
-candidate_ci_job_id: 146572493769
-candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: 47803595461
-exact_pr_head_ci_job_id: 146575650917
-exact_pr_head_ci_conclusion: success
+candidate_pr_head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+candidate_ci_run_id: 47806518079
+candidate_ci_job_id: 146585737144
+candidate_ci_conclusion: in_progress
+exact_pr_head_ci_run_id: 47806518079
+exact_pr_head_ci_job_id: 146585737144
+exact_pr_head_ci_conclusion: in_progress
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
@@ -7908,11 +7908,15 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Current role changes from AUDITOR to DEVELOPER. No failure counters were reset; no new CI failure was recorded. M4 PR #4 is already closed/merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06 and was not altered.
 
 
-## Live independent re-audit — 2026-12-07 (AUDITOR → DEVELOPER)
+## M5 verifier-hardening Developer batch — 2026-12-07
 
-- Live refs immediately before this write: main=e5c99a51d8f09bd0754a489dc82150191d47773b; rotator-state prior HEAD=9d4fcac1896deddacf9d51f6ba1509851cd8eb71; M5 PR #5 remains OPEN/DRAFT at exact HEAD 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a. PR #4 is closed and merged; do not reopen or replace it.
-- Exact code CI run 47802671448/job 146572493769 and exact PR-head CI run 47803595461/job 146575650917 both completed/success with matching head_sha and all required steps successful; each reports 197 passed / 0 failed.
-- AUD-M5-001, AUD-M5-002 and AUD-M5-003 are closed by the current candidate's preflight/tests and independent vector re-computation. New AUD-M5-004 is P2: verify-m5 can vacuously pass its range and parser structural checks when relevant Fixture arrays are emptied. Decision AUDIT_RETURN_TO_DEVELOPER, P0=0/P1=0/P2=1. See audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-a9b4f15.md; next role is DEVELOPER via handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-reauditor-to-developer.md.
-- RU-001 in main docs/PARITY_MATRIX.md remains PLANNED, outside M5 write authorization. This acceptance gate remains open; do not edit the matrix or declare M5 fully accepted/merge-ready without authorized disposition.
-- Historical counters unchanged: root_attempt_count=122, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. Local Rust toolchain unavailable; no local test claims. Keep PM-CATALOG-017 (M6 KEEP), PM-FIXTURE-029 (global Fixture audit pending), and AUD-M0-002 (mandatory pre-Release rights gate).
-- Next role: DEVELOPER. Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246.
+- Live M4 remains complete: PR #4 closed/merged at `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; independent AUDITOR and REVIEWER passed. PR #4 was not reopened and no substitute M4 branch/PR was created.
+- M5 remains the sole active Milestone work item, same branch `rotator/m5-media-cenc-range-20261207`, same Draft PR #5. The existing candidate `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce` was returned by independent AUDITOR for P2 AUD-M5-004 only.
+- Developer batch committed at `ad9d164d8455e9446e6832779022d72062b869c0`: `verify-m5` now rejects absent/empty/incomplete range arrays, enforces exact full-sample/non-aligned/AES-block-crossing range coverage for 16-byte and 8-byte IV fixtures, preserves all seven 8-byte-IV points (starts 3/15/16/29), rejects empty ciphertext/plaintext/source/box fixtures and incomplete MP4 top-level/nested expected assertions, and adds negative missing/empty/undersized range regression. The 16-byte sample fixture now includes its full 143-byte range.
+- Exact PR-head Rust Fast CI for `ad9d164...` was run as #47806387254 / job 146585293400. It failed **Format only**; the Actions log identified four rustfmt layout changes. Clippy/Build/Test/license were skipped by workflow dependency. No Rust behavior failure is claimed.
+- Applied all rustfmt corrections together; follow-up commit `fdabe1771221a6404d69f6b14a2b04a84c2f4559` is current code SHA and current PR #5 HEAD. Exact SHA CI #47806518079 / job 146585737144 is **in_progress** at this state write. Its result is not pre-claimed.
+- No local `cargo`, `rustc`, or `rustfmt` is available; no local Rust check is claimed. RU-001 in main `docs/PARITY_MATRIX.md` remains PLANNED and outside current M5 write authorization. Do not alter it or merge without authorized disposition.
+- Preserve M6 KEEP PM-CATALOG-017, global Fixture audit PM-FIXTURE-029, and pre-public-Release source-rights gate AUD-M0-002. No live upstream, production DRM, physical device or actual playback claim.
+- Counters: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=1 (the just-repaired Format-only finding; follow-up exact SHA CI pending). Current role remains DEVELOPER; after exact CI terminal success, append the acceptance-ledger evidence and hand the unchanged M5 PR/branch to an independent AUDITOR. Reviewer and merge remain prohibited.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
