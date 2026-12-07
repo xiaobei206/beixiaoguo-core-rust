@@ -584,8 +584,7 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
         return Err("Danmaku Golden response mismatch".into());
     }
 
-    let malformed_id_body =
-        std::fs::read(directory.join("danmaku_malformed_id_response.json"))?;
+    let malformed_id_body = std::fs::read(directory.join("danmaku_malformed_id_response.json"))?;
     let malformed_id_expected: Value = serde_json::from_slice(&std::fs::read(
         directory.join("danmaku_malformed_id_expected.json"),
     )?)?;
