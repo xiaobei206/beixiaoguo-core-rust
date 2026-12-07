@@ -96,6 +96,7 @@ impl ApiError {
 pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 struct Client {
+    device: DeviceDescriptor,
     profile: Mutex<Option<DeviceProfile>>,
     runtime: CoreRuntime<CallbackRoundTripper>,
     host: Option<Arc<CallbackHost>>,
@@ -109,11 +110,8 @@ struct Client {
 
 impl Client {
     fn profile_json(&self) -> ApiResult<String> {
-        let profile = lock_unpoison(&self.profile);
-        let profile = profile.as_ref().ok_or_else(|| {
-            ApiError::new("profile_missing", "No in-memory profile is available.")
-        })?;
-        serde_json::to_string(profile)
+        let profile = self.profile_snapshot()?;
+        serde_json::to_string(&profile)
             .map_err(|_| ApiError::new("serialization_error", "Profile serialization failed."))
     }
 
@@ -326,7 +324,12 @@ fn create_client(
                 "Playback identity cache could not be initialized.",
             )
         })?;
+    let client_device = profile
+        .as_ref()
+        .map(|saved| saved.device.clone())
+        .ok_or_else(|| ApiError::new("profile_missing", "Initial profile is missing."))?;
     let client = Arc::new(Client {
+        device: client_device,
         profile: Mutex::new(profile),
         runtime,
         host,
@@ -391,6 +394,9 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
 
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
+    if let Some(host) = &client.host {
+        host.cancel_all();
+    }
     client.runtime.runtime().cancel_all();
     client.runtime.runtime().cancel_prefetch();
     let grace = Duration::from_millis(u64::from(grace_ms.min(30_000)));

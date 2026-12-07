@@ -74,13 +74,18 @@ impl Client {
         })
     }
 
-    fn profile_snapshot(&self) -> ApiResult<DeviceProfile> {
-        let profile = lock_unpoison(&self.profile)
-            .as_ref()
-            .cloned()
-            .ok_or_else(|| {
-                ApiError::new("profile_missing", "No in-memory profile is available.")
-            })?;
+    pub(super) fn profile_snapshot(&self) -> ApiResult<DeviceProfile> {
+        // ResetProfile drops identity material but retains the validated immutable
+        // device descriptor. Lazily create a fresh anonymous profile on the next
+        // profile-dependent operation so an explicit reset does not brick the client.
+        let mut guard = lock_unpoison(&self.profile);
+        if guard.is_none() {
+            *guard = Some(super::new_anonymous_profile(self.device.clone())?);
+        }
+        let profile = guard.as_ref().cloned().ok_or_else(|| {
+            ApiError::new("profile_missing", "No in-memory profile is available.")
+        })?;
+        drop(guard);
         profile.validate().map_err(|_| {
             ApiError::new(
                 "profile_invalid",
