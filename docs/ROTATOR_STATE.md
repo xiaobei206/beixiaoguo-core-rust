@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 84
+root_attempt_count: 85
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 50
 
 automation_policy:
@@ -36,8 +36,8 @@ automation_policy:
     root_attempt_count 84, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
     Global AUD-M0-002 remains a mandatory pre-Release source-rights gate.
 
-base_sha: cb43301f2655d391210a92c4b8a24c63e6bcb60f
-code_sha: null
+base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+code_sha: d89ea680e65ffec85d6e9040dba9a69a40840b37
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -3349,3 +3349,6 @@ current_work_item:
     Append the final M3 Reviewer acceptance row to docs/PARITY_ACCEPTANCE.md in the same code-bearing
     M4 commit. Preserve PM-CATALOG-017 as an M6 KEEP gate and AUD-M0-002 as a mandatory pre-Release
     source-rights gate. Do not read lvguo-core, self-audit, merge or release.
+
+last_ci_run_id: 47736559635
+last_ci_status: completed/failure
