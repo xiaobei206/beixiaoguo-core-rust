@@ -32,7 +32,7 @@
 
 ## 当前 M4 专项续作
 - 继续使用现有 `rotator/m4-playback-drm-20261206` 和 PR #4；禁止新建替代分支、拆 M4A–M4E 为多个远端任务或再开 PR。
-- 先核验当前 PR HEAD 和最新 CI。已记录的候选 `84825ee89e6dabb65301bf02915b6d6546736371` 对应 Run #252；必须重新读取实时状态，不能假定 Run 已完成。
+- 先核验当前 PR HEAD、ROTATOR_STATE 中的 `code_sha` 和该精确 SHA 的 CI。历史候选/Run 只能作为历史证据，绝不能替代当前候选的 CI；每次调用均以实时状态分支和 PR HEAD 为准，不在提示词中硬编码旧候选 SHA。
 - 在同一个 M4 work item 内一次完成：PM-PLAYBACK-023 route/JSON/null/omitempty/error 矩阵；PM-PLAYBACK-024/030 每流 KeyMaterial 关联、生命周期与 JSON/Debug 脱敏；PM-IDENTITY-025 TTL/generation/single-flight/取消/invalidate/close/迟到结果并发对账；V103 adapter → resolver → parser → selection → diagnostics 端到端 parity；M3 最终验收账本同步。
 - 不得将 M4 已有部分实现描述为 M4 通过。不得跳过 M2 签名接线、Legacy 安全门控、终止性错误行为或任何 KEEP。
 - 完成所有剩余差距后，进行一次完整本地预检/静态复核，形成一个完整候选提交并核验精确 SHA CI，再转 AUDITOR。不要为每个 M4 子切片单独提交、跑 CI 或交接。
