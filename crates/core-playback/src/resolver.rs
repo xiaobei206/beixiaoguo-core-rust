@@ -519,12 +519,16 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                     }
                 }
 
-                let partial_fallback_api = route_outcome
-                    .0
-                    .candidate
-                    .as_ref()
-                    .map(|candidate| candidate.fallback_api.clone())
-                    .unwrap_or_default();
+                let partial_fallback_api = if route_outcome.0.failure.is_some() {
+                    route_outcome
+                        .0
+                        .candidate
+                        .as_ref()
+                        .map(|candidate| candidate.fallback_api.clone())
+                        .unwrap_or_default()
+                } else {
+                    String::new()
+                };
                 let mut partial_fallback_attempted = false;
                 if !partial_fallback_api.is_empty() && fallback_remaining > 0 {
                     partial_fallback_attempted = true;
