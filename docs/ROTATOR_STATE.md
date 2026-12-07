@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_READY_FOR_BATCHED_IMPLEMENTATION
+status: M5_CANDIDATE_CI_IN_PROGRESS
 role: DEVELOPER
 mode: IMPLEMENT_M5_BATCH
 milestone: M5
@@ -43,13 +43,13 @@ automation_policy:
     playback verification from M4's synthetic/offline evidence.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-code_sha: null
-patch_sha: null
+code_sha: 665fe558fd721da97364ebaf533246e9779eb94c
+patch_sha: 665fe558fd721da97364ebaf533246e9779eb94c
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M4_ACCEPTED_M5_DEVELOPER_HANDOFF
+reviewer_disposition: M5_DRAFT_PR5_OPEN_EXACT_SHA_CI_IN_PROGRESS
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
@@ -7792,3 +7792,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - Created the single active M5 branch `rotator/m5-media-cenc-range-20261207` from exact main SHA `e5c99a51d8f09bd0754a489dc82150191d47773b`. Current branch inventory after creation is the two permanent branches plus this one M5 branch.
 - Current role: DEVELOPER. Current work item/failure group: `M5-MEDIA-CENC-RANGE-001`. Allowed crates: `core-media`, `parity-cli`; allowed paths: `crates/core-media/**`, `crates/parity-cli/**`, `fixtures/m5/**`, with shared write allowlist `Cargo.toml`, `Cargo.lock`, `docs/PARITY_ACCEPTANCE.md`.
 - M5 code candidate, candidate CI, independent audit and Reviewer decision are all pending. Do not create a PR before the complete one-commit implementation batch and static diff review. The current container lacks `cargo` and `rustc`; no local Rust test claim is made.
+
+
+## M5 candidate submitted for exact-SHA CI — 2026-12-07
+
+- The complete M5 source/test/CLI/synthetic-fixture batch was committed on the existing active branch `rotator/m5-media-cenc-range-20261207` at candidate SHA `665fe558fd721da97364ebaf533246e9779eb94c`.
+- Draft PR #5: `https://github.com/xiaobei206/beixiaoguo-core-rust/pull/5`, base `main` at `e5c99a51d8f09bd0754a489dc82150191d47773b`; exact PR head is `665fe558fd721da97364ebaf533246e9779eb94c`.
+- Exact SHA Rust Fast CI run `47799609827`, job `146561984354`, was observed queued then in progress; no pass/fail result is claimed yet. Required steps are panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory checks.
+- Local Rust preflight is unavailable because this execution environment has no `cargo`, `rustc` or `rustfmt`. Do not substitute this limitation or any historical CI run for the exact candidate result.
+- Current role remains DEVELOPER pending exact-SHA CI. No independent M5 audit, Reviewer approval or merge has occurred. If CI fails, inspect the exact failing logs, repair the known failure group as one remediation batch, and rerun on the new exact SHA.
