@@ -7704,3 +7704,74 @@ This append-only checkpoint records the live GitHub read performed for the curre
 ### Handoff — current role remains REVIEWER / GOVERNANCE_CLEANUP
 
 Keep `ROTATOR-OPS-P2-001` open and keep M5 branch creation blocked. On a later call, use an actually authorized safe DELETE-ref capability if available; immediately re-fetch each candidate ref and linked PR before any permitted deletion; preserve unique unmerged work; then re-query all branches and PRs. Transfer to DEVELOPER for one batched M5 work item only after the branch invariant is restored: `main` + `rotator-state` + at most one legitimate active Milestone branch. Historical counters remain `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`; do not reset them. No background process is running or claimed. Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+execution_recheck_2026_12_07_1008z:
+  role: REVIEWER
+  mode: GOVERNANCE_CLEANUP
+  observed_main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  observed_rotator_state_head_before_this_commit: 5b505fec3731cf7f062e7cb910275db23678cd18
+  m4:
+    pr_number: 4
+    state: CLOSED_MERGED
+    reviewed_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+  exact_sha_ci:
+    code_candidate:
+      run_id: 47753015330
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+    reviewed_pr_head:
+      run_id: 47753147625
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+    merge_sha:
+      run_id: 47754815380
+      head_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+      status: completed
+      conclusion: success
+    lockfile_reconciliation:
+      run_id: 47754837935
+      head_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      status: completed
+      conclusion: success
+  parity_ledger:
+    parity_matrix_blob_sha: 216db9974e58ad077259e1c22a5770d43518dc91
+    parity_acceptance_blob_sha: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+    m4_acceptance: PASS
+    m4_scoped_p0_p1_p2: 0
+    pm_catalog_017: KEEP_M6_FOLLOW_UP
+    pm_fixture_029_global: PENDING_FIXTURE_AUDIT
+    aud_m0_002: MANDATORY_PRE_RELEASE_RIGHTS_GATE
+  branch_inventory:
+    live_count: 8
+    open_pr_count: 0
+    permanent_branches: [main, rotator-state]
+    active_m4_ref: rotator/m4-playback-drm-20261206
+    active_m4_ref_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    stale_refs_pending_safe_delete:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    pr1:
+      state: CLOSED_UNMERGED
+      head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+      reviewer_disposition: CLOSED_AS_OBSOLETE_REDUNDANT
+      branch_compare_to_main: 4_ahead_15_behind
+      safe_delete_required: true
+  cleanup:
+    delete_ref_capability_available: false
+    action_taken: READ_ONLY_NO_REF_MUTATION
+    m5_branch_creation: BLOCKED
+  next_role: REVIEWER
+  next_task: >-
+    Continue governance cleanup only with a genuine authorized DELETE-ref capability.
+    Re-fetch each exact ref and linked PR immediately before deletion. Do not emulate
+    deletion via force-update or ref repointing. Re-query all refs and open PRs after
+    cleanup; proceed to one batched M5 work item only when inventory contains main,
+    rotator-state, and at most one active Milestone branch.
