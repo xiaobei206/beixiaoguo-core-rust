@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_TECHNICAL_AUDIT_PASS_REVIEW_PENDING_RU001
+status: M5_REVIEW_HOLD_RU001_AUTHORIZATION
 role: REVIEWER
 mode: INDEPENDENT_REVIEW_M5_RU001_GATE
 milestone: M5
@@ -41,7 +41,7 @@ automation_policy:
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
 code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
 patch_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
-acceptance_doc_sha: b213643f2359d0b96f72ec362d57212a6a40edf1
+acceptance_doc_sha: 3d2347826a8f3cac134de8a8a731a4c3b5501bb5
 candidate_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
 candidate_ci_run_id: 47806518079
 candidate_ci_job_id: 146585737144
@@ -51,9 +51,9 @@ exact_pr_head_ci_job_id: 146587030697
 exact_pr_head_ci_conclusion: success
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
-reviewed_sha: null
+reviewed_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
 
-reviewer_disposition: PENDING_INDEPENDENT_REVIEW_RU001_GATE
+reviewer_disposition: HOLD_NO_APPROVAL_RU001_GATE
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -7924,5 +7924,22 @@ Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 - Current / next role: REVIEWER / INDEPENDENT_REVIEW_M5_RU001_GATE. Do not merge PR #5 while RU-001 remains unresolved. No background worker is running or claimed.
 - Audit report: `audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md`; Reviewer handoff: `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor-to-reviewer-fdabe177.md`. Both are committed atomically with this state.
 - Historical counters preserved: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+## Live REVIEWER decision — 2026-12-07 (M5 RU-001 governance hold)
+
+- Live refs were re-fetched immediately before this decision: main `e5c99a51d8f09bd0754a489dc82150191d47773b`; rotator-state prior HEAD `8c020908d79bb1e38af148cf9e70b4be7423bf11`; sole active M5 branch `rotator/m5-media-cenc-range-20261207` at `3f0a32926214f9afa0ddb3310c61d029544416bb`. PR #5 is the only open PR and remains OPEN/DRAFT/unmerged.
+- M4 is already complete: PR #4 CLOSED/MERGED at `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`, reviewed head `3f3c41b9422679f897fb4e181ab6d907602f35e8`. Its branch is absent from the current live inventory. No M4 ref, PR or replacement was created or changed.
+- Current M5 code SHA `fdabe1771221a6404d69f6b14a2b04a84c2f4559`: exact Rust Fast CI #47806518079/job 146585737144 completed/success, exact head_sha match, required panic/unsafe, Format, Clippy, Build, Test and dependency license/advisory steps success (198 passed/0 failed).
+- Current M5 PR head `3f0a32926214f9afa0ddb3310c61d029544416bb`: exact Rust Fast CI #47806894750/job 146587030697 completed/success, exact head_sha match and all required steps success.
+- Independent Auditor report `audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md`, blob `1dbf327825aeedf955651135b774ca964bb264fd`, records technical audit pass with P0=0/P1=0/P2=0 and external RU-001 gate. The complete 11-path PR diff is within the M5 allowed scope.
+- Main `docs/PARITY_MATRIX.md` blob `216db9974e58ad077259e1c22a5770d43518dc91` still marks RU-001 `PLANNED`. This path is outside the M5 allowed paths/shared allowlist, and no maintainer-authorized update or approved equivalent disposition is present.
+- Reviewer decision: `HOLD_NO_APPROVAL_RU001_GATE`. A GitHub COMMENT review (not APPROVE) was recorded on PR #5 exact head `3f0a32926214f9afa0ddb3310c61d029544416bb`, review ID `6220300333`. PR #5 remains Draft/unmerged; no code, main, matrix or PR mutation was made.
+- Reviewer report: `reviews/M5-MEDIA-CENC-RANGE-001-2026-12-07-reviewer-hold-ru001.md`. The report and this state update are committed atomically to `rotator-state`; resolve their containing commit from the live state branch HEAD after the ref update.
+- Preserve PM-CATALOG-017 as an M6 KEEP, PM-FIXTURE-029 pending global Fixture audit, and AUD-M0-002 as mandatory before public Release. No live-upstream, production DRM, physical-device or physical-playback claim is made.
+- Next role: REVIEWER / HOLD. Resume only after authorized RU-001 governance disposition is recorded, then re-fetch all live evidence. Do not create M6 branch/PR or advance M6 before M5 final acceptance and merge.
+- Historical counters unchanged: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0. No background worker is running or claimed.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
