@@ -4,7 +4,7 @@
 
 ## 每轮开始：先核验实时事实
 
-1. 读取 GitHub 的 `main`、`rotator-state` HEAD 和完整的 `rotator-state/docs/ROTATOR_STATE.md`；读取 `main` 上的 `docs/ROTATOR_AUTOMATION_POLICY.md`、`AGENTS.md`、`docs/ROADMAP.md`、`PARITY_MATRIX.md`、`PARITY_ACCEPTANCE.md`，以及当前 work item 所需的相关基线与 handoff。
+1. 读取 GitHub 的 `main`、`rotator-state` HEAD 和完整的 `rotator-state/docs/ROTATOR_STATE.md`；读取 `main` 上的 `docs/ROTATOR_AUTOMATION_POLICY.md`、`AGENTS.md`、`docs/ROADMAP.md`、`docs/PARITY_MATRIX.md`、`docs/PARITY_ACCEPTANCE.md`，以及当前 work item 所需的相关基线与 handoff。
 2. 实时枚举远端分支和开放 PR，核验当前分支、PR 状态、base/head SHA、完整 diff、每个相关 SHA 的 CI run/job/step/conclusion、审计报告和验收账本。历史 Run 或状态文字不能代替当前证据。
 3. 将远端 ref 分为常驻分支、当前活动 Milestone 分支、历史/已退休分支。分支清单出现多个旧 ref 不代表有多个活动分支；活动分支上限只统计未完成的 Milestone 工作。
 4. 如果状态文件有相互冲突的旧 checkpoint，优先核验实时 GitHub 事实及最新有效 checkpoint。旧的删除分支门禁、旧角色、旧 PR 编号或旧 `next_task` 不得覆盖当前事实；追加纠正 checkpoint，不得让历史错误永久锁住工作流。
@@ -38,7 +38,7 @@
 
 ## REVIEWER — 独立验收、合并与下一阶段
 
-- 重新读取实时 `main`、`rotator-state`、PR diff、head SHA、审计报告、精确 SHA CI、KEEP 和 `PARITY_ACCEPTANCE.md`，不直接信任开发者陈述。
+- 重新读取实时 `main`、`rotator-state`、PR diff、head SHA、审计报告、精确 SHA CI、KEEP 和 `docs/PARITY_ACCEPTANCE.md`，不直接信任开发者陈述。
 - 只有 P0/P1 为零、必需 CI 及验收门禁通过、范围合规且独立审计同意，才决定合并；否则将完整差距批量退回。
 - 合并后立刻核验 `main` 新 HEAD 和 PR merge SHA，并持久化验收/下一 work item。**不等待删除已合并的旧分支**；可选清理失败时只记录 `CLEANUP_DEFERRED`。
 - 按 `ROADMAP.md` 顺序决定下一阶段，创建唯一活动分支并从最新 `main` SHA 开始。M8 技术验收后仍须经过 Release、来源权利和许可证门禁，未完成全部资产核验不得标记 DONE。

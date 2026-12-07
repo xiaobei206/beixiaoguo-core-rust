@@ -7,17 +7,17 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use core_model::{CoreConfig, CoreError, ErrorCode, ResolvedConfig};
+use core_model::{CatalogSeriesDetail, CoreConfig, CoreError, DeviceProfile, ErrorCode, ResolvedConfig};
 use core_protocol::{
-    CancellationToken, CatalogSeriesBatchPlan, CatalogSeriesBatchRequestBudget, HttpClient,
-    HttpRequest, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend,
-    SigningInput, TransportLimits, V103Signer,
+    CatalogSeriesBatchPlan, DeviceProtocol, HttpClient, HttpRequest, HttpResponse,
+    RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend, SigningInput,
+    TransportLimits, V103CatalogProtocol, V103Signer,
 };
 
 pub use core_media as media;
@@ -675,27 +675,37 @@ pub trait ManagedRoundTripper: RoundTripper {
     fn close(&self);
 }
 
-/// A multi-request operation scope. Every HTTP exchange made through this
-/// value shares one cancellation token and one non-resettable RequestBudget.
-pub struct CoreOperation<'a, T: ManagedRoundTripper> {
-    http: &'a HttpClient<T>,
+/// A multi-request operation scope. Consuming this value for SeriesBatch transfers
+/// the lifecycle lease into a typed executor with its own single request budget.
+pub struct CoreOperation<'runtime, T: ManagedRoundTripper> {
+    http: &'runtime HttpClient<T>,
     lease: OperationLease,
+    series_batch_request_budget_limit: usize,
 }
 
 impl<'runtime, T: ManagedRoundTripper> CoreOperation<'runtime, T> {
-    /// Starts the sole request-budget owner for one Catalog SeriesBatch call.
-    /// Reuse it for device preflight, every chunk and both fallback layers.
-    pub fn begin_catalog_series_batch<'operation>(
-        &'operation self,
+    /// Validates the plan and transfers this operation into the typed executor.
+    /// The caller-supplied plan cannot raise the configured SeriesBatch budget.
+    pub fn begin_catalog_series_batch(
+        self,
         plan: &CatalogSeriesBatchPlan,
-    ) -> Result<CatalogSeriesBatchOperation<'operation, 'runtime, T>, CoreError> {
-        let request_budget = plan.request_budget_tracker()?;
+    ) -> Result<CatalogSeriesBatchOperation<'runtime, T>, CoreError> {
+        drop(plan.request_budget_tracker()?);
+        if plan.request_budget > self.series_batch_request_budget_limit {
+            return Err(CoreError::new(
+                ErrorCode::InvalidArgument,
+                "runtime.series_batch.request_budget",
+            ));
+        }
         Ok(CatalogSeriesBatchOperation {
-            operation: self,
-            request_budget,
-            completed_chunks: vec![false; plan.chunks.len()],
+            http: self.http,
+            lease: self.lease,
+            plan: plan.clone(),
+            request_budget: RequestBudget::new(plan.request_budget),
+            started: false,
             preflight_complete: false,
-            host_fallback_attempted: false,
+            next_chunk_index: 0,
+            next_timestamp_ms: 0,
         })
     }
 
@@ -737,121 +747,409 @@ impl<'runtime, T: ManagedRoundTripper> CoreOperation<'runtime, T> {
     }
 }
 
-/// A network phase in one SeriesBatch operation. Every attempted exchange,
-/// including retries and fallbacks, consumes the same SeriesBatch budget.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CatalogSeriesBatchPhase {
-    DevicePreflight,
-    BatchChunk(usize),
-    HostFallback,
-    LegacyFallback,
+/// One completed SeriesBatch result. The host retains its existing persistence
+/// boundary and may atomically persist the returned, newly registered profile.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CatalogSeriesBatchResult {
+    pub profile: DeviceProfile,
+    pub items: Vec<CatalogSeriesDetail>,
 }
 
-/// Operation-owned SeriesBatch executor. Its non-cloneable budget is private
-/// and it borrows the parent CoreOperation's transport/cancellation scope.
-pub struct CatalogSeriesBatchOperation<'operation, 'runtime, T: ManagedRoundTripper> {
-    operation: &'operation CoreOperation<'runtime, T>,
-    request_budget: CatalogSeriesBatchRequestBudget,
-    completed_chunks: Vec<bool>,
+/// Typed, one-shot SeriesBatch execution. Every actual HTTP attempt—registration,
+/// activation, chunk, API-host fallback and legacy fallback—consumes this one
+/// non-resettable budget. Arbitrary caller-supplied phase/request execution is
+/// intentionally not exposed.
+pub struct CatalogSeriesBatchOperation<'runtime, T: ManagedRoundTripper> {
+    http: &'runtime HttpClient<T>,
+    lease: OperationLease,
+    plan: CatalogSeriesBatchPlan,
+    request_budget: RequestBudget,
+    started: bool,
     preflight_complete: bool,
-    host_fallback_attempted: bool,
+    next_chunk_index: usize,
+    next_timestamp_ms: u64,
 }
 
-impl<T: ManagedRoundTripper> CatalogSeriesBatchOperation<'_, '_, T> {
+const V103_PRIMARY_API_ORIGIN: &str = "https://api5-normal-sinfonlinea.fqnovel.com";
+const V103_BACKUP_API_ORIGIN: &str = "https://api3-normal-sinfonlinea.fqnovel.com";
+const V103_SERIES_BATCH_PATH: &str = "/novel/player/multi_video_detail/player/v1";
+
+impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> {
     pub fn request_budget_used(&self) -> usize {
         self.request_budget.used()
     }
 
     pub fn request_budget_remaining(&self) -> usize {
-        self.request_budget.remaining()
+        self.plan.request_budget.saturating_sub(self.request_budget.used())
     }
 
-    fn consume_phase(&mut self, phase: CatalogSeriesBatchPhase) -> Result<(), CoreError> {
-        match phase {
-            CatalogSeriesBatchPhase::DevicePreflight => {
-                if self.preflight_complete {
-                    return Err(CoreError::new(
-                        ErrorCode::InvalidArgument,
-                        "runtime.series_batch.preflight_repeated",
-                    ));
-                }
-            }
-            CatalogSeriesBatchPhase::BatchChunk(index) => {
-                let Some(completed) = self.completed_chunks.get(index) else {
-                    return Err(CoreError::new(
-                        ErrorCode::InvalidArgument,
-                        "runtime.series_batch.chunk_index",
-                    ));
-                };
-                if !self.preflight_complete || *completed {
-                    return Err(CoreError::new(
-                        ErrorCode::InvalidArgument,
-                        "runtime.series_batch.chunk_state",
-                    ));
-                }
-            }
-            CatalogSeriesBatchPhase::HostFallback => {
-                if !self.preflight_complete {
-                    return Err(CoreError::new(
-                        ErrorCode::InvalidArgument,
-                        "runtime.series_batch.fallback_before_preflight",
-                    ));
-                }
-            }
-            CatalogSeriesBatchPhase::LegacyFallback => {
-                if !self.host_fallback_attempted {
-                    return Err(CoreError::new(
-                        ErrorCode::InvalidArgument,
-                        "runtime.series_batch.legacy_before_host_fallback",
-                    ));
-                }
-            }
-        }
-        self.request_budget.try_consume_request()?;
-        if matches!(phase, CatalogSeriesBatchPhase::HostFallback) {
-            self.host_fallback_attempted = true;
-        }
-        Ok(())
-    }
-
-    fn mark_phase_succeeded(&mut self, phase: CatalogSeriesBatchPhase) {
-        match phase {
-            CatalogSeriesBatchPhase::DevicePreflight => self.preflight_complete = true,
-            CatalogSeriesBatchPhase::BatchChunk(index) => {
-                if let Some(completed) = self.completed_chunks.get_mut(index) {
-                    *completed = true;
-                }
-            }
-            CatalogSeriesBatchPhase::HostFallback | CatalogSeriesBatchPhase::LegacyFallback => {}
-        }
-    }
-
-    /// Consume the batch budget before calling the RoundTripper. Failed
-    /// exchanges still count as attempts; exhausted phases never send.
-    pub fn execute(
+    /// Executes the plan from preflight through the final chunk in first-seen
+    /// order. Any failure terminates this operation; it cannot reset the budget.
+    pub fn execute_series_batch<B: SignatureBackend>(
         &mut self,
-        phase: CatalogSeriesBatchPhase,
-        request: &HttpRequest,
-        redirect_policy: RedirectPolicy,
-    ) -> Result<HttpResponse, CoreError> {
-        self.consume_phase(phase)?;
-        let response = self.operation.execute(request, redirect_policy)?;
-        self.mark_phase_succeeded(phase);
-        Ok(response)
-    }
-
-    /// Signed exchanges share the same phase counter and parent operation budget.
-    pub fn execute_signed<B: SignatureBackend>(
-        &mut self,
-        phase: CatalogSeriesBatchPhase,
+        protocol: &V103CatalogProtocol,
+        device_protocol: &dyn DeviceProtocol,
+        profile: &DeviceProfile,
         signer: &V103Signer<B>,
-        input: &SigningInput,
+        timestamp_ms: u64,
+    ) -> Result<CatalogSeriesBatchResult, CoreError> {
+        if self.started {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.operation_repeated"));
+        }
+        self.started = true;
+        if self.plan.ids.is_empty() {
+            return Ok(CatalogSeriesBatchResult { profile: profile.clone(), items: Vec::new() });
+        }
+        if timestamp_ms == 0 {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.timestamp"));
+        }
+        self.next_timestamp_ms = timestamp_ms;
+
+        let active_profile = self.ensure_active_device(device_protocol, profile)?;
+        let mut rows = BTreeMap::new();
+        for chunk_index in 0..self.plan.chunks.len() {
+            if chunk_index != self.next_chunk_index {
+                return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.chunk_order"));
+            }
+            let chunk = self.plan.chunks.get(chunk_index).cloned().ok_or_else(|| {
+                CoreError::new(ErrorCode::Protocol, "runtime.series_batch.chunk_missing")
+            })?;
+            let chunk_rows = self.execute_chunk(protocol, &active_profile, signer, chunk_index, &chunk)?;
+            for (id, detail) in chunk_rows {
+                if rows.insert(id, detail).is_some() {
+                    return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.duplicate_result"));
+                }
+            }
+            self.next_chunk_index += 1;
+        }
+        Ok(CatalogSeriesBatchResult {
+            profile: active_profile,
+            items: self.plan.ordered_results(&rows)?,
+        })
+    }
+
+    fn ensure_active_device(
+        &mut self,
+        device_protocol: &dyn DeviceProtocol,
+        profile: &DeviceProfile,
+    ) -> Result<DeviceProfile, CoreError> {
+        if self.preflight_complete {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.preflight_repeated"));
+        }
+        profile.validate()?;
+        let mut active = profile.clone();
+        if active.device_id.is_empty() && active.install_id.is_empty() {
+            let timestamp = i64::try_from(self.take_timestamp_ms()?)
+                .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.registration_timestamp"))?;
+            let request = device_protocol.build_registration_request(&active, timestamp)?;
+            let response = self.execute_unsigned_request(&request)?;
+            let registration = device_protocol.parse_registration_response(&response)?;
+            active.device_id = registration.device_id;
+            active.install_id = registration.install_id;
+            active.klink_egdi = registration.klink_egdi;
+            active.validate()?;
+        }
+        // Activation is never redirected and shares the same batch budget.
+        let timestamp = i64::try_from(self.take_timestamp_ms()?)
+            .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.activation_timestamp"))?;
+        let request = device_protocol.build_activation_request(&active, timestamp)?;
+        let response = self.execute_unsigned_request(&request)?;
+        device_protocol.validate_activation_response(&response)?;
+        active.validate()?;
+        self.preflight_complete = true;
+        Ok(active)
+    }
+
+    fn take_timestamp_ms(&mut self) -> Result<u64, CoreError> {
+        let timestamp = self.next_timestamp_ms;
+        if timestamp == 0 {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.timestamp"));
+        }
+        self.next_timestamp_ms = timestamp.checked_add(1).ok_or_else(|| {
+            CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.timestamp_overflow")
+        })?;
+        Ok(timestamp)
+    }
+
+    fn execute_chunk<B: SignatureBackend>(
+        &mut self,
+        protocol: &V103CatalogProtocol,
+        profile: &DeviceProfile,
+        signer: &V103Signer<B>,
+        chunk_index: usize,
+        chunk: &[String],
+    ) -> Result<BTreeMap<String, CatalogSeriesDetail>, CoreError> {
+        if !self.preflight_complete || chunk_index != self.next_chunk_index {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.chunk_state"));
+        }
+        if self.plan.chunks.get(chunk_index).map(Vec::as_slice) != Some(chunk) {
+            return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.chunk_plan_mismatch"));
+        }
+        let primary_request =
+            protocol.build_series_batch_request(profile, chunk, self.take_timestamp_ms()?)?;
+        let backup_allowed = series_batch_api_backup_allowed(protocol);
+        let primary_result = self.execute_signed_request(&primary_request, profile, signer);
+        let response = match primary_result {
+            Ok(response) if backup_allowed && series_batch_api_backup_response_eligible(&response) => {
+                self.execute_api_backup(protocol, profile, signer, chunk)?
+            }
+            Err(error) if backup_allowed && series_batch_transport_retryable(&error) => {
+                self.execute_api_backup(protocol, profile, signer, chunk)?
+            }
+            Ok(response) => response,
+            Err(error) => return Err(error),
+        };
+        let response = if series_batch_legacy_fallback_eligible(&response) {
+            let legacy = build_legacy_series_batch_request(
+                protocol, profile, &primary_request, self.take_timestamp_ms()?,
+            )?;
+            self.execute_signed_request(&legacy, profile, signer)?
+        } else {
+            response
+        };
+        if !(200..300).contains(&response.status) {
+            return Err(CoreError::new(ErrorCode::HttpStatus, "runtime.series_batch.http_status"));
+        }
+        let parsed = protocol.parse_series_batch_response(response.status, &response.body)?;
+        if parsed.len() > chunk.len() {
+            return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.response_rows"));
+        }
+        let requested = chunk.iter().map(String::as_str).collect::<HashSet<_>>();
+        for (id, detail) in &parsed {
+            if !requested.contains(id.as_str()) || detail.item.id != *id {
+                return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.unrequested_result"));
+            }
+        }
+        Ok(parsed)
+    }
+
+    fn execute_api_backup<B: SignatureBackend>(
+        &mut self,
+        protocol: &V103CatalogProtocol,
+        profile: &DeviceProfile,
+        signer: &V103Signer<B>,
+        chunk: &[String],
     ) -> Result<HttpResponse, CoreError> {
-        self.consume_phase(phase)?;
-        let response = self.operation.execute_signed(signer, input)?;
-        self.mark_phase_succeeded(phase);
+        if !series_batch_api_backup_allowed(protocol) {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "runtime.series_batch.backup_host_not_allowed"));
+        }
+        let mut backup_protocol = protocol.clone();
+        backup_protocol.api_origin = V103_BACKUP_API_ORIGIN.to_owned();
+        let request = backup_protocol.build_series_batch_request(profile, chunk, self.take_timestamp_ms()?)?;
+        self.execute_signed_request(&request, profile, signer)
+    }
+
+    fn execute_unsigned_request(&self, request: &HttpRequest) -> Result<HttpResponse, CoreError> {
+        if request.signed {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "runtime.series_batch.preflight_must_not_bypass_signer"));
+        }
+        self.execute_http_request(request)
+    }
+
+    fn execute_signed_request<B: SignatureBackend>(
+        &self,
+        request: &HttpRequest,
+        profile: &DeviceProfile,
+        signer: &V103Signer<B>,
+    ) -> Result<HttpResponse, CoreError> {
+        if !request.signed {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "runtime.series_batch.unsigned_catalog_request"));
+        }
+        let family = V103Signer::<B>::family_for_request(&request.method, &request.url).ok_or_else(|| {
+            CoreError::new(ErrorCode::SignatureInvalid, "runtime.series_batch.signing_route")
+        })?;
+        let cancellation = self.lease.context().cancellation_token();
+        let input = SigningInput {
+            method: request.method.clone(),
+            url: request.url.clone(),
+            body: request.body.clone(),
+            profile: profile.clone(),
+            family,
+        };
+        let signature = signer.sign(&input, &cancellation)?;
+        if signature.url != request.url {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "runtime.series_batch.signing_target_changed"));
+        }
+        let mut signed_request = request.clone();
+        merge_series_batch_signature_headers(&mut signed_request, signature.headers)?;
+        self.execute_http_request(&signed_request)
+    }
+
+    fn execute_http_request(&self, request: &HttpRequest) -> Result<HttpResponse, CoreError> {
+        let context = self.lease.context();
+        let response = self.http.execute(
+            request,
+            context.cancellation_token(),
+            &self.request_budget,
+            RedirectPolicy::Deny,
+        )?;
+        if response.final_url != request.url {
+            return Err(CoreError::new(ErrorCode::RedirectRejected, "runtime.series_batch.final_url_changed"));
+        }
         Ok(response)
     }
+}
+
+fn merge_series_batch_signature_headers(
+    request: &mut HttpRequest,
+    signature_headers: Vec<(String, String)>,
+) -> Result<(), CoreError> {
+    for (name, value) in signature_headers {
+        if !valid_series_batch_header_name(&name) || value.trim().is_empty()
+            || value.contains('\r') || value.contains('\n')
+        {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "runtime.series_batch.signature_header"));
+        }
+        let lower = name.to_ascii_lowercase();
+        if matches!(lower.as_str(), "authorization" | "proxy-authorization" | "cookie" | "set-cookie"
+            | "host" | "content-length" | "transfer-encoding" | "connection")
+        {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "runtime.series_batch.signature_header_forbidden"));
+        }
+        if let Some((_, current)) = request.headers.iter_mut().find(|(current_name, _)| current_name.eq_ignore_ascii_case(&name)) {
+            *current = value;
+        } else {
+            request.headers.push((name, value));
+        }
+    }
+    request.signed = true;
+    Ok(())
+}
+
+fn valid_series_batch_header_name(value: &str) -> bool {
+    !value.is_empty() && value.bytes().all(|byte| {
+        byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_\x60|~".contains(&byte)
+    })
+}
+
+fn series_batch_api_backup_allowed(protocol: &V103CatalogProtocol) -> bool {
+    protocol.api_origin.trim().trim_end_matches('/') == V103_PRIMARY_API_ORIGIN
+}
+
+fn series_batch_transport_retryable(error: &CoreError) -> bool {
+    let code = error.code();
+    code.as_str() == ErrorCode::Transport || code.as_str() == ErrorCode::Timeout
+}
+
+fn series_batch_fallback_response_retryable(body: &[u8]) -> bool {
+    if body.iter().all(u8::is_ascii_whitespace) {
+        return true;
+    }
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else { return false; };
+    let code = match value.get("code") {
+        Some(serde_json::Value::String(code)) => code.clone(),
+        Some(serde_json::Value::Number(code)) => code.to_string(),
+        _ => String::new(),
+    };
+    code == "101116"
+}
+
+fn series_batch_api_backup_response_eligible(response: &HttpResponse) -> bool {
+    response.status >= 500 || ((200..300).contains(&response.status)
+        && series_batch_fallback_response_retryable(&response.body))
+}
+
+fn series_batch_legacy_fallback_eligible(response: &HttpResponse) -> bool {
+    response.status == 404 || response.status == 405
+        || ((200..300).contains(&response.status)
+            && series_batch_fallback_response_retryable(&response.body))
+}
+
+/// Builds only the pinned legacy POST form of multi_video_detail. It preserves
+/// the validated JSON body and uses the configured origin plus an allowlisted route.
+fn build_legacy_series_batch_request(
+    protocol: &V103CatalogProtocol,
+    profile: &DeviceProfile,
+    primary_request: &HttpRequest,
+    timestamp_ms: u64,
+) -> Result<HttpRequest, CoreError> {
+    profile.validate()?;
+    let origin = protocol.api_origin.trim().trim_end_matches('/');
+    if origin.is_empty() || timestamp_ms == 0 {
+        return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.legacy_origin"));
+    }
+    let (base, _) = primary_request.url.split_once('?').ok_or_else(|| {
+        CoreError::new(ErrorCode::Protocol, "runtime.series_batch.legacy_primary_url")
+    })?;
+    let path = base.strip_prefix(origin).ok_or_else(|| {
+        CoreError::new(ErrorCode::Protocol, "runtime.series_batch.legacy_primary_origin")
+    })?;
+    if path != V103_SERIES_BATCH_PATH {
+        return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.legacy_route_not_allowed"));
+    }
+    let (device_kind, pad_flag) = match protocol.device_type.as_str() {
+        "" | "phone" => ("phone", "0"),
+        "pad" => ("pad", "1"),
+        _ => return Err(CoreError::new(ErrorCode::Protocol, "runtime.series_batch.legacy_device_type")),
+    };
+    let mut pairs = vec![
+        ("iid".to_owned(), profile.install_id.clone()),
+        ("device_id".to_owned(), profile.device_id.clone()),
+        ("ac".to_owned(), "wifi".to_owned()),
+        ("channel".to_owned(), profile.device.channel.clone()),
+        ("aid".to_owned(), "8662".to_owned()),
+        ("app_name".to_owned(), "novelread".to_owned()),
+        ("cdid".to_owned(), profile.cdid.clone()),
+        ("version_code".to_owned(), "73932".to_owned()),
+        ("version_name".to_owned(), "7.3.9.32".to_owned()),
+        ("device_platform".to_owned(), "android".to_owned()),
+        ("os".to_owned(), "android".to_owned()),
+        ("ssmix".to_owned(), "a".to_owned()),
+        ("device_type".to_owned(), profile.device.model.clone()),
+        ("device_brand".to_owned(), profile.device.brand.clone()),
+        ("language".to_owned(), "zh".to_owned()),
+        ("os_api".to_owned(), profile.device.os_api.to_string()),
+        ("os_version".to_owned(), profile.device.os_version.clone()),
+        ("manifest_version_code".to_owned(), "73932".to_owned()),
+        ("resolution".to_owned(), profile.device.resolution.clone()),
+        ("dpi".to_owned(), profile.device.dpi.to_string()),
+        ("update_version_code".to_owned(), "73932".to_owned()),
+        ("host_abi".to_owned(), "arm64-v8a".to_owned()),
+        ("dragon_device_type".to_owned(), device_kind.to_owned()),
+        ("pv_player".to_owned(), "73932".to_owned()),
+        ("compliance_status".to_owned(), "0".to_owned()),
+        ("need_personal_recommend".to_owned(), "1".to_owned()),
+        ("player_so_load".to_owned(), "1".to_owned()),
+        ("is_android_pad_screen".to_owned(), pad_flag.to_owned()),
+        ("openudid".to_owned(), profile.openudid.clone()),
+    ];
+    pairs.push(("ts".to_owned(), (timestamp_ms / 1000).to_string()));
+    pairs.push(("_rticket".to_owned(), timestamp_ms.to_string()));
+    let query = pairs.iter()
+        .map(|(key, value)| format!("{key}={}", encode_series_batch_query_component(value)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let body = primary_request.body.clone().ok_or_else(|| {
+        CoreError::new(ErrorCode::Protocol, "runtime.series_batch.legacy_body_missing")
+    })?;
+    let mut headers = primary_request.headers.clone();
+    let new_request_id = format!("{timestamp_ms}-0");
+    if let Some((_, value)) = headers.iter_mut().find(|(name, _)| name.eq_ignore_ascii_case("x-reading-request")) {
+        *value = new_request_id;
+    } else {
+        headers.push(("X-Reading-Request".to_owned(), new_request_id));
+    }
+    Ok(HttpRequest {
+        method: "POST".to_owned(),
+        url: format!("{origin}{V103_SERIES_BATCH_PATH}?{query}"),
+        headers,
+        body: Some(body),
+        signed: true,
+    })
+}
+
+fn encode_series_batch_query_component(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        if byte == b' ' {
+            encoded.push('+');
+        } else if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
 }
 
 /// Core facade joining bounded transport, adapter shutdown and operation
@@ -910,9 +1208,14 @@ impl<T: ManagedRoundTripper> CoreRuntime<T> {
             .runtime
             .begin_operation()
             .map_err(|error| error.into_core_error("runtime.begin_operation"))?;
+        let series_batch_request_budget_limit =
+            usize::try_from(self.resolved_config.series_batch_request_budget).map_err(|_| {
+                CoreError::new(ErrorCode::InvalidArgument, "runtime.config.series_batch_budget")
+            })?;
         Ok(CoreOperation {
             http: &self.http,
             lease,
+            series_batch_request_budget_limit,
         })
     }
 
@@ -945,10 +1248,7 @@ impl<T: ManagedRoundTripper> CoreRuntime<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        CatalogSeriesBatchPhase, PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError,
-        RuntimeLimits,
-    };
+    use super::{PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError, RuntimeLimits};
     use core_protocol::V103CatalogProtocol;
     use std::time::Duration;
 
@@ -1213,81 +1513,216 @@ mod tests {
         Ok(())
     }
 
+    struct SeriesBatchFakeTransport {
+        closed: std::sync::atomic::AtomicBool,
+        primary_batch_calls: std::sync::atomic::AtomicUsize,
+        requests: std::sync::Mutex<Vec<core_protocol::HttpRequest>>,
+    }
+
+    impl SeriesBatchFakeTransport {
+        fn new() -> Self {
+            Self {
+                closed: std::sync::atomic::AtomicBool::new(false),
+                primary_batch_calls: std::sync::atomic::AtomicUsize::new(0),
+                requests: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+
+        fn requests(&self) -> Result<Vec<core_protocol::HttpRequest>, std::io::Error> {
+            self.requests.lock().map(|requests| requests.clone())
+                .map_err(|_| std::io::Error::other("SeriesBatch request mutex poisoned"))
+        }
+    }
+
+    fn series_batch_fixture_response(
+        request: &core_protocol::HttpRequest,
+    ) -> Result<Vec<u8>, core_model::CoreError> {
+        let body = request.body.as_deref().ok_or_else(|| {
+            core_model::CoreError::new(core_model::ErrorCode::Protocol, "test.series_batch.body_missing")
+        })?;
+        let value = serde_json::from_slice::<serde_json::Value>(body).map_err(|_| {
+            core_model::CoreError::new(core_model::ErrorCode::Protocol, "test.series_batch.body_invalid")
+        })?;
+        let raw_ids = value.get("series_id").and_then(serde_json::Value::as_str).ok_or_else(|| {
+            core_model::CoreError::new(core_model::ErrorCode::Protocol, "test.series_batch.ids_missing")
+        })?;
+        let mut data = serde_json::Map::new();
+        for id in raw_ids.split(',') {
+            let row_id = id.to_owned();
+            let title = format!("Synthetic {id}");
+            data.insert(row_id.clone(), serde_json::json!({
+                "video_data": [{
+                    "series_id_str": row_id,
+                    "series_title": title,
+                    "series_intro": "",
+                    "series_cover": "",
+                    "episode_cnt": 0
+                }],
+                "video_relate_book": null
+            }));
+        }
+        serde_json::to_vec(&serde_json::json!({"code":0,"data":data})).map_err(|_| {
+            core_model::CoreError::new(core_model::ErrorCode::Protocol, "test.series_batch.response_encode")
+        })
+    }
+
+    impl core_protocol::RoundTripper for SeriesBatchFakeTransport {
+        fn round_trip(
+            &self,
+            request: &core_protocol::HttpRequest,
+            cancel: &core_protocol::CancellationToken,
+            _deadline: std::time::Instant,
+            _limits: core_protocol::TransportLimits,
+        ) -> Result<core_protocol::HttpResponse, core_model::CoreError> {
+            use std::sync::atomic::Ordering;
+            if cancel.is_cancelled() || self.closed.load(Ordering::Acquire) {
+                return Err(core_model::CoreError::new(core_model::ErrorCode::Canceled, "test.series_batch.cancelled"));
+            }
+            if request.signed
+                && request.url.contains("/novel/player/multi_video_detail/player/v1")
+                && !request.headers.iter().any(|(name,value)| name.eq_ignore_ascii_case("x-synthetic-signature") && value=="fixture")
+            {
+                return Err(core_model::CoreError::new(core_model::ErrorCode::SignatureInvalid, "test.series_batch.signature_missing"));
+            }
+            self.requests.lock().map_err(|_| {
+                core_model::CoreError::new(core_model::ErrorCode::Transport, "test.series_batch.requests_lock")
+            })?.push(request.clone());
+
+            let response = if request.url.contains("/service/2/device_register/") {
+                core_protocol::HttpResponse {
+                    status: 200, final_url: request.url.clone(), headers: Vec::new(),
+                    body: br#"{"code":0,"device_id_str":"7100000000000101","install_id_str":"7200000000000202","klink_egdi":"synthetic-egdi"}"#.to_vec(),
+                }
+            } else if request.url.contains("/service/2/app_alert_check/") {
+                core_protocol::HttpResponse {
+                    status: 200, final_url: request.url.clone(), headers: Vec::new(),
+                    body: br#"{"success":true}"#.to_vec(),
+                }
+            } else if request.url.contains("/novel/player/multi_video_detail/player/v1") {
+                let query = request.url.split_once('?').map(|(_,query)| query).unwrap_or_default();
+                let is_legacy = query.split('&').any(|pair| {
+                    pair.split_once('=').is_some_and(|(name,_)| name=="ts")
+                });
+                if request.url.starts_with("https://api3-normal-sinfonlinea.fqnovel.com/") || is_legacy {
+                    core_protocol::HttpResponse {
+                        status: 200, final_url: request.url.clone(), headers: Vec::new(),
+                        body: series_batch_fixture_response(request)?,
+                    }
+                } else {
+                    let attempt = self.primary_batch_calls.fetch_add(1, Ordering::AcqRel);
+                    core_protocol::HttpResponse {
+                        status: if attempt==0 { 503 } else { 404 },
+                        final_url: request.url.clone(), headers: Vec::new(), body: Vec::new(),
+                    }
+                }
+            } else {
+                return Err(core_model::CoreError::new(core_model::ErrorCode::Transport, "test.series_batch.unexpected_url"));
+            };
+            Ok(response)
+        }
+    }
+
+    impl super::ManagedRoundTripper for SeriesBatchFakeTransport {
+        fn close(&self) {
+            self.closed.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+
+    fn series_batch_test_profile(
+        unregistered: bool,
+    ) -> Result<core_model::DeviceProfile, Box<dyn std::error::Error>> {
+        let mut profile: core_model::DeviceProfile =
+            serde_json::from_str(include_str!("../../../fixtures/m3/registered_device_profile.json"))?;
+        if unregistered {
+            profile.device_id.clear();
+            profile.install_id.clear();
+            profile.klink_egdi.clear();
+        }
+        Ok(profile)
+    }
+
+    fn series_batch_ids() -> Vec<String> {
+        (1..=11).map(|index| format!("71000000000002{index:02}")).collect()
+    }
+
     #[test]
-    fn m6_series_batch_budget_is_shared_by_preflight_chunks_and_fallbacks()
+    fn m6_series_batch_executes_real_preflight_chunks_and_both_fallbacks()
     -> Result<(), Box<dyn std::error::Error>> {
         use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-
+        use std::sync::atomic::{AtomicUsize, Ordering};
         let protocol = V103CatalogProtocol::default();
-        let ids = (1..=11)
-            .map(|index| format!("71000000000002{index:02}"))
-            .collect::<Vec<_>>();
-        let mut plan = protocol.resolve_series_batch_plan(&ids, 0)?;
+        let ids = series_batch_ids();
+        let plan = protocol.resolve_series_batch_plan(&ids, 6)?;
         assert_eq!(plan.chunks.len(), 2);
-        plan.request_budget = 4;
+        let transport = Arc::new(SeriesBatchFakeTransport::new());
+        let runtime = super::CoreRuntime::new(Arc::clone(&transport), core_model::CoreConfig {
+            request_budget: 1, series_batch_request_budget: 6, ..core_model::CoreConfig::default()
+        }, RuntimeLimits::default())?;
+        let signer_calls = Arc::new(AtomicUsize::new(0));
+        let signer = core_protocol::V103Signer::new(FakeSignatureBackend { calls: Arc::clone(&signer_calls) });
+        let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+        let profile = series_batch_test_profile(true)?;
+        let mut batch = runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+        let result = batch.execute_series_batch(&protocol, &device_protocol, &profile, &signer, 1_796_379_072_345)?;
 
-        let calls = Arc::new(AtomicUsize::new(0));
-        let transport = Arc::new(FakeTransport {
-            calls: Arc::clone(&calls),
-            closed: Arc::new(AtomicBool::new(false)),
-        });
-        let runtime = super::CoreRuntime::new(
-            transport,
-            core_model::CoreConfig {
-                request_budget: 8,
-                ..core_model::CoreConfig::default()
-            },
-            RuntimeLimits::default(),
-        )?;
-        let operation = runtime.begin_operation()?;
-        let mut batch = operation.begin_catalog_series_batch(&plan)?;
-        let request = core_protocol::HttpRequest {
-            method: "GET".to_owned(),
-            url: "https://synthetic.invalid/series-batch-phase".to_owned(),
-            headers: Vec::new(),
-            body: None,
-            signed: false,
-        };
-
-        batch.execute(
-            CatalogSeriesBatchPhase::DevicePreflight,
-            &request,
-            core_protocol::RedirectPolicy::Deny,
-        )?;
-        batch.execute(
-            CatalogSeriesBatchPhase::BatchChunk(0),
-            &request,
-            core_protocol::RedirectPolicy::Deny,
-        )?;
-        batch.execute(
-            CatalogSeriesBatchPhase::BatchChunk(1),
-            &request,
-            core_protocol::RedirectPolicy::Deny,
-        )?;
-        batch.execute(
-            CatalogSeriesBatchPhase::HostFallback,
-            &request,
-            core_protocol::RedirectPolicy::Deny,
-        )?;
-
-        assert_eq!(batch.request_budget_used(), 4);
+        assert_eq!(result.items.len(), ids.len());
+        assert_eq!(result.items.iter().map(|item| item.item.id.clone()).collect::<Vec<_>>(), ids);
+        assert_eq!(result.profile.device_id, "7100000000000101");
+        assert_eq!(result.profile.install_id, "7200000000000202");
+        assert_eq!(batch.request_budget_used(), 6);
         assert_eq!(batch.request_budget_remaining(), 0);
-        assert_eq!(calls.load(Ordering::Acquire), 4);
-        assert!(
-            batch
-                .execute(
-                    CatalogSeriesBatchPhase::LegacyFallback,
-                    &request,
-                    core_protocol::RedirectPolicy::Deny,
-                )
-                .is_err()
-        );
-        assert_eq!(
-            calls.load(Ordering::Acquire),
-            4,
-            "exhausted legacy fallback must not reach the transport"
-        );
+        assert_eq!(signer_calls.load(Ordering::Acquire), 4);
+
+        let requests = transport.requests()?;
+        assert_eq!(requests.len(), 6);
+        assert!(requests[0].url.contains("/service/2/device_register/"));
+        assert!(requests[1].url.contains("/service/2/app_alert_check/"));
+        assert!(requests[2].url.starts_with("https://api5-normal-sinfonlinea.fqnovel.com/"));
+        assert!(requests[3].url.starts_with("https://api3-normal-sinfonlinea.fqnovel.com/"));
+        assert!(requests[4].url.starts_with("https://api5-normal-sinfonlinea.fqnovel.com/"));
+        assert!(requests[5].url.contains("ts="));
+        assert!(requests[5].url.contains("/novel/player/multi_video_detail/player/v1"));
+        let primary_first=serde_json::from_slice::<serde_json::Value>(requests[2].body.as_deref().ok_or_else(||std::io::Error::other("first chunk body missing"))?)?;
+        let backup_first=serde_json::from_slice::<serde_json::Value>(requests[3].body.as_deref().ok_or_else(||std::io::Error::other("backup body missing"))?)?;
+        let primary_second=serde_json::from_slice::<serde_json::Value>(requests[4].body.as_deref().ok_or_else(||std::io::Error::other("second chunk body missing"))?)?;
+        let legacy_second=serde_json::from_slice::<serde_json::Value>(requests[5].body.as_deref().ok_or_else(||std::io::Error::other("legacy body missing"))?)?;
+        let first_chunk=ids[..10].join(",");
+        let second_chunk=ids[10..].join(",");
+        assert_eq!(primary_first["series_id"].as_str(),Some(first_chunk.as_str()));
+        assert_eq!(backup_first["series_id"].as_str(),Some(first_chunk.as_str()));
+        assert_eq!(primary_second["series_id"].as_str(),Some(second_chunk.as_str()));
+        assert_eq!(legacy_second["series_id"].as_str(),Some(second_chunk.as_str()));
+        assert!(requests[5].headers.iter().any(|(name,value)|name.eq_ignore_ascii_case("x-synthetic-signature")&&value=="fixture"));
+        assert_eq!(transport.primary_batch_calls.load(Ordering::Acquire), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn m6_series_batch_budget_exhaustion_stops_before_legacy_transport()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::Arc;
+        let protocol=V103CatalogProtocol::default();
+        let ids=series_batch_ids();
+        let plan=protocol.resolve_series_batch_plan(&ids,5)?;
+        let transport=Arc::new(SeriesBatchFakeTransport::new());
+        let runtime=super::CoreRuntime::new(Arc::clone(&transport),core_model::CoreConfig {
+            request_budget:1, series_batch_request_budget:5, ..core_model::CoreConfig::default()
+        },RuntimeLimits::default())?;
+        let signer=core_protocol::V103Signer::new(FakeSignatureBackend {
+            calls:Arc::new(std::sync::atomic::AtomicUsize::new(0))
+        });
+        let device_protocol=core_protocol::V103DeviceProtocol::new_default();
+        let profile=series_batch_test_profile(true)?;
+        let mut batch=runtime.begin_operation()?.begin_catalog_series_batch(&plan)?;
+        let error=batch.execute_series_batch(&protocol,&device_protocol,&profile,&signer,1_796_379_072_345)
+            .err().ok_or_else(||std::io::Error::other("expected request-budget exhaustion"))?;
+        assert_eq!(error.code().as_str(),core_model::ErrorCode::RequestBudgetExceeded);
+        assert_eq!(batch.request_budget_used(),5);
+        assert_eq!(batch.request_budget_remaining(),0);
+        let requests=transport.requests()?;
+        assert_eq!(requests.len(),5);
+        assert!(requests.last().is_some_and(|request| !request.url.contains("ts=")),
+            "the exhausted legacy fallback must not reach the RoundTripper");
         Ok(())
     }
 }

@@ -12,6 +12,7 @@ core-model = { path = "../core-model" }
 core-protocol = { path = "../core-protocol" }
 core-playback = { path = "../core-playback" }
 core-media = { path = "../core-media" }
+serde_json.workspace = true
 
 [lints]
 workspace = true
