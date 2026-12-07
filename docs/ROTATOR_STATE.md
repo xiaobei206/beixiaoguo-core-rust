@@ -1648,3 +1648,89 @@ next_task: >-
   verify the resulting exact SHA. Do not hand off to AUDITOR until Android AAR and
   iOS 15 device/simulator XCFramework builds plus generated-header and M7 fixture
   verification all pass on the same final PR head.
+
+
+## M7 developer checkpoint — explicit iOS SDK for Swift binding typecheck (2026-12-07)
+
+checkpoint_kind: CI_REMEDIATION_AND_ROLE_END_DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_EXACT_SHA_CI_PENDING_AFTER_IOS_SDK_FIX
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 8c5f3b3eec66ebfb18493f4c6c85f96e7b52f7b8
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+changed_file_batch:
+  - path: bindings/ios/build-xcframework.sh
+    commit_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+    change: >-
+      Resolve the iPhoneOS SDK with xcrun --sdk iphoneos --show-sdk-path and pass
+      it explicitly via swiftc -sdk for the arm64-apple-ios15.0 Swift typecheck.
+
+diagnosed_prior_sha_failure:
+  run_id: 47942893323
+  head_sha: dc727cc73676cf728287b8976e0c7dff8691ba3d
+  workflow: Mobile Bindings CI
+  status: completed
+  conclusion: failure
+  failed_job_id: 147061136784
+  failed_step: Build and inspect iOS 15 XCFramework
+  log_evidence: >-
+    XCFramework creation and Info.plist validation succeeded, then swiftc exited
+    with "<unknown>:0: error: unable to load standard library for target
+    'arm64-apple-ios15.0'". The previous swiftc invocation omitted the iPhoneOS SDK.
+  classification: ENGINEERING
+  remediation: EXPLICIT_IPHONEOS_SDK_FOR_SWIFTC_TYPECHECK
+  infra_failure_count_unchanged: true
+
+exact_sha_ci:
+  code_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+  rust_fast:
+    run_id: 47944169601
+    status_at_checkpoint: in_progress
+    conclusion: null
+    head_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+  mobile_bindings:
+    run_id: 47944169584
+    status_at_checkpoint: pending
+    conclusion: null
+    head_sha: c27ad80ffaaab07c9c7e62a13849e6013c0ca615
+  stale_prior_sha_mobile_run:
+    run_id: 47943318602
+    head_sha: c71e4d2c87c0deee9790f72d9f840748bdef9891
+    status_at_last_query: queued
+    use_as_current_candidate_evidence: false
+  required_checks: [unsafe-panic-policy, Format, Clippy, Build, Test, dependency-license-advisory, verify-m7, generated-header-symbols, Android-AAR, iOS-15-XCFramework]
+
+source_and_acceptance_gates:
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_main_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  pr_acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+historical_counters_unchanged_except_new_root_attempt:
+  root_attempt_count: 143
+  strategy_switch_count: 14
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_PENDING_ON_C27AD80
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch Rust Fast run 47944169601 and Mobile Bindings CI run 47944169584 for the
+  exact candidate SHA c27ad80ffaaab07c9c7e62a13849e6013c0ca615. Inspect every job and
+  step, including the iOS Swift typecheck that now receives the explicit iPhoneOS SDK.
+  Fix any new failures in one remediation batch on the existing branch/PR. Do not hand
+  off to AUDITOR until Rust Fast CI, verify-m7, generated-header validation, Android AAR
+  and iOS 15 device/simulator XCFramework all pass on the same final head SHA.
