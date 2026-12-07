@@ -1,12 +1,12 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_REVIEW_HOLD_RU001_AUTHORIZATION
+status: M6_HANDOFF_READY_BLOCKED_SAFE_REF_CLEANUP
 role: REVIEWER
-mode: INDEPENDENT_REVIEW_M5_RU001_GATE
-milestone: M5
-work_item_id: M5-MEDIA-CENC-RANGE-001
-failure_group_id: M5-MEDIA-CENC-RANGE-001
+mode: POST_M5_MERGE_M6_GOVERNANCE_HANDOFF
+milestone: M6
+work_item_id: M6-RUNTIME-RPC-001
+failure_group_id: M6-RUNTIME-RPC-001
 root_attempt_count: 123
 strategy_switch_count: 9
 infra_failure_count: 1
@@ -17,43 +17,46 @@ execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+  effective_main_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 2
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 is already independently audited, reviewed and merged at PR #4 merge SHA
-    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. No active M4 PR exists; do not reopen
-    or replace it. M5 is the sole active Milestone on branch
-    rotator/m5-media-cenc-range-20261207 / PR #5. Current code SHA fdabe1771221a6404d69f6b14a2b04a84c2f4559
-    and PR-head SHA 3f0a32926214f9afa0ddb3310c61d029544416bb both have exact Rust Fast CI completed/success,
-    including panic/unsafe policy, Format, Clippy, Build, Test and dependency
-    license/advisory steps. Independent Auditor re-review reports P0=0/P1=0/P2=0
-    and closes AUD-M5-004. Final M5 acceptance and merge remain blocked because
-    main docs/PARITY_MATRIX.md RU-001 is still PLANNED and outside this work item's
-    allowed paths; only an authorized matrix update or equivalent approved
-    governance disposition can clear it. PM-CATALOG-017 remains an M6 KEEP;
-    PM-FIXTURE-029 remains pending global fixture audit; AUD-M0-002 remains
-    mandatory before public Release. No live-upstream, production DRM, physical
-    device or actual playback claim is made.
+    M4 remains complete at PR #4 merge SHA 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
+    M5 is complete: maintainer-authorized RU-001 is VERIFIED in docs/PARITY_MATRIX.md;
+    PR #5 was merged at exact reviewed head c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e to main merge SHA 923e9e81f14373d7ed035da2237f1690dc63cd9d.
+    Code SHA fdabe1771221a6404d69f6b14a2b04a84c2f4559 passed Rust Fast CI #47806518079/job 146585737144 (198/0);
+    PR-head SHA c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e passed #47818298210/job 146625984194 (198/0);
+    exact merge SHA 923e9e81f14373d7ed035da2237f1690dc63cd9d passed post-merge push #47818545712/job 146626820527
+    and workflow_dispatch #47818572768/job 146627274677 (each 198/0; all required steps success).
+    Final append-only acceptance reconciliation is on main docs-only commit ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc.
+    The merged M5 branch ref still exists. Recursive tree comparison shows 164 paths on
+    each side and only docs/PARITY_MATRIX.md plus docs/PARITY_ACCEPTANCE.md differ;
+    all code/fixture paths match. Safe deletion cannot be executed: the available
+    GitHub actions expose only GET fetch and update-ref movement, not DELETE-ref;
+    repository delete_branch_on_merge is false. Do not emulate deletion by force-moving
+    the ref. Do not create M6 branch until cleanup restores main + rotator-state only.
+    PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains pending global Fixture
+    audit; AUD-M0-002 remains mandatory before public Release. No live-upstream,
+    production DRM, real media, physical-device or playback claim is made.
 
-base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
-patch_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
-acceptance_doc_sha: 3d2347826a8f3cac134de8a8a731a4c3b5501bb5
-candidate_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
-candidate_ci_run_id: 47806518079
-candidate_ci_job_id: 146585737144
-candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: 47806894750
-exact_pr_head_ci_job_id: 146587030697
-exact_pr_head_ci_conclusion: success
+base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+code_sha: null
+patch_sha: null
+acceptance_doc_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
+candidate_pr_head_sha: null
+candidate_ci_run_id: null
+candidate_ci_job_id: null
+candidate_ci_conclusion: null
+exact_pr_head_ci_run_id: null
+exact_pr_head_ci_job_id: null
+exact_pr_head_ci_conclusion: null
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
-reviewed_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+reviewed_sha: null
 
-reviewer_disposition: HOLD_NO_APPROVAL_RU001_GATE
+reviewer_disposition: M5_APPROVED_MERGED; M6_BLOCKED_SAFE_M5_REF_CLEANUP
 latest_audit_report:
   path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
   report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
@@ -88,26 +91,26 @@ latest_candidate_evidence:
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  acceptance_doc_sha: b213643f2359d0b96f72ec362d57212a6a40edf1
+  acceptance_doc_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
   exact_pr_head_ci:
-    run_id: 47806894750
-    job_id: 146587030697
-    head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+    run_id: 47818298210
+    job_id: 146625984194
+    head_sha: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
   tests_passed: 198
   tests_failed: 0
-  parity_matrix_status: PLANNED
+  parity_matrix_status: VERIFIED
   parity_matrix_path: docs/PARITY_MATRIX.md
-  parity_matrix_path_authorized_for_m5: false
-  parity_matrix_gate: BLOCKS_FINAL_ACCEPTANCE_AND_MERGE
+  parity_matrix_path_authorized_for_m5: true
+  parity_matrix_gate: CLEARED_BY_MAINTAINER_AUTHORIZATION_AND_EVIDENCE
   decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE
   p0: 0
   p1: 0
   p2: 0
   current_pr_number: 5
-  current_pr_state: OPEN_DRAFT
+  current_pr_state: CLOSED_MERGED
   next_role: REVIEWER
 
 latest_governance_audit:
@@ -8136,3 +8139,146 @@ session_checkpoint_2026_12_07T1203Z:
     The requested M4 PR #4 is already merged and its branch is absent. No M4 code
     candidate remains to modify; no replacement branch or PR was created. No
     background execution is claimed.
+
+# Final M5 merge + M6 handoff checkpoint — 2026-12-07
+
+post_m5_merge_checkpoint:
+  checked_at_utc: "2026-12-07T12:19:06Z"
+  status: M5_ACCEPTED_MERGED__M6_HANDOFF_READY_BLOCKED_SAFE_REF_CLEANUP
+  reviewer_role: REVIEWER
+  completed_milestone: M5
+  completed_work_item: M5-MEDIA-CENC-RANGE-001
+  maintainer_authorization:
+    date: 2026-12-07
+    scope: "Only docs/PARITY_MATRIX.md RU-001 status cell plus append-only docs/PARITY_ACCEPTANCE.md M5 acceptance evidence"
+    result: APPLIED; no other matrix rows or KEEP entries changed
+  m5:
+    code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+    final_reviewed_pr_head_sha: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
+    pr_number: 5
+    pr_state: CLOSED_MERGED
+    merge_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+    merged_at_utc: "2026-12-07T12:17:29Z"
+    matrix_status: VERIFIED
+    matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+    acceptance_blob_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
+    code_ci:
+      workflow: Rust Fast CI
+      run_id: 47806518079
+      job_id: 146585737144
+      head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+      status: completed
+      conclusion: success
+      tests_passed: 198
+      tests_failed: 0
+    final_pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47818298210
+      job_id: 146625984194
+      head_sha: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
+      status: completed
+      conclusion: success
+      tests_passed: 198
+      tests_failed: 0
+    post_merge_main_ci:
+      merge_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+      push:
+        run_id: 47818545712
+        job_id: 146626820527
+        event: push
+        head_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+        status: completed
+        conclusion: success
+        tests_passed: 198
+        tests_failed: 0
+      workflow_dispatch:
+        run_id: 47818572768
+        job_id: 146627274677
+        event: workflow_dispatch
+        head_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+        status: completed
+        conclusion: success
+        tests_passed: 198
+        tests_failed: 0
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      cargo_deny: "advisories=ok, bans=ok, licenses=ok, sources=ok"
+    docs_only_main_reconciliation:
+      commit_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+      parent_merge_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+      scope: [docs/PARITY_MATRIX.md, docs/PARITY_ACCEPTANCE.md]
+      rust_ci_required: false
+      reason: "Rust Fast CI push workflow ignores docs/**; merge SHA has both exact main CI runs recorded above."
+    auditor:
+      report_path: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
+      report_blob_sha: 1dbf327825aeedf955651135b774ca964bb264fd
+      report_commit_sha: null
+      decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE__GATE_CLEARED_BY_MAINTAINER_AUTHORIZATION
+      p0: 0
+      p1: 0
+      p2: 0
+    reviewer:
+      report_path: reviews/M5-MEDIA-CENC-RANGE-001-2026-12-07-reviewer-final.md
+      decision: APPROVE_M5_RU001_FINAL_ACCEPTANCE_AND_MERGE
+      reviewed_sha: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
+      merge_sha: 923e9e81f14373d7ed035da2237f1690dc63cd9d
+      post_merge_ci_push: 47818545712
+      post_merge_ci_dispatch: 47818572768
+  branch_governance:
+    permanent_branches: [main, rotator-state]
+    live_branches:
+      - main: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+      - rotator-state: 556511da4b156f08af90590b531144d9661a6573
+      - rotator/m5-media-cenc-range-20261207: c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e
+    open_prs: []
+    m5_ref_state: MERGED_BUT_REF_REMAINS
+    main_tree_blob_count: 164
+    m5_tree_blob_count: 164
+    path_set_diff: NONE
+    differing_blobs:
+      - docs/PARITY_MATRIX.md
+      - docs/PARITY_ACCEPTANCE.md
+    code_and_fixture_blobs_identical: true
+    delete_branch_on_merge: false
+    safe_delete_ref_tool_available: false
+    cleanup_action: NOT_PERFORMED_NO_SAFE_DELETE_REF_CAPABILITY
+    m6_branch_creation: BLOCKED_UNTIL_M5_REF_DELETION
+    forbidden_substitute: "Do not force-update/repoint the ref to emulate deletion."
+  retained_gates:
+    PM-CATALOG-017: M6_KEEP
+    PM-FIXTURE-029: PENDING_FIXTURE_AUDIT
+    AUD-M0-002: MANDATORY_PRE_PUBLIC_RELEASE
+  m6_handoff:
+    status: READY_FOR_DEVELOPER_AFTER_BRANCH_CLEANUP
+    planned_work_item_id: M6-RUNTIME-RPC-001
+    roadmap_scope:
+      crates: [core-runtime, rpc-http, parity-cli]
+      paths:
+        - crates/core-runtime/**
+        - crates/rpc-http/**
+        - crates/parity-cli/**
+        - fixtures/m6/**
+      shared_write_allowlist: [Cargo.toml, Cargo.lock, docs/PARITY_ACCEPTANCE.md]
+      upgrade_items: [RU-002, RU-003]
+      required_keep: PM-CATALOG-017
+    next_role: REVIEWER
+    next_task: >-
+      Obtain/use a genuine safe DELETE-ref capability. Immediately re-fetch
+      rotator/m5-media-cenc-range-20261207 at c47dbc7a3fc40425fb9af3dc5f27c1113ec6d29e and PR #5 CLOSED/MERGED
+      at 923e9e81f14373d7ed035da2237f1690dc63cd9d; delete only that merged M5 ref and verify live refs are
+      exactly main + rotator-state. Only then create one M6 branch from current
+      main ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc, populate the active M6 allowed paths and begin one
+      batched M6 work item. Do not create an M6 ref while the merged M5 ref
+      remains, because that would violate the two-permanent-plus-one-active
+      branch invariant.
+  local_preflight:
+    cargo: NOT_AVAILABLE
+    rustc: NOT_AVAILABLE
+    rustfmt: NOT_AVAILABLE
+    claim: NO_LOCAL_RUST_PREFLIGHT_CLAIM
+  historical_counters_preserved:
+    root_attempt_count: 123
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+  background_worker: NONE
+
