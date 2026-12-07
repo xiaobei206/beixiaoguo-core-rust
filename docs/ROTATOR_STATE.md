@@ -722,3 +722,130 @@ next_task: >-
   non-vacuous verify-m7, AAR/XCFramework build and smoke scripts, and split platform CI.
   Run static review and CI-only validation honestly because the local Rust toolchain is
   unavailable. Do not create a candidate commit or PR until the entire batch is ready.
+
+
+## M7 developer live reconciliation — 2026-12-07 (Rotator invocation)
+
+role: DEVELOPER
+decision: LIVE_BASELINES_RECONFIRMED_FULL_IMPLEMENTATION_STILL_PENDING
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_rotator_state_head_before_checkpoint: d71c473666885ef6d8d273eaed3eff9badec1972
+verified_state_blob_before_checkpoint: 776608d77f742767091f5644621ba675403dfc81
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_active_branch: rotator/m7-ffi-mobile-bindings-20261207
+verified_active_branch_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch_vs_main: IDENTICAL
+active_milestone_branch_count: 1
+open_pr_inventory: []
+m7_pr_number: null
+m7_pr_state: NOT_CREATED
+candidate_code_sha: null
+candidate_ci: NOT_RUN
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+
+verified_remote_branch_inventory:
+  permanent:
+    main: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+    rotator-state: d71c473666885ef6d8d273eaed3eff9badec1972
+  active:
+    rotator/m7-ffi-mobile-bindings-20261207: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  historical:
+    rotator/m6-runtime-rpc-20261207:
+      sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+      related_pr: 6
+      pr_state: CLOSED_MERGED
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      branch_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      merge_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      disposition: RETIRED_MERGED
+      cleanup: CLEANUP_DEFERRED
+      blocks_m7: false
+      note: >-
+        Compare reports ancestry divergence after squash merge; direct commit tree comparison
+        proves the retained M6 ref has the exact same tree as the verified merge commit.
+        There is no unique unmerged M6 content to preserve or resolve.
+
+revalidated_main_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  root_cargo_sha: b1b9f7826959ab0d9ff332534c0f1996397667d5
+  mobile_bindings_workflow_sha: 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03
+  latest_m7_reviewer_handoff_sha: 2a904555f8227d60550772f288780fa16ce00391
+
+live_ci_facts:
+  m7_candidate_sha: NONE
+  m7_exact_rust_ci: NOT_APPLICABLE_NO_CANDIDATE
+  m7_mobile_bindings_ci: NOT_RUN_NO_CANDIDATE
+  latest_main_head_ci: NOT_RETURNED_FOR_94bfada8ee78ce58521bb6b51f028b1546f7f006
+  m6_merge_sha_ci:
+    rust_fast_runs: [47889669393, 47889706023]
+    head_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+    conclusion: success
+    scope: M6 merge commit only; not M7 candidate evidence
+
+architecture_revalidation:
+  current_main_has_core_ffi: false
+  current_main_has_bindings_tree: false
+  current_main_has_m7_fixtures: false
+  current_runtime_facade:
+    status: GENERIC_CORE_RUNTIME_ONLY
+    available: [CoreRuntime, bounded Runtime, generic execute/execute_signed, specialized typed SeriesBatch path]
+    missing: [general mobile Client façade, 30-method operation mapping, unified mobile device/profile lifecycle wiring]
+  reusable_protocols:
+    catalog: V103CatalogProtocol request builders and response parsers cover the existing search, detail, batch, seasons, recommendations, album, discover, rank, person, category, short-rank, short-filter and related catalog contracts
+    danmaku: V103CatalogProtocol request builder/parser and cursor contracts exist
+    device: DeviceProtocol, V103DeviceProtocol, injected RegistrationEnvelopeEncoder, ProfileStore and transactional/recovery primitives exist
+    playback: generic PlaybackResolver, V103 route/transport modules, selection and key-material redaction primitives exist; M7 still must provide real transport/signature/device host adapters and compose the complete ResolvePlayback operation
+  ffi_requirements_reconfirmed:
+    - 30 exact façade methods from docs/GO_API_INVENTORY.md §5 on both Android and iOS
+    - no host callback that fabricates final operation JSON
+    - narrow documented unsafe boundary; workspace unsafe_code=deny elsewhere
+    - panic containment at every exported ABI boundary
+    - pointer/length/UTF-8/alias/ownership/invalid-handle validation
+    - one bxg_free_string allocator; thread/reentrancy/cancel/close semantics
+    - version/update manifest validation including ABI/platform/length/SHA-256
+    - generated header/symbol verification and iOS 15.0 deployment target
+    - real Android AAR and iOS 15.0 XCFramework builds plus smoke tests
+    - provenance-backed non-vacuous fixtures and parity-cli verify-m7
+    - split Linux/Android and macOS/iOS jobs in the one authorized mobile-bindings-ci.yml
+  scope_and_gates:
+    allowed_paths: [crates/core-ffi/**, bindings/**, crates/parity-cli/**, fixtures/m7/**, .github/workflows/mobile-bindings-ci.yml]
+    shared_write_allowlist: [Cargo.toml, Cargo.lock, docs/PARITY_ACCEPTANCE.md]
+    required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+    retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+    retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+verification_notes:
+  local_toolchain: cargo/rustc/rustfmt unavailable in this execution environment; no local Rust command was run or claimed
+  available_host_tools: [Swift, Clang, javac]
+  candidate_policy: no code, partial commit, PR or CI run was created because the single complete M7 candidate is not yet implemented
+  counters_unchanged:
+    root_attempt_count: 136
+    strategy_switch_count: 13
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Continue the single M7 implementation batch on rotator/m7-ffi-mobile-bindings-20261207.
+  Implement the typed mobile Client in crates/core-ffi by composing the existing real protocol
+  builders/parsers, bounded CoreRuntime operations, DeviceProtocol/ProfileStore lifecycle,
+  V103 playback resolver/transport, and host-injected RoundTripper/signature/registration
+  encoder adapters. Implement all 30 §5 methods with exact JSON and cursor behavior; do not
+  use callbacks that manufacture final operation JSON. Then add the minimal C ABI/header,
+  Android JNI/Kotlin and iOS Swift façades, update-manifest validator, package/smoke scripts,
+  provenance-backed fixtures and non-vacuous verify-m7. Correct only the authorized
+  mobile-bindings-ci.yml into real Linux/Android and macOS/iOS jobs. Complete static review
+  and the full validation matrix before one atomic candidate commit; because local Rust tools
+  are unavailable, use exact-SHA CI as the validation path after the complete batch exists.
+  Create one Draft PR only after the full batch is ready; then hand off to independent AUDITOR.
