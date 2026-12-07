@@ -27,8 +27,7 @@ automation_policy:
     developer batch is consolidated into code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34. The append-only M4
     developer-candidate row is synchronized at docs-only patch SHA 392b1b469c6f88d832d84d6718d9233601efb782; the
     current PR #4 head is this docs-only patch. The exact Rust Fast CI applies to the
-    code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34, not the later docs-only PR head (no docs-head CI run was
-    returned by Actions). Exact Rust Fast CI #47749997271 / job 146400393812 completed/success
+    code SHA c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34, not the later docs-only PR head (the docs-head CI also completed/success with exact head SHA). Exact Rust Fast CI #47749997271 / job 146400393812 completed/success
     with head_sha exactly equal to the code candidate; release panic/unsafe policy,
     Format, Clippy, Build, Test and dependency license/advisory steps all succeeded;
     186 tests passed and zero failed. The batch fixes the Go-compatible 4-second
@@ -4501,6 +4500,31 @@ current_m4_developer_candidate_2026_12_06_c041719:
     head_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
     status: completed
     conclusion: success
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47750339734
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47750339734
+    job_id: 146401477830
+    head_sha: 392b1b469c6f88d832d84d6718d9233601efb782
+    status: completed
+    conclusion: success
+    verified_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    tests:
+      core_model: 17
+      core_playback: 68
+      core_protocol: 74
+      series_batch: 10
+      series_detail: 4
+      parity_cli_unit: 4
+      cli_integration: 9
+      passed: 186
+      failed: 0
     verified_steps:
       - Verify release panic and unsafe policy
       - Format
@@ -4552,7 +4576,7 @@ current_m4_developer_candidate_2026_12_06_c041719:
     auditor: PENDING
     reviewer: PENDING
     merge_authorized: false
-    acceptance_ledger_update: HOLD_UNTIL_AUDITOR_AND_REVIEWER_EVIDENCE
+    acceptance_ledger_update: DEVELOPER_CANDIDATE_ROW_APPENDED; FINAL_ACCEPTANCE_PENDING
   remaining_open_gates:
     - Android/iOS app-host wiring and default-phone attachment of native Passport CSPRNG is unproven
     - production Legacy signer remains absent and gated; FakeLegacySigner is test-only
