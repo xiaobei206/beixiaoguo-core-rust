@@ -11,7 +11,7 @@ root_attempt_count: 123
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -23,34 +23,36 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 is accepted, independently audited/reviewed and merged at PR #4 merge SHA
+    M4 is complete, independently audited/reviewed and merged at PR #4 merge SHA
     128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. M5 remains the sole active Milestone
-    branch and Draft PR #5. Code SHA a9b4f15ba59f7c8f7f3a0887177277fbea5793ce passed exact code CI #47802671448 /
-    job 146572493769. Current acceptance-ledger/PR HEAD 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a passed exact-head
-    Rust Fast CI #47803595461 / job 146575650917; intermediate ledger snapshot
-    05ab0a08d2272c2dd72f826bd69168bc44233a39 also passed #47802864153 /
-    job 146573154726. Both current required workflows passed policy, Format, Clippy,
-    Build, Test and dependency license/advisory checks; 197 passed, 0 failed; cargo-deny
-    advisories/bans/licenses/sources all ok. Initial SHA 2e7395508ce27481a72f6b671712acbb4e8926f0
-    failed Format only and was repaired in code SHA a9b4f15ba59f7c8f7f3a0887177277fbea5793ce. Local cargo/rustc/rustfmt
-    were unavailable. Independent re-audit returned AUD-M5-004 P2 to DEVELOPER; keep PR #5 Draft and unmerged. Main's RU-001 row in docs/PARITY_MATRIX.md remains PLANNED because this
-    path is not in the M5 allowed_paths/shared_write_allowlist; this node did not
-    bypass that limit. Auditor must disposition the matrix/status gap as an open
-    acceptance gate. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains pending
-    global fixture audit; AUD-M0-002 remains mandatory before public Release. Production
-    Legacy signing and app-host CSPRNG wiring remain unproven; no live-upstream or
-    physical-device playback claim is made.
+    branch and Draft PR #5. Current code SHA fdabe1771221a6404d69f6b14a2b04a84c2f4559
+    passed exact Rust Fast CI #47806518079 / job 146585737144: release panic/unsafe
+    policy, Format, Clippy, Build, Test and dependency license/advisory all succeeded;
+    198 passed, 0 failed; cargo-deny advisories/bans/licenses/sources all ok.
+    Acceptance evidence for AUD-M5-004 was appended at PR head
+    3f0a32926214f9afa0ddb3310c61d029544416bb; its exact PR-head Rust Fast CI
+    #47806894750 / job 146587030697 is in progress. Earlier pre-rustfmt SHA
+    ad9d164d8455e9446e6832779022d72062b869c0 failed Format only and was corrected
+    in fdabe1771221a6404d69f6b14a2b04a84c2f4559; current code CI is green.
+    Independent re-audit had returned AUD-M5-004 P2; next role stays DEVELOPER until
+    current PR-head CI is terminal, then hand off unchanged PR #5 to independent
+    AUDITOR. Main's RU-001 row in docs/PARITY_MATRIX.md remains PLANNED and that path
+    is outside M5 allowed_paths/shared_write_allowlist; do not edit it or merge before
+    an authorized disposition. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029
+    remains pending global fixture audit; AUD-M0-002 remains mandatory before public
+    Release. Production Legacy signing and host CSPRNG wiring remain unproven; no
+    live-upstream, physical-device or actual playback claim is made.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
 code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
 patch_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
-acceptance_doc_sha: 25c5b6b3b78c1f58b41c204cf91ddb717b062b7a
-candidate_pr_head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+acceptance_doc_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+candidate_pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
 candidate_ci_run_id: 47806518079
 candidate_ci_job_id: 146585737144
-candidate_ci_conclusion: in_progress
-exact_pr_head_ci_run_id: 47806518079
-exact_pr_head_ci_job_id: 146585737144
+candidate_ci_conclusion: success
+exact_pr_head_ci_run_id: 47806894750
+exact_pr_head_ci_job_id: 146587030697
 exact_pr_head_ci_conclusion: in_progress
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
@@ -7911,12 +7913,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 ## M5 verifier-hardening Developer batch — 2026-12-07
 
 - Live M4 remains complete: PR #4 closed/merged at `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`; independent AUDITOR and REVIEWER passed. PR #4 was not reopened and no substitute M4 branch/PR was created.
-- M5 remains the sole active Milestone work item, same branch `rotator/m5-media-cenc-range-20261207`, same Draft PR #5. The existing candidate `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce` was returned by independent AUDITOR for P2 AUD-M5-004 only.
-- Developer batch committed at `ad9d164d8455e9446e6832779022d72062b869c0`: `verify-m5` now rejects absent/empty/incomplete range arrays, enforces exact full-sample/non-aligned/AES-block-crossing range coverage for 16-byte and 8-byte IV fixtures, preserves all seven 8-byte-IV points (starts 3/15/16/29), rejects empty ciphertext/plaintext/source/box fixtures and incomplete MP4 top-level/nested expected assertions, and adds negative missing/empty/undersized range regression. The 16-byte sample fixture now includes its full 143-byte range.
-- Exact PR-head Rust Fast CI for `ad9d164...` was run as #47806387254 / job 146585293400. It failed **Format only**; the Actions log identified four rustfmt layout changes. Clippy/Build/Test/license were skipped by workflow dependency. No Rust behavior failure is claimed.
-- Applied all rustfmt corrections together; follow-up commit `fdabe1771221a6404d69f6b14a2b04a84c2f4559` is current code SHA and current PR #5 HEAD. Exact SHA CI #47806518079 / job 146585737144 is **in_progress** at this state write. Its result is not pre-claimed.
+- M5 remains the sole active Milestone work item, same branch `rotator/m5-media-cenc-range-20261207`, same Draft PR #5. The previous candidate `a9b4f15ba59f7c8f7f3a0887177277fbea5793ce` was returned by independent AUDITOR for P2 AUD-M5-004 only.
+- Developer batch at `ad9d164d8455e9446e6832779022d72062b869c0` enforces non-vacuous range, sample and MP4 fixture coverage and includes negative tests for missing/empty/undersized ranges; 16-byte fixture includes full 143-byte range. That first candidate failed Format only (run #47806387254/job 146585293400); exact rustfmt diffs were fixed in `fdabe1771221a6404d69f6b14a2b04a84c2f4559`.
+- Code SHA `fdabe177...` exact Rust Fast CI #47806518079/job 146585737144 completed/success. Panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory passed; **198 passed / 0 failed**; cargo-deny advisories/bans/licenses/sources all `ok`.
+- Append-only acceptance evidence was recorded in `docs/PARITY_ACCEPTANCE.md` at documentation-only PR commit `3f0a32926214f9afa0ddb3310c61d029544416bb`. The exact PR-head Rust Fast CI #47806894750/job 146587030697 remains **in_progress** at this state write.
 - No local `cargo`, `rustc`, or `rustfmt` is available; no local Rust check is claimed. RU-001 in main `docs/PARITY_MATRIX.md` remains PLANNED and outside current M5 write authorization. Do not alter it or merge without authorized disposition.
 - Preserve M6 KEEP PM-CATALOG-017, global Fixture audit PM-FIXTURE-029, and pre-public-Release source-rights gate AUD-M0-002. No live upstream, production DRM, physical device or actual playback claim.
-- Counters: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=1 (the just-repaired Format-only finding; follow-up exact SHA CI pending). Current role remains DEVELOPER; after exact CI terminal success, append the acceptance-ledger evidence and hand the unchanged M5 PR/branch to an independent AUDITOR. Reviewer and merge remain prohibited.
+- Counters: root_attempt_count=123, strategy_switch_count=9, infra_failure_count=1, same_root_failure_streak=0 after the rustfmt-only correction passed exact code CI. Current role remains DEVELOPER until exact current PR-head CI is terminal; next role is independent AUDITOR. Reviewer and merge remain prohibited.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
