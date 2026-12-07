@@ -11,7 +11,7 @@ root_attempt_count: 94
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -33,10 +33,11 @@ automation_policy:
     AUDIT_PASS_WITH_P2_FOLLOW_UPS: AUD-M3-005/006 fixed; AUD-M3-003 remains an explicit M6
     PM-CATALOG-017 KEEP gate. Exact candidate CI 47729117653 and PR-head CI 47729257993 passed.
     Current role is DEVELOPER on M4. Current cumulative counters are
-    root_attempt_count 87, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
-    Deep-replan marker is 100; next threshold is 150. M4 exact-head Rust Fast CI #47737304983
-    passed on candidate 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2. M4E and independent
-    AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
+    root_attempt_count 94, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
+    Deep-replan marker is 100; next threshold is 150. M4 candidate 8f5c078714962299d077de660da82483cec81175
+    passed exact-head Rust Fast CI #47739469254 (163 tests, all workflow gates green).
+    M4E KEEP reconciliation and independent AUDITOR/REVIEWER gates remain open.
+    Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
 code_sha: 8f5c078714962299d077de660da82483cec81175
@@ -3245,22 +3246,28 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: pending_candidate
+  status: completed/success
   code_sha: 8f5c078714962299d077de660da82483cec81175
-  run_id: null
-  job_id: null
+  run_id: 47739469254
+  job_id: 146367085739
   event: pull_request
   pr_number: 4
   pr_head_sha: 8f5c078714962299d077de660da82483cec81175
-  previous_run_id: 47739360532
-  previous_run_conclusion: failure
-  previous_failure: Format rustfmt in identity cache parity tests
-  tests_passed: null
-  tests_failed: null
-  url: null
+  tests_passed: 163
+  tests_failed: 0
+  verified_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  artifact_count: 0
+  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47739469254
   note: >-
-    Current identity tests retain validation and waiter cancellation cases with all exact rustfmt
-    corrections applied. Exact-head CI is pending.
+    Exact candidate includes V103 fallback, terminal 401/403/429/500/503 integration, identity cache
+    invalid TTL/identity and waiter cancellation regressions, and verify-m1/m2/m3/m4 CLI tests.
+    This is technical CI evidence only; independent M4 audit/review and AUD-M0-002 remain open.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3352,20 +3359,21 @@ current_work_item:
   required_ci_workflows:
     - Rust Fast CI
   handoff_path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-progress-8d2c188.md
-  handoff_commit_sha: 66f9728391d9f12e341d108a127fc7ee757f92bf
+  handoff_commit_sha: 11c6e8ab51cdee9f61c16498f656e17667d1466c
   next_role: DEVELOPER
   next_mode: BUILD
   next_task: >-
-    Continue M4E on exact candidate 8d2c1889f323506a63a29b7d2dc7b941f9e92aa2: verify every Go Core
-    route contract against the pinned baseline; exercise the actual V103 adapter -> resolver ->
-    parser -> selector -> diagnostics FakeTransport chain and all terminal/fallback/error branches;
-    run verify-m1/m2/m3/m4 and audit all KEEP/allowed paths/MIT-only constraints. Exact-head Rust Fast
-    CI #47737304983 passed (155 tests). After all M4E evidence is complete, hand off to independent
-    AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
-    gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
+    Continue M4E on exact candidate 8f5c078714962299d077de660da82483cec81175. Reconcile PM-PLAYBACK-023
+    field-by-field JSON/null/omitempty semantics and route × error × response matrix against Go Core
+    b4e4685d1f41246b2d418c68322853c4b88a3541; close PM-PLAYBACK-024 key-material/stream lifecycle and
+    PM-IDENTITY-025 cache/rotation KEEP evidence. Rust Fast CI #47739469254 passed 163 tests on this SHA,
+    including M1/M2/M3/M4 parity verifier tests. Append the M3 final reviewer acceptance row only using
+    the already recorded independent M3 audit/reviewer evidence. Next hand off M4 to independent AUDITOR;
+    DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP gate and
+    AUD-M0-002 as the mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: 47739360532
-last_ci_status: completed/failure
+last_ci_run_id: 47739469254
+last_ci_status: completed/success
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3854,3 +3862,40 @@ current_m4_identity_parity_checkpoint_2026_12_06_8f5c078:
     last_deep_replan_at_root_attempt_count: 100
     next_deep_replan_at_root_attempt_count: 150
   next_task: verify exact candidate CI, especially identity validation and waiter cancellation; no self-audit or merge
+
+current_m4_identity_parity_checkpoint_2026_12_06_8f5c078_ci_green_verified:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 8f5c078714962299d077de660da82483cec81175
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    run_id: 47739469254
+    job_id: 146367085739
+    head_sha: 8f5c078714962299d077de660da82483cec81175
+    conclusion: success
+    tests_passed: 163
+    tests_failed: 0
+    artifact_count: 0
+  counters:
+    root_attempt_count: 94
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - PM-PLAYBACK-023 field-by-field JSON/null/omitempty and route/error matrix reconciliation
+    - PM-PLAYBACK-024 protected per-stream KeyMaterial lifecycle and no-secret JSON/Debug exposure
+    - PM-IDENTITY-025 cache/rotation/identity concurrency source-to-test reconciliation
+    - M3 final acceptance ledger row must be synchronized from the existing independent PASS evidence
+    - independent AUDITOR report on M4 candidate
+    - independent REVIEWER decision
+    - AUD-M0-002 source-rights gate before Release
+  next_task: continue M4 KEEP reconciliation and update acceptance evidence; no self-audit or merge
