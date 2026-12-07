@@ -8,8 +8,8 @@
 
 use crate::resolver::{PlaybackProfile, PlaybackProtocol};
 use crate::{
-    PlaybackError, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute,
-    PlaybackSigningMode, parse_v103_playback_response_outcome,
+    PlaybackError, PlaybackParseOutcome, PlaybackRequest, PlaybackRoute, PlaybackSigningMode,
+    parse_v103_playback_response_outcome,
 };
 use flate2::Compression;
 use flate2::write::GzEncoder;
@@ -806,8 +806,8 @@ fn parse_fallback_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::resolver::PlaybackProtocol;
     use crate::PlaybackIdentity;
+    use crate::resolver::PlaybackProtocol;
 
     #[derive(Clone, Default)]
     struct TestProfile {
