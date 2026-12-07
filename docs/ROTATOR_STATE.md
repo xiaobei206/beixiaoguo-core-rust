@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M6_PR_HEAD_CI_PENDING
-role: DEVELOPER
-mode: M6_REMEDIATION_BATCH
+status: M6_AWAITING_INDEPENDENT_REAUDIT
+role: AUDITOR
+mode: M6_REAUDIT_HANDOFF
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
@@ -49,14 +49,14 @@ candidate_pr_head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
 candidate_ci_run_id: 47852549594
 candidate_ci_job_id: 146744769408
 candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: null
-exact_pr_head_ci_job_id: null
-exact_pr_head_ci_conclusion: NOT_RUN — docs-only PR HEAD
+exact_pr_head_ci_run_id: 47852925478
+exact_pr_head_ci_job_id: 146746098487
+exact_pr_head_ci_conclusion: success
 audit_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: AWAITING_INDEPENDENT_REAUDIT; previous audit returned P0=0; P1=2; P2=1
+reviewer_disposition: AWAITING_INDEPENDENT_REAUDIT_OF_REMEDIATION; previous audit returned P0=0; P1=2; P2=1 on prior candidate
 latest_audit_report:
   path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-3af2991.md
   report_blob_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
@@ -70,11 +70,11 @@ latest_audit_report:
   next_role: DEVELOPER
 
 latest_handoff:
-  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-3af2991.md
-  handoff_blob_sha: bdc7865a940fc367682fb275c43ec26e2dc0cd3b
-  handoff_commit_sha: ba3f161db7431fb78767bff151f2499431b0a9a0
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-5845c7b.md
+  handoff_blob_sha: e61ebe99dd1ceb4a40a8fcbd12eeba0bc0c3646f
+  handoff_commit_sha: null
   committed_with_state: true
-  next_role: DEVELOPER
+  next_role: AUDITOR
 
 latest_candidate_evidence:
   milestone: M6
@@ -91,25 +91,24 @@ latest_candidate_evidence:
   acceptance_doc_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
   exact_pr_head_ci:
     workflow: Rust Fast CI
-    run_id: null
-    job_id: null
+    run_id: 47852925478
+    job_id: 146746098487
     head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
-    status: NOT_TRIGGERED
-    conclusion: null
+    status: completed
+    conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
     note: >-
-      Docs-only acceptance commit did not produce a workflow run in the available
-      GitHub integration. The integration exposes workflow reads and job reruns but
-      no workflow_dispatch write action. Do not reuse the code-SHA run as PR-head CI.
+      Verified against the live workflow-run and job/step endpoints. The ledger HEAD
+      has its own completed/success run; the code-SHA run is retained separately above.
   tests_passed: 216
   tests_failed: 0
   current_pr_number: 6
   current_pr_state: OPEN_UNMERGED
-  decision: CODE_CI_GREEN_AWAITING_EXACT_LEDGER_HEAD_CI_AND_AUDITOR
+  decision: CODE_AND_EXACT_PR_HEAD_CI_GREEN_AWAITING_INDEPENDENT_REAUDIT
   p0: 0
   p1: 2
   p2: 1
-  next_role: DEVELOPER
+  next_role: AUDITOR
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
@@ -8619,5 +8618,17 @@ m6_auditor_return_2026_12_07:
     complete per-file fixture provenance. One batched remediation, one atomic
     candidate commit, exact-head CI, then independent AUDITOR re-audit.
   background_worker: NONE
+
+## Live checkpoint — M6 remediation candidate handed to independent AUDITOR
+
+- Live main HEAD: `ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc`.
+- Live active branch: `rotator/m6-runtime-rpc-20261207` at `0cc9df540253065d040dc053cb650bd58c5bfc4b`; PR #6 is OPEN/UNMERGED.
+- Code SHA: `5845c7b27df0550b33be0f89200ce65b5c556635`; code CI #47852549594 / job 146744769408: completed/success, 216 passed / 0 failed.
+- Exact current PR-head CI #47852925478 / job 146746098487 for `0cc9df540253065d040dc053cb650bd58c5bfc4b`: completed/success, 216 passed / 0 failed. Required panic/unsafe policy, Format, Clippy, Build, Test, and dependency license/advisory steps passed.
+- The previous audit's two P1s and one P2 are **not independently marked closed by the Developer**. Current candidate includes corresponding code/test/provenance remediation; exact current diff must be independently audited.
+- M4 PR #4 and M5 PR #5 are already merged; do not reopen/replace them. No alternate branch or PR was created in this turn.
+- `PM-CLIENT-001`, `PM-CLIENT-002`, `PM-CATALOG-017` remain KEEP; `PM-FIXTURE-029` remains pending; `AUD-M0-002` remains a mandatory pre-public-Release gate.
+- Local cargo/rustc/rustfmt preflight unavailable; no local build/test result is claimed. No background worker exists.
+- Next role: AUDITOR; audit the complete current PR #6 diff and both exact-SHA CI evidence sets before any REVIEWER handoff.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
