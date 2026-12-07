@@ -2,12 +2,12 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: VERIFY_CI
+role: AUDITOR
+mode: AUDIT
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 116
+root_attempt_count: 117
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
@@ -23,24 +23,21 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 remains on the existing PR #4 / branch rotator/m4-playback-drm-20261206.
-    Code-bearing SHA 36acb166f3c40148f941440d512a6366c7cdbd56 passed exact-SHA Rust Fast CI run 47753015330 / job
-    146409991525, head_sha exact, completed/success: release panic/unsafe policy,
-    Format, Clippy, Build, Test and dependency license/advisory steps passed; test totals
-    were 187 passed / 0 failed (core-model 17, core-playback 69, core-protocol 74,
-    series-batch 10, series-detail 4, parity-cli unit 4, CLI integration 9). A docs-only
-    follow-up PR head 3f3c41b9422679f897fb4e181ab6d907602f35e8 adds the M4 candidate evidence row with proper table
-    headings and fixes the presentation of the already-appended final M3 Reviewer row
-    without changing historical evidence. Exact PR-head CI for 3f3c41b9422679f897fb4e181ab6d907602f35e8 is not visible
-    yet; only code SHA 36acb166f3c40148f941440d512a6366c7cdbd56 has a verified green run. Remain DEVELOPER / VERIFY_CI
-    until current PR-head CI is independently fetched, exact-head matched and green.
-    Then append a rotator-state handoff and switch to an independent AUDITOR, followed
-    by a separate REVIEWER. PR #4 remains draft, unmerged and technically unaccepted;
-    do not merge or begin M5 before both roles pass. Local cargo/rustc unavailable, so
-    no local preflight claim. Synthetic/offline only. PM-CATALOG-017 remains M6 KEEP;
-    global PM-FIXTURE-029 and pre-Release AUD-M0-002 remain open. Native CSPRNG app-host
-    wiring / production Legacy signing unproven; no live-service or physical-playback
-    claim. Obsolete refs/draft PR #1 remain unresolved because no safe delete-ref tool.
+    M4 code candidate 36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA Rust Fast CI run 47753015330 /
+    job 146409991525: completed/success, head SHA exact, release panic/unsafe policy,
+    Format, Clippy, Build, Test and dependency license/advisory all passed; 187 passed /
+    0 failed. The ledger-only follow-up changed PR #4 head to 3f3c41b9422679f897fb4e181ab6d907602f35e8; exact current PR-head
+    CI run 47753147625 / job 146410400520 is also completed/success with exact head SHA,
+    all required steps passed, and 187 passed / 0 failed. The historical M3 Reviewer row
+    now has a dedicated Markdown table header and the M4 candidate row records both
+    evidence scopes; previous historical rows were not rewritten. Full M4 P1/P2 remediation
+    remains pending independent audit and separate Reviewer acceptance. Next role AUDITOR
+    / AUDIT on existing PR #4 only. Do not treat this handoff as audit acceptance, do not
+    merge or begin M5. Synthetic/offline only; PM-CATALOG-017 remains an M6 KEEP, global
+    PM-FIXTURE-029 remains pending, and AUD-M0-002 remains mandatory pre-public-release.
+    Native Android/iOS app-host CSPRNG wiring and production Legacy signing are unproven;
+    no live service or physical playback is claimed. Obsolete refs/draft PR #1 remain
+    unresolved because no safe delete-ref connector is available.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
 code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
@@ -49,7 +46,7 @@ audit_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
 
-reviewer_disposition: RETURNED_TO_DEVELOPER_P1_P2_REMEDIATION
+reviewer_disposition: PENDING_FRESH_INDEPENDENT_AUDITOR
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-audit-c041719.md
   report_commit_sha: 10b1749e59aa4fa99d9b2db2f72d92b24ac1b2fa
@@ -4856,3 +4853,110 @@ current_m4_exact_code_ci_green_pr_head_pending_2026_12_07_3f3c41:
     CI passes, hand to a fresh independent AUDITOR with the full current diff, live main,
     exact source checkpoint, KEEP matrix, test and provenance evidence. Do not self-audit,
     mark M4 accepted, merge, or start M5 before a separate Reviewer also accepts.
+
+
+current_m4_handoff_to_independent_auditor_2026_12_07:
+  completed_role: DEVELOPER
+  next_role: AUDITOR
+  next_mode: AUDIT
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  main_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+  pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+  code_ci:
+    workflow: Rust Fast CI
+    run_id: 47753015330
+    job_id: 146409991525
+    head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    event: pull_request
+    status: completed
+    conclusion: success
+    required_steps:
+      release_panic_unsafe_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_advisory: success
+    test_counts:
+      core_model: 17
+      core_playback: 69
+      core_protocol: 74
+      series_batch: 10
+      series_detail: 4
+      parity_cli_unit: 4
+      cli_integration: 9
+      passed: 187
+      failed: 0
+  final_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47753147625
+    job_id: 146410400520
+    head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    event: pull_request
+    status: completed
+    conclusion: success
+    required_steps:
+      release_panic_unsafe_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_advisory: success
+    test_counts:
+      passed: 187
+      failed: 0
+  audited_finding_remediation_candidates:
+    AUD-M4-001: "VideoTab retains the configured origin retry budget after identity rotation; E2E scripts B-origin 404 then A-origin 200 and checks diagnostic attempts."
+    AUD-M4-002: "Final M3 Reviewer decision and evidence row appended in the M4 code-bearing commit; follow-up ledger now displays M3/M4 rows under an explicit table header without changing historical row content."
+    AUD-M4-003: "State-lock publication linearization and deterministic owner-cancel race test included."
+    AUD-M4-004: "fixtures/m4/PROVENANCE.md records per-file exact SHA-256, independently-authored synthetic generation and pinned Go compatibility-reference locations; global PM-FIXTURE-029 remains pending."
+  previous_ci_recovery_history:
+    - sha: 48032030d08a8264f098a217929d9503d0819d6c
+      run_id: 47752669891
+      result: failure
+      root_cause: Format-only rustfmt differences
+      fixed_by: 97bd323e3814c613ca01bb943e52ae4600d059b1
+    - sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+      run_id: 47752839288
+      result: failure
+      root_cause: Test expected two signer calls despite new three-request VideoTab retry path
+      fixed_by: 36acb166f3c40148f941440d512a6366c7cdbd56
+  acceptance:
+    code_ci: VERIFIED_PASS
+    current_pr_head_ci: VERIFIED_PASS
+    auditor: PENDING
+    reviewer: PENDING
+    merge_authorized: false
+  retained_gates:
+    - PM-CATALOG-017 is an M6-owned KEEP; must remain intact.
+    - Global PM-FIXTURE-029 is PENDING_FIXTURE_AUDIT; M4 fixture provenance does not close it.
+    - AUD-M0-002 source-rights audit is mandatory before public Release.
+    - Android/iOS default-phone OS CSPRNG wiring remains unproven.
+    - Production Legacy signer is absent and Legacy route remains gated.
+    - No live-upstream, production-account, physical-device or physical-playback claim.
+    - Historical obsolete refs / draft PR #1 remain unresolved; do not force-delete.
+  counters:
+    root_attempt_count: 117
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  next_task: >-
+    Independently audit the complete PR #4 diff from live main fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd to PR head
+    3f3c41b9422679f897fb4e181ab6d907602f35e8, with code-bearing SHA 36acb166f3c40148f941440d512a6366c7cdbd56. Re-fetch all current policies, AGENTS,
+    GO_API_INVENTORY, ROADMAP, PARITY_MATRIX, PARITY_ACCEPTANCE, exact Go checkpoint
+    b4e4685d1f41246b2d418c68322853c4b88a3541, the fixtures and their provenance. Verify
+    all PM-PLAYBACK-023/024/030 and PM-IDENTITY-025 KEEP, every public API/DTO/tag and
+    omitted/null behavior, route order/status/terminal and request budgets, host failover,
+    identity registration/activation/rotation/owner-waiter cancellation/invalidation/close
+    races, activation timeout caps, key-material association/redaction, CLI fixture parity,
+    license/source reuse boundaries and exactly the successful SHA-matched CI above.
+    Return findings in an append-only audit report on rotator-state. If any finding remains,
+    send back to DEVELOPER on the same PR #4 branch; only AUDIT_PASS may transition to a
+    separate independent REVIEWER. Do not mark M4 accepted, merge or start M5 before both.
