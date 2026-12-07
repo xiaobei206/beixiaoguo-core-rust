@@ -1365,3 +1365,93 @@ next_task: >-
   unsafe/FFI ownership boundaries, manifest validation, provenance-backed fixtures, and
   non-vacuous verify-m7. No audit/review handoff until functional M7 acceptance conditions
   and exact-head required CI are satisfied.
+
+
+## M7 developer live reconciliation — 2026-12-07 (exact-head Android package PASS; iOS job cancelled twice)
+
+role: DEVELOPER
+decision: ANDROID_AAR_VERIFIED_ON_EXACT_HEAD_IOS_CI_CANCELLED_WITHOUT_STEPS_RETRY_DID_NOT_RESOLVE
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_active_branch: rotator/m7-ffi-mobile-bindings-20261207
+verified_active_branch_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+verified_pr_number: 7
+verified_pr_state: OPEN_DRAFT
+verified_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_pr_head_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+verified_rotator_state_head_before_checkpoint: 5de5eca7df1905953b083722b0c9e3fe92891622
+verified_rotator_state_blob_before_checkpoint: d2353be95983d2bcdf0177774d56ad81805ebf11
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47930582888
+    run_attempt: 1
+    head_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+    conclusion: success
+    job_id: 147017606438
+    steps: [unsafe-panic-policy, Format, Clippy, Build, Test, dependency-license-advisory]
+  mobile_bindings:
+    run_id: 47930582867
+    run_attempt: 2
+    head_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+    workflow_conclusion: cancelled
+    android:
+      job_id_attempt_1: 147017606804
+      job_id_attempt_2: 147020541634
+      conclusion: success
+      evidence: >-
+        Job log reports BUILD SUCCESSFUL in 1m 20s and
+        "Android AAR verified" at bindings/android/beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar;
+        artifact-upload step succeeded. This proves Android packaging on this exact code SHA only.
+    ios:
+      job_id_attempt_1: 147017607533
+      job_id_attempt_2: 147020537965
+      conclusion_both_attempts: cancelled
+      steps_returned_both_attempts: null
+      logs: none; fetching job logs returned BlobNotFound
+      retry_action: >-
+        Reran the cancelled iOS job after the previous workflow completed. The GitHub API
+        accepted the retry, but attempt 2 immediately ended cancelled again without any steps.
+      classification: >-
+        UNRESOLVED_PRE_STEP_CANCELLATION; no code-level failing step or runner/service root
+        cause is proven, so do not increment infra_failure_count or describe the iOS build as passed.
+
+exact_head_result:
+  code_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+  rust_fast: PASS
+  android_aar: PASS
+  ios_xcframework: NO_EVIDENCE_CANCELLED_TWICE
+  overall_m7_platform_gate: NOT_PASSED
+
+functional_gap_still_open:
+  - The 30 operation names and C/JNI/Swift declarations are present, but catalog/detail/danmaku/device activation/playback are not mapped to the existing real Rust protocols/resolver and return capability_unavailable.
+  - ReplaceDeviceProfile currently generates a new local anonymous profile without registration/activation validation; do not treat this as KEEP-compliant replacement.
+  - New profile ID generation needs revalidation against the M2/Go contract: UUIDv4 formatting for CDID/ClientUDID/OAID/RequestID and 8-byte lowercase-hex OpenUDID.
+  - JNI string copying allocates before applying the Rust 64-KiB input bound; add a pre-allocation UTF-16 size cap.
+  - Continue to preserve all KEEP and source/licence gates; no false API success and no auditor handoff yet.
+
+historical_counters_unchanged:
+  root_attempt_count: 136
+  strategy_switch_count: 13
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+candidate_code_sha: e2501f99434b0112456cdba604c26dea7df0b29b
+candidate_ci: RUST_FAST_PASS_ANDROID_AAR_PASS_IOS_CANCELLED_WITHOUT_STEP_EVIDENCE
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Do not merge or hand off. Continue on the existing M7 branch/PR #7. Diagnose the
+  iOS job's pre-step cancellation by checking live run/job details and changing the
+  verification strategy only when supported by evidence; keep it unclassified as
+  infrastructure until proven. Then implement the actual operation composition through
+  the existing V103 catalog/device/runtime/playback APIs with injected low-level adapters,
+  correct the documented Go-compatible profile ID formats and ensure profile replacement
+  cannot claim success without registration validation, and cap JNI UTF-16 input before
+  allocation. Update the acceptance ledger only when the full candidate is ready; final
+  handoff requires exact-head Rust CI and successful Android and iOS packaging.
