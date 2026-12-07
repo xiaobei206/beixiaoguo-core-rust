@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M4_MERGED_M5_BLOCKED_BY_ROTATOR_OPS_P2_001_PR1_AUDIT_PENDING
-role: AUDITOR
-mode: GOVERNANCE_CLEANUP_AUDIT_PR1
+status: M4_MERGED_PR1_AUDIT_COMPLETE_REVIEWER_PENDING_M5_BLOCKED
+role: REVIEWER
+mode: GOVERNANCE_CLEANUP_REVIEW_PR1
 milestone: M4
 work_item_id: ROTATOR-OPS-P2-001
 failure_group_id: ROTATOR-OPS-P2-001
@@ -42,7 +42,7 @@ automation_policy:
     rights gate. Production Legacy signing and host CSPRNG wiring remain unproven.
     ROTATOR-OPS-P2-001 is accepted only for M4 merge and remains a hard block before
     any M5 branch creation. Multiple stale refs remain, and draft PR #1 contains four
-    unique commits touching device.rs / transport.rs. The available connector exposes
+    four unique PR #1 commits have now been independently audited as obsolete/redundant; two P1 findings block merge and Reviewer disposition is pending. The available connector exposes
     no safe delete-ref operation; no stale Milestone/staging refs were deleted or rewritten; rotator-state was amended only to persist this state/handoff.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
@@ -60,6 +60,21 @@ latest_handoff:
   path: handoffs/ROTATOR-OPS-P2-001-2026-12-07-reviewer-to-auditor.md
   handoff_commit_sha: null
   committed_with_state: true
+
+latest_governance_audit:
+  path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
+  report_commit_sha: 06beb2b2da6d3b209e1b5c89047fef5a040bcdb7
+  candidate_pr: 1
+  candidate_head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+  exact_head_ci_run_id: 47681645264
+  exact_head_ci_job_id: 146183825849
+  exact_head_ci_conclusion: failure
+  decision: AUDIT_REJECT_PR1_OBSOLETE_REDUNDANT_WITH_P1_FINDINGS
+  p0: 0
+  p1: 2
+  p2: 0
+  next_role: REVIEWER
+  reviewer_disposition: PENDING
 
 reviewer_report:
   path: reviews/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-final.md
@@ -86,6 +101,12 @@ branch_governance:
   open_pr1:
     state: OPEN_DRAFT
     head_ref: rotator/m2-transport-hardening-20261206
+    audit_status: AUDIT_REJECT_PR1_OBSOLETE_REDUNDANT_WITH_P1_FINDINGS
+    audited_head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    audit_report: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
+    audit_report_commit_sha: 06beb2b2da6d3b209e1b5c89047fef5a040bcdb7
+    p1_findings: 2
+    reviewer_disposition: PENDING
     head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
     unique_commits_vs_merged_m2_branch:
       - 28265a85457252118166e196cda5f091c9246f6f
@@ -116,17 +137,18 @@ branch_governance:
     open/draft; retain it until independent audit and deliberate disposition. No M5
     branch may be created until authorized cleanup restores the required layout.
 next_task: >-
-  AUDITOR: independently review the exact four unique commits on draft PR #1
-  (28265a8, c83618f, 7c43f34, 4989981) relative to the merged M2 implementation;
-  decide whether the request-validation/redirect hardening and associated tests are
-  required, redundant, or unsafe, with path/line evidence and P0/P1/P2 findings.
-  Do not modify production code, close PR #1, delete its branch, or merge it during audit.
-  After the audit, REVIEWER must make a deliberate PR #1 disposition. Separately obtain
-  an authorized safe DELETE-ref capability and delete only the five proven merged/ancestor
-  stale refs listed in branch_governance; never force-update refs to simulate deletion.
-  Re-query live branches and open PRs. Do not create an M5 branch until only main,
-  rotator-state and at most one active M5 branch remain; then hand to DEVELOPER for
-  one batched M5 work item.
+  REVIEWER: independently verify audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
+  (report commit 06beb2b2da6d3b209e1b5c89047fef5a040bcdb7) against exact PR #1 head
+  498998106d8d5ac44b4c2c1d4151dfd4060efcce and exact-head failed CI #47681645264 /
+  job 146183825849. Make and persist an explicit PR #1 disposition; recommended
+  outcome is close as obsolete/redundant, never merge the audited branch. Do not delete
+  its branch until that disposition is recorded and a safe DELETE-ref operation is
+  genuinely available. Separately obtain an authorized safe DELETE-ref capability,
+  re-fetch immediately before each mutation, and delete only the five proven merged/
+  ancestor stale refs listed in branch_governance. Never force-update refs to simulate
+  deletion. Re-query live branches and open PRs after cleanup. Keep M5 branch creation
+  blocked until only main, rotator-state, and at most one active milestone branch remain;
+  then hand to DEVELOPER for one batched M5 work item.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -5508,3 +5530,13 @@ live_tree_comparison_2026_12_07:
 - M4 branch tree `ac9a679ca2eb0c9fbd0863e1d5bec01da755c9a4` was compared recursively with current main tree `2258e7d680df0323d2352101304404460d5e0a3d`: identical 159-path set, no added/removed paths, seven changed blobs limited to documentation/lockfile/AGENTS files, and no code-path blob differences. Other stale refs remain older snapshots and must be compared against current main/PRs before any deletion.
 - Ref-management limitation is unchanged: the available GitHub connector exposes no branch/ref deletion operation; its generic fetch is GET-only and update-ref only moves refs. No stale ref was deleted, rewritten, or force-moved. Creating M5 now would violate the recorded two-permanent-plus-at-most-one-active-branch gate.
 - Next role: `REVIEWER / GOVERNANCE_CLEANUP`. Next task: obtain/use an authorized safe ref-deletion capability, re-fetch current refs and PRs immediately before each mutation, delete only refs proven redundant, preserve PR #1 pending review, then verify the repository has `main`, `rotator-state`, and at most one active Milestone branch. Only after that gate is genuinely satisfied may M5 begin. Do not claim background execution.
+
+
+## Latest role checkpoint — independent PR #1 audit
+
+- Audit report committed to `rotator-state`: `audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md`, commit `06beb2b2da6d3b209e1b5c89047fef5a040bcdb7`.
+- Audited PR #1 exact head `498998106d8d5ac44b4c2c1d4151dfd4060efcce`; exact-head Rust Fast CI #47681645264 / job #146183825849 failed at Format with a Rust parse error. This is the current PR #1 head evidence, not substituted historical M4 CI.
+- Independent result: `AUDIT_REJECT_PR1_OBSOLETE_REDUNDANT_WITH_P1_FINDINGS`; P0=0, P1=2, P2=0. The transport file repeats helper/test-module declarations four times and cannot parse; the PR copy also omits merged M2 signed-HTTPS rejection and strict IPv6-literal validation. The device fixture constructor correction is already in current main. Current merged M2 transport implementation already has the request-validation and redirect hardening, so no M2 KEEP gap remains to port from PR #1.
+- No PR #1 source, test, metadata, or branch ref was changed. PR #1 remains open/draft pending Reviewer disposition; recommendation is close as obsolete/redundant, do not merge.
+- Live branch inventory remains 8 refs and one open PR. Five merged/ancestor refs are deletion candidates, but no safe DELETE-ref tool is exposed. Do not simulate deletion with force-update/repointing. M5 remains blocked.
+- Next role: `REVIEWER / GOVERNANCE_CLEANUP_REVIEW_PR1`. Review the report and exact SHA/CI, decide PR #1 disposition, then perform authorized safe branch cleanup and re-inventory before any M5 branch.
