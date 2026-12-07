@@ -167,3 +167,10 @@
 - Go baseline remains `xiaobei206/beixiaoguo-core@b4e4685d1f41246b2d418c68322853c4b88a3541`; PM-PLAYBACK-023 is an explicit KEEP requirement in main PARITY_MATRIX.md. Existing M3 final independent PASS row is already present append-only in the M4 branch's PARITY_ACCEPTANCE.md (blob `8e26fb4ee1b4d0bab0c4fb5ddc4e0ef8efd21d37`); do not create a duplicate or retain the stale claim that M3 acceptance is pending.
 - Exact Rust Fast CI run #251 `47739877911`, head SHA `1c50d8a9e67852f322351a1757afb0d1d609a9b0`, job `146368397282`, is in progress. No conclusion is claimed yet. Previous #250 success on parent SHA 8f5c is not a pass for this candidate.
 - Counters remain root_attempt_count=94, strategy_switch_count=4, infra_failure_count=1, same_root_failure_streak=0, deep-replan marker100/next150. PR #4 remains draft/open/unmerged.
+
+## M4 PM-PLAYBACK-023 JSON contract rustfmt correction — 2026-12-06
+
+- Exact Rust Fast CI run #251 (47739877911), head 1c50d8a9e67852f322351a1757afb0d1d609a9b0, completed failure at Format only. All setup and release-policy steps passed; Clippy/Build/Test/license were skipped. The exact diff was rustfmt wrapping of long `is_some_and` assertions checking optional-field omission and `key_material`/`fallback_api` exclusions.
+- This is one new root failure after #250 green: root_attempt_count=95, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; deep-replan marker100 / next150 unchanged.
+- Corrective commit 84825ee89e6dabb65301bf02915b6d6546736371 (parent 1c50d8a9e67852f322351a1757afb0d1d609a9b0) applies those exact rustfmt changes only. The PM-PLAYBACK-023 field-level serialization assertions remain intact.
+- Exact-head CI is pending for 84825ee89e6dabb65301bf02915b6d6546736371; prior #250 pass on parent does not validate this correction. PR #4 remains open/draft/unmerged.
