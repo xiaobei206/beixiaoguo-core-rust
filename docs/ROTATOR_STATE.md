@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 92
+root_attempt_count: 93
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -39,7 +39,7 @@ automation_policy:
     AUDITOR/REVIEWER gates remain open. Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 68f1a01d7da6d914982414ef57ecaf4cca7df814
+code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -51,7 +51,7 @@ latest_audit_report:
   report_commit_sha: 20755e99fbeba2b5dc58b65bdae12c46a6369ebf
 latest_handoff:
   path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 7d9672f0b594d8b29908f900ea1bcc18f468863f
+  handoff_commit_sha: a4eaa37a77e8b174b79fea55eec917ed742eb47a
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -3246,22 +3246,21 @@ current_ci_evidence:
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
   status: pending_candidate
-  code_sha: 68f1a01d7da6d914982414ef57ecaf4cca7df814
+  code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
   run_id: null
   job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: 68f1a01d7da6d914982414ef57ecaf4cca7df814
-  previous_run_id: 47738896750
-  previous_run_conclusion: success
-  previous_code_sha: 3e1b8a073959019c3d47f365c143ec8adafc62d4
-  previous_tests_passed: 160
+  pr_head_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
+  previous_run_id: 47739065617
+  previous_run_conclusion: failure
+  previous_failure: Format rustfmt in terminal-status integration test
   tests_passed: null
   tests_failed: null
   url: null
   note: >-
-    The current code candidate adds concrete V103 terminal HTTP status integration tests for
-    unauthorized, rate-limit and server errors. Exact candidate Actions run has not surfaced yet.
+    New candidate contains the V103 401/403/429/500/503 terminal-status integration test with
+    exact rustfmt corrections. Await the CI run for this SHA.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3365,8 +3364,8 @@ current_work_item:
     AUDITOR; DEVELOPER must not self-audit, merge or release. Preserve PM-CATALOG-017 as an M6 KEEP
     gate and AUD-M0-002 as a mandatory pre-Release source-rights gate. Do not read lvguo-core.
 
-last_ci_run_id: null
-last_ci_status: pending_candidate
+last_ci_run_id: 47739065617
+last_ci_status: completed/failure
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -3738,3 +3737,32 @@ current_m4e_developer_checkpoint_2026_12_06_68f1a01:
     last_deep_replan_at_root_attempt_count: 100
     next_deep_replan_at_root_attempt_count: 150
   next_task: verify CI exact SHA and continue KEEP matrix closure; no self-audit or merge
+
+current_m4e_developer_checkpoint_2026_12_06_43ff3a0:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  candidate_code_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
+  failed_candidate_sha: 68f1a01d7da6d914982414ef57ecaf4cca7df814
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    previous_run_id: 47739065617
+    previous_head_sha: 68f1a01d7da6d914982414ef57ecaf4cca7df814
+    previous_conclusion: failure
+    previous_failure_root: Format rustfmt
+    current_head_sha: 43ff3a06ec791ddd3341407b2164a11f7b80e05d
+    current_status: pending_candidate
+  counters:
+    root_attempt_count: 93
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  next_task: verify exact candidate CI then continue M4 route/error KEEP review; no self-audit or merge
