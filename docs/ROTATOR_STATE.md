@@ -17,7 +17,7 @@ execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: 12c10803b7304af786a0055dc75a4051f2c6c643
+  effective_main_sha: ff619f98b5763d457c5b80fea7b0c1cdb024dcc0
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 2
   cumulative_deep_replan_threshold: null
@@ -25,7 +25,7 @@ automation_policy:
   note: >-
     Maintainer-authorized automatic recovery remains active. M2 and M3 technical acceptances and
     merge evidence above remain historical facts. The governing operating policy is now main
-    commit 12c10803b7304af786a0055dc75a4051f2c6c643: one Milestone, one active development
+    commit ff619f98b5763d457c5b80fea7b0c1cdb024dcc0: one Milestone, one active development
     branch, one candidate PR, batched implementation/commit, exact-SHA CI, independent AUDITOR,
     and independent REVIEWER. M4A-M4E are internal checklists, not separate branches or handoffs.
     Current role is DEVELOPER on M4; root_attempt_count=96, strategy_switch_count=4,
