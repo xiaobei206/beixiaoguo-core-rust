@@ -1,12 +1,12 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M6_SCOPE_CORRECTION_COMPLETE_PENDING_REVIEW
-role: REVIEWER
-mode: M6_REVIEWER_FINAL_HANDOFF
-milestone: M6
-work_item_id: M6-RUNTIME-RPC-001
-failure_group_id: M6-RUNTIME-RPC-001
+status: M7_READY_FOR_DEVELOPER
+role: DEVELOPER
+mode: M7_BATCH_BUILD
+milestone: M7
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
 same_root_failure_streak: 1
@@ -23,7 +23,7 @@ state_history_archive:
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: eceb2e80c9184b4f6deec47d598444a9045f88a9
+  effective_main_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 2
   cumulative_deep_replan_threshold: null
@@ -35,20 +35,20 @@ strategy_switch_count: 13
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 135
 
-base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
+base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+code_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 patch_sha: null
-acceptance_doc_sha: c0228e9229b8af1f120ff401dc85b51652eeb1cb
-main_acceptance_doc_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
-candidate_pr_number: 6
-candidate_branch: rotator/m6-runtime-rpc-20261207
-candidate_pr_state: OPEN_UNMERGED
-candidate_pr_base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-candidate_pr_head_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
-candidate_developer_code_sha: 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8
-candidate_developer_status: SCOPE_CORRECTION_COMPLETE_EXACT_HEAD_CI_PASS_REVIEW_PENDING
+acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+candidate_pr_number: null
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_state: NOT_CREATED
+candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_pr_head_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_developer_code_sha: null
+candidate_developer_status: M7_NOT_STARTED
 
-candidate_ci:
+previous_m6_code_ci:
   workflow: Rust Fast CI
   run_id: 47881968944
   job_id: 146848818914
@@ -66,7 +66,7 @@ candidate_ci:
     - Dependency license and advisory checks
   dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
 
-exact_pr_head_ci:
+previous_m6_exact_pr_head_ci:
   workflow: Rust Fast CI
   run_id: 47888299062
   job_id: 146871307394
@@ -84,7 +84,7 @@ exact_pr_head_ci:
     - Dependency license and advisory checks
   dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
 
-candidate_ci_history:
+previous_m6_candidate_ci_history:
   - head_sha: 3358c03ec977c29305bb5723d42aa973c366bc1f
     run_id: 47869924653
     job_id: 146806329748
@@ -131,10 +131,10 @@ candidate_ci_history:
     root_cause: Fake heartbeat response was routed to activation URL, but heartbeat POST uses /service/2/device_register/.
     disposition: Fake transport now injects one-shot heartbeat response on actual registration/heartbeat route; activation response is separate.
 
-audit_sha: 34db97115b3cd2a571c250a3ea034460622413c0
-previous_audit_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
-reviewed_sha: 07d0b858d3bbdadb6b6ee7733b9fa2344d2ce0be
-reviewer_disposition: RETURN_TO_DEVELOPER_SCOPE_CORRECTION; Developer restored RU-002/RU-003 to PLANNED and removed docs/PARITY_MATRIX.md from PR diff; independent final Reviewer verification pending. AUD-M6-007 remains accepted as an M8 follow-up, not fixed.
+previous_m6_audit_sha: 34db97115b3cd2a571c250a3ea034460622413c0
+previous_m6_prior_audit_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
+reviewed_sha: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+reviewer_disposition: MERGED_M6_PR_6_AFTER_INDEPENDENT_FINAL_REVIEW; REV-M6-001 scope correction independently verified; AUD-M6-007 remains accepted as an M8 follow-up, not fixed.
 
 previous_audit_report:
   path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-516caca.md
@@ -190,7 +190,7 @@ candidate_findings:
       lines: 62-63
       evidence: Candidate changes RU-002/RU-003 from PLANNED to CANDIDATE_CI_PASS_AUDIT_PENDING; this path is outside the active M6 allowed_paths and shared_write_allowlist.
       required: Restore exactly those two status cells to PLANNED and remove docs/PARITY_MATRIX.md from the PR diff. Preserve docs/PARITY_ACCEPTANCE.md candidate evidence and all authorized code/fixtures/governance changes.
-      status: DEVELOPER_CORRECTED_PENDING_INDEPENDENT_REVIEW
+      status: CLOSED_VERIFIED_BY_FINAL_REVIEWER
   P2:
     - id: AUD-M6-007
       summary: Allowlisted guest-cookie semantics still differ from pinned Go behavior.
@@ -219,39 +219,67 @@ candidate_findings:
     - AUD-M6-009: heartbeat rejection classification, body parsing, exact identity-pair validation and success-only state update.
     - AUD-M6-010: callbacks outside lifecycle mutex, generation compare-and-commit and same-generation recovery coalescing.
 
-retained_KEEP: [PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017]
+retained_KEEP: [PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028]
 retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
 merge_authorized: false
 release_authorized: false
-branch_cleanup: NOT_REQUIRED; PR #6 remains OPEN_UNMERGED; no refs deleted or repointed.
+branch_cleanup: CLEANUP_DEFERRED; PR #6 is merged; retained M6 branch ref is historical and does not block M7.
 
 validated_main_docs:
-  policy_sha: eceb2e80c9184b4f6deec47d598444a9045f88a9
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
   agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
   roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
   parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
-  acceptance_sha: 5bfb4aeb001d3388ca9f960bd07167a729ec7bd1
+  acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  mobile_bindings_workflow_sha: 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03
 
 local_rust_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
 next_task: >-
-  REVIEWER: Independently re-fetch the current main and rotator-state HEADs, PR #6 metadata,
-  complete PR diff/file list, docs/PARITY_ACCEPTANCE.md, all retained KEEPs and exact-SHA CI.
-  Verify the current PR head is c47dcfcb69d797f5c500ba37d1742d05f85f89cf on the existing
-  rotator/m6-runtime-rpc-20261207 branch, based on main ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc.
-  Confirm docs/PARITY_MATRIX.md is absent from the PR diff and the branch blob matches main
-  27354bd84ee3c1fc9a62dee9c90d01c86593638d; preserve the authorized PARITY_ACCEPTANCE entry
-  and all code, tests, fixtures and governance changes. Verify exact PR-head Rust Fast CI
-  #47888299062 / job 146871307394 on the current head (completed/success, 225 passed / 0 failed,
-  policy/Format/Clippy/Build/Test/license steps successful) and code CI #47881968944 / job
-  146848818914 on code SHA 5ac534a72ef20ae40f955cb0417bfd3f440d8eb8. Re-read the independent
-  Auditor report 34db97115b3cd2a571c250a3ea034460622413c0 (P0=0/P1=0/P2=1) and the prior
-  Reviewer return report f8483eb2dd6cd2e46c44dc970d154f2ab7923bb6. Keep AUD-M6-007 accepted as
-  an M8 follow-up with owner Rotator DEVELOPER, target M8, and the recorded exact verification;
-  do not call it fixed. Preserve PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-FIXTURE-029
-  and AUD-M0-002. Make an independent final MERGE or RETURN decision; do not merge unless all
-  M6 and repository policy gates are satisfied. No tag or Release is authorized by this handoff.
+  DEVELOPER: Start M7 work item M7-FFI-MOBILE-001 on rotator/m7-ffi-mobile-bindings-20261207,
+  currently at latest main SHA 94bfada8ee78ce58521bb6b51f028b1546f7f006. Do not create a PR
+  until one complete M7 candidate is ready. Implement Roadmap M7 scope: core-ffi C ABI,
+  cbindgen/header generation, JNI-facing Android and Swift-facing iOS wrappers/SDKs,
+  version/update-manifest validation, AAR and iOS 15.0 XCFramework packaging,
+  parity-cli verify-m7, synthetic fixtures and platform smoke tests. Preserve PM-MOBILE-026/027/028
+  in full: every public method and exact argument/return shape in docs/GO_API_INVENTORY.md §5
+  must be exposed compatibly on both platforms; preserve JSON/null/omitted-field, cursor,
+  timeout, reset/cancel/close, playback diagnostics and no-KeyMaterial-exposure semantics.
+  Keep all earlier KEEPs, especially PM-CLIENT-001/002, PM-CATALOG-017, PM-DEVICE-004/005,
+  PM-PLAYBACK-023/024/030 and PM-DANMAKU-022. Preserve AUD-M6-007 as an M8 follow-up,
+  not an M7 fix.
+
+  Authorized paths: crates/core-ffi/**; bindings/**; crates/parity-cli/**; fixtures/m7/**;
+  .github/workflows/mobile-bindings-ci.yml (this exact file only, because the current
+  ubuntu-latest job gates the iOS XCFramework step on runner.os == macOS); shared allowlist
+  Cargo.toml, Cargo.lock and docs/PARITY_ACCEPTANCE.md. Do not broaden to other workflows
+  or crates. Main currently has no crates/core-ffi or bindings tree. Baselines:
+  docs/GO_API_INVENTORY.md 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc;
+  docs/PARITY_MATRIX.md 27354bd84ee3c1fc9a62dee9c90d01c86593638d;
+  docs/ROADMAP.md f253016efb6e9f028188d860b87def78e515cfff;
+  root Cargo.toml b1b9f7826959ab0d9ff332534c0f1996397667d5;
+  Mobile Bindings CI 91c8ac7f2a485ad2ac72aa8c9eddc73bba7c9e03.
+
+  Split Mobile Bindings CI into real platform-capable jobs so Android AAR and iOS 15.0
+  XCFramework builds actually execute; add M7 verifier/fixture path filters where needed.
+  Keep FFI unsafe usage minimal and within a documented boundary with pointer/length/alias/
+  ownership/thread/reentrancy invariants; no panics across C/JNI; invalid handles rejected;
+  use one bxg_free_string allocator; test symbol/header/ABI and ownership contracts.
+  Preserve workspace panic=unwind and unsafe policy, with only narrowly justified FFI
+  exceptions if unavoidable. Check MIT-only distribution, dependency licenses, provenance,
+  no copied Go code/tests/fixtures and no lvguo-core GPL-3.0 source access.
+
+  Before submitting one full candidate, run available fmt/clippy/build/test, parity-cli
+  verify-m7 and dependency/license checks; this Reviewer makes no local Rust execution claim.
+  Run Rust Fast CI and Mobile Bindings CI on the exact final candidate SHA, inspect all
+  jobs/steps/logs, then hand off to independent AUDITOR. M7 exit also requires Android AAR
+  and iOS 15.0 XCFramework builds and smoke evidence. Keep PM-FIXTURE-029 as an open global
+  audit gate and AUD-M0-002 as mandatory pre-public-Release rights gate. No M7 PR, merge,
+  tag or Release is authorized until full candidate, CI, audit and independent Reviewer
+  acceptance are complete.
+
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 
