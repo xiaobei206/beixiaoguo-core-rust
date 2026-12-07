@@ -7,11 +7,11 @@ mode: BUILD
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 95
+root_attempt_count: 96
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 
 automation_policy:
@@ -33,9 +33,8 @@ automation_policy:
     AUDIT_PASS_WITH_P2_FOLLOW_UPS: AUD-M3-005/006 fixed; AUD-M3-003 remains an explicit M6
     PM-CATALOG-017 KEEP gate. Exact candidate CI 47729117653 and PR-head CI 47729257993 passed.
     Current role is DEVELOPER on M4. Current cumulative counters are
-    root_attempt_count 95, strategy_switch_count 4, infra_failure_count 1, same-root streak 0.
-    Deep-replan marker is 100; next threshold is 150. M4 candidate 84825ee89e6dabb65301bf02915b6d6546736371 passed exact-head Rust Fast CI #47740023116
-    (164 tests, all workflow gates green). PM-PLAYBACK-023 model JSON field contract is now verified;
+    root_attempt_count 96, strategy_switch_count 4, infra_failure_count 1, same-root streak 1.
+    Deep-replan marker is 100; next threshold is 150. M4 candidate 84825ee89e6dabb65301bf02915b6d6546736371 passed exact-head Rust Fast CI #252 (164 tests, all workflow gates green). PM-PLAYBACK-023 model JSON field contract is now verified;
     PM-PLAYBACK-024/030 and PM-IDENTITY-025 KEEP reconciliation and independent AUDITOR/REVIEWER
     gates remain open.
     The append-only M3 final independent PASS row is already present on the M4 feature branch.
@@ -43,7 +42,7 @@ automation_policy:
     Global AUD-M0-002 remains a mandatory pre-Release gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: 84825ee89e6dabb65301bf02915b6d6546736371
+code_sha: 272544ae572dd0abc53593d333bffdeb932503a6
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
@@ -3249,27 +3248,24 @@ current_ci_evidence:
   milestone: M4
   work_item_id: M4-PLAYBACK-DRM-001
   workflow: Rust Fast CI
-  status: completed/success
-  code_sha: 84825ee89e6dabb65301bf02915b6d6546736371
-  run_id: 47740023116
-  job_id: 146368397282
+  status: pending_candidate
+  code_sha: 272544ae572dd0abc53593d333bffdeb932503a6
+  run_id: null
+  job_id: null
   event: pull_request
   pr_number: 4
-  pr_head_sha: 84825ee89e6dabb65301bf02915b6d6546736371
-  tests_passed: 164
-  tests_failed: 0
-  verified_steps:
-    - Verify release panic and unsafe policy
-    - Format
-    - Clippy
-    - Build
-    - Test
-    - Dependency license and advisory checks
-  artifact_count: 0
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47740023116
+  pr_head_sha: 272544ae572dd0abc53593d333bffdeb932503a6
+  previous_run_id: 47740584794
+  previous_head_sha: e9a975b981f2e15c71b9888af1307611dc8c469d
+  previous_conclusion: failure
+  previous_failure: Format rustfmt for KeyMaterial and DerivedKey display/debug assertions
+  tests_passed: null
+  tests_failed: null
+  artifact_count: null
+  url: null
   note: >-
-    Exact-head candidate includes the Go DTO JSON field/omitempty/exclusion contract regression.
-    M4 source KEEP and independent audit/review gates remain open.
+    Candidate includes the explicit DRM accessors/redaction regression and only the rustfmt corrections
+    from the previous exact run. Await a run on this exact SHA.
 
 current_m3_reviewer_evidence_2026_12_06:
   completed_role: REVIEWER
@@ -3361,21 +3357,19 @@ current_work_item:
   required_ci_workflows:
     - Rust Fast CI
   handoff_path: handoffs/M4-PLAYBACK-DRM-001-2026-12-06-developer-progress-8d2c188.md
-  handoff_commit_sha: 2868f7e6d52e8437822b10772c082f2faf787630
+  handoff_commit_sha: 3791a7d1e375c25df4d8c2aebf641647e2e7a8cf
   next_role: DEVELOPER
   next_mode: BUILD
   next_task: >-
-    Continue M4 source-to-test KEEP reconciliation using pinned Go Core b4e4685d1f41246b2d418c68322853c4b88a3541.
-    PM-PLAYBACK-023 four DTO JSON contract test passed on exact candidate 84825ee (#252, 164 tests).
-    Next compare route × error × response behavior and full PM-PLAYBACK-024/030 key lifecycle plus
-    PM-IDENTITY-025 cache/rotation semantics; record exact evidence in the append-only acceptance ledger.
-    M3 final independent PASS row already exists append-only in this feature branch. When M4E is complete,
-    hand off exact code SHA to independent AUDITOR, then independent REVIEWER. DEVELOPER cannot self-audit,
-    merge or release. Preserve PM-CATALOG-017 as M6 KEEP and AUD-M0-002 as pre-Release source-rights gate.
-    Do not read lvguo-core.
+    Continue M4 from candidate 272544ae572dd0abc53593d333bffdeb932503a6. The DRM accessor test checks
+    explicit raw/key-derived copies and Display/Debug redaction; exact-head CI is pending.
+    Next reconcile Go passport/identity route-refresh lifecycle tests and PM-PLAYBACK-024/030
+    source-to-test requirements against the pinned Go Core baseline. Preserve the existing M3 final
+    independent PASS row in the append-only ledger. No self-audit, merge or release; keep M6 PM-CATALOG-017
+    and pre-release AUD-M0-002 gates intact. Do not read lvguo-core.
 
-last_ci_run_id: 47740023116
-last_ci_status: completed/success
+last_ci_run_id: 47740584794
+last_ci_status: completed/failure
 
 current_m4_developer_evidence_2026_12_06_8d2c188:
   completed_role: DEVELOPER
@@ -4015,3 +4009,37 @@ current_m4_json_contract_checkpoint_2026_12_06_84825ee_ci_green:
     - independent M4 AUDITOR and REVIEWER
     - AUD-M0-002 mandatory source-rights gate before Release
   next_task: reconcile the remaining Go KEEP rows and then independent audit; do not self-audit or merge
+
+current_m4_drm_accessors_checkpoint_2026_12_06_272544a:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: BUILD
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  failure_group_id: M4-PLAYBACK-DRM-001
+  main_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
+  failed_candidate_sha: e9a975b981f2e15c71b9888af1307611dc8c469d
+  candidate_code_sha: 272544ae572dd0abc53593d333bffdeb932503a6
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  ci:
+    failed_run_id: 47740584794
+    failed_at: Format
+    corrected_head_sha: 272544ae572dd0abc53593d333bffdeb932503a6
+    corrected_status: pending_candidate
+  counters:
+    root_attempt_count: 96
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 100
+    next_deep_replan_at_root_attempt_count: 150
+  open_gates:
+    - exact-head CI for DRM explicit accessor/formatter regression
+    - M4 Go identity/passport route-refresh lifecycle source-to-test matrix
+    - PM-PLAYBACK-023 full response and route contract matrix
+    - PM-PLAYBACK-024/030 complete KeyMaterial, per-stream and Spade lifecycle
+    - independent M4 AUDITOR and REVIEWER
+    - AUD-M0-002 mandatory source-rights gate before Release
+  next_task: poll exact CI and continue source-mapped M4 parity closure; no self-audit or merge
