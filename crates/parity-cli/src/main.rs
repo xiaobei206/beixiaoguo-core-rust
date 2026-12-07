@@ -11,7 +11,7 @@ use core_model::{
 };
 use core_playback::{
     PlaybackCandidate, PlaybackIdentity, PlaybackOptions, PlaybackProfile, PlaybackProtocol,
-    PlaybackRoute, PlaybackSigningMode, V103DeviceMetadata, V103PlaybackProfile,
+    PlaybackRoute, PlaybackSigningMode, PlaybackStream, V103DeviceMetadata, V103PlaybackProfile,
     V103PlaybackProtocol, build_playback, parse_v103_playback_response,
 };
 use core_protocol::verify::{verify_m2, verify_m3};
@@ -243,6 +243,14 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
     if serde_json::to_value(&null_candidate)? != null_expected {
         return Err(io::Error::other("Go playback DTO null/omitempty contract mismatch").into());
     }
+    let stream_null_body = fs::read(directory.join("playback_stream_json_nulls.json"))?;
+    let stream_null_expected: Value =
+        read_fixture(directory, "playback_stream_json_nulls_expected.json")?;
+    let stream_null: PlaybackStream = serde_json::from_slice(&stream_null_body)?;
+    if serde_json::to_value(&stream_null)? != stream_null_expected {
+        return Err(io::Error::other("Go playback stream null/omitempty DTO contract mismatch").into());
+    }
+
     let body = fs::read(directory.join("dynamic_dash_response.json"))?;
     let expected: Value = read_fixture(directory, "dynamic_dash_expected.json")?;
     let candidate = parse_v103_playback_response(&body, "episode-m4-001")
@@ -283,7 +291,7 @@ pub fn verify_m4(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
 
     println!(
-        "M4 verification passed: Go null/omitempty DTO contract, Dynamic/DASH, per-stream Spade key and redaction fixtures."
+        "M4 verification passed: candidate/stream null DTO contracts, Dynamic/DASH, per-stream Spade key and redaction fixtures."
     );
     Ok(())
 }
