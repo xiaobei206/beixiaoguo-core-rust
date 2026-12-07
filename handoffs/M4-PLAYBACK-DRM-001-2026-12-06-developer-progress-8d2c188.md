@@ -72,3 +72,10 @@
 - Cumulative failure accounting: root_attempt_count=89, same_root_failure_streak=2, strategy_switch_count=4, infra_failure_count=1; marker100/next150 unchanged. One further same-root failure will reach the three-failure threshold and require a materially different route.
 - Corrective code commit 1700b958e5772e6fc18fe6c8de8cf4ae482037a0 (parent d864facf44dbd730107e9e1310372fa5807f93b8) applies the exact rustfmt line layout. The dynamic JSON map key remains parenthesized to evaluate the content_type_key expression.
 - Exact-head CI is pending for 1700b958e5772e6fc18fe6c8de8cf4ae482037a0. PR #4 stays draft/open/unmerged. Do not hand off to AUDITOR until the complete M4E test and parity gates are finished.
+
+## M4E Clippy correction checkpoint — 2026-12-06
+
+- Exact run #242 (47738165912) on SHA 1700b958e5772e6fc18fe6c8de8cf4ae482037a0: Format passed; Clippy failed only on type_complexity for the scripted fake RoundTripper's shared response-queue field. Build/Test/license did not execute because Clippy is a dependency gate.
+- This is a new root cause (Clippy type complexity), not the prior rustfmt root. Cumulative counters now root_attempt_count=90, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1. The run #240/#241 rustfmt streak ended when #242 failed on a different cause. Deep marker100, next threshold150.
+- Corrective commit 385e9e41f4a4d31eda329507eedd324b7891a570 (parent 1700b958e5772e6fc18fe6c8de8cf4ae482037a0) factors the scripted fake's queue and request-log field types into test-only aliases. It changes no production behavior.
+- CI for exact SHA 385e9e41f4a4d31eda329507eedd324b7891a570 is pending. Keep PR #4 draft/open; continue M4E after exact-head CI. No audit or merge is authorized yet.
