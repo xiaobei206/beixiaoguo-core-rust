@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 1
-status: M5_CLIPPY_API_REPAIR_CI_IN_PROGRESS
-role: DEVELOPER
-mode: FIX_M5_CLIPPY_API_DESIGN_CI
+status: M5_CI_GREEN_AUDIT_PENDING
+role: AUDITOR
+mode: AUDIT_M5_CANDIDATE
 milestone: M5
 work_item_id: M5-MEDIA-CENC-RANGE-001
 failure_group_id: M5-MEDIA-CENC-RANGE-001
@@ -11,7 +11,7 @@ root_attempt_count: 121
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -23,38 +23,42 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    M4 is already independently audited and accepted. Code SHA
-    36acb166f3c40148f941440d512a6366c7cdbd56 passed exact code-SHA Rust Fast CI
-    #47753015330 / job 146409991525 (187 passed, 0 failed). Reviewed PR #4 HEAD
-    3f3c41b9422679f897fb4e181ab6d907602f35e8 passed exact-head CI #47753147625 /
-    job 146410400520; PR #4 merged at 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06.
-    Merge CI #47754815380 / job 146415662662 passed; lockfile reconciliation SHA
-    6909d726887ec2860bd75f3ee8322996a22a0bcd passed #47754837935 / job
-    146415892753. Current main e5c99a51d8f09bd0754a489dc82150191d47773b is the
-    docs-only final acceptance append. A later live ref inventory showed only
-    main and rotator-state, with zero open PRs; this node did not delete or
-    repoint refs, and the actor that removed the earlier stale refs is unknown.
-    The M5 branch rotator/m5-media-cenc-range-20261207 has now been created from
-    that exact main SHA. M5 is the active batched work item; no M5 code candidate,
-    CI, Auditor report or Reviewer approval exists yet. PM-CATALOG-017 remains
-    an M6 KEEP; global PM-FIXTURE-029 remains pending; AUD-M0-002 remains a
-    mandatory pre-Release source-rights gate. Production Legacy signing and
-    app-host CSPRNG wiring remain unproven; do not imply live-service or device
-    playback verification from M4's synthetic/offline evidence.
+    M4 is accepted, independently audited/reviewed and merged at PR #4 merge SHA
+    128ba6b04a6b4670dd7f1124cc34d68a74ac9e06. M5 is the sole active Milestone
+    branch and Draft PR #5. Code-bearing SHA 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
+    passed exact code-SHA Rust Fast CI #47800211579 / job 146564003868; the latest
+    PR head and acceptance-ledger doc SHA 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+    passed exact-head Rust Fast CI #47800473950 / job 146564926667. Both runs
+    completed successfully with panic/unsafe policy, Format, Clippy, Build, Test
+    and dependency license/advisory checks successful; tests report 194 passed,
+    0 failed. Local cargo/rustc/rustfmt were unavailable, so CI is the validation
+    evidence. The next role is an independent AUDITOR; do not self-audit, approve
+    or merge. PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 is pending global
+    fixture audit; AUD-M0-002 remains a mandatory pre-public-Release rights gate.
+    Production Legacy signing and app-host CSPRNG wiring remain unproven, and no
+    live-upstream/physical-device playback claim is made.
 
 base_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
 code_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
 patch_sha: 4cf596ab978900fed3a21f717a70a52ef1f5d6a6
+acceptance_doc_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+candidate_pr_head_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+candidate_ci_run_id: 47800211579
+candidate_ci_job_id: 146564003868
+candidate_ci_conclusion: success
+exact_pr_head_ci_run_id: 47800473950
+exact_pr_head_ci_job_id: 146564926667
+exact_pr_head_ci_conclusion: success
 audit_sha: null
 previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 reviewed_sha: null
 
-reviewer_disposition: M5_CLIPPY_API_REPAIR_SUBMITTED_EXACT_SHA_CI_PENDING
+reviewer_disposition: PENDING_INDEPENDENT_M5_AUDIT
 latest_audit_report:
   path: audits/M4-PLAYBACK-DRM-001-2026-12-06-reaudit-36acb16.md
   report_commit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
 latest_handoff:
-  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-reviewer-to-developer.md
+  path: handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor.md
   handoff_commit_sha: null
   committed_with_state: true
 
@@ -98,8 +102,11 @@ branch_governance:
   live_branch_count: 3
   permanent_branches: [main, rotator-state]
   active_m5_ref: rotator/m5-media-cenc-range-20261207
-  active_m5_ref_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
-  live_open_pr_count: 0
+  active_m5_ref_start_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+  active_m5_ref_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
+  live_open_pr_count: 1
+  active_pr_number: 5
+  active_pr_head_sha: 69d5a803e12c9eed1d93afb4d376a10db7e6d274
   retired_refs_not_found_in_latest_live_inventory:
     - rotator/m2-go-compat-transport-20261206
     - rotator/m2-go-parity-fixes-20261206
@@ -115,12 +122,12 @@ branch_governance:
   safe_delete_ref_tool_available: false
   node_ref_mutations_for_cleanup: NONE
   note: >-
-    An earlier live inventory observed eight refs; a later repeated live API read
-    observed only main and rotator-state and zero open PRs. This node did not delete
-    or repoint any old ref and cannot attribute their disappearance to a particular
-    actor. The branch invariant was rechecked before creating the single active M5
-    branch from exact main HEAD. The live inventory is now main + rotator-state +
-    rotator/m5-media-cenc-range-20261207; no stale branch ref or open PR is listed.
+    An earlier live inventory observed eight refs; later live API reads returned only
+    main and rotator-state before the single active M5 branch was created. This node
+    did not delete or repoint old refs; actor for their disappearance is unknown.
+    Latest inventory contains main, rotator-state and the M5 branch with only PR #5
+    open. The two-permanent-plus-one-active invariant is satisfied by current live
+    inventory; no claim of undocumented deletion is made.
 last_live_reviewer_recheck:
   checked_on_utc: 2026-12-07
   main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
@@ -165,23 +172,23 @@ last_live_reviewer_recheck:
     contains only main, rotator-state and at most one active Milestone branch.
 
 next_task: >-
-  DEVELOPER: execute M5-MEDIA-CENC-RANGE-001 as one complete batched milestone on
-  rotator/m5-media-cenc-range-20261207, whose starting HEAD is the exact current main SHA
-  e5c99a51d8f09bd0754a489dc82150191d47773b. Scope is core-media + parity-cli and
-  fixtures/m5, plus the shared Cargo.toml/Cargo.lock/docs/PARITY_ACCEPTANCE.md
-  allowlist only. Inspect current architecture and complete relevant API/KEEP
-  inventory before implementation; implement robust MP4 box parsing, CENC AES-CTR,
-  chunked decryption, arbitrary Byte Range and random Seek. Add independently
-  authored synthetic encrypted sample vectors, byte-exact tests at non-zero offsets
-  and AES block/chunk boundaries, overflow/invalid-box/short-read cases, bounded
-  memory tests and zero-media-disk assertions. Add a real verify-m5 CLI path and
-  append acceptance evidence only when supported by exact SHA evidence. Preserve all
-  existing KEEP and MIT-only license policy. Batch all source/tests/fixtures/verifier/
-  ledger changes into one code-bearing candidate commit after full static review.
-  The current execution environment has git but no cargo/rustc, so do not claim local
-  Rust preflight; document the limitation and rely on exact candidate CI only after
-  the full batch is ready. Then hand the exact candidate to an independent AUDITOR;
-  do not self-audit or merge.
+  AUDITOR: independently audit M5-MEDIA-CENC-RANGE-001 at PR #5 current HEAD
+  69d5a803e12c9eed1d93afb4d376a10db7e6d274, with code-bearing implementation SHA 4cf596ab978900fed3a21f717a70a52ef1f5d6a6. Verify the live PR
+  remains open Draft, base main e5c99a51d8f09bd0754a489dc82150191d47773b, and that current-head run
+  47800473950/job 146564926667 and code-SHA run 47800211579/job 146564003868
+  both match their exact SHA and completed/success. Inspect the complete PR diff,
+  including Cargo manifests/lock, core-media parser/CENC implementation, CLI,
+  synthetic fixture/provenance, and acceptance-ledger/governance append. Reconcile
+  M5 RU-001/KEEP scope and check checked arithmetic, MP4 box/parent limits,
+  8/16-byte IV and AES-CTR byte offsets, arbitrary Byte Range/random Seek,
+  chunk cap and no media filesystem usage, test completeness, verifier behavior,
+  MIT-only/license/advisory evidence, and fixture clean-room provenance. Report
+  concrete P0/P1/P2 findings with file/line evidence to
+  audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-auditor.md and persist the report SHA
+  plus next role. If a blocking defect exists, return to DEVELOPER with exact
+  grouped remediation; do not edit the candidate as Auditor. Do not self-review,
+  approve or merge. Only after an independent audit decision may REVIEWER assess
+  the exact live PR head. Keep PM-CATALOG-017, PM-FIXTURE-029 and AUD-M0-002 gates.
 
 previous_m3_ci_evidence:
   workflow: Rust Fast CI
@@ -7819,3 +7826,12 @@ This is an append-only observation. It does not rewrite prior milestone evidence
 - New candidate SHA `4cf596ab978900fed3a21f717a70a52ef1f5d6a6`, parent `50647ab3747984680abae6827807495b1aaa62f8`, pushed to the existing M5 branch; PR #5 remains the only M5 PR.
 - Current CI for the new exact SHA is pending a fresh live read; do not rely on either earlier failure or historical M4 green runs as evidence.
 - Counters: root_attempt_count 121; same_root_failure_streak 1 (the first Clippy-root failure; Format is now passing); strategy_switch_count 9; infra_failure_count 1. Current role is DEVELOPER. Auditor and Reviewer decisions remain pending.
+
+
+## M5 exact-head CI green — handoff to independent AUDITOR (2026-12-07)
+
+- Live PR #5 remains open Draft, base `main` `e5c99a51d8f09bd0754a489dc82150191d47773b`, current PR head `69d5a803e12c9eed1d93afb4d376a10db7e6d274`; one PR and one active Milestone branch only.
+- Code-bearing candidate `4cf596ab978900fed3a21f717a70a52ef1f5d6a6`: exact Rust Fast CI run `47800211579`, job `146564003868`, completed/success, same `head_sha`; all required panic/unsafe, Format, Clippy, Build, Test and dependency license/advisory steps passed; workspace/unit/integration tests 194 passed, 0 failed.
+- PR-head/documentation SHA `69d5a803e12c9eed1d93afb4d376a10db7e6d274`: exact Rust Fast CI run `47800473950`, job `146564926667`, completed/success, same `head_sha`; all required steps passed. `docs/PARITY_ACCEPTANCE.md` blob is `3ce02aff1ab12c795e33fe3d30275b70ec4a4aa6`. The ledger row records CI evidence only; Auditor and Reviewer remain PENDING.
+- Earlier failures are preserved: candidate `665fe558fd721da97364ebaf533246e9779eb94c` failed Format (run `47799609827`); candidate `50647ab3747984680abae6827807495b1aaa62f8` passed Format but failed Clippy `too_many_arguments` (run `47799988349`). A separate API-level `DecryptRequest` refactor fixed the Clippy issue; the later exact code and PR-head CI are both green. Current same-root failure streak is 0; historical counters retained.
+- Current role is AUDITOR. No audit has been performed by the Developer and no merge/approval is claimed. See `handoffs/M5-MEDIA-CENC-RANGE-001-2026-12-07-developer-to-auditor.md` for the independent checklist and the exact diff/evidence.
