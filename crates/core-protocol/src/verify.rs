@@ -123,8 +123,8 @@ mod tests {
     }
 }
 
-/// Verifies the initial M3 search/suggestion/cue contracts from synthetic fixtures.
-/// Other M3 KEEP APIs remain pending until their fixture-backed slices land.
+/// Verifies the fixture-backed M3 catalog/search, discovery/category/ranking,
+/// series detail/batch, person/filter and Danmaku protocol contracts.
 pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
     let protocol = V103CatalogProtocol::default();
     let profile: DeviceProfile = serde_json::from_str(&fs::read_to_string(

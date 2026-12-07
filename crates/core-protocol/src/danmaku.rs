@@ -493,11 +493,12 @@ impl V103CatalogProtocol {
             if text.len() > MAX_TEXT || text.chars().any(char::is_control) {
                 return Err(protocol("catalog.danmaku.text"));
             }
-            let id = comment
-                .get("comment_id")
-                .map(|value| wire_string(Some(value)))
-                .transpose()?
-                .unwrap_or_default();
+            // Go keeps comment_id as RawMessage and skips a row when its
+            // string/number conversion fails; malformed IDs must not fail the page.
+            let id = match wire_string(comment.get("comment_id")) {
+                Ok(value) => value,
+                Err(_) => continue,
+            };
             if id.len() > MAX_ID || id.chars().any(char::is_control) {
                 continue;
             }
@@ -581,6 +582,20 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
     let page = protocol.parse_danmaku_response(200, &response, &base_options)?;
     if serde_json::to_value(page)? != expected {
         return Err("Danmaku Golden response mismatch".into());
+    }
+
+    let malformed_id_body =
+        std::fs::read(directory.join("danmaku_malformed_id_response.json"))?;
+    let malformed_id_expected: Value = serde_json::from_slice(&std::fs::read(
+        directory.join("danmaku_malformed_id_expected.json"),
+    )?)?;
+    let malformed_id_page =
+        protocol.parse_danmaku_response(200, &malformed_id_body, &base_options)?;
+    if serde_json::to_value(malformed_id_page)? != malformed_id_expected {
+        return Err(
+            "Danmaku malformed comment ID was not skipped while retaining its valid adjacent row"
+                .into(),
+        );
     }
 
     let empty_body = std::fs::read(directory.join("danmaku_empty_response.json"))?;
