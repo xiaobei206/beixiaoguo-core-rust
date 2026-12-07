@@ -5453,3 +5453,22 @@ live_tree_comparison_2026_12_07:
     (m2-go-parity-fixes, m2-payload-staging, merged M3/M4 branches after one final ref/PR check),
     preserve M2 compatibility and PR #1 transport work pending semantic review, then verify
     only main, rotator-state and at most one active milestone branch remain before starting M5.
+
+## Live verification checkpoint — M4 merge and branch governance
+
+- Verification basis: live GitHub API reads in this session; this checkpoint records observations, not new code execution.
+- Heads observed before this state update:
+  - `main`: `e5c99a51d8f09bd0754a489dc82150191d47773b` (docs-only append of final Reviewer acceptance evidence).
+  - `rotator-state`: `f79a5114a8f87b55acbee0ae5cbe56ac0c4fc617`.
+  - M4 `code_sha`: `36acb166f3c40148f941440d512a6366c7cdbd56`.
+  - PR #4 is **closed and merged**, not an open continuation target. Live PR head was `3f3c41b9422679f897fb4e181ab6d907602f35e8`; merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`.
+- Exact-SHA CI rechecked against the run resources:
+  - Code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`: Rust Fast CI #47753015330, job #146409991525, `head_sha` exact, completed/success, 187 passed / 0 failed.
+  - Reviewed PR head `3f3c41b9422679f897fb4e181ab6d907602f35e8`: Rust Fast CI #47753147625, job #146410400520, `head_sha` exact, completed/success, 187 passed / 0 failed.
+  - Merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`: Rust Fast CI #47754815380, job #146415662662, `head_sha` exact, completed/success.
+  - Lockfile-reconciliation SHA `6909d726887ec2860bd75f3ee8322996a22a0bcd`: Rust Fast CI #47754837935, job #146415892753, completed/success. No Rust CI run was found for current docs-only main SHA `e5c99a51d8f09bd0754a489dc82150191d47773b`; policy says not to add a meaningless code commit to trigger one.
+- M4 acceptance is complete per the final append-only row in `docs/PARITY_ACCEPTANCE.md`, the independent AUDITOR report `7404234c9ecece985c79b48abe5decd4f5ff9265`, and Reviewer report `d248b914ad3fe7b73b15baaece7a9589f6f93ff3`. Do not reopen/rewrite PR #4 or create a replacement M4 branch. M4 scope retains no P0/P1/P2 finding. Global `PM-FIXTURE-029` remains pending, `PM-CATALOG-017` remains an M6 KEEP, and `AUD-M0-002` remains a mandatory pre-release rights gate.
+- Recursive tree inventory rechecked: eight heads exist (the two permanent branches plus six other refs): `rotator/m2-go-compat-transport-20261206`, `rotator/m2-go-parity-fixes-20261206`, `rotator/m2-transport-hardening-20261206`, `rotator/m3-catalog-api-parity-20261206`, `rotator/m4-playback-drm-20261206`, and `rotator-m2-payload-staging`. PR #2 and PR #3 are merged; PR #4 is merged. PR #1 remains open/draft on `rotator/m2-transport-hardening-20261206` at `498998106d8d5ac44b4c2c1d4151dfd4060efcce`; preserve its four unique transport/device commits until their safety/redundancy is independently established.
+- M4 branch tree `ac9a679ca2eb0c9fbd0863e1d5bec01da755c9a4` was compared recursively with current main tree `2258e7d680df0323d2352101304404460d5e0a3d`: identical 159-path set, no added/removed paths, seven changed blobs limited to documentation/lockfile/AGENTS files, and no code-path blob differences. Other stale refs remain older snapshots and must be compared against current main/PRs before any deletion.
+- Ref-management limitation is unchanged: the available GitHub connector exposes no branch/ref deletion operation; its generic fetch is GET-only and update-ref only moves refs. No stale ref was deleted, rewritten, or force-moved. Creating M5 now would violate the recorded two-permanent-plus-at-most-one-active-branch gate.
+- Next role: `REVIEWER / GOVERNANCE_CLEANUP`. Next task: obtain/use an authorized safe ref-deletion capability, re-fetch current refs and PRs immediately before each mutation, delete only refs proven redundant, preserve PR #1 pending review, then verify the repository has `main`, `rotator-state`, and at most one active Milestone branch. Only after that gate is genuinely satisfied may M5 begin. Do not claim background execution.
