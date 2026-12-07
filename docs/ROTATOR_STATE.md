@@ -1820,3 +1820,104 @@ next_task: >-
   header symbol verification and verify-m7. If any failure appears, collect full root
   evidence and fix the known batch on the existing branch/PR. Do not hand off to AUDITOR
   until all required gates pass on the same final head SHA.
+
+
+## M7 developer checkpoint — exact-head CI recheck (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_CI_PENDING
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+status: M7_REQUIRED_PLATFORM_CI_PENDING
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: cb59c195b7ac89d859b269a0a22fe9f209a6e7f0
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base: main
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+pr_changed_files: 35
+pr_additions: 5067
+pr_deletions: 20
+
+exact_sha_ci:
+  code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+  rust_fast:
+    run_id: 47944352030
+    status: completed
+    conclusion: success
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+    job_id: 147065774707
+    completed_steps:
+      - Verify release panic and unsafe policy: success
+      - Format: success
+      - Clippy: success
+      - Build: success
+      - Test: success
+      - Dependency license and advisory checks: success
+  mobile_bindings:
+    run_id: 47944351828
+    status: pending
+    conclusion: null
+    head_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+    jobs_visible_at_recheck: 0
+    disposition: WAIT_FOR_PLATFORM_JOBS_EVIDENCE_NOT_A_FAILURE
+  combined_commit_status_endpoint:
+    status_entries: 0
+    note: Required evidence is taken from the exact-SHA workflow run; empty combined-status response is not interpreted as a pass.
+
+source_and_acceptance_gates:
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_main_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  required_KEEP:
+    - PM-MOBILE-026
+    - PM-MOBILE-027
+    - PM-MOBILE-028
+    - PM-CLIENT-001
+    - PM-CLIENT-002
+    - PM-CATALOG-017
+    - PM-DEVICE-004
+    - PM-DEVICE-005
+    - PM-PLAYBACK-023
+    - PM-PLAYBACK-024
+    - PM-PLAYBACK-030
+    - PM-DANMAKU-022
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  candidate_audit_sha: null
+  reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+
+branch_lifecycle_reconciliation:
+  active_milestone_branches: [rotator/m7-ffi-mobile-bindings-20261207]
+  historical_or_retired_refs: [rotator/m6-runtime-rpc-20261207]
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  evidence: M6 PR #6 is merged; its remaining remote ref does not count as active work and does not block M7.
+
+historical_counters_unchanged:
+  root_attempt_count: 143
+  strategy_switch_count: 14
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_change: NONE
+  failure_classification: NONE_NEW_FAILURE_OBSERVED
+
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch Mobile Bindings CI run 47944351828 for exact head 621f15a2a265608051c93d7787c28d6a2a59c1ea.
+  Inspect every platform job and step, including verify-m7, generated header/symbol validation,
+  Android AAR packaging, and iOS 15 device/simulator XCFramework build and smoke checks.
+  If any step fails, collect its complete job/step/log evidence and remediate all known findings
+  as one batch on the existing M7 branch/PR; retain historical failure counters. Hand off to the
+  independent AUDITOR only when the required Mobile Bindings CI succeeds on this exact PR HEAD
+  together with the already successful exact-head Rust Fast CI. Do not merge or release.
+
+No background worker or future-session execution was started.
