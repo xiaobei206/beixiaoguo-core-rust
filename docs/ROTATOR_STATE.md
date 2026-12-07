@@ -6889,3 +6889,23 @@ This invocation independently re-fetched the permanent refs, branch collection, 
 - Counters remain `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. No background execution is running or claimed.
 
 Next role: REVIEWER / GOVERNANCE_CLEANUP. Do not hand off to M5 DEVELOPER until the branch-layout gate is actually cleared.
+
+
+## Reviewer live revalidation — 2026-12-07 (current Rotator invocation)
+
+This checkpoint records fresh GitHub reads made during this invocation. It does not reopen or rewrite the accepted M4 work.
+
+- Permanent refs before this state-only append: `main=e5c99a51d8f09bd0754a489dc82150191d47773b`; `rotator-state=d522a6c81aec7056c86a844035571666e57ee571`. The fetched state blob was `2fcf783710f43a09c7909b2a36fb30eb3ed0863b`.
+- Current state remains `code_sha=36acb166f3c40148f941440d512a6366c7cdbd56`, `patch_sha=reviewed_sha=3f3c41b9422679f897fb4e181ab6d907602f35e8`.
+- Fresh PR #4 read: `closed`, `merged=true`; branch `rotator/m4-playback-drm-20261206`; reviewed HEAD `3f3c41b9422679f897fb4e181ab6d907602f35e8`; merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. PR #4 is not an open continuation target. No replacement branch/PR is warranted.
+- Fresh exact-SHA Actions check-run reads:
+  - Code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`: Rust Fast CI #47753015330 / job #146409991525, exact `head_sha`, completed/success.
+  - Reviewed PR HEAD `3f3c41b9422679f897fb4e181ab6d907602f35e8`: Rust Fast CI #47753147625 / job #146410400520, exact `head_sha`, completed/success.
+  - The existing acceptance record states 187 passed / 0 failed and required panic/unsafe, Format, Clippy, Build, Test and dependency license/advisory checks succeeded. These are the completed M4 candidate records, not CI for a new open PR.
+- Fresh repository branch inventory contains 8 refs: `main`, `rotator-state`, and six non-permanent refs (`rotator/m2-go-compat-transport-20261206`, `rotator/m2-go-parity-fixes-20261206`, `rotator/m2-transport-hardening-20261206`, `rotator/m3-catalog-api-parity-20261206`, `rotator/m4-playback-drm-20261206`, `rotator-m2-payload-staging`). Fresh open-PR inventory is empty. PR #1 is closed/unmerged; PR #4 is closed/merged.
+- The current GitHub tool inventory exposes ref reads and `update_ref`, but no genuine `delete_ref` or `delete_branch` operation. `fetch` is read-only; `delete_file` deletes file contents; `update_ref` moves a ref and is not deletion. No refs were deleted, force-updated, repointed or otherwise rewritten.
+- Main's parity matrix and acceptance ledger were re-fetched. The final append-only M4 acceptance row and independent Auditor/Reviewer evidence are present. PM-PLAYBACK-023/024/030 and M4 scope of PM-IDENTITY-025 remain KEEP and accepted; PM-CATALOG-017 remains an M6 KEEP; PM-FIXTURE-029 remains globally pending fixture audit; AUD-M0-002 remains a pre-public-Release rights gate.
+- M4 remains technically accepted and merged. `ROTATOR-OPS-P2-001` remains unresolved because six non-permanent refs violate the required branch layout. M5 branch creation remains blocked until a genuinely authorized safe DELETE-ref capability is available, each candidate is re-fetched and safely dispositioned, and a fresh inventory confirms only `main` and `rotator-state` remain.
+- No product code, tests, fixtures, PR metadata or non-state refs were changed. Historical counters remain unchanged. No background execution is running or claimed.
+
+Next role: REVIEWER / GOVERNANCE_CLEANUP. Keep M5 blocked until safe ref cleanup is authorized and verified.
