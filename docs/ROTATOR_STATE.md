@@ -7,11 +7,11 @@ mode: VERIFY_CI
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 115
+root_attempt_count: 116
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -24,25 +24,26 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     M4 remains on existing PR #4 and branch rotator/m4-playback-drm-20261206.
-    Consolidated candidate 48032030d08a8264f098a217929d9503d0819d6c received exact-SHA CI run
-    47752669891 / job 146408862409; it failed only at Format because of three rustfmt
-    line-wrap differences, so Clippy/build/test/license checks were correctly skipped.
-    Developer applied the exact rustfmt changes with a format-only follow-up commit;
-    current code/PR head is 97bd323e3814c613ca01bb943e52ae4600d059b1. A fresh exact-SHA CI result for this SHA is not
-    yet visible. Do not substitute the failed run or any historical green run. Local
-    cargo/rustc are unavailable here; no local preflight is claimed. Continue as DEVELOPER
-    / VERIFY_CI until current SHA CI passes. If Format fails again with the same root
-    cause, switch approach substantively instead of repeating the same manual patch.
-    After exact-SHA CI passes, append candidate evidence and verify PR-head CI before
-    handing the same M4 PR to an independent AUDITOR, then a separate REVIEWER. Do not
-    merge or begin M5 earlier. Synthetic/offline only; PM-CATALOG-017 remains M6 KEEP,
-    global PM-FIXTURE-029 and pre-Release AUD-M0-002 remain open. Native app-host CSPRNG
-    wiring and production Legacy signer are unproven; no live service or physical playback
-    is claimed. Obsolete refs/draft PR #1 remain unresolved due lack of safe delete-ref.
+    Candidate 48032030d08a8264f098a217929d9503d0819d6c fixed the audit gaps in a single
+    code-bearing commit, followed by formatting-only fix 97bd323e3814c613ca01bb943e52ae4600d059b1.
+    Exact CI #47752839288 / job 146409418358 passed Format, Clippy and Build, then failed
+    one core-playback E2E assertion because the newly added B-origin 404 + A-origin
+    success path correctly signs three playback requests while the test still expected
+    two. New candidate 36acb166f3c40148f941440d512a6366c7cdbd56 updates the expectation to three and asserts both
+    post-refresh origin attempts use the same registered device_id/cdid. Exact-SHA CI for
+    this new commit is not visible yet. Do not reuse historical or earlier failure/green
+    runs as proof for the current SHA. Local cargo/rustc are unavailable here. Keep role
+    DEVELOPER / VERIFY_CI until current candidate and later PR-head CI pass. Then commit
+    exact candidate evidence, transition to independent AUDITOR, then a separate REVIEWER.
+    Do not merge or start M5 earlier. All evidence remains synthetic/offline; PM-CATALOG-017
+    stays an M6 KEEP, global PM-FIXTURE-029 and pre-Release AUD-M0-002 stay open. Native
+    CSPRNG app-host wiring and production Legacy signer remain unproven; no live service or
+    physical playback is claimed. Obsolete refs/draft PR #1 remain unresolved because safe
+    delete-ref is unavailable.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
-code_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
-patch_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+patch_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
 audit_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
@@ -4740,3 +4741,54 @@ current_m4_ci_recovery_format_2026_12_07_97bd323:
     independent AUDITOR. If Format fails again for this same root cause, perform a
     substantive strategy change rather than another similar manual patch. Preserve the
     existing PR #4 branch; do not self-audit, merge, or begin M5.
+
+
+current_m4_test_recovery_2026_12_07_36acb16:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VERIFY_CI
+  milestone: M4
+  work_item_id: M4-PLAYBACK-DRM-001
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  pr_state: open
+  pr_draft: true
+  previous_code_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+  new_code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+  parent_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+  repair_scope:
+    - In the concrete Passport E2E, expect three signatures: original VideoTab request, refreshed identity attempt on B origin (synthetic 404), and failover to A origin (200).
+    - Assert both refreshed attempts use the same device_id and cdid, showing failover does not rotate identity again.
+  previous_exact_ci:
+    run_id: 47752839288
+    job_id: 146409418358
+    head_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+    conclusion: failure
+    format: success
+    clippy: success
+    build: success
+    test: failure
+    failure: "m4e_concrete_passport_provider_survives_activation_503_and_110001: signed.len() was 3; stale expectation was 2."
+    tests_before_failure: "core-model 17 passed; core-playback 68 passed / 1 failed"
+  exact_ci_for_new_code_sha:
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    run_id: null
+    conclusion: PENDING_NOT_VISIBLE
+  counters:
+    root_attempt_count: 116
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 100
+  auditor: PENDING
+  reviewer: PENDING
+  merge_authorized: false
+  next_task: >-
+    Fetch live GitHub check-runs and Actions workflow runs for exact head 36acb166f3c40148f941440d512a6366c7cdbd56.
+    On failure, read the exact job log and repair on this same branch in a consolidated
+    follow-up. On success, confirm all required Format/Clippy/Build/Test/dependency policy
+    steps and exact test totals. Then append a validly formatted M4 candidate evidence row
+    and repair the presentation of the already-appended M3 Reviewer row without changing
+    its historical evidence; run and verify CI on that docs-updated PR head too. Only then
+    hand M4 to an independent AUDITOR, then separate REVIEWER. No self-audit, merge, new
+    branch, or M5 before approvals.
