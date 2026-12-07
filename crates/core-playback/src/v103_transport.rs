@@ -1194,6 +1194,7 @@ mod tests {
             (200, br#"{"code":110001,"data":{}}"#.to_vec()),
             (200, br#"{"code":"0","device_id_str":"34567890123","install_id_str":"45678901234","egdi":"synthetic-egdi-two"}"#.to_vec()),
             (200, b"activation accepted".to_vec()),
+            (404, b"synthetic first VideoTab origin unavailable".to_vec()),
             (200, include_bytes!("../../../fixtures/m4/dynamic_dash_response.json").to_vec()),
         ])));
         let transport = V103PlaybackTransport::new(
@@ -1230,8 +1231,8 @@ mod tests {
             result.resolution.diagnostics.selected_route,
             Some(PlaybackRoute::VideoTab)
         );
-        assert_eq!(result.resolution.diagnostics.requests, 6);
-        assert_eq!(budget.used(), 6);
+        assert_eq!(result.resolution.diagnostics.requests, 7);
+        assert_eq!(budget.used(), 7);
         assert_eq!(cache.cached(Instant::now()).map(|value| value.1), Some(2));
         assert_eq!(profile.metadata.device_id, "transport-device");
         let playback = result
@@ -1253,7 +1254,7 @@ mod tests {
         let sent = requests
             .lock()
             .map_err(|_| std::io::Error::other("Passport HTTP log"))?;
-        assert_eq!(sent.len(), 6);
+        assert_eq!(sent.len(), 7);
         assert_eq!(sent[0].0.method, "POST");
         assert!(sent[0].0.url.contains("/service/2/device_register/"));
         assert!(sent[0].0.headers.iter().any(|(key, _)| key == "X-Gorgon"));
@@ -1276,12 +1277,35 @@ mod tests {
         assert!(sent[4].0.url.contains("/service/2/app_alert_check/"));
         assert_eq!(sent[4].1.request_timeout_ms, 4_000);
         assert_eq!(sent[5].0.method, "GET");
+        assert!(sent[5].0.url.contains("api5-normal-sinfonlineb.fqnovel.com"));
         assert!(
             sent[5]
                 .0
                 .url
                 .contains("/reading/bookapi/video_tab/video_model/v1/")
         );
+        assert_eq!(sent[6].0.method, "GET");
+        assert!(sent[6].0.url.contains("api5-normal-sinfonlinea.fqnovel.com"));
+        assert!(
+            sent[6]
+                .0
+                .url
+                .contains("/reading/bookapi/video_tab/video_model/v1/")
+        );
+        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
+            attempt.route == Some(PlaybackRoute::VideoTab)
+                && attempt.attempt == 1
+                && attempt.stage == "response"
+                && attempt.failure == Some(crate::PlaybackFailureKind::RouteUnavailable)
+                && attempt.http_status == 404
+        }));
+        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
+            attempt.route == Some(PlaybackRoute::VideoTab)
+                && attempt.attempt == 2
+                && attempt.stage == "parsed"
+                && attempt.failure.is_none()
+                && attempt.http_status == 200
+        }));
 
         let signed = signing_inputs
             .lock()

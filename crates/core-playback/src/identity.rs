@@ -264,6 +264,8 @@ struct CacheState {
 pub struct PlaybackIdentityCache {
     ttl: Duration,
     state: Mutex<CacheState>,
+    #[cfg(test)]
+    before_publish: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 impl PlaybackIdentityCache {
@@ -280,7 +282,17 @@ impl PlaybackIdentityCache {
                 refresh: None,
                 closed: false,
             }),
+            #[cfg(test)]
+            before_publish: Mutex::new(None),
         })
+    }
+
+    #[cfg(test)]
+    fn run_before_publish_hook(&self) {
+        let hook = lock_unpoisoned(&self.before_publish).clone();
+        if let Some(hook) = hook {
+            hook();
+        }
     }
 
     pub fn get<F>(
@@ -372,6 +384,10 @@ impl PlaybackIdentityCache {
             refreshed
         };
 
+        // Test-only seam for deterministic cancellation at the publication boundary.
+        #[cfg(test)]
+        self.run_before_publish_hook();
+
         let result = {
             let mut state = lock_unpoisoned(&self.state);
             if let Some(completed) = flight.current_result() {
@@ -386,6 +402,10 @@ impl PlaybackIdentityCache {
                     Err(PlaybackIdentityError::CacheClosed)
                 } else if !still_current {
                     Err(PlaybackIdentityError::Invalidated)
+                } else if flight.cancel.is_cancelled() {
+                    // This check under the cache-state mutex is the publication
+                    // linearization point: cancellation ordered before it cannot publish.
+                    Err(PlaybackIdentityError::Canceled)
                 } else {
                     match refreshed {
                         Ok(identity) if identity.is_valid() => {
@@ -412,12 +432,10 @@ impl PlaybackIdentityCache {
                 state.refresh = None;
             }
         }
+        // The state-locked decision above linearizes cancellation vs publication.
+        // Do not report Canceled after a successful value was already committed.
         flight.complete(result.clone());
-        if caller_cancel.is_cancelled() {
-            Err(PlaybackIdentityError::Canceled)
-        } else {
-            result
-        }
+        result
     }
 
     pub fn cached(&self, now: Instant) -> Option<(PlaybackIdentity, u64)> {
@@ -674,6 +692,44 @@ mod tests {
         })?;
         assert_eq!(recovered.1, 1);
         assert_eq!(recovered.0.device_id(), "device-recovered-after-cancel");
+        Ok(())
+    }
+
+    #[test]
+    fn owner_cancellation_at_publication_boundary_prevents_cache_commit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cache = Arc::new(PlaybackIdentityCache::new(Duration::from_secs(60))?);
+        let owner_cancel = CancellationToken::new();
+        let worker_cancel = owner_cancel.clone();
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let release_rx = std::sync::Mutex::new(release_rx);
+        {
+            let mut hook = lock_unpoisoned(&cache.before_publish);
+            *hook = Some(Arc::new(move || {
+                let _ = entered_tx.send(());
+                if let Ok(receiver) = release_rx.lock() {
+                    let _ = receiver.recv();
+                }
+            }));
+        }
+        let owner_cache = Arc::clone(&cache);
+        let owner = thread::spawn(move || {
+            owner_cache.get(false, Instant::now(), &worker_cancel, |_| {
+                identity("publication-boundary-race")
+            })
+        });
+        // Provider return and the pre-lock cancellation check have completed.
+        entered_rx.recv()?;
+        owner_cancel.cancel();
+        release_tx
+            .send(())
+            .map_err(|_| std::io::Error::other("release publication boundary"))?;
+        let result = owner
+            .join()
+            .map_err(|_| std::io::Error::other("publication race worker panicked"))?;
+        assert_eq!(result, Err(PlaybackIdentityError::Canceled));
+        assert_eq!(cache.cached(Instant::now()), None);
         Ok(())
     }
 

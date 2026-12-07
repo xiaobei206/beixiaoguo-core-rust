@@ -485,9 +485,42 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                                     false,
                                     0,
                                 ));
+                                // Re-evaluate the attempt policy against the refreshed profile.
+                                // VideoTab retains the configured two-origin failover; other
+                                // identity-profile routes remain bounded to one attempt.
+                                let refreshed_declared =
+                                    self.protocol.max_route_attempts(route, &profile);
+                                let refreshed_attempts =
+                                    if route != PlaybackRoute::VideoTab {
+                                        refreshed_declared.min(1)
+                                    } else {
+                                        refreshed_declared
+                                    };
+                                if !valid_route_attempts(
+                                    route,
+                                    refreshed_declared,
+                                    refreshed_attempts,
+                                ) {
+                                    last_failure = failure(
+                                        PlaybackFailureKind::Protocol,
+                                        Some(route),
+                                        "attempt_policy",
+                                        0,
+                                    );
+                                    result.resolution.diagnostics.attempts.push(attempt_record(
+                                        route,
+                                        0,
+                                        "attempt_policy",
+                                        Some(PlaybackFailureKind::Protocol),
+                                        0,
+                                        false,
+                                        0,
+                                    ));
+                                    break;
+                                }
                                 route_outcome = self.resolve_route(
                                     route,
-                                    attempts.min(1),
+                                    refreshed_attempts,
                                     episode_id,
                                     &profile,
                                     now_unix_millis,
