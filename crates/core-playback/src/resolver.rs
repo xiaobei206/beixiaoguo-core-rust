@@ -1451,15 +1451,27 @@ mod tests {
             &self,
             _route: PlaybackRoute,
             _status_code: u16,
-            _body: &[u8],
+            body: &[u8],
             episode_id: &str,
         ) -> Result<PlaybackCandidate, PlaybackError> {
+            if body == b"device-rejected" {
+                return Err(PlaybackError::DeviceRejected);
+            }
+            if body == b"invalid" {
+                return Err(PlaybackError::InvalidResponse);
+            }
+            let codec = if body == b"hevc" { "hevc" } else { "h264" };
             Ok(PlaybackCandidate {
                 episode_id: episode_id.to_owned(),
+                fallback_api: if codec == "hevc" {
+                    "https://api.fqnovel.com/fallback?token=synthetic".to_owned()
+                } else {
+                    String::new()
+                },
                 streams: vec![PlaybackStreamCandidate {
                     definition: "720p".to_owned(),
                     quality: "720p".to_owned(),
-                    codec: "h264".to_owned(),
+                    codec: codec.to_owned(),
                     width: 1280,
                     height: 720,
                     url: "https://media.invalid/video.mp4".to_owned(),
@@ -1496,16 +1508,36 @@ mod tests {
         fn is_route_unavailable(&self, _route: PlaybackRoute, status_code: u16) -> bool {
             status_code == 404 || status_code == 405
         }
+
+        fn is_fallback_variant_unavailable(&self, status_code: u16) -> bool {
+            status_code == 404 || status_code == 405
+        }
     }
 
     struct FakeTransport {
-        statuses: Mutex<Vec<u16>>,
+        responses: Mutex<Vec<PlaybackResponse>>,
     }
 
     impl FakeTransport {
         fn new(statuses: Vec<u16>) -> Self {
+            Self::with_responses(
+                statuses
+                    .into_iter()
+                    .map(|status_code| PlaybackResponse {
+                        status_code,
+                        body: if (200..300).contains(&status_code) {
+                            br#"{"fixture":"synthetic"}"#.to_vec()
+                        } else {
+                            Vec::new()
+                        },
+                    })
+                    .collect(),
+            )
+        }
+
+        fn with_responses(responses: Vec<PlaybackResponse>) -> Self {
             Self {
-                statuses: Mutex::new(statuses),
+                responses: Mutex::new(responses),
             }
         }
     }
@@ -1515,24 +1547,20 @@ mod tests {
             &self,
             _request: &PlaybackRequest,
             cancellation: &CancellationToken,
-            _max_response_bytes: usize,
+            max_response_bytes: usize,
         ) -> Result<PlaybackResponse, PlaybackError> {
             if cancellation.is_cancelled() {
                 return Err(PlaybackError::Canceled);
             }
-            let mut statuses = self.statuses.lock().map_err(|_| PlaybackError::Transport)?;
-            if statuses.is_empty() {
+            let mut responses = self.responses.lock().map_err(|_| PlaybackError::Transport)?;
+            if responses.is_empty() {
                 return Err(PlaybackError::Transport);
             }
-            let status = statuses.remove(0);
-            Ok(PlaybackResponse {
-                status_code: status,
-                body: if (200..300).contains(&status) {
-                    br#"{"fixture":"synthetic"}"#.to_vec()
-                } else {
-                    Vec::new()
-                },
-            })
+            let response = responses.remove(0);
+            if response.body.len() > max_response_bytes {
+                return Err(PlaybackError::ResponseTooLarge);
+            }
+            Ok(response)
         }
     }
 
@@ -1678,6 +1706,43 @@ mod tests {
         }
     }
 
+    struct CountingIdentityProvider {
+        calls: std::sync::atomic::AtomicUsize,
+        exchange_identity: bool,
+    }
+
+    impl PlaybackIdentityProvider<Profile> for CountingIdentityProvider {
+        fn refresh_playback_identity(
+            &self,
+            _profile: &Profile,
+            _cancellation: &CancellationToken,
+            exchange: &mut dyn FnMut(PlaybackRequest) -> Result<PlaybackResponse, PlaybackError>,
+        ) -> Result<PlaybackIdentity, PlaybackIdentityError> {
+            self.calls
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if self.exchange_identity {
+                let request = PlaybackRequest::new(
+                    "POST",
+                    "https://api.invalid/identity",
+                    PlaybackSigningMode::PreSigned,
+                );
+                let response =
+                    exchange(request).map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+                if !(200..300).contains(&response.status_code) {
+                    return Err(PlaybackIdentityError::RefreshFailed);
+                }
+            }
+            PlaybackIdentity::new(
+                "device-counted",
+                "install-counted",
+                "cdid-counted",
+                "open-counted",
+                "client-counted",
+                "egdi-counted",
+            )
+        }
+    }
+
     #[test]
     fn playback_identity_is_overlaid_without_mutating_catalog_profile()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -1699,6 +1764,322 @@ mod tests {
         assert!(result.failure.is_none());
         assert!(profile.identity.is_none());
         assert!(cache.cached(Instant::now()).is_some());
+        Ok(())
+    }
+
+
+    #[test]
+    fn authentication_rate_limit_and_server_errors_do_not_downgrade_routes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for (status, expected) in [
+            (401, crate::PlaybackFailureKind::Authentication),
+            (403, crate::PlaybackFailureKind::Authentication),
+            (429, crate::PlaybackFailureKind::RateLimited),
+            (500, crate::PlaybackFailureKind::Server),
+            (503, crate::PlaybackFailureKind::Server),
+        ] {
+            let protocol = FakeProtocol;
+            let transport = FakeTransport::new(vec![status, 200]);
+            let budget = RequestBudget::new(8)?;
+            let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+            let result = resolver.resolve(
+                &Profile::default(),
+                "episode-m4-001",
+                &PlaybackOptions::default(),
+                1_800_000_000_000,
+                &CancellationToken::new(),
+            );
+            assert_eq!(result.failure.as_ref().map(|item| item.kind), Some(expected));
+            assert_eq!(result.resolution.diagnostics.requests, 1);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn single_v5_retries_one_empty_response_within_its_declared_attempt_ceiling()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 404,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"valid".to_vec(),
+            },
+        ]);
+        let budget = RequestBudget::new(8)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert!(result.failure.is_none());
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::SingleV5)
+        );
+        assert_eq!(result.resolution.diagnostics.requests, 3);
+        assert!(
+            result.resolution.diagnostics.attempts.iter().any(|attempt| {
+                attempt.route == Some(PlaybackRoute::SingleV5) && attempt.attempt == 2
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_executes_bounded_variant_after_no_compatible_stream()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: b"hevc".to_vec(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"fallback".to_vec(),
+            },
+        ]);
+        let budget = RequestBudget::new(8)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+        let options = PlaybackOptions {
+            quality: String::new(),
+            capabilities: PlaybackCapabilities {
+                supported_codecs: vec!["h264".to_owned()],
+                preferred_codecs: Vec::new(),
+            },
+        };
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &options,
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert!(result.failure.is_none());
+        assert!(result.resolution.diagnostics.fallback_used);
+        assert_eq!(result.resolution.diagnostics.requests, 2);
+        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
+            attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 1
+        }));
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_variants_advance_only_on_explicit_unavailability_and_share_budget()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::new(vec![200, 404, 200]);
+        let budget = RequestBudget::new(8)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+        let options = PlaybackOptions {
+            capabilities: PlaybackCapabilities {
+                supported_codecs: vec!["h264".to_owned()],
+                preferred_codecs: Vec::new(),
+            },
+            ..PlaybackOptions::default()
+        };
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &options,
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert!(result.failure.is_none());
+        assert_eq!(result.resolution.diagnostics.requests, 3);
+        assert!(result.resolution.diagnostics.attempts.iter().any(|attempt| {
+            attempt.fallback && attempt.stage == "fallback_complete" && attempt.variant == 2
+        }));
+
+        let budget_limited_transport = FakeTransport::new(vec![200, 404, 200]);
+        let limited_budget = RequestBudget::new(2)?;
+        let limited_resolver =
+            PlaybackResolver::new(&protocol, &budget_limited_transport, &limited_budget);
+        let limited = limited_resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &options,
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert_eq!(
+            limited.failure.as_ref().map(|item| item.kind),
+            Some(crate::PlaybackFailureKind::RequestBudget)
+        );
+        assert_eq!(limited.resolution.diagnostics.requests, 2);
+        assert_eq!(limited_budget.used(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_authentication_failure_is_terminal() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::new(vec![200, 401, 200]);
+        let budget = RequestBudget::new(8)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget);
+        let options = PlaybackOptions {
+            capabilities: PlaybackCapabilities {
+                supported_codecs: vec!["h264".to_owned()],
+                preferred_codecs: Vec::new(),
+            },
+            ..PlaybackOptions::default()
+        };
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &options,
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert_eq!(
+            result.failure.as_ref().map(|item| item.kind),
+            Some(crate::PlaybackFailureKind::Authentication)
+        );
+        assert_eq!(result.resolution.diagnostics.requests, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn identity_refresh_is_single_flight_and_limited_to_one_recovery()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: Vec::new(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"valid".to_vec(),
+            },
+        ]);
+        let budget = RequestBudget::new(8)?;
+        let cache = crate::PlaybackIdentityCache::new(std::time::Duration::from_secs(60))?;
+        let provider = CountingIdentityProvider {
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            exchange_identity: false,
+        };
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&provider, &cache);
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert!(result.failure.is_none());
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::Relaxed), 2);
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::SingleV5)
+        );
+        assert_eq!(result.resolution.diagnostics.requests, 3);
+        Ok(())
+    }
+
+    #[test]
+    fn device_rejection_rotates_identity_once_then_retries_same_route()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::with_responses(vec![
+            PlaybackResponse {
+                status_code: 200,
+                body: b"device-rejected".to_vec(),
+            },
+            PlaybackResponse {
+                status_code: 200,
+                body: b"valid".to_vec(),
+            },
+        ]);
+        let budget = RequestBudget::new(8)?;
+        let cache = crate::PlaybackIdentityCache::new(std::time::Duration::from_secs(60))?;
+        let provider = CountingIdentityProvider {
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            exchange_identity: false,
+        };
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&provider, &cache);
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert!(result.failure.is_none());
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::Relaxed), 2);
+        assert_eq!(result.resolution.diagnostics.requests, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn identity_exchange_and_playback_requests_share_one_budget()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::new(vec![200, 200]);
+        let budget = RequestBudget::new(1)?;
+        let cache = crate::PlaybackIdentityCache::new(std::time::Duration::from_secs(60))?;
+        let provider = CountingIdentityProvider {
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            exchange_identity: true,
+        };
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_identity(&provider, &cache);
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert_eq!(
+            result.failure.as_ref().map(|item| item.kind),
+            Some(crate::PlaybackFailureKind::RequestBudget)
+        );
+        assert_eq!(provider.calls.load(std::sync::atomic::Ordering::Relaxed), 1);
+        assert_eq!(budget.used(), 1);
+        assert_eq!(result.resolution.diagnostics.requests, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn response_limit_is_enforced_by_transport_boundary() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = FakeProtocol;
+        let transport = FakeTransport::with_responses(vec![PlaybackResponse {
+            status_code: 200,
+            body: b"oversized".to_vec(),
+        }]);
+        let budget = RequestBudget::new(4)?;
+        let resolver = PlaybackResolver::new(&protocol, &transport, &budget)
+            .with_max_response_bytes(4);
+        let result = resolver.resolve(
+            &Profile::default(),
+            "episode-m4-001",
+            &PlaybackOptions::default(),
+            1_800_000_000_000,
+            &CancellationToken::new(),
+        );
+        assert_eq!(
+            result.failure.as_ref().map(|item| item.kind),
+            Some(crate::PlaybackFailureKind::ResponseTooLarge)
+        );
+        assert_eq!(result.resolution.diagnostics.requests, 1);
         Ok(())
     }
 }
