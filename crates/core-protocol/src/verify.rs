@@ -845,8 +845,9 @@ pub fn verify_m3(directory: &Path) -> Result<(), Box<dyn Error>> {
 
     verify_m3_person_filter(directory, &protocol, &profile)?;
 
+    crate::danmaku::verify_m3_danmaku(directory)?;
     println!(
-        "M3 verification passed: synthetic search, suggestions, cues, album, series detail, seasons, recommendations, public profiles, person works, short-filter panels and pages, hot-search, new-releases, category, discovery and ranking Golden responses with bounded routes and paging."
+        "M3 verification passed: catalog Golden responses plus bounded Danmaku request, cursor and time-window fixtures."
     );
     Ok(())
 }

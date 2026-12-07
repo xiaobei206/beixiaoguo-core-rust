@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod catalog;
+pub mod danmaku;
 pub mod device;
 pub mod signing;
 pub mod transport;
@@ -32,6 +33,7 @@ pub use catalog::{
     CatalogShortRankPage, CatalogShortRankResolvedOptions, CatalogShortRankResponse,
     CatalogSuggestion, V103CatalogProtocol,
 };
+pub use danmaku::{Danmaku, DanmakuCursor, DanmakuOptions, DanmakuPage, DanmakuResolvedOptions};
 pub use device::{
     DeviceProtocol, DeviceRecoveryGate, DeviceRecoveryPermit, ProfileStore,
     RegistrationEnvelopeEncoder, RegistrationResult, V103DeviceProtocol,
