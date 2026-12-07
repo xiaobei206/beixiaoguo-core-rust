@@ -7234,3 +7234,70 @@ latest_governance_tree_recheck:
       delete only through the actual DELETE-ref operation. Then re-query all refs and
       open PRs. Only when the layout is main + rotator-state + at most one active
       Milestone branch may the next role become DEVELOPER for one batched M5 work item.
+
+execution_recheck_2026_12_07:
+  verified_at_date_utc: 2026-12-07
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  rotator_state_head_before_this_checkpoint: c39b292e9c06c9a4e942a8f89df17b4cff84e017
+  m4:
+    pr_number: 4
+    pr_state: CLOSED_MERGED
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    exact_code_ci:
+      run_id: 47753015330
+      job_id: 146409991525
+      head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      tests: "187 passed / 0 failed"
+    exact_pr_head_ci:
+      run_id: 47753147625
+      job_id: 146410400520
+      head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      tests: "187 passed / 0 failed"
+    merge_ci:
+      run_id: 47754815380
+      job_id: 146415662662
+      head_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+      status: completed
+      conclusion: success
+    post_merge_lock_reconciliation:
+      sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      run_id: 47754837935
+      job_id: 146415892753
+      status: completed
+      conclusion: success
+    required_steps:
+      - release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - dependency license and advisory
+    acceptance_ledger: docs/PARITY_ACCEPTANCE.md contains final M3 and M4 acceptance rows
+    reviewer_disposition: M4_ACCEPTED_AND_MERGED; no further M4 code change authorized by current evidence
+  live_branch_inventory:
+    count: 8
+    permanent: [main, rotator-state]
+    non_permanent:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    open_pr_count: 0
+    two_permanent_plus_one_active_invariant: NOT_MET
+    safe_delete_ref_capability: UNAVAILABLE
+    prohibited_workaround: force_update_or_repoint_ref
+    m5_branch_creation: BLOCKED
+  next_role: REVIEWER
+  next_task: >-
+    Continue governance cleanup only when a genuinely authorized safe DELETE-ref
+    capability is available. Re-fetch each exact ref and relevant PR state immediately
+    before deletion. Do not create an M5 branch until live inventory confirms only
+    main, rotator-state, and at most one active Milestone branch.
