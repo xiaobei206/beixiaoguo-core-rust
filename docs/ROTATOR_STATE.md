@@ -7,11 +7,11 @@ mode: VERIFY_CI
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 114
+root_attempt_count: 115
 strategy_switch_count: 9
 infra_failure_count: 1
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 last_deep_replan_at_root_attempt_count: 100
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
@@ -24,28 +24,25 @@ automation_policy:
   authorization_to_resume_is_gate: false
   note: >-
     M4 remains on existing PR #4 and branch rotator/m4-playback-drm-20261206.
-    Latest consolidated developer candidate is code SHA 48032030d08a8264f098a217929d9503d0819d6c, parent
-    392b1b469c6f88d832d84d6718d9233601efb782, pushed as one atomic tree/commit.
-    The batch restores refreshed-profile VideoTab two-origin fallback with a scripted
-    404-then-success E2E, adds deterministic identity cancellation/publication race
-    coverage with a state-lock linearization point, documents exact fixture SHA-256
-    and pinned Go behavior references, and appends the final M3 Reviewer acceptance
-    row without rewriting historical ledger evidence. Exact-SHA CI has not yet appeared
-    in the live Actions query for 48032030d08a8264f098a217929d9503d0819d6c; no earlier green run is substituted.
-    Local cargo/rustc are unavailable in this execution environment, so no local Rust
-    preflight is claimed. Keep role DEVELOPER / VERIFY_CI until current candidate CI
-    completed/success with exact head_sha is independently confirmed. Do not hand off
-    to AUDITOR, change M4 acceptance to PASS, merge, or begin M5 before exact SHA CI,
-    fresh independent AUDITOR and separate REVIEWER all pass. M4 evidence remains
-    synthetic/offline. PM-CATALOG-017 remains an M6 KEEP gate; global PM-FIXTURE-029
-    and mandatory pre-Release AUD-M0-002 remain open. Native CSPRNG app-host wiring
-    and production Legacy signer are unproven; no live service or physical playback
-    is claimed. Historical obsolete refs / draft PR #1 remain unresolved because no
-    safe delete-ref connector operation is available.
+    Consolidated candidate 48032030d08a8264f098a217929d9503d0819d6c received exact-SHA CI run
+    47752669891 / job 146408862409; it failed only at Format because of three rustfmt
+    line-wrap differences, so Clippy/build/test/license checks were correctly skipped.
+    Developer applied the exact rustfmt changes with a format-only follow-up commit;
+    current code/PR head is 97bd323e3814c613ca01bb943e52ae4600d059b1. A fresh exact-SHA CI result for this SHA is not
+    yet visible. Do not substitute the failed run or any historical green run. Local
+    cargo/rustc are unavailable here; no local preflight is claimed. Continue as DEVELOPER
+    / VERIFY_CI until current SHA CI passes. If Format fails again with the same root
+    cause, switch approach substantively instead of repeating the same manual patch.
+    After exact-SHA CI passes, append candidate evidence and verify PR-head CI before
+    handing the same M4 PR to an independent AUDITOR, then a separate REVIEWER. Do not
+    merge or begin M5 earlier. Synthetic/offline only; PM-CATALOG-017 remains M6 KEEP,
+    global PM-FIXTURE-029 and pre-Release AUD-M0-002 remain open. Native app-host CSPRNG
+    wiring and production Legacy signer are unproven; no live service or physical playback
+    is claimed. Obsolete refs/draft PR #1 remain unresolved due lack of safe delete-ref.
 
 base_sha: fb664cc0aa7151a9e4f2dd15b89a9089330d4ddd
-code_sha: 48032030d08a8264f098a217929d9503d0819d6c
-patch_sha: 48032030d08a8264f098a217929d9503d0819d6c
+code_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+patch_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
 audit_sha: c041719980f7e7bd02c4c2e1fdb8a0a8ae1a2c34
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
 reviewed_sha: null
@@ -4707,3 +4704,39 @@ current_m4_developer_candidate_2026_12_07_480320:
     auditor handoff/state transition on rotator-state and switch to a fresh independent
     AUDITOR. On any engineering failure, diagnose and repair on this same M4 branch in one
     consolidated remediation batch; no replacement branch, PR, self-audit, merge or M5.
+
+
+current_m4_ci_recovery_format_2026_12_07_97bd323:
+  completed_role: DEVELOPER
+  next_role: DEVELOPER
+  next_mode: VERIFY_CI
+  work_item_id: M4-PLAYBACK-DRM-001
+  branch: rotator/m4-playback-drm-20261206
+  pr_number: 4
+  previous_candidate_sha: 48032030d08a8264f098a217929d9503d0819d6c
+  failed_exact_ci:
+    run_id: 47752669891
+    job_id: 146408862409
+    head_sha: 48032030d08a8264f098a217929d9503d0819d6c
+    conclusion: failure
+    failed_step: Format
+    details: "rustfmt reported line wrapping only in resolver.rs and v103_transport.rs; Clippy, Build, Test and license steps were skipped by workflow dependency."
+  repair_commit_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+  repair_scope: formatting_only
+  counters:
+    root_attempt_count: 115
+    strategy_switch_count: 9
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 100
+  exact_ci_for_repair_sha:
+    code_sha: 97bd323e3814c613ca01bb943e52ae4600d059b1
+    run_id: null
+    conclusion: PENDING_NOT_VISIBLE
+  next_task: >-
+    Verify the current live GitHub check suite and Actions run for exact SHA 97bd323e3814c613ca01bb943e52ae4600d059b1.
+    If completed/success, append an M4 acceptance row recording the exact code SHA/run/job
+    and tests, then verify CI against the resulting PR head before handoff to a fresh
+    independent AUDITOR. If Format fails again for this same root cause, perform a
+    substantive strategy change rather than another similar manual patch. Preserve the
+    existing PR #4 branch; do not self-audit, merge, or begin M5.
