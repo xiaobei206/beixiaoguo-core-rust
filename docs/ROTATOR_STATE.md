@@ -7,12 +7,12 @@ mode: M6_REAUDIT_HANDOFF
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
 failure_group_id: M6-RUNTIME-RPC-001
-root_attempt_count: 126
-strategy_switch_count: 9
+root_attempt_count: 131
+strategy_switch_count: 12
 infra_failure_count: 1
 authorization_to_resume: true
 same_root_failure_streak: 0
-last_deep_replan_at_root_attempt_count: 100
+last_deep_replan_at_root_attempt_count: 131
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 
 automation_policy:
@@ -42,73 +42,80 @@ automation_policy:
     production DRM, real media, physical-device or playback claim is made.
 
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+code_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
 patch_sha: null
-acceptance_doc_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
-candidate_pr_head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
-candidate_ci_run_id: 47852549594
-candidate_ci_job_id: 146744769408
+acceptance_doc_sha: 3f4c82c1935556a647607020421bcbe436937b6f
+candidate_pr_head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
+candidate_ci_run_id: 47862582688
+candidate_ci_job_id: 146780311362
 candidate_ci_conclusion: success
-exact_pr_head_ci_run_id: 47852925478
-exact_pr_head_ci_job_id: 146746098487
+exact_pr_head_ci_run_id: 47862859723
+exact_pr_head_ci_job_id: 146781297843
 exact_pr_head_ci_conclusion: success
-audit_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
-previous_audit_sha: 7404234c9ecece985c79b48abe5decd4f5ff9265
+audit_sha: a096cb9303e42d26269625da9bde3be5d62e96af
+previous_audit_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
 reviewed_sha: null
 
-reviewer_disposition: AWAITING_INDEPENDENT_REAUDIT_OF_REMEDIATION; previous audit returned P0=0; P1=2; P2=1 on prior candidate
+reviewer_disposition: AWAITING_INDEPENDENT_REAUDIT_OF_CURRENT_M6_CANDIDATE; old candidate audit P0=0/P1=1/P2=2 is not a pass
 latest_audit_report:
-  path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-3af2991.md
-  report_blob_sha: c32d5bf5c608d56745ecd8b976abcc7b934b11b8
-  report_commit_sha: ba3f161db7431fb78767bff151f2499431b0a9a0
-  candidate_code_sha: 71f50e9ce660a0d07f69a0ce71215c8864c5f70c
-  candidate_pr_head_sha: 3af2991693a6ccf01702133025272fad62596cf2
-  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKERS
+  path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-2f40479.md
+  report_blob_sha: a096cb9303e42d26269625da9bde3be5d62e96af
+  report_commit_sha: 882eb2c7faa942f3db0669a349e5a662a19e7adb
+  audited_code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+  audited_pr_head_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
   p0: 0
-  p1: 2
-  p2: 1
+  p1: 1
+  p2: 2
   next_role: DEVELOPER
 
+
 latest_handoff:
-  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-5845c7b.md
-  handoff_blob_sha: e61ebe99dd1ceb4a40a8fcbd12eeba0bc0c3646f
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-0124dded.md
+  handoff_blob_sha: 3a494ca98c4c9d61b6953a8947f1e58b541519ca
   handoff_commit_sha: null
   committed_with_state: true
   next_role: AUDITOR
 
+
 latest_candidate_evidence:
   milestone: M6
   work_item_id: M6-RUNTIME-RPC-001
-  code_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+  code_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
   code_ci:
     workflow: Rust Fast CI
-    run_id: 47852549594
-    job_id: 146744769408
-    head_sha: 5845c7b27df0550b33be0f89200ce65b5c556635
+    run_id: 47862582688
+    job_id: 146780311362
+    head_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  acceptance_doc_sha: 9832df66437d96347425b1cbf48db1ce9cada9b0
+  acceptance_doc_sha: 3f4c82c1935556a647607020421bcbe436937b6f
   exact_pr_head_ci:
     workflow: Rust Fast CI
-    run_id: 47852925478
-    job_id: 146746098487
-    head_sha: 0cc9df540253065d040dc053cb650bd58c5bfc4b
+    run_id: 47862859723
+    job_id: 146781297843
+    head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
     status: completed
     conclusion: success
     required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-    note: >-
-      Verified against the live workflow-run and job/step endpoints. The ledger HEAD
-      has its own completed/success run; the code-SHA run is retained separately above.
-  tests_passed: 216
+    note: Verified from live run, job and each required step after the ledger commit.
+  tests_passed: 217
   tests_failed: 0
   current_pr_number: 6
   current_pr_state: OPEN_UNMERGED
+  current_branch: rotator/m6-runtime-rpc-20261207
+  current_pr_base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  current_pr_head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
   decision: CODE_AND_EXACT_PR_HEAD_CI_GREEN_AWAITING_INDEPENDENT_REAUDIT
-  p0: 0
-  p1: 2
-  p2: 1
+  prior_audit_findings_not_yet_independently_closed:
+    P0: 0
+    P1: 1
+    open_p1: [AUD-M6-001]
+    P2: 2
+    open_p2: [AUD-M6-004, AUD-M6-005]
   next_role: AUDITOR
+
 
 latest_governance_audit:
   path: audits/ROTATOR-OPS-P2-001-PR1-audit-2026-12-07.md
@@ -8817,5 +8824,111 @@ m6_independent_reaudit_2026_12_07:
   current_branch_inventory: [main, rotator-state, rotator/m6-runtime-rpc-20261207]
   branch_cleanup: NOT_REQUIRED; current active M6 branch is open/unmerged
   local_rust_preflight: NOT_CLAIMED
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+# Developer remediation complete — M6 PR #6 exact head 0124dded — 2026-12-07
+
+m6_developer_remediation_2026_12_07:
+  completed_role: DEVELOPER
+  milestone: M6
+  work_item_id: M6-RUNTIME-RPC-001
+  failure_group_id: M6-RUNTIME-RPC-001
+  status: M6_AWAITING_INDEPENDENT_REAUDIT
+  next_role: AUDITOR
+  next_mode: M6_REAUDIT_HANDOFF
+  branch: rotator/m6-runtime-rpc-20261207
+  branch_inventory: [main, rotator-state, rotator/m6-runtime-rpc-20261207]
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
+  candidate_pr_head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
+  acceptance_doc_blob_sha: 3f4c82c1935556a647607020421bcbe436937b6f
+  handoff_path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-0124dded.md
+  handoff_blob_sha: 3a494ca98c4c9d61b6953a8947f1e58b541519ca
+  code_ci: {workflow: Rust Fast CI, run_id: 47862582688, job_id: 146780311362, head_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f, status: completed, conclusion: success}
+  exact_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47862859723
+    job_id: 146781297843
+    head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
+    status: completed
+    conclusion: success
+    required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    tests_passed: 217
+    tests_failed: 0
+    report_m0_seed_state: skipped_as_expected
+  changed_paths:
+    - Cargo.lock
+    - Cargo.toml
+    - crates/core-runtime/Cargo.toml
+    - crates/core-runtime/src/lib.rs
+    - crates/parity-cli/Cargo.toml
+    - crates/parity-cli/src/main.rs
+    - crates/rpc-http/Cargo.toml
+    - crates/rpc-http/src/lib.rs
+    - docs/PARITY_ACCEPTANCE.md
+    - docs/PARITY_MATRIX.md
+    - docs/ROTATOR_AUTOMATION_POLICY.md
+    - docs/ROTATOR_PROMPT.md
+    - fixtures/m6/PROVENANCE.md
+    - fixtures/m6/range_cases.json
+    - fixtures/m6/runtime_limits.json
+  prior_audit:
+    path: audits/M6-RUNTIME-RPC-001-2026-12-07-audit-2f40479.md
+    blob_sha: a096cb9303e42d26269625da9bde3be5d62e96af
+    audited_pr_head_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+    decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+    p0: 0
+    p1: 1
+    p2: 2
+  candidate_changes_pending_auditor:
+    AUD-M6-001: IMPLEMENTED_CANDIDATE_PENDING_INDEPENDENT_REAUDIT
+    AUD-M6-004: IMPLEMENTED_CANDIDATE_PENDING_INDEPENDENT_REAUDIT
+    AUD-M6-005: IMPLEMENTED_CANDIDATE_PENDING_INDEPENDENT_REAUDIT
+    retained_KEEP: [PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017]
+    retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  failure_RCA_and_strategy_replan:
+    prior_root_attempt_count: 126
+    current_root_attempt_count: 131
+    prior_strategy_switch_count: 9
+    current_strategy_switch_count: 12
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 131
+    failed_candidate_runs:
+      - {run_id: 47861053242, head_sha: bcf025cfb73eb7166452483c8046bfd96ea29c8a, root: FORMAT, classification: ENGINEERING}
+      - {run_id: 47861255506, head_sha: c4cca74fdbe7fd90f0855d9414b4761556dc82da, root: FORMAT, classification: ENGINEERING}
+      - {run_id: 47861514084, head_sha: 25202b71cf8d7b5e17f1dbbfec83fbab29cada07, root: COMPILE_IMPORT_AND_CANCELLATION_LIFETIME, classification: ENGINEERING}
+      - {run_id: 47861714914, head_sha: 68a2dd1b8e6e7c8b63518d0b006624c4034e0985, root: CLIPPY_DROP_NON_DROP_AND_NEEDLESS_BORROW, classification: ENGINEERING}
+      - {run_id: 47862283278, head_sha: 721bc2908560f6a4099d8d40c0cfd4a9e34233e7, root: RPC_SATURATION_REJECT_RACE_TCP_RST, classification: ENGINEERING}
+    root_cause_analysis: >-
+      More than three exact-SHA candidate CI failures triggered the required RCA/re-plan.
+      The first two were the same Format root; the remediation switched to the CI formatter's
+      exact diff. Compile/import/lifetime and Clippy roots were separately diagnosed and fixed.
+      The saturation-test failure came from sending bytes to a connection rejected before request
+      parsing; unread bytes could cause TCP RST and mask the 503. The revised test leaves that
+      rejected socket empty, retains the 503 assertions and passes in both code and exact PR-head CI.
+      All five CI failures were engineering failures, not Runner/GitHub/network/service failures.
+    strategy_switches_recorded:
+      - phase-directed budget wrapper -> typed runtime-owned SeriesBatch executor
+      - manual formatting edits -> exact formatter diff from CI after repeated Format root
+      - request write then RST accommodation -> no unread payload on pre-parse admission rejection
+  local_rust_toolchain: UNAVAILABLE_CI_ONLY; no local cargo/rustc/rustfmt command claimed
+  standalone_parity_cli_verify_m6: NOT_RUN_LOCALLY_TOOLCHAIN_UNAVAILABLE
+  branch_cleanup: NOT_REQUIRED; PR #6 is open/unmerged; no ref was deleted or repointed
+  reviewer_disposition: NOT_READY_FOR_REVIEWER
+  merge_authorized: false
+  release_authorized: false
+  background_worker: NONE
+  next_task: >-
+    Independent AUDITOR must re-fetch current main/base, full PR #6 diff, exact code SHA and
+    exact PR-head CI. Independently verify the typed SeriesBatch operation against Go GetSeriesBatch
+    and PM-CATALOG-017; review budget aggregation, registration/activation, chunking, fallbacks,
+    signing/cancellation/lifecycle/error behavior, fixtures/provenance, source/license/scope
+    compliance, and the prompt/policy corrections. Write an independent audit report plus
+    handoff/state on rotator-state; do not edit production code, self-approve, merge, tag or release.
+  background_worker: NONE
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
