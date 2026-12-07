@@ -4,13 +4,13 @@
 //! overlays, status classification and redacted diagnostics. Platform clients
 //! supply the actual signed-request and network implementations.
 
-use crate::{
-    build_playback, fallback_codec_variants, Playback, PlaybackAttempt, PlaybackCapabilities,
-    PlaybackDiagnostics, PlaybackError, PlaybackFailureKind, PlaybackIdentity,
-    PlaybackIdentityCache, PlaybackIdentityError, PlaybackOptions, PlaybackResolution,
-    PlaybackRoute, PlaybackSelection, PlaybackSigningMode, RequestBudget,
-};
 use crate::identity::CancellationToken;
+use crate::{
+    Playback, PlaybackAttempt, PlaybackCapabilities, PlaybackDiagnostics, PlaybackError,
+    PlaybackFailureKind, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
+    PlaybackOptions, PlaybackResolution, PlaybackRoute, PlaybackSelection, PlaybackSigningMode,
+    RequestBudget, build_playback, fallback_codec_variants,
+};
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
 use std::time::Instant;
@@ -51,7 +51,12 @@ impl PlaybackRequest {
         }
     }
 
-    fn validate(&self, expected_method: &str, expected_signing: PlaybackSigningMode, video_tab: bool) -> Result<(), PlaybackError> {
+    fn validate(
+        &self,
+        expected_method: &str,
+        expected_signing: PlaybackSigningMode,
+        video_tab: bool,
+    ) -> Result<(), PlaybackError> {
         if self.method != expected_method
             || self.signing != expected_signing
             || !valid_https_url(&self.url)
@@ -287,7 +292,9 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 .supported_codecs
                 .iter()
                 .chain(options.capabilities.preferred_codecs.iter())
-                .any(|codec| codec.is_empty() || codec.len() > 64 || codec.chars().any(char::is_control))
+                .any(|codec| {
+                    codec.is_empty() || codec.len() > 64 || codec.chars().any(char::is_control)
+                })
             || self.max_response_bytes == 0
             || self.max_response_bytes > MAX_RESPONSE_BODY_BYTES
         {
@@ -297,7 +304,12 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
         }
         if self.identity_provider.is_some() != self.identity_cache.is_some() {
             self.finish(&mut result, used_at_start);
-            result.failure = Some(failure(PlaybackFailureKind::DevicePrecondition, None, "identity_config", 0));
+            result.failure = Some(failure(
+                PlaybackFailureKind::DevicePrecondition,
+                None,
+                "identity_config",
+                0,
+            ));
             return result;
         }
 
@@ -314,15 +326,19 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 }
                 Err(error) => {
                     let kind = identity_error_kind(error);
-                    result.resolution.diagnostics.attempts.push(PlaybackAttempt {
-                        route: Some(PlaybackRoute::VideoTab),
-                        attempt: 0,
-                        stage: "identity".to_owned(),
-                        failure: Some(kind),
-                        http_status: 0,
-                        fallback: false,
-                        variant: 0,
-                    });
+                    result
+                        .resolution
+                        .diagnostics
+                        .attempts
+                        .push(PlaybackAttempt {
+                            route: Some(PlaybackRoute::VideoTab),
+                            attempt: 0,
+                            stage: "identity".to_owned(),
+                            failure: Some(kind),
+                            http_status: 0,
+                            fallback: false,
+                            variant: 0,
+                        });
                     if matches!(
                         kind,
                         PlaybackFailureKind::Canceled
@@ -374,7 +390,12 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 declared
             };
             if !valid_route_attempts(route, declared, attempts) {
-                last_failure = failure(PlaybackFailureKind::Protocol, Some(route), "attempt_policy", 0);
+                last_failure = failure(
+                    PlaybackFailureKind::Protocol,
+                    Some(route),
+                    "attempt_policy",
+                    0,
+                );
                 result.resolution.diagnostics.attempts.push(attempt_record(
                     route,
                     0,
@@ -415,7 +436,9 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                     )
                 {
                     identity_refreshed = true;
-                    if let (Some(provider), Some(cache)) = (self.identity_provider, self.identity_cache) {
+                    if let (Some(provider), Some(cache)) =
+                        (self.identity_provider, self.identity_cache)
+                    {
                         match cache.refresh_if_generation(
                             identity_generation,
                             Instant::now(),
@@ -429,7 +452,9 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                                 )
                             },
                         ) {
-                            Ok((identity, next_generation)) if next_generation > identity_generation => {
+                            Ok((identity, next_generation))
+                                if next_generation > identity_generation =>
+                            {
                                 profile = catalog_profile.with_playback_identity(&identity);
                                 identity_generation = next_generation;
                                 result.resolution.diagnostics.attempts.push(attempt_record(
@@ -474,7 +499,8 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                                         | PlaybackFailureKind::RequestBudget
                                         | PlaybackFailureKind::ResponseTooLarge
                                 ) {
-                                    last_failure = failure(kind, Some(route), "identity_refresh", 0);
+                                    last_failure =
+                                        failure(kind, Some(route), "identity_refresh", 0);
                                     break;
                                 }
                             }
@@ -499,7 +525,11 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
             let Some(candidate) = route_outcome.0.candidate.take() else {
                 continue;
             };
-            match build_playback(candidate.clone(), episode_id, (now_unix_millis / 1000) as i64) {
+            match build_playback(
+                candidate.clone(),
+                episode_id,
+                (now_unix_millis / 1000) as i64,
+            ) {
                 Ok(playback) => match playback.select(options) {
                     Ok(selection) => {
                         self.complete_success(&mut result, playback, selection, route, false);
@@ -625,7 +655,15 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 Ok(request) => request,
                 Err(error) => {
                     let kind = error_kind(error, "build");
-                    diagnostics.push(attempt_record(route, attempt, "build", Some(kind), 0, false, 0));
+                    diagnostics.push(attempt_record(
+                        route,
+                        attempt,
+                        "build",
+                        Some(kind),
+                        0,
+                        false,
+                        0,
+                    ));
                     return (
                         RouteOutcome {
                             candidate: None,
@@ -664,7 +702,15 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 Ok(response) => response,
                 Err(error) => {
                     let kind = error_kind(error, "request");
-                    diagnostics.push(attempt_record(route, attempt, "request", Some(kind), 0, false, 0));
+                    diagnostics.push(attempt_record(
+                        route,
+                        attempt,
+                        "request",
+                        Some(kind),
+                        0,
+                        false,
+                        0,
+                    ));
                     return (
                         RouteOutcome {
                             candidate: None,
@@ -678,7 +724,8 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
             if !(200..300).contains(&response.status_code) {
                 let kind = status_kind(
                     response.status_code,
-                    self.protocol.is_route_unavailable(route, response.status_code),
+                    self.protocol
+                        .is_route_unavailable(route, response.status_code),
                 );
                 diagnostics.push(attempt_record(
                     route,
@@ -738,7 +785,15 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                 episode_id,
             ) {
                 Ok(candidate) => {
-                    diagnostics.push(attempt_record(route, attempt, "parsed", None, response.status_code, false, 0));
+                    diagnostics.push(attempt_record(
+                        route,
+                        attempt,
+                        "parsed",
+                        None,
+                        response.status_code,
+                        false,
+                        0,
+                    ));
                     return (
                         RouteOutcome {
                             candidate: Some(candidate),
@@ -761,7 +816,12 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                     return (
                         RouteOutcome {
                             candidate: None,
-                            failure: Some(failure(kind, Some(route), "parse", response.status_code)),
+                            failure: Some(failure(
+                                kind,
+                                Some(route),
+                                "parse",
+                                response.status_code,
+                            )),
                         },
                         diagnostics,
                     );
@@ -864,7 +924,10 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                     break;
                 }
             };
-            if request.validate("GET", PlaybackSigningMode::PreSigned, false).is_err() {
+            if request
+                .validate("GET", PlaybackSigningMode::PreSigned, false)
+                .is_err()
+            {
                 outcome.attempts.push(attempt_record(
                     route,
                     0,
@@ -905,8 +968,11 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
             };
 
             if !(200..300).contains(&response.status_code) {
-                let route_unavailable = (response.status_code == 404 || response.status_code == 405)
-                    && self.protocol.is_fallback_variant_unavailable(response.status_code);
+                let route_unavailable = (response.status_code == 404
+                    || response.status_code == 405)
+                    && self
+                        .protocol
+                        .is_fallback_variant_unavailable(response.status_code);
                 let kind = status_kind(response.status_code, route_unavailable);
                 outcome.attempts.push(attempt_record(
                     route,
@@ -1093,15 +1159,11 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
         result.resolution.diagnostics.selected_definition = selection.stream.definition.clone();
         result.resolution.diagnostics.selected_codec = selection.stream.codec.clone();
         result.resolution.diagnostics.fallback_used |= fallback;
-        result.resolution.diagnostics.attempts.push(attempt_record(
-            route,
-            0,
-            "complete",
-            None,
-            0,
-            fallback,
-            0,
-        ));
+        result
+            .resolution
+            .diagnostics
+            .attempts
+            .push(attempt_record(route, 0, "complete", None, 0, fallback, 0));
         result.resolution.playback = Some(playback);
         result.resolution.selection = Some(selection);
         result.failure = None;
@@ -1155,7 +1217,11 @@ fn valid_fallback_api(raw: &str) -> bool {
     }
     let remainder = &raw[8..];
     let authority = remainder.split(['/', '?', '#']).next().unwrap_or_default();
-    let host = authority.split(':').next().unwrap_or_default().to_ascii_lowercase();
+    let host = authority
+        .split(':')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     host == "fqnovel.com"
         || host.ends_with(".fqnovel.com")
         || host == "snssdk.com"
@@ -1317,12 +1383,11 @@ mod tests {
         PlaybackIdentityProvider, PlaybackProfile, PlaybackProtocol, PlaybackRequest,
         PlaybackResolveResult, PlaybackResolver, PlaybackResponse, PlaybackTransport,
     };
-    use crate::{
-        PlaybackCandidate, PlaybackCapabilities, PlaybackError, PlaybackIdentity,
-        PlaybackOptions, PlaybackRoute, PlaybackSigningMode, PlaybackStreamCandidate,
-        RequestBudget,
-    };
     use crate::identity::{CancellationToken, PlaybackIdentityError};
+    use crate::{
+        PlaybackCandidate, PlaybackCapabilities, PlaybackError, PlaybackIdentity, PlaybackOptions,
+        PlaybackRoute, PlaybackSigningMode, PlaybackStreamCandidate, RequestBudget,
+    };
     use std::sync::Mutex;
 
     #[derive(Clone, Default)]
@@ -1460,8 +1525,8 @@ mod tests {
     }
 
     #[test]
-    fn route_order_advances_only_on_positive_unavailability_evidence(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn route_order_advances_only_on_positive_unavailability_evidence()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = FakeProtocol;
         let transport = FakeTransport::new(vec![404, 200]);
         let budget = RequestBudget::new(8)?;
@@ -1477,10 +1542,19 @@ mod tests {
             &CancellationToken::new(),
         );
         assert!(result.failure.is_none());
-        assert_eq!(result.resolution.diagnostics.selected_route, Some(PlaybackRoute::SingleV5));
+        assert_eq!(
+            result.resolution.diagnostics.selected_route,
+            Some(PlaybackRoute::SingleV5)
+        );
         assert_eq!(result.resolution.diagnostics.requests, 2);
-        assert_eq!(result.resolution.diagnostics.attempts[0].route, Some(PlaybackRoute::VideoTab));
-        assert_eq!(result.resolution.diagnostics.attempts[1].route, Some(PlaybackRoute::SingleV5));
+        assert_eq!(
+            result.resolution.diagnostics.attempts[0].route,
+            Some(PlaybackRoute::VideoTab)
+        );
+        assert_eq!(
+            result.resolution.diagnostics.attempts[1].route,
+            Some(PlaybackRoute::SingleV5)
+        );
         Ok(())
     }
 
@@ -1491,16 +1565,42 @@ mod tests {
             fn max_route_attempts(&self, route: PlaybackRoute, profile: &Profile) -> u8 {
                 self.0.max_route_attempts(route, profile)
             }
-            fn build_playback_request(&self, route: PlaybackRoute, episode_id: &str, attempt: u8, profile: &Profile, now: u64) -> Result<PlaybackRequest, PlaybackError> {
-                self.0.build_playback_request(route, episode_id, attempt, profile, now)
+            fn build_playback_request(
+                &self,
+                route: PlaybackRoute,
+                episode_id: &str,
+                attempt: u8,
+                profile: &Profile,
+                now: u64,
+            ) -> Result<PlaybackRequest, PlaybackError> {
+                self.0
+                    .build_playback_request(route, episode_id, attempt, profile, now)
             }
-            fn parse_playback_response(&self, route: PlaybackRoute, status: u16, body: &[u8], episode: &str) -> Result<PlaybackCandidate, PlaybackError> {
+            fn parse_playback_response(
+                &self,
+                route: PlaybackRoute,
+                status: u16,
+                body: &[u8],
+                episode: &str,
+            ) -> Result<PlaybackCandidate, PlaybackError> {
                 self.0.parse_playback_response(route, status, body, episode)
             }
-            fn build_fallback_request(&self, route: PlaybackRoute, url: &str, profile: &Profile, now: u64) -> Result<PlaybackRequest, PlaybackError> {
+            fn build_fallback_request(
+                &self,
+                route: PlaybackRoute,
+                url: &str,
+                profile: &Profile,
+                now: u64,
+            ) -> Result<PlaybackRequest, PlaybackError> {
                 self.0.build_fallback_request(route, url, profile, now)
             }
-            fn parse_fallback_response(&self, route: PlaybackRoute, status: u16, body: &[u8], episode: &str) -> Result<PlaybackCandidate, PlaybackError> {
+            fn parse_fallback_response(
+                &self,
+                route: PlaybackRoute,
+                status: u16,
+                body: &[u8],
+                episode: &str,
+            ) -> Result<PlaybackCandidate, PlaybackError> {
                 self.0.parse_fallback_response(route, status, body, episode)
             }
             fn is_route_unavailable(&self, _route: PlaybackRoute, _status: u16) -> bool {
@@ -1528,8 +1628,8 @@ mod tests {
     }
 
     #[test]
-    fn fallback_query_preserves_signed_components_and_replaces_only_codec_selectors(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn fallback_query_preserves_signed_components_and_replaces_only_codec_selectors()
+    -> Result<(), Box<dyn std::error::Error>> {
         let url = super::fallback_url(
             "https://api.fqnovel.com/playback?token=a%2Fb&%63odec_type=2&ts=9#blocked",
             "codec_type=1&force_codec=h264",
@@ -1567,14 +1667,15 @@ mod tests {
     }
 
     #[test]
-    fn playback_identity_is_overlaid_without_mutating_catalog_profile(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn playback_identity_is_overlaid_without_mutating_catalog_profile()
+    -> Result<(), Box<dyn std::error::Error>> {
         let protocol = FakeProtocol;
         let transport = FakeTransport::new(vec![404, 200]);
         let budget = RequestBudget::new(8)?;
         let cache = crate::PlaybackIdentityCache::new(std::time::Duration::from_secs(60))?;
         let provider = FakeIdentityProvider;
-        let resolver = PlaybackResolver::new(&protocol, &transport, &budget).with_identity(&provider, &cache);
+        let resolver =
+            PlaybackResolver::new(&protocol, &transport, &budget).with_identity(&provider, &cache);
         let profile = Profile::default();
         let result = resolver.resolve(
             &profile,
