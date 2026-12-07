@@ -805,9 +805,11 @@ fn parse_fallback_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{PlaybackIdentity, PlaybackOptions, RequestBudget};
     use crate::identity::CancellationToken;
-    use crate::resolver::{PlaybackProtocol, PlaybackResolver, PlaybackResponse, PlaybackTransport};
+    use crate::resolver::{
+        PlaybackProtocol, PlaybackResolver, PlaybackResponse, PlaybackTransport,
+    };
+    use crate::{PlaybackIdentity, PlaybackOptions, RequestBudget};
     use std::collections::VecDeque;
     use std::sync::Mutex;
 
@@ -1139,7 +1141,10 @@ mod tests {
         assert_eq!(requests[2].method, "POST");
         assert!(!requests[2].body.is_empty());
         assert_eq!(
-            requests[2].headers.get("Content-Encoding").map(String::as_str),
+            requests[2]
+                .headers
+                .get("Content-Encoding")
+                .map(String::as_str),
             Some("gzip")
         );
         Ok(())
