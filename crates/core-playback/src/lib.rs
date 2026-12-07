@@ -65,6 +65,31 @@ impl Display for PlaybackError {
 
 impl std::error::Error for PlaybackError {}
 
+/// Preserves the route's partial candidate when a primary response is invalid.
+/// The compatibility baseline may still expose a usable fallback_api even when
+/// the primary video model cannot be parsed or selected.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlaybackParseOutcome {
+    pub candidate: Option<PlaybackCandidate>,
+    pub error: Option<PlaybackError>,
+}
+
+impl PlaybackParseOutcome {
+    pub fn success(candidate: PlaybackCandidate) -> Self {
+        Self {
+            candidate: Some(candidate),
+            error: None,
+        }
+    }
+
+    pub fn failure(error: PlaybackError, candidate: Option<PlaybackCandidate>) -> Self {
+        Self {
+            candidate,
+            error: Some(error),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackRoute {
@@ -697,6 +722,87 @@ pub fn build_playback(
     })
 }
 
+/// Parses a V103 playback response without discarding a separately usable
+/// fallback_api when the primary model fails.
+pub fn parse_v103_playback_response_outcome(
+    body: &[u8],
+    episode_id: &str,
+) -> PlaybackParseOutcome {
+    match parse_v103_playback_response(body, episode_id) {
+        Ok(candidate) => PlaybackParseOutcome::success(candidate),
+        Err(error) => {
+            let candidate = extract_v103_fallback_candidate(body, episode_id);
+            PlaybackParseOutcome::failure(error, candidate)
+        }
+    }
+}
+
+fn extract_v103_fallback_candidate(body: &[u8], episode_id: &str) -> Option<PlaybackCandidate> {
+    if body.is_empty() || body.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    let envelope: Value = serde_json::from_slice(body).ok()?;
+    let envelope_object = envelope.as_object()?;
+    if let Some(code) = envelope_object.get("code") {
+        let code_text = if let Some(text) = code.as_str() {
+            text.to_owned()
+        } else if let Some(number) = code.as_i64() {
+            number.to_string()
+        } else {
+            return None;
+        };
+        if !code_text.is_empty() && code_text != "0" {
+            return None;
+        }
+    }
+    let data = envelope_object.get("data")?.as_object()?;
+    let entry = select_episode_entry(data, episode_id).ok()?;
+    let fallback_api = entry
+        .get("fallback_api")
+        .map(|value| fallback_api_value(value, 0))
+        .unwrap_or_default();
+    if fallback_api.is_empty() {
+        return None;
+    }
+    Some(PlaybackCandidate {
+        fallback_api,
+        ..PlaybackCandidate::default()
+    })
+}
+
+fn fallback_api_value(value: &Value, depth: u8) -> String {
+    if depth > 4 {
+        return String::new();
+    }
+    if let Some(raw) = value.as_str() {
+        let trimmed = raw.trim();
+        if trimmed.starts_with("https://") && trimmed.len() <= 4096 {
+            return trimmed.to_owned();
+        }
+        if trimmed.starts_with('{') || trimmed.starts_with('[') || trimmed.starts_with('"') {
+            if let Ok(nested) = serde_json::from_str::<Value>(trimmed) {
+                return fallback_api_value(&nested, depth + 1);
+            }
+        }
+        return String::new();
+    }
+    if let Some(object) = value.as_object() {
+        return object
+            .get("fallback_api")
+            .map(|nested| fallback_api_value(nested, depth + 1))
+            .unwrap_or_default();
+    }
+    if let Some(items) = value.as_array() {
+        for item in items {
+            let candidate = fallback_api_value(item, depth + 1);
+            if !candidate.is_empty() {
+                return candidate;
+            }
+        }
+    }
+    String::new()
+}
+
 pub fn parse_v103_playback_response(
     body: &[u8],
     episode_id: &str,
@@ -733,10 +839,8 @@ pub fn parse_v103_playback_response(
     let entry = select_episode_entry(data_object, episode_id)?;
     let fallback_api = entry
         .get("fallback_api")
-        .and_then(Value::as_str)
-        .filter(|value| value.starts_with("https://"))
-        .unwrap_or_default()
-        .to_owned();
+        .map(|value| fallback_api_value(value, 0))
+        .unwrap_or_default();
     let model_value = entry
         .get("video_model")
         .ok_or(PlaybackError::InvalidResponse)?;
