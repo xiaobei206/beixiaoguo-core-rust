@@ -474,7 +474,7 @@ mod tests {
             "episode-transport-1",
             1,
             &profile,
-            1_800_000_000_000
+            1_800_000_000_000,
         )?;
         let inputs = Arc::new(Mutex::new(Vec::new()));
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -536,7 +536,7 @@ mod tests {
             "episode-transport-2",
             1,
             &profile,
-            1_800_000_000_000
+            1_800_000_000_000,
         )?;
         let inputs = Arc::new(Mutex::new(Vec::new()));
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -552,7 +552,9 @@ mod tests {
             }),
         );
         transport.execute(&request, &CancellationToken::new(), 8192)?;
-        let signed = inputs.lock().map_err(|_| std::io::Error::other("signing lock"))?;
+        let signed = inputs
+            .lock()
+            .map_err(|_| std::io::Error::other("signing lock"))?;
         let sent = requests
             .lock()
             .map_err(|_| std::io::Error::other("http lock"))?;
@@ -578,7 +580,7 @@ mod tests {
             "episode-transport-3",
             1,
             &profile,
-            1_800_000_000_000
+            1_800_000_000_000,
         )?;
         let requests = Arc::new(Mutex::new(Vec::new()));
         let transport = V103PlaybackTransport::new(
@@ -614,7 +616,7 @@ mod tests {
             "episode-transport-4",
             1,
             &profile,
-            1_800_000_000_000
+            1_800_000_000_000,
         )?;
         let requests = Arc::new(Mutex::new(Vec::new()));
         let transport = V103PlaybackTransport::new(
@@ -632,7 +634,9 @@ mod tests {
             transport.execute(&request, &CancellationToken::new(), 1024),
             Err(PlaybackError::RedirectRejected)
         );
-        let sent = requests.lock().map_err(|_| std::io::Error::other("http lock"))?;
+        let sent = requests
+            .lock()
+            .map_err(|_| std::io::Error::other("http lock"))?;
         assert_eq!(sent[0].1.max_response_body_bytes, 1024);
         assert_eq!(sent[0].1.max_redirects, 0);
         Ok(())
