@@ -11,8 +11,10 @@ use std::slice;
 
 use serde_json::Value;
 
+use crate::host::BxgHostCallbacks;
 use crate::{
-    input_limit, invoke_call, invoke_close, invoke_create, invoke_panic_response, invoke_response,
+    input_limit, invoke_call, invoke_close, invoke_create, invoke_create_with_host,
+    invoke_panic_response, invoke_response,
 };
 
 unsafe fn read_input(pointer: *const u8, length: usize, label: &str) -> Result<String, String> {
@@ -73,6 +75,36 @@ pub unsafe extern "C" fn bxg_client_create_json(
         let profile = unsafe { read_input(profile_json, profile_json_len, "profileJSON") }
             .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
         invoke_create(&device, &profile)
+    })
+}
+
+/// # Safety
+/// Device/profile inputs follow the same contract as `bxg_client_create_json`.
+/// `callbacks` must point to an initialized, correctly aligned `BxgHostCallbacks`
+/// value readable for this call. Its opaque context must remain alive and thread-safe
+/// until the client's close callback returns.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn bxg_client_create_json_with_host(
+    device_json: *const u8,
+    device_json_len: usize,
+    profile_json: *const u8,
+    profile_json_len: usize,
+    callbacks: *const BxgHostCallbacks,
+) -> *mut c_char {
+    guarded(|| {
+        if callbacks.is_null() {
+            return Err(crate::ApiError::new(
+                "invalid_argument",
+                "Host callbacks pointer must not be null.",
+            ));
+        }
+        // SAFETY: the caller guarantees that callbacks points to an initialized value.
+        let callbacks = unsafe { std::ptr::read(callbacks) };
+        let device = unsafe { read_input(device_json, device_json_len, "deviceJSON") }
+            .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
+        let profile = unsafe { read_input(profile_json, profile_json_len, "profileJSON") }
+            .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
+        invoke_create_with_host(&device, &profile, callbacks)
     })
 }
 

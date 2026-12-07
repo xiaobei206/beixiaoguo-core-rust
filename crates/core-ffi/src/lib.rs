@@ -8,6 +8,9 @@
 
 pub mod ffi;
 
+#[allow(unsafe_code)]
+pub mod host;
+
 pub mod verify;
 
 use std::collections::HashMap;
@@ -15,8 +18,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use core_model::{DeviceDescriptor, DeviceProfile, GoTime};
-use core_runtime::{Runtime, RuntimeLimits};
+use core_model::{CoreError, DeviceDescriptor, DeviceProfile, GoTime};
+use core_runtime::{CoreConfig, CoreRuntime, RuntimeLimits};
+use crate::host::{CallbackHost, CallbackRoundTripper, BxgHostCallbacks};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -87,7 +91,8 @@ pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 struct Client {
     profile: Mutex<Option<DeviceProfile>>,
-    runtime: Runtime,
+    runtime: CoreRuntime<CallbackRoundTripper>,
+    host: Option<Arc<CallbackHost>>,
     timeout_ms: AtomicU64,
     closed: AtomicBool,
 }
@@ -135,19 +140,21 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "Cancel" => {
-                self.runtime.cancel_all();
-                self.runtime.cancel_prefetch();
+                if let Some(host) = &self.host { host.cancel_all(); }
+                self.runtime.runtime().cancel_all();
+                self.runtime.runtime().cancel_prefetch();
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
-                self.runtime.cancel_all();
-                self.runtime.cancel_prefetch();
+                if let Some(host) = &self.host { host.cancel_all(); }
+                self.runtime.runtime().cancel_all();
+                self.runtime.runtime().cancel_prefetch();
                 *lock_unpoison(&self.profile) = None;
                 Ok(Value::String(String::new()))
             }
             "ReplaceDeviceProfile" => Ok(Value::String(self.replace_profile()?)),
             "GetRuntimeDiagnostics" => {
-                let stats = self.runtime.stats();
+                let stats = self.runtime.runtime().stats();
                 Ok(json!({
                     "abi_version": ABI_VERSION,
                     "closed": stats.closed,
@@ -182,7 +189,11 @@ impl Client {
             }
             _ if PUBLIC_OPERATIONS.contains(&operation) => Err(ApiError::new(
                 "capability_unavailable",
-                "This operation is part of the stable mobile API, but no concrete HTTP/signing backend is configured in this Core build.",
+                if self.host.is_some() {
+                    "The low-level HTTP/signing host adapter is installed, but this operation has not yet been mapped to its typed Rust protocol."
+                } else {
+                    "This operation requires a low-level host HTTP/signing adapter; use the callback-enabled client constructor."
+                },
             )),
             _ => Err(ApiError::new(
                 "unknown_operation",
@@ -234,7 +245,7 @@ fn lookup_client(handle: u64) -> ApiResult<Arc<Client>> {
         .ok_or_else(|| ApiError::new("invalid_handle", "The client handle is invalid or closed."))
 }
 
-fn create_client(device_json: &str, profile_json: &str) -> ApiResult<Value> {
+fn create_client(device_json: &str, profile_json: &str, callbacks: Option<BxgHostCallbacks>) -> ApiResult<Value> {
     if device_json.is_empty()
         || device_json.len() > MAX_INPUT_BYTES
         || profile_json.len() > MAX_INPUT_BYTES
@@ -274,16 +285,22 @@ fn create_client(device_json: &str, profile_json: &str) -> ApiResult<Value> {
         Some(profile)
     };
 
-    let runtime = Runtime::new(RuntimeLimits::default(), 8).map_err(|_| {
-        ApiError::new(
-            "runtime_unavailable",
-            "The bounded runtime could not be initialized.",
-        )
-    })?;
+    let host = callbacks
+        .map(CallbackHost::new)
+        .transpose()
+        .map_err(api_error_from_core)?;
+    let transport = Arc::new(CallbackRoundTripper::new(host.clone()));
+    let runtime = CoreRuntime::new(
+        transport,
+        CoreConfig::default(),
+        RuntimeLimits::default(),
+    )
+    .map_err(api_error_from_core)?;
     let handle = allocate_handle()?;
     let client = Arc::new(Client {
         profile: Mutex::new(profile),
         runtime,
+        host,
         timeout_ms: AtomicU64::new(DEFAULT_TIMEOUT_MS),
         closed: AtomicBool::new(false),
     });
@@ -574,8 +591,23 @@ fn response_json(value: Value) -> String {
     ascii_json(&json)
 }
 
+fn api_error_from_core(error: CoreError) -> ApiError {
+    ApiError {
+        code: error.code().as_str().to_owned(),
+        message: error.to_string(),
+    }
+}
+
 pub(crate) fn invoke_create(device_json: &str, profile_json: &str) -> ApiResult<Value> {
-    create_client(device_json, profile_json)
+    create_client(device_json, profile_json, None)
+}
+
+pub(crate) fn invoke_create_with_host(
+    device_json: &str,
+    profile_json: &str,
+    callbacks: BxgHostCallbacks,
+) -> ApiResult<Value> {
+    create_client(device_json, profile_json, Some(callbacks))
 }
 
 pub(crate) fn invoke_call(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value> {
