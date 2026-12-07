@@ -129,3 +129,10 @@
 - Counter update: root_attempt_count=93, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; deep marker100 / next150 unchanged. This was one new formatting failure after #246 exact-head green.
 - Corrective commit 43ff3a06ec791ddd3341407b2164a11f7b80e05d (parent 68f1a01d7da6d914982414ef57ecaf4cca7df814) applies the exact three rustfmt changes only. Exact-head CI for this candidate is pending.
 - The concrete test covers 401/403 Authentication, 429 RateLimited, 500/503 Server and asserts a single GET + single V5 signature, selected_route=None and no fallback. Keep PR #4 draft/open; no audit or merge.
+
+## M4E terminal HTTP status exact-head CI green — 2026-12-06
+
+- Rust Fast CI run #248 (47739148489) completed success on exact SHA 43ff3a06ec791ddd3341407b2164a11f7b80e05d; job 146366084629 success.
+- Verified every gate: release panic/unsafe policy, Format, Clippy, Build, Test, dependency license/advisory; post-job cleanup success. Test output: 17 + 45 + 74 + 10 + 4 + 4 + 7 = 161 passed, zero failed. Terminal 401/403/429/500/503 concrete V103 integration test is included and passed. No artifacts emitted.
+- Failure #247 was rustfmt-only and is closed by #248 exact-head success. Counters remain root_attempt_count=93, same_root_failure_streak=0, strategy_switch_count=4, infra_failure_count=1; marker100 / next150.
+- M4E still has remaining work: reconcile all Go identity cache edge cases against Rust (including invalid TTL/identity and waiter cancellation tests), compare all playback-specific KEEP rows and source contract, and complete exact M4 CLI evidence. After developer gaps close, hand off to independent AUDITOR, then REVIEWER; no merge/release while AUD-M0-002 is open.
