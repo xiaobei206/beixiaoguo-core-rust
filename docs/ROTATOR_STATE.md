@@ -8060,3 +8060,79 @@ Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
 - Current role: `REVIEWER / M5_REVIEW_HOLD_RU001_AUTHORIZATION`. Next role: `DEVELOPER`, only after a maintainer-authorized RU-001 matrix update or an explicitly approved equivalent traceable governance disposition; then rerun the required acceptance/review checks. Do not start M6 before M5 final acceptance and merge. No background worker is running or claimed.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+ 
+# Live execution checkpoint — 2026-12-07
+
+session_checkpoint_2026_12_07T1203Z:
+  checked_at_utc: "2026-12-07T12:03:00Z"
+  requested_m4_work_item: M4-PLAYBACK-DRM-001
+  requested_m4_reconciliation:
+    pr_number: 4
+    pr_state: CLOSED_MERGED
+    reviewed_pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    accepted_code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    active_m4_branch_present: false
+    parity_acceptance_final_row_present: true
+    disposition: ALREADY_COMPLETE_NO_ACTIVE_M4_CANDIDATE
+    action: DO_NOT_REOPEN_OR_CREATE_REPLACEMENT
+  live_repository:
+    main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+    rotator_state_head_before_checkpoint: cbf8a83ddbad038cfb0bdf702cfadc1c187997b5
+    branches:
+      - main
+      - rotator-state
+      - rotator/m5-media-cenc-range-20261207
+    open_prs: [5]
+  active_m5:
+    work_item_id: M5-MEDIA-CENC-RANGE-001
+    branch: rotator/m5-media-cenc-range-20261207
+    pr_number: 5
+    pr_state: OPEN_DRAFT_UNMERGED
+    code_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+    code_ci:
+      workflow: Rust Fast CI
+      run_id: 47806518079
+      job_id: 146585737144
+      head_sha: fdabe1771221a6404d69f6b14a2b04a84c2f4559
+      status: completed
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+      tests: "198 passed / 0 failed"
+    pr_head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+    pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47806894750
+      job_id: 146587030697
+      head_sha: 3f0a32926214f9afa0ddb3310c61d029544416bb
+      status: completed
+      conclusion: success
+      required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    auditor:
+      report: audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md
+      decision: AUDIT_PASS_WITH_EXTERNAL_RU001_ACCEPTANCE_GATE
+      p0: 0
+      p1: 0
+      p2: 0
+    reviewer_disposition: HOLD_NO_APPROVAL_RU001_GATE
+    blocking_gate:
+      path: docs/PARITY_MATRIX.md
+      row: RU-001
+      current_status: PLANNED
+      in_m5_write_allowlist: false
+      explicit_authorized_disposition_present: false
+      consequence: KEEP_PR_DRAFT_UNMERGED_AND_M5_NOT_ACCEPTED
+  role: REVIEWER
+  status: M5_REVIEW_HOLD_RU001_AUTHORIZATION
+  next_role: REVIEWER
+  next_action: >-
+    Resume M5 Reviewer acceptance only after a maintainer-authorized RU-001 matrix
+    update or explicitly approved equivalent governance disposition is recorded.
+    Then re-fetch current main, rotator-state, PR #5 changed paths, and exact-head
+    CI before any merge decision. Do not change the M5 allowlist or merge while
+    this gate remains unresolved.
+  execution_boundary: >-
+    The requested M4 PR #4 is already merged and its branch is absent. No M4 code
+    candidate remains to modify; no replacement branch or PR was created. No
+    background execution is claimed.
