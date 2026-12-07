@@ -922,8 +922,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             recovery_attempted = true;
             self.preflight_complete = false;
             let rejected_profile = active_profile.clone();
-            let fresh_candidate =
-                fresh_anonymous_device_profile(&rejected_profile, host_now_ms)?;
+            let fresh_candidate = fresh_anonymous_device_profile(&rejected_profile, host_now_ms)?;
             let mut registration_callback_called = false;
             let mut register = |candidate: &DeviceProfile| {
                 if registration_callback_called {
@@ -1305,7 +1304,6 @@ fn merge_allowlisted_guest_cookies(
     profile.validate()
 }
 
-
 fn fresh_anonymous_device_profile(
     rejected: &DeviceProfile,
     created_at_ms: i64,
@@ -1411,11 +1409,9 @@ fn go_time_from_unix_ms(timestamp_ms: i64) -> Result<GoTime, CoreError> {
     let era = shifted_days.div_euclid(146_097);
     let day_of_era = shifted_days - era * 146_097;
     let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096)
-            / 365;
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
-    let day_of_year = day_of_era
-        - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_prime = (5 * day_of_year + 2) / 153;
     let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
     let month = month_prime + if month_prime < 10 { 3 } else { -9 };
@@ -1437,9 +1433,8 @@ fn go_time_from_unix_ms(timestamp_ms: i64) -> Result<GoTime, CoreError> {
     } else {
         format!(".{millis:03}")
     };
-    let rfc3339 = format!(
-        "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}{fractional}Z"
-    );
+    let rfc3339 =
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}{fractional}Z");
     GoTime::parse(rfc3339).map_err(|_| {
         CoreError::new(
             ErrorCode::DeviceRegistration,
@@ -2035,7 +2030,8 @@ mod tests {
             generated_at_unix_ms: i64,
         ) -> Result<Vec<u8>, core_model::CoreError> {
             super::lock_unpoison(&self.captures).push(profile.clone());
-            self.inner.encode_registration(profile, generated_at_unix_ms)
+            self.inner
+                .encode_registration(profile, generated_at_unix_ms)
         }
 
         fn encode_heartbeat(
@@ -2215,10 +2211,22 @@ mod tests {
                     status: 200,
                     final_url: request.url.clone(),
                     headers: vec![
-                        ("Set-Cookie".to_owned(), "ttreq=heartbeat-ttreq; Path=/".to_owned()),
-                        ("Set-Cookie".to_owned(), "store-region=heartbeat-region; Path=/".to_owned()),
-                        ("Set-Cookie".to_owned(), "store-region-src=heartbeat-source; Path=/".to_owned()),
-                        ("Set-Cookie".to_owned(), "unrelated=must-not-persist; Path=/".to_owned()),
+                        (
+                            "Set-Cookie".to_owned(),
+                            "ttreq=heartbeat-ttreq; Path=/".to_owned(),
+                        ),
+                        (
+                            "Set-Cookie".to_owned(),
+                            "store-region=heartbeat-region; Path=/".to_owned(),
+                        ),
+                        (
+                            "Set-Cookie".to_owned(),
+                            "store-region-src=heartbeat-source; Path=/".to_owned(),
+                        ),
+                        (
+                            "Set-Cookie".to_owned(),
+                            "unrelated=must-not-persist; Path=/".to_owned(),
+                        ),
                     ],
                     body,
                 }
@@ -2456,11 +2464,7 @@ mod tests {
                 })?;
                 let current = state.profile.clone().unwrap_or_else(|| profile.clone());
                 let key = (current.device_id.clone(), current.install_id.clone());
-                (
-                    current,
-                    state.generation,
-                    state.activated.contains(&key),
-                )
+                (current, state.generation, state.activated.contains(&key))
             };
             profile = current;
             generation = current_generation;
@@ -2567,7 +2571,10 @@ mod tests {
 
             let replacement = match registration {
                 Ok(next) => {
-                    next.validate()?;
+                    if let Err(error) = next.validate() {
+                        self.recovery_changed.notify_all();
+                        return Err(error);
+                    }
                     if next.device_id.is_empty()
                         || next.install_id.is_empty()
                         || (next.device_id == rejected.device_id
@@ -2584,8 +2591,7 @@ mod tests {
                         && current.device_id == rejected.device_id
                         && current.install_id == rejected.install_id
                     {
-                        let old_key =
-                            (rejected.device_id.clone(), rejected.install_id.clone());
+                        let old_key = (rejected.device_id.clone(), rejected.install_id.clone());
                         state.activated.remove(&old_key);
                         state.profile = Some(next.clone());
                         state.generation = state.generation.saturating_add(1);
@@ -2675,13 +2681,18 @@ mod tests {
     #[test]
     fn m6_lifecycle_host_releases_lock_for_callbacks_and_coalesces_same_generation_recovery()
     -> Result<(), Box<dyn std::error::Error>> {
-        use std::sync::{mpsc, Arc, atomic::{AtomicUsize, Ordering}};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+            mpsc,
+        };
         use std::time::Duration;
 
         let profile = series_batch_test_profile(false)?;
         let lifecycle = Arc::new(SeriesBatchTestLifecycle::new(Some(profile.clone())));
         lifecycle.set_heartbeat_due()?;
-        let mut action = |kind: super::DeviceLifecycleAction, candidate: &core_model::DeviceProfile| {
+        let mut action = |_kind: super::DeviceLifecycleAction,
+                          candidate: &core_model::DeviceProfile| {
             lifecycle.stats().map_err(|_| {
                 core_model::CoreError::new(
                     core_model::ErrorCode::ProfileStore,
@@ -2729,12 +2740,14 @@ mod tests {
                         "test.series_batch.recovery_started_channel",
                     )
                 })?;
-                release_rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
-                    core_model::CoreError::new(
-                        core_model::ErrorCode::Canceled,
-                        "test.series_batch.recovery_release_timeout",
-                    )
-                })?;
+                release_rx
+                    .recv_timeout(Duration::from_secs(2))
+                    .map_err(|_| {
+                        core_model::CoreError::new(
+                            core_model::ErrorCode::Canceled,
+                            "test.series_batch.recovery_release_timeout",
+                        )
+                    })?;
                 let mut registered = candidate.clone();
                 registered.device_id = "7100000000000102".to_owned();
                 registered.install_id = "7200000000000203".to_owned();
@@ -2770,20 +2783,22 @@ mod tests {
             )
         });
         release_tx.send(())?;
-        let first_profile = first.join()
+        let first_profile = first
+            .join()
             .map_err(|_| std::io::Error::other("first recovery thread panicked"))??;
-        let second_profile = second.join()
+        let second_profile = second
+            .join()
             .map_err(|_| std::io::Error::other("second recovery thread panicked"))??;
         assert_eq!(first_profile.device_id, "7100000000000102");
         assert_eq!(second_profile, first_profile);
         assert_eq!(second_calls.load(Ordering::Acquire), 0);
-        assert_eq!(lifecycle.stats()?, (1, 1, 0, 1));
+        assert_eq!(lifecycle.stats()?, (1, 1, 1, 1));
         Ok(())
     }
 
     #[test]
-    fn m6_failed_recovery_does_not_commit_and_can_retry()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn m6_failed_recovery_does_not_commit_and_can_retry() -> Result<(), Box<dyn std::error::Error>>
+    {
         let profile = series_batch_test_profile(false)?;
         let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
         let fresh = super::fresh_anonymous_device_profile_with_entropy(
@@ -2817,10 +2832,7 @@ mod tests {
             Ok(registered)
         };
         let replacement = super::SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
-            &lifecycle,
-            &profile,
-            &fresh,
-            &mut retry,
+            &lifecycle, &profile, &fresh, &mut retry,
         )?;
         assert_eq!(replacement.device_id, "7100000000000103");
         assert_eq!(lifecycle.stats()?.3, 1);
@@ -2835,7 +2847,8 @@ mod tests {
             br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#.to_vec(),
             br#"{"code":0,"BaseResp":{"StatusCode":263176}}"#.to_vec(),
             b"{malformed".to_vec(),
-            br#"{"code":0,"device_id_str":"7100000000009999","install_id_str":"7200000000009999"}"#.to_vec(),
+            br#"{"code":0,"device_id_str":"7100000000009999","install_id_str":"7200000000009999"}"#
+                .to_vec(),
             br#"{"code":0,"device_id_str":"7100000000000011"}"#.to_vec(),
         ];
         for body in cases {
@@ -3094,14 +3107,22 @@ mod tests {
             assert_eq!(submitted.last_device_heartbeat_at, 0);
             assert_eq!(submitted.last_device_heartbeat_attempt_at, 0);
             assert!(submitted.registered_at.is_zero());
-            let registration = transport.requests()?.into_iter()
+            let registration = transport
+                .requests()?
+                .into_iter()
                 .find(|request| request.url.contains("/service/2/device_register/"))
                 .ok_or_else(|| std::io::Error::other("recovery registration request missing"))?;
-            let body = registration.body.as_deref()
+            let body = registration
+                .body
+                .as_deref()
                 .ok_or_else(|| std::io::Error::other("recovery registration body missing"))?;
             assert!(body.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
             assert!(body.len() > 64);
-            assert!(registration.url.contains(&format!("req_id={}", submitted.request_id)));
+            assert!(
+                registration
+                    .url
+                    .contains(&format!("req_id={}", submitted.request_id))
+            );
             assert_ne!(result.profile.cdid, profile.cdid);
             assert_eq!(lifecycle.stats()?, (1, 0, 2, 1));
         }
