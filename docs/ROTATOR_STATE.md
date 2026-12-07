@@ -2,12 +2,12 @@
 
 state_version: 1
 status: IN_PROGRESS
-role: DEVELOPER
-mode: PATCH
+role: AUDITOR
+mode: AUDIT
 milestone: M3
 work_item_id: M3-PROTOCOL-API-PARITY-001
 failure_group_id: M3-PROTOCOL-API-PARITY-001
-root_attempt_count: 83
+root_attempt_count: 84
 strategy_switch_count: 4
 infra_failure_count: 1
 authorization_to_resume: true
@@ -33,31 +33,27 @@ automation_policy:
     source-rights gate and does not block M3 technical development.
 
 base_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
-code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
-patch_sha: 6eb5ff55729f952850e3c1d150b3f802b99141f9
-audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
-previous_audit_sha: c1950d34a02fd28d64f12311f573557f9b5fbf78
-reviewed_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+patch_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+audit_sha: null
+previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
+reviewed_sha: null
 
-reviewer_disposition: RETURN_TO_DEVELOPER
-latest_audit_report:
-  path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-e494157.md
-  report_commit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
-  candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
-  result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
+reviewer_disposition: PENDING_INDEPENDENT_AUDIT
+latest_audit_report: null
 latest_handoff:
-  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-reviewer-to-developer.md
-  handoff_commit_sha: 3c240661feeaad3868c89919c741751c6c2b2ef8
+  path: handoffs/M3-PROTOCOL-API-PARITY-001-2026-12-06-developer-to-auditor.md
+  handoff_commit_sha: e87fe95a78a042758a5f935bf2d223b9abd1f326
 
 current_ci_evidence:
   workflow: Rust Fast CI
-  run_id: 47727272070
-  url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47727272070
+  code_run_id: 47729117653
+  code_run_url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47729117653
   event: pull_request
-  code_head_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
+  code_head_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
   status: completed
   conclusion: success
-  job_id: 146328315875
+  job_id: 146334134934
   pr_number: 3
   pr_state: open
   pr_draft: true
@@ -80,12 +76,27 @@ current_ci_evidence:
     cli_integration: 7
     passed: 113
     failed: 0
+  docs_pr_head_ci:
+    run_id: 47729257993
+    url: https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47729257993
+    head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+    status: completed
+    conclusion: success
+    job_id: 146334598507
+    tests_passed: 113
+    tests_failed: 0
+  previous_intermediate_ci_failure:
+    run_id: 47729038901
+    failed_sha: 69ba357a6b93e2161c1a3d61e78a4b0d9412b605
+    failed_step: Format
+    resolution_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
   note: >-
-    Exact code SHA CI is complete and green. The M3 verifier unit test and default/explicit fixture-directory
-    CLI integration tests passed. CI is a synthetic/offline candidate check only, not merged-main CI,
-    independent audit, live-upstream acceptance or physical-device verification.
+    Code SHA CI and subsequent documentation-PR-head CI are both completed/success with exact
+    head_sha matches. M3 verifier unit test and default/explicit parity-cli verify-m3 integration
+    tests passed. The intermediate formatting-only failure was fixed by the recorded rustfmt commit.
+    CI is synthetic/offline candidate validation only, not live-upstream or physical-device evidence.
 
-current_m3_auditor_evidence:
+previous_m3_auditor_evidence_e494157:
   result: AUDIT_PASS_WITH_P2_FOLLOW_UPS
   candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
   report_path: audits/M3-PROTOCOL-API-PARITY-001-2026-12-06-reaudit-e494157.md
@@ -107,7 +118,7 @@ current_m3_auditor_evidence:
       - AUD-M3-006
   next_role: REVIEWER
 
-current_m3_reviewer_evidence:
+previous_m3_reviewer_evidence_e494157:
   decision: RETURN_TO_DEVELOPER
   reviewed_main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
   reviewed_candidate_code_sha: e494157210bd8e0a579ad11c6e8aa82c1140bafb
@@ -3092,3 +3103,69 @@ reviewer_return_2026_12_06_e494157:
     PM-CATALOG-017 remains a KEEP and is explicitly gated for M6 end-to-end execution-budget wiring.
     AUD-M3-005 is a demonstrated Danmaku KEEP parity mismatch and must be fixed before M3 advances.
     AUD-M3-006 is a stale verifier comment to correct in the same patch. PR #3 remains draft/unmerged.
+
+
+current_m3_developer_evidence_2026_12_06:
+  completed_role: DEVELOPER
+  next_role: AUDITOR
+  next_mode: AUDIT
+  milestone: M3
+  work_item_id: M3-PROTOCOL-API-PARITY-001
+  main_sha: a8c33445e645b8b7800a0fcfee1990ec6f7598e2
+  code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+  patch_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+  pr_number: 3
+  pr_state: open
+  pr_draft: true
+  merge_authorized: false
+  commits:
+    implementation_commit: 69ba357a6b93e2161c1a3d61e78a4b0d9412b605
+    rustfmt_fix_and_final_code_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+    acceptance_docs_and_pr_head: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+  changed_paths:
+    - crates/core-protocol/src/danmaku.rs
+    - crates/core-protocol/src/verify.rs
+    - fixtures/m3/danmaku_malformed_id_response.json
+    - fixtures/m3/danmaku_malformed_id_expected.json
+    - docs/PARITY_ACCEPTANCE.md
+  findings_remediated_pending_audit:
+    - AUD-M3-005
+    - AUD-M3-006
+  retained_follow_up:
+    AUD-M3-003: PM-CATALOG-017 M6 end-to-end request-budget KEEP gate
+    AUD-M0-002: mandatory pre-Release source-rights gate
+  exact_code_ci:
+    workflow: Rust Fast CI
+    run_id: 47729117653
+    head_sha: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+    status: completed
+    conclusion: success
+    tests_passed: 113
+    tests_failed: 0
+  exact_docs_pr_head_ci:
+    workflow: Rust Fast CI
+    run_id: 47729257993
+    head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+    status: completed
+    conclusion: success
+    tests_passed: 113
+    tests_failed: 0
+  counters:
+    root_attempt_count: 84
+    strategy_switch_count: 4
+    infra_failure_count: 1
+    same_root_failure_streak: 0
+    last_deep_replan_at_root_attempt_count: 50
+  previous_failure:
+    run_id: 47729038901
+    failed_sha: 69ba357a6b93e2161c1a3d61e78a4b0d9412b605
+    root_attempt: 84
+    cause: rustfmt one-line formatting difference in newly added fixture read
+    fixed_by: bc3e674501736d8474cfd0d78c54b21ec2faf0cf
+  audit_sha: null
+  next_task: >-
+    AUDITOR independently re-audits code_sha bc3e674501736d8474cfd0d78c54b21ec2faf0cf,
+    verifies the final PR head and append-only acceptance docs, checks both exact-head CI runs,
+    verifies Go row-skip semantics and test fixture, confirms allowed-path/MIT/KEEP compliance,
+    and writes a fresh audit report on rotator-state. Keep PR #3 draft/unmerged pending Reviewer.
+
