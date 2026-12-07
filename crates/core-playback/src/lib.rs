@@ -944,10 +944,7 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     let encryption = info_object
         .map(|info| string_field(info, "encryption_method"))
         .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| {
-            let direct = string_field(object, "encryption_method");
-            direct.to_owned()
-        })
+        .unwrap_or_else(|| string_field(object, "encryption_method"))
         .to_owned();
     let wrapped = info_object
         .map(|info| string_field(info, "spade_a"))
@@ -1000,8 +997,11 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
 }
 
 fn first_valid_url(object: &Value, keys: &[&str]) -> String {
+    let Some(fields) = object.as_object() else {
+        return String::new();
+    };
     keys.iter()
-        .map(|key| string_field(object, key))
+        .map(|key| fields.get(*key).and_then(Value::as_str).unwrap_or_default())
         .find(|candidate| valid_media_url(candidate))
         .unwrap_or_default()
         .to_owned()
@@ -1300,6 +1300,7 @@ mod tests {
         PlaybackStreamCandidate, RequestBudget, build_playback, fallback_codec_variants,
         parse_v103_playback_response, route_order,
     };
+    use serde_json::Value;
 
     fn fixture_text() -> Result<String, Box<dyn std::error::Error>> {
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
