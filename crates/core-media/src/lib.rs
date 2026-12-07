@@ -1,11 +1,11 @@
 //! Bounded MP4 metadata parsing and streaming CENC AES-CTR access.
 //! All data sources and sinks are caller-provided; media is never persisted here.
 #![forbid(unsafe_code)]
+use aes::Aes128;
+use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
-use aes::cipher::{generic_array::GenericArray, BlockEncrypt, KeyInit};
-use aes::Aes128;
 
 pub const AES_BLOCK_BYTES: usize = 16;
 pub const DEFAULT_MAX_CHUNK_BYTES: usize = 256 * 1024;
@@ -37,10 +37,17 @@ impl Display for MediaError {
 }
 impl std::error::Error for MediaError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self { Self::Io(e) => Some(e), _ => None }
+        match self {
+            Self::Io(e) => Some(e),
+            _ => None,
+        }
     }
 }
-impl From<io::Error> for MediaError { fn from(e: io::Error) -> Self { Self::Io(e) } }
+impl From<io::Error> for MediaError {
+    fn from(e: io::Error) -> Self {
+        Self::Io(e)
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct MediaLimits {
@@ -50,7 +57,11 @@ pub struct MediaLimits {
 }
 impl Default for MediaLimits {
     fn default() -> Self {
-        Self { max_source_bytes: DEFAULT_MAX_SOURCE_BYTES, max_box_count: DEFAULT_MAX_BOX_COUNT, max_nesting_depth: DEFAULT_MAX_NESTING_DEPTH }
+        Self {
+            max_source_bytes: DEFAULT_MAX_SOURCE_BYTES,
+            max_box_count: DEFAULT_MAX_BOX_COUNT,
+            max_nesting_depth: DEFAULT_MAX_NESTING_DEPTH,
+        }
     }
 }
 /// Parsed box metadata; payload bytes remain in the input buffer.
@@ -67,80 +78,176 @@ pub struct BoxInfo {
 /// Parses bounded MP4 box headers and recognized container boxes.
 pub fn parse_box_tree(data: &[u8], limits: &MediaLimits) -> Result<Vec<BoxInfo>, MediaError> {
     if data.len() > limits.max_source_bytes {
-        return Err(MediaError::LimitExceeded("metadata exceeds max_source_bytes"));
+        return Err(MediaError::LimitExceeded(
+            "metadata exceeds max_source_bytes",
+        ));
     }
     let mut count = 0usize;
     parse_level(data, 0, data.len(), 0, &mut count, limits)
 }
-fn parse_level(data: &[u8], start: usize, end: usize, depth: usize, count: &mut usize, limits: &MediaLimits) -> Result<Vec<BoxInfo>, MediaError> {
-    if depth > limits.max_nesting_depth { return Err(MediaError::LimitExceeded("MP4 nesting depth")); }
-    if start > end || end > data.len() { return Err(MediaError::InvalidBox("container outside input")); }
+fn parse_level(
+    data: &[u8],
+    start: usize,
+    end: usize,
+    depth: usize,
+    count: &mut usize,
+    limits: &MediaLimits,
+) -> Result<Vec<BoxInfo>, MediaError> {
+    if depth > limits.max_nesting_depth {
+        return Err(MediaError::LimitExceeded("MP4 nesting depth"));
+    }
+    if start > end || end > data.len() {
+        return Err(MediaError::InvalidBox("container outside input"));
+    }
     let mut result = Vec::new();
     let mut cursor = start;
     while cursor < end {
         let remaining = end - cursor;
-        if remaining < 8 { return Err(MediaError::InvalidBox("short trailing box header")); }
-        if *count >= limits.max_box_count { return Err(MediaError::LimitExceeded("MP4 box count")); }
-        let size32 = u32::from_be_bytes(data[cursor..cursor + 4].try_into().map_err(|_| MediaError::InvalidBox("missing size"))?);
-        let kind = [data[cursor + 4], data[cursor + 5], data[cursor + 6], data[cursor + 7]];
-        let (size, mut header) = if size32 == 1 {
-            if remaining < 16 { return Err(MediaError::InvalidBox("truncated extended-size header")); }
-            let n = u64::from_be_bytes(data[cursor + 8..cursor + 16].try_into().map_err(|_| MediaError::InvalidBox("missing extended size"))?);
-            (usize::try_from(n).map_err(|_| MediaError::InvalidBox("extended size does not fit platform"))?, 16usize)
-        } else if size32 == 0 { (remaining, 8usize) } else { (size32 as usize, 8usize) };
-        if kind == *b"uuid" {
-            header = header.checked_add(16).ok_or(MediaError::InvalidBox("UUID header overflow"))?;
+        if remaining < 8 {
+            return Err(MediaError::InvalidBox("short trailing box header"));
         }
-        if size < header { return Err(MediaError::InvalidBox("box size smaller than header")); }
-        if size > remaining { return Err(MediaError::InvalidBox("box exceeds parent bounds")); }
-        let box_end = cursor.checked_add(size).ok_or(MediaError::InvalidBox("box end overflow"))?;
-        let payload_start = cursor.checked_add(header).ok_or(MediaError::InvalidBox("payload offset overflow"))?;
-        *count = (*count).checked_add(1).ok_or(MediaError::LimitExceeded("box count overflow"))?;
+        if *count >= limits.max_box_count {
+            return Err(MediaError::LimitExceeded("MP4 box count"));
+        }
+        let size32 = u32::from_be_bytes(
+            data[cursor..cursor + 4]
+                .try_into()
+                .map_err(|_| MediaError::InvalidBox("missing size"))?,
+        );
+        let kind = [
+            data[cursor + 4],
+            data[cursor + 5],
+            data[cursor + 6],
+            data[cursor + 7],
+        ];
+        let (size, mut header) = if size32 == 1 {
+            if remaining < 16 {
+                return Err(MediaError::InvalidBox("truncated extended-size header"));
+            }
+            let n = u64::from_be_bytes(
+                data[cursor + 8..cursor + 16]
+                    .try_into()
+                    .map_err(|_| MediaError::InvalidBox("missing extended size"))?,
+            );
+            (
+                usize::try_from(n)
+                    .map_err(|_| MediaError::InvalidBox("extended size does not fit platform"))?,
+                16usize,
+            )
+        } else if size32 == 0 {
+            (remaining, 8usize)
+        } else {
+            (size32 as usize, 8usize)
+        };
+        if kind == *b"uuid" {
+            header = header
+                .checked_add(16)
+                .ok_or(MediaError::InvalidBox("UUID header overflow"))?;
+        }
+        if size < header {
+            return Err(MediaError::InvalidBox("box size smaller than header"));
+        }
+        if size > remaining {
+            return Err(MediaError::InvalidBox("box exceeds parent bounds"));
+        }
+        let box_end = cursor
+            .checked_add(size)
+            .ok_or(MediaError::InvalidBox("box end overflow"))?;
+        let payload_start = cursor
+            .checked_add(header)
+            .ok_or(MediaError::InvalidBox("payload offset overflow"))?;
+        *count = (*count)
+            .checked_add(1)
+            .ok_or(MediaError::LimitExceeded("box count overflow"))?;
         let mut child_start = payload_start;
         if kind == *b"meta" {
-            child_start = child_start.checked_add(4).ok_or(MediaError::InvalidBox("meta header overflow"))?;
-            if child_start > box_end { return Err(MediaError::InvalidBox("truncated meta full-box header")); }
+            child_start = child_start
+                .checked_add(4)
+                .ok_or(MediaError::InvalidBox("meta header overflow"))?;
+            if child_start > box_end {
+                return Err(MediaError::InvalidBox("truncated meta full-box header"));
+            }
         }
         let children = if is_container(kind) {
-            let child_depth = depth.checked_add(1).ok_or(MediaError::LimitExceeded("nesting depth overflow"))?;
+            let child_depth = depth
+                .checked_add(1)
+                .ok_or(MediaError::LimitExceeded("nesting depth overflow"))?;
             parse_level(data, child_start, box_end, child_depth, count, limits)?
-        } else { Vec::new() };
-        result.push(BoxInfo { kind, offset: cursor, size, header_size: header, payload_range: payload_start..box_end, children });
+        } else {
+            Vec::new()
+        };
+        result.push(BoxInfo {
+            kind,
+            offset: cursor,
+            size,
+            header_size: header,
+            payload_range: payload_start..box_end,
+            children,
+        });
         cursor = box_end;
     }
     Ok(result)
 }
 fn is_container(k: [u8; 4]) -> bool {
-    k == *b"moov" || k == *b"trak" || k == *b"mdia" || k == *b"minf" || k == *b"stbl" ||
-    k == *b"edts" || k == *b"dinf" || k == *b"mvex" || k == *b"moof" || k == *b"traf" ||
-    k == *b"mfra" || k == *b"udta" || k == *b"ilst" || k == *b"meta" || k == *b"sinf" ||
-    k == *b"schi" || k == *b"tref"
+    k == *b"moov"
+        || k == *b"trak"
+        || k == *b"mdia"
+        || k == *b"minf"
+        || k == *b"stbl"
+        || k == *b"edts"
+        || k == *b"dinf"
+        || k == *b"mvex"
+        || k == *b"moof"
+        || k == *b"traf"
+        || k == *b"mfra"
+        || k == *b"udta"
+        || k == *b"ilst"
+        || k == *b"meta"
+        || k == *b"sinf"
+        || k == *b"schi"
+        || k == *b"tref"
 }
 
 /// AES-128 CTR transform. An 8-byte CENC IV is extended with a zeroed low 64-bit counter.
-pub struct CencCipher { cipher: Aes128, initial_counter: [u8; AES_BLOCK_BYTES] }
+pub struct CencCipher {
+    cipher: Aes128,
+    initial_counter: [u8; AES_BLOCK_BYTES],
+}
 impl CencCipher {
     pub fn new(key: &[u8; AES_BLOCK_BYTES], iv: &[u8]) -> Result<Self, MediaError> {
         let initial_counter = normalize_iv(iv)?;
-        let cipher = Aes128::new_from_slice(key).map_err(|_| MediaError::InvalidInput("AES-128 key must be 16 bytes"))?;
-        Ok(Self { cipher, initial_counter })
+        let cipher = Aes128::new_from_slice(key)
+            .map_err(|_| MediaError::InvalidInput("AES-128 key must be 16 bytes"))?;
+        Ok(Self {
+            cipher,
+            initial_counter,
+        })
     }
     /// XORs the CTR keystream beginning at any sample-relative byte offset.
     pub fn apply_at(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
-        if bytes.is_empty() { return Ok(()); }
+        if bytes.is_empty() {
+            return Ok(());
+        }
         let initial = u128::from_be_bytes(self.initial_counter);
-        let mut counter = initial.checked_add(u128::from(offset / AES_BLOCK_BYTES as u64)).ok_or(MediaError::CounterOverflow)?;
-        let mut stream_index = usize::try_from(offset % AES_BLOCK_BYTES as u64).map_err(|_| MediaError::InvalidInput("invalid block offset"))?;
+        let mut counter = initial
+            .checked_add(u128::from(offset / AES_BLOCK_BYTES as u64))
+            .ok_or(MediaError::CounterOverflow)?;
+        let mut stream_index = usize::try_from(offset % AES_BLOCK_BYTES as u64)
+            .map_err(|_| MediaError::InvalidInput("invalid block offset"))?;
         let mut done = 0usize;
         while done < bytes.len() {
             let ctr_bytes = counter.to_be_bytes();
             let mut stream = GenericArray::clone_from_slice(&ctr_bytes);
             self.cipher.encrypt_block(&mut stream);
             let n = (AES_BLOCK_BYTES - stream_index).min(bytes.len() - done);
-            for i in 0..n { bytes[done + i] ^= stream[stream_index + i]; }
+            for i in 0..n {
+                bytes[done + i] ^= stream[stream_index + i];
+            }
             done += n;
             stream_index = 0;
-            if done < bytes.len() { counter = counter.checked_add(1).ok_or(MediaError::CounterOverflow)?; }
+            if done < bytes.len() {
+                counter = counter.checked_add(1).ok_or(MediaError::CounterOverflow)?;
+            }
         }
         Ok(())
     }
@@ -155,33 +262,59 @@ fn normalize_iv(iv: &[u8]) -> Result<[u8; AES_BLOCK_BYTES], MediaError> {
     Ok(value)
 }
 fn validate_chunk(chunk: usize) -> Result<(), MediaError> {
-    if chunk == 0 || chunk > MAX_CENC_CHUNK_BYTES { return Err(MediaError::InvalidInput("chunk size outside 1..=MAX_CENC_CHUNK_BYTES")); }
+    if chunk == 0 || chunk > MAX_CENC_CHUNK_BYTES {
+        return Err(MediaError::InvalidInput(
+            "chunk size outside 1..=MAX_CENC_CHUNK_BYTES",
+        ));
+    }
     Ok(())
 }
 fn validate_source<R: Seek>(source: &mut R, offset: u64, len: u64) -> Result<(), MediaError> {
     let end = offset.checked_add(len).ok_or(MediaError::OutOfBounds)?;
-    if end > source.seek(SeekFrom::End(0))? { return Err(MediaError::OutOfBounds); }
+    if end > source.seek(SeekFrom::End(0))? {
+        return Err(MediaError::OutOfBounds);
+    }
     Ok(())
 }
 
 /// Decrypts an arbitrary sample-relative range in bounded chunks. No media file is created.
 pub fn decrypt_range<R: Read + Seek, W: Write>(
-    source: &mut R, sink: &mut W, key: &[u8; AES_BLOCK_BYTES], iv: &[u8],
-    source_offset: u64, sample_len: u64, range: Range<u64>, chunk_size: usize,
+    source: &mut R,
+    sink: &mut W,
+    key: &[u8; AES_BLOCK_BYTES],
+    iv: &[u8],
+    source_offset: u64,
+    sample_len: u64,
+    range: Range<u64>,
+    chunk_size: usize,
 ) -> Result<u64, MediaError> {
     validate_chunk(chunk_size)?;
-    if range.start > range.end || range.end > sample_len { return Err(MediaError::OutOfBounds); }
+    if range.start > range.end || range.end > sample_len {
+        return Err(MediaError::OutOfBounds);
+    }
     validate_source(source, source_offset, sample_len)?;
     let cipher = CencCipher::new(key, iv)?;
     let len = range.end - range.start;
-    if len == 0 { return Ok(0); }
-    source.seek(SeekFrom::Start(source_offset.checked_add(range.start).ok_or(MediaError::OutOfBounds)?))?;
+    if len == 0 {
+        return Ok(0);
+    }
+    source.seek(SeekFrom::Start(
+        source_offset
+            .checked_add(range.start)
+            .ok_or(MediaError::OutOfBounds)?,
+    ))?;
     let mut buffer = vec![0u8; len.min(chunk_size as u64) as usize];
     let mut done = 0u64;
     while done < len {
         let n = (len - done).min(buffer.len() as u64) as usize;
         source.read_exact(&mut buffer[..n])?;
-        cipher.apply_at(range.start.checked_add(done).ok_or(MediaError::OutOfBounds)?, &mut buffer[..n])?;
+        cipher.apply_at(
+            range
+                .start
+                .checked_add(done)
+                .ok_or(MediaError::OutOfBounds)?,
+            &mut buffer[..n],
+        )?;
         sink.write_all(&buffer[..n])?;
         done = done.checked_add(n as u64).ok_or(MediaError::OutOfBounds)?;
     }
@@ -190,29 +323,68 @@ pub fn decrypt_range<R: Read + Seek, W: Write>(
 
 /// Seekable encrypted-sample view. Seeks use sample-relative offsets.
 pub struct CencReader<R> {
-    source: R, cipher: CencCipher, source_offset: u64, sample_len: u64, position: u64, chunk_size: usize,
+    source: R,
+    cipher: CencCipher,
+    source_offset: u64,
+    sample_len: u64,
+    position: u64,
+    chunk_size: usize,
 }
 impl<R: Read + Seek> CencReader<R> {
-    pub fn new(mut source: R, key: &[u8; AES_BLOCK_BYTES], iv: &[u8], source_offset: u64, sample_len: u64, chunk_size: usize) -> Result<Self, MediaError> {
+    pub fn new(
+        mut source: R,
+        key: &[u8; AES_BLOCK_BYTES],
+        iv: &[u8],
+        source_offset: u64,
+        sample_len: u64,
+        chunk_size: usize,
+    ) -> Result<Self, MediaError> {
         validate_chunk(chunk_size)?;
         validate_source(&mut source, source_offset, sample_len)?;
-        Ok(Self { source, cipher: CencCipher::new(key, iv)?, source_offset, sample_len, position: 0, chunk_size })
+        Ok(Self {
+            source,
+            cipher: CencCipher::new(key, iv)?,
+            source_offset,
+            sample_len,
+            position: 0,
+            chunk_size,
+        })
     }
-    pub fn len(&self) -> u64 { self.sample_len }
-    pub fn is_empty(&self) -> bool { self.sample_len == 0 }
-    pub fn position(&self) -> u64 { self.position }
+    pub fn len(&self) -> u64 {
+        self.sample_len
+    }
+    pub fn is_empty(&self) -> bool {
+        self.sample_len == 0
+    }
+    pub fn position(&self) -> u64 {
+        self.position
+    }
 }
 impl<R: Read + Seek> Read for CencReader<R> {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
-        if out.is_empty() || self.position >= self.sample_len { return Ok(0); }
+        if out.is_empty() || self.position >= self.sample_len {
+            return Ok(0);
+        }
         let remaining = self.sample_len - self.position;
-        let count = out.len().min(remaining.min(self.chunk_size as u64) as usize);
-        let at = self.source_offset.checked_add(self.position).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "source offset overflow"))?;
+        let count = out
+            .len()
+            .min(remaining.min(self.chunk_size as u64) as usize);
+        let at = self
+            .source_offset
+            .checked_add(self.position)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "source offset overflow"))?;
         self.source.seek(SeekFrom::Start(at))?;
         let n = self.source.read(&mut out[..count])?;
-        if n == 0 { return Ok(0); }
-        self.cipher.apply_at(self.position, &mut out[..n]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        self.position = self.position.checked_add(n as u64).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample offset overflow"))?;
+        if n == 0 {
+            return Ok(0);
+        }
+        self.cipher
+            .apply_at(self.position, &mut out[..n])
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        self.position = self
+            .position
+            .checked_add(n as u64)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample offset overflow"))?;
         Ok(n)
     }
 }
@@ -224,7 +396,10 @@ impl<R: Read + Seek> Seek for CencReader<R> {
             SeekFrom::End(n) => i128::from(self.sample_len) + i128::from(n),
         };
         if next < 0 || next > i128::from(self.sample_len) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "seek outside encrypted sample"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "seek outside encrypted sample",
+            ));
         }
         self.position = next as u64;
         Ok(self.position)
@@ -236,62 +411,190 @@ mod tests {
     use super::{CencCipher, CencReader, MediaError, MediaLimits, decrypt_range, parse_box_tree};
     use std::error::Error;
     use std::io::{Cursor, Read, Seek, SeekFrom};
-    const KEY: [u8;16] = [0x10,0x21,0x32,0x43,0x54,0x65,0x76,0x87,0x98,0xa9,0xba,0xcb,0xdc,0xed,0xfe,0x0f];
-    const IV: [u8;16] = [0x0f,0x0e,0x0d,0x0c,0x0b,0x0a,0x09,0x08,0x07,0x06,0x05,0x04,0x03,0x02,0x01,0x00];
+    const KEY: [u8; 16] = [
+        0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xa9, 0xba, 0xcb, 0xdc, 0xed, 0xfe,
+        0x0f,
+    ];
+    const IV: [u8; 16] = [
+        0x0f, 0x0e, 0x0d, 0x0c, 0x0b, 0x0a, 0x09, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01,
+        0x00,
+    ];
     const PLAINTEXT: &[u8] = b"BXG synthetic M5 media payload; no real title, account, or content. Random seek and Byte Range must stay byte-exact across AES-CTR blocks! End.";
     const CIPHER_HEX: &str = "9b2863ac22f5952cc852b8af1b307a1c583af7de70f45658b08a9a2bec655f5321739bfd6999291e4dbea7095ad430350d96f02543ae71154e172e0b830abae121413d295e9a9fc07886a6279d14770e258c950592016f56f0a7f3ec1de651aa5a486f0e19be75c300fcd77554acd24fa8f1ed07efb74a9b6a4d14c41565ea81bde136d727c7396899181ff9ad7757";
     const BOX_HEX: &str = "000000106674797069736f6d00000000000000306d6f6f760000000c6d766864000000000000001c7472616b000000146d6469610000000c68646c7200000000";
     fn unhex(s: &str) -> Result<Vec<u8>, Box<dyn Error>> {
-        if s.len() % 2 != 0 { return Err("odd hex length".into()); }
-        s.as_bytes().chunks_exact(2).map(|p| {
-            let h=(p[0] as char).to_digit(16).ok_or_else(|| std::io::Error::other("bad hex"))?;
-            let l=(p[1] as char).to_digit(16).ok_or_else(|| std::io::Error::other("bad hex"))?;
-            Ok(((h<<4)|l) as u8)
-        }).collect()
+        if s.len() % 2 != 0 {
+            return Err("odd hex length".into());
+        }
+        s.as_bytes()
+            .chunks_exact(2)
+            .map(|p| {
+                let h = (p[0] as char)
+                    .to_digit(16)
+                    .ok_or_else(|| std::io::Error::other("bad hex"))?;
+                let l = (p[1] as char)
+                    .to_digit(16)
+                    .ok_or_else(|| std::io::Error::other("bad hex"))?;
+                Ok(((h << 4) | l) as u8)
+            })
+            .collect()
     }
     fn source(cipher: &[u8]) -> Vec<u8> {
-        let mut v=vec![0x03,0x0a,0x11,0x18,0x1f,0x26,0x2d,0x34,0x3b,0x42,0x49];
-        v.extend_from_slice(cipher); v.extend_from_slice(&[0xde,0xad,0xbe,0xef,0xca,0xfe,0xba,0xbe]); v
+        let mut v = vec![
+            0x03, 0x0a, 0x11, 0x18, 0x1f, 0x26, 0x2d, 0x34, 0x3b, 0x42, 0x49,
+        ];
+        v.extend_from_slice(cipher);
+        v.extend_from_slice(&[0xde, 0xad, 0xbe, 0xef, 0xca, 0xfe, 0xba, 0xbe]);
+        v
     }
     #[test]
     fn independent_ciphertext_matches_non_aligned_ranges() -> Result<(), Box<dyn Error>> {
-        let c=unhex(CIPHER_HEX)?; assert_eq!(c.len(),PLAINTEXT.len()); let src=source(&c);
-        for (a,b) in [(0u64,1u64),(1,15),(15,17),(16,48),(31,PLAINTEXT.len() as u64),(7,51)] {
-            let mut r=Cursor::new(src.clone()); let mut out=Vec::new();
-            let count=decrypt_range(&mut r,&mut out,&KEY,&IV,11,PLAINTEXT.len() as u64,a..b,17)?;
-            assert_eq!(count,b-a); assert_eq!(out,PLAINTEXT[a as usize..b as usize]);
-        } Ok(())
+        let c = unhex(CIPHER_HEX)?;
+        assert_eq!(c.len(), PLAINTEXT.len());
+        let src = source(&c);
+        for (a, b) in [
+            (0u64, 1u64),
+            (1, 15),
+            (15, 17),
+            (16, 48),
+            (31, PLAINTEXT.len() as u64),
+            (7, 51),
+        ] {
+            let mut r = Cursor::new(src.clone());
+            let mut out = Vec::new();
+            let count = decrypt_range(
+                &mut r,
+                &mut out,
+                &KEY,
+                &IV,
+                11,
+                PLAINTEXT.len() as u64,
+                a..b,
+                17,
+            )?;
+            assert_eq!(count, b - a);
+            assert_eq!(out, PLAINTEXT[a as usize..b as usize]);
+        }
+        Ok(())
     }
     #[test]
     fn seekable_reader_supports_random_access() -> Result<(), Box<dyn Error>> {
-        let c=unhex(CIPHER_HEX)?; let mut r=CencReader::new(Cursor::new(source(&c)),&KEY,&IV,11,PLAINTEXT.len() as u64,19)?;
-        let mut all=Vec::new(); r.read_to_end(&mut all)?; assert_eq!(all,PLAINTEXT);
-        for a in [0u64,15,16,64,119] {
-            r.seek(SeekFrom::Start(a))?; let b=(a+13).min(PLAINTEXT.len() as u64); let mut v=vec![0;(b-a) as usize];
-            r.read_exact(&mut v)?; assert_eq!(v,PLAINTEXT[a as usize..b as usize]);
+        let c = unhex(CIPHER_HEX)?;
+        let mut r = CencReader::new(
+            Cursor::new(source(&c)),
+            &KEY,
+            &IV,
+            11,
+            PLAINTEXT.len() as u64,
+            19,
+        )?;
+        let mut all = Vec::new();
+        r.read_to_end(&mut all)?;
+        assert_eq!(all, PLAINTEXT);
+        for a in [0u64, 15, 16, 64, 119] {
+            r.seek(SeekFrom::Start(a))?;
+            let b = (a + 13).min(PLAINTEXT.len() as u64);
+            let mut v = vec![0; (b - a) as usize];
+            r.read_exact(&mut v)?;
+            assert_eq!(v, PLAINTEXT[a as usize..b as usize]);
         }
-        assert!(r.seek(SeekFrom::End(1)).is_err()); Ok(())
+        assert!(r.seek(SeekFrom::End(1)).is_err());
+        Ok(())
     }
     #[test]
     fn parses_nested_boxes_and_rejects_invalid_sizes() -> Result<(), Box<dyn Error>> {
-        let bytes=unhex(BOX_HEX)?; let b=parse_box_tree(&bytes,&MediaLimits::default())?;
-        assert_eq!(b.len(),2); assert_eq!(b[0].kind,*b"ftyp"); assert_eq!(b[1].kind,*b"moov");
-        assert_eq!(b[1].children[0].kind,*b"mvhd"); let t=&b[1].children[1];
-        assert_eq!(t.kind,*b"trak"); assert_eq!(t.children[0].kind,*b"mdia");
-        assert_eq!(t.children[0].children[0].kind,*b"hdlr"); assert_eq!(t.children[0].children[0].offset,52);
-        assert!(matches!(parse_box_tree(&unhex("000000046d646961")?,&MediaLimits::default()),Err(MediaError::InvalidBox(_))));
-        assert!(matches!(parse_box_tree(&unhex("000000016d6469610000000000000007")?,&MediaLimits::default()),Err(MediaError::InvalidBox(_))));
-        let shallow=MediaLimits{max_nesting_depth:1,..MediaLimits::default()};
-        assert!(matches!(parse_box_tree(&bytes,&shallow),Err(MediaError::LimitExceeded(_))));
-        let empty=MediaLimits{max_box_count:0,..MediaLimits::default()};
-        assert!(matches!(parse_box_tree(&bytes,&empty),Err(MediaError::LimitExceeded(_)))); Ok(())
+        let bytes = unhex(BOX_HEX)?;
+        let b = parse_box_tree(&bytes, &MediaLimits::default())?;
+        assert_eq!(b.len(), 2);
+        assert_eq!(b[0].kind, *b"ftyp");
+        assert_eq!(b[1].kind, *b"moov");
+        assert_eq!(b[1].children[0].kind, *b"mvhd");
+        let t = &b[1].children[1];
+        assert_eq!(t.kind, *b"trak");
+        assert_eq!(t.children[0].kind, *b"mdia");
+        assert_eq!(t.children[0].children[0].kind, *b"hdlr");
+        assert_eq!(t.children[0].children[0].offset, 52);
+        assert!(matches!(
+            parse_box_tree(&unhex("000000046d646961")?, &MediaLimits::default()),
+            Err(MediaError::InvalidBox(_))
+        ));
+        assert!(matches!(
+            parse_box_tree(
+                &unhex("000000016d6469610000000000000007")?,
+                &MediaLimits::default()
+            ),
+            Err(MediaError::InvalidBox(_))
+        ));
+        let shallow = MediaLimits {
+            max_nesting_depth: 1,
+            ..MediaLimits::default()
+        };
+        assert!(matches!(
+            parse_box_tree(&bytes, &shallow),
+            Err(MediaError::LimitExceeded(_))
+        ));
+        let empty = MediaLimits {
+            max_box_count: 0,
+            ..MediaLimits::default()
+        };
+        assert!(matches!(
+            parse_box_tree(&bytes, &empty),
+            Err(MediaError::LimitExceeded(_))
+        ));
+        Ok(())
     }
     #[test]
     fn range_iv_and_chunk_bounds_are_enforced() -> Result<(), Box<dyn Error>> {
-        let c=unhex(CIPHER_HEX)?; let mut r=Cursor::new(source(&c)); let mut out=Vec::new();
-        assert!(matches!(decrypt_range(&mut r,&mut out,&KEY,&IV,11,PLAINTEXT.len() as u64,0..(PLAINTEXT.len() as u64+1),16),Err(MediaError::OutOfBounds)));
-        assert!(matches!(CencCipher::new(&KEY,&[0u8;7]),Err(MediaError::InvalidInput(_))));
-        assert!(matches!(decrypt_range(&mut r,&mut out,&KEY,&IV,11,PLAINTEXT.len() as u64,0..16,0),Err(MediaError::InvalidInput(_))));
-        assert!(matches!(CencReader::new(Cursor::new(vec![0u8;20]),&KEY,&IV,10,20,16),Err(MediaError::OutOfBounds))); Ok(())
+        let c = unhex(CIPHER_HEX)?;
+        let mut r = Cursor::new(source(&c));
+        let mut out = Vec::new();
+        assert!(matches!(
+            decrypt_range(
+                &mut r,
+                &mut out,
+                &KEY,
+                &IV,
+                11,
+                PLAINTEXT.len() as u64,
+                0..(PLAINTEXT.len() as u64 + 1),
+                16
+            ),
+            Err(MediaError::OutOfBounds)
+        ));
+        assert!(matches!(
+            CencCipher::new(&KEY, &[0u8; 7]),
+            Err(MediaError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            decrypt_range(
+                &mut r,
+                &mut out,
+                &KEY,
+                &IV,
+                11,
+                PLAINTEXT.len() as u64,
+                0..16,
+                0
+            ),
+            Err(MediaError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            decrypt_range(
+                &mut r,
+                &mut out,
+                &KEY,
+                &IV,
+                11,
+                PLAINTEXT.len() as u64,
+                0..16,
+                super::MAX_CENC_CHUNK_BYTES + 1
+            ),
+            Err(MediaError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            CencReader::new(Cursor::new(vec![0u8; 20]), &KEY, &IV, 10, 20, 16),
+            Err(MediaError::OutOfBounds)
+        ));
+        Ok(())
     }
 }
