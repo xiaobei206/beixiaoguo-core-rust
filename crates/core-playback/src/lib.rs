@@ -743,10 +743,8 @@ fn extract_v103_fallback_candidate(body: &[u8], episode_id: &str) -> Option<Play
     if let Some(code) = envelope_object.get("code") {
         let code_text = if let Some(text) = code.as_str() {
             text.to_owned()
-        } else if let Some(number) = code.as_i64() {
-            number.to_string()
         } else {
-            return None;
+            code.as_i64()?.to_string()
         };
         if !code_text.is_empty() && code_text != "0" {
             return None;
