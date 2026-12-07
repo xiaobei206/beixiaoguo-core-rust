@@ -805,11 +805,11 @@ fn parse_fallback_outcome(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{PlaybackIdentity, PlaybackOptions, RequestBudget};
     use crate::identity::CancellationToken;
     use crate::resolver::{
         PlaybackProtocol, PlaybackResolver, PlaybackResponse, PlaybackTransport,
     };
-    use crate::{PlaybackIdentity, PlaybackOptions, RequestBudget};
     use std::collections::VecDeque;
     use std::sync::Mutex;
 
