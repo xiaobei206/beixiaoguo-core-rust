@@ -5703,3 +5703,57 @@ This append-only checkpoint records the live repository and CI reads performed a
 - Current role / next role: **REVIEWER / GOVERNANCE_CLEANUP**. Next task: obtain/use a genuine authorized DELETE-ref capability; immediately re-fetch every exact candidate ref and related PR disposition before deletion; delete only the six reviewed stale refs; then re-query all branches and open PRs. Only after the invariant is restored may DEVELOPER create one M5 branch and deliver one batched M5 work item/PR. M6, M7 and M8 remain sequential behind their predecessor acceptance.
 - Historical counters are unchanged: `root_attempt_count=119`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. This was read-only verification plus a state-only append; it is not an engineering failure.
 - No background process is running or claimed.
+
+last_reviewer_recheck:
+  checked_at_utc: "2026-12-07T06:22:00Z"
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  rotator_state_parent_sha: 4eba3d3f3f35933f6517648ea69ac215774ff593
+  m4:
+    pr_number: 4
+    pr_state: CLOSED
+    merged: true
+    head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    final_acceptance_row: PRESENT_IN_main_docs/PARITY_ACCEPTANCE.md
+    independent_auditor: PASS_P0_0_P1_0_P2_0
+    independent_reviewer: PASS_MERGED
+    exact_ci:
+      code_sha_run: 47753015330
+      code_sha_job: 146409991525
+      code_sha_conclusion: success
+      pr_head_run: 47753147625
+      pr_head_job: 146410400520
+      pr_head_conclusion: success
+      merge_sha_run: 47754815380
+      merge_sha_job: 146415662662
+      merge_sha_conclusion: success
+      reconciliation_sha: 6909d726887ec2860bd75f3ee8322996a22a0bcd
+      reconciliation_run: 47754837935
+      reconciliation_job: 146415892753
+      reconciliation_conclusion: success
+      tests_each: "187 passed / 0 failed"
+    disposition: M4_ACCEPTED; PR4_IS_NOT_AN_OPEN_CONTINUATION_TARGET; DO_NOT_REOPEN_OR_REPLACE
+  live_inventory:
+    checked_against_github_api: true
+    branch_count: 8
+    open_pull_request_count: 0
+    permanent_branches: [main, rotator-state]
+    non_permanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    pr1: CLOSED_UNMERGED; independently reviewed OBSOLETE_REDUNDANT; branch_ref_retained
+    safe_delete_ref_capability: NOT_EXPOSED_BY_AVAILABLE_GITHUB_CONNECTOR
+    forbidden_substitutes: [force_update_ref, ref_repointing, reopening_merged_pr4]
+  next_role: REVIEWER
+  next_mode: GOVERNANCE_CLEANUP
+  m5_branch_creation: BLOCKED_UNTIL_SIX_NON_PERMANENT_REFS_ARE_SAFELY_REMOVED_AND_INVENTORY_REVERIFIED
+  next_task: >-
+    Use an authorized genuine GitHub DELETE-ref capability. Re-fetch each exact ref immediately
+    before deletion; delete only refs whose contents are proven redundant or whose unique work
+    has an explicit disposition. Re-query branches and open PRs. Do not create M5 until only
+    main, rotator-state and at most one legitimate active Milestone branch remain.
