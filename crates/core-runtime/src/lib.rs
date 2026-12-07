@@ -13,7 +13,7 @@ use std::fmt::{self, Display, Formatter};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use core_model::{CoreConfig, CoreError, DeviceProfile, ErrorCode, ResolvedConfig};
+use core_model::{CoreConfig, CoreError, DeviceProfile, ErrorCode, GoTime, ResolvedConfig};
 use core_protocol::{
     CancellationToken, CatalogSeriesBatchPlan, CatalogSeriesDetail, DeviceProtocol, HttpClient,
     HttpRequest, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper, SignatureBackend,
@@ -27,19 +27,16 @@ pub use core_protocol as protocol;
 /*
  * Host-owned device lifecycle boundary for SeriesBatch.
  *
- * The host remains the owner of ProfileStore persistence and the Go-compatible
- * heartbeat due/attempt policy. prepare_profile MUST serialize profile lifecycle
- * transitions; register missing identities; persist heartbeat-attempt timestamps
- * before a heartbeat request and successful timestamps afterwards; apply only
- * allowlisted guest cookies returned by the callback; and activate an unchanged
- * identity at most once. It MUST invalidate activation state when identity changes.
+ * The host owns durable ProfileStore persistence and heartbeat scheduling. It must
+ * persist the heartbeat-attempt timestamp before I/O and advance the success
+ * timestamp only after the callback has validated the response. Only allowlisted
+ * guest cookies may be committed, and activation is reused only for an unchanged
+ * registered identity.
  *
- * recover_rejected_profile MUST compare the rejected identity with the currently
- * persisted identity atomically. If another operation already replaced it, return
- * that committed profile without registering again. Otherwise register one fresh
- * identity and atomically publish the replacement. The callbacks perform actual
- * requests through this operation's non-resettable budget. Implementations should
- * coordinate concurrent rotations without holding a global profile lock over I/O.
+ * Recovery receives a prebuilt fresh anonymous profile. The host must compare the
+ * rejected identity and profile generation atomically, perform registration without
+ * holding its state lock, then compare-and-commit the replacement. Concurrent
+ * operations rejecting the same generation must share the winning replacement.
  *
  * The contract deliberately leaves persistence/scheduling with the host; the
  * runtime does not pretend its in-memory test adapters are durable storage.
@@ -65,6 +62,7 @@ pub trait SeriesBatchDeviceLifecycleHost: Send + Sync {
     fn recover_rejected_profile(
         &self,
         rejected: &DeviceProfile,
+        fresh_candidate: &DeviceProfile,
         register: &mut dyn FnMut(&DeviceProfile) -> Result<DeviceProfile, CoreError>,
     ) -> Result<DeviceProfile, CoreError>;
 }
@@ -924,6 +922,8 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             recovery_attempted = true;
             self.preflight_complete = false;
             let rejected_profile = active_profile.clone();
+            let fresh_candidate =
+                fresh_anonymous_device_profile(&rejected_profile, host_now_ms)?;
             let mut registration_callback_called = false;
             let mut register = |candidate: &DeviceProfile| {
                 if registration_callback_called {
@@ -933,14 +933,23 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                     ));
                 }
                 registration_callback_called = true;
+                if candidate != &fresh_candidate {
+                    return Err(CoreError::new(
+                        ErrorCode::DeviceRegistration,
+                        "runtime.series_batch.recovery_candidate_changed",
+                    ));
+                }
                 self.perform_device_lifecycle_action(
                     device_protocol,
                     DeviceLifecycleAction::Register,
                     candidate,
                 )
             };
-            let replacement =
-                lifecycle_host.recover_rejected_profile(&rejected_profile, &mut register)?;
+            let replacement = lifecycle_host.recover_rejected_profile(
+                &rejected_profile,
+                &fresh_candidate,
+                &mut register,
+            )?;
             replacement.validate()?;
             if replacement.device_id.is_empty()
                 || replacement.install_id.is_empty()
@@ -1025,6 +1034,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                 registered.device_id = registration.device_id;
                 registered.install_id = registration.install_id;
                 registered.klink_egdi = registration.klink_egdi;
+                registered.registered_at = go_time_from_unix_ms(timestamp)?;
                 merge_allowlisted_guest_cookies(&mut registered, &response.headers)?;
                 registered.validate()?;
                 Ok(registered)
@@ -1038,7 +1048,25 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                         "runtime.series_batch.heartbeat_status",
                     ));
                 }
+                if core_protocol::is_v103_device_rejection(response.status, &response.body) {
+                    return Err(CoreError::new(
+                        ErrorCode::DeviceRegistration,
+                        "runtime.series_batch.heartbeat_device_rejected",
+                    ));
+                }
+                let refreshed = device_protocol.parse_registration_response(&response)?;
+                if refreshed.device_id != profile.device_id
+                    || refreshed.install_id != profile.install_id
+                {
+                    return Err(CoreError::new(
+                        ErrorCode::DeviceRegistration,
+                        "runtime.series_batch.heartbeat_identity_mismatch",
+                    ));
+                }
                 let mut updated = profile.clone();
+                if !refreshed.klink_egdi.is_empty() {
+                    updated.klink_egdi = refreshed.klink_egdi;
+                }
                 merge_allowlisted_guest_cookies(&mut updated, &response.headers)?;
                 updated.validate()?;
                 Ok(updated)
@@ -1275,6 +1303,149 @@ fn merge_allowlisted_guest_cookies(
         }
     }
     profile.validate()
+}
+
+
+fn fresh_anonymous_device_profile(
+    rejected: &DeviceProfile,
+    created_at_ms: i64,
+) -> Result<DeviceProfile, CoreError> {
+    fresh_anonymous_device_profile_with_entropy(rejected, created_at_ms, |bytes| {
+        getrandom::getrandom(bytes).map_err(|_| {
+            CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "runtime.series_batch.recovery_entropy",
+            )
+        })
+    })
+}
+
+fn fresh_anonymous_device_profile_with_entropy<F>(
+    rejected: &DeviceProfile,
+    created_at_ms: i64,
+    mut fill_entropy: F,
+) -> Result<DeviceProfile, CoreError>
+where
+    F: FnMut(&mut [u8]) -> Result<(), CoreError>,
+{
+    rejected.validate()?;
+    let mut random = [0_u8; 72];
+    fill_entropy(&mut random)?;
+
+    let mut candidate = rejected.clone();
+    candidate.cdid = uuid_v4_from_bytes(&random[0..16])?;
+    candidate.openudid = lower_hex(&random[16..24]);
+    candidate.clientudid = uuid_v4_from_bytes(&random[24..40])?;
+    candidate.oaid = uuid_v4_from_bytes(&random[40..56])?;
+    candidate.request_id = uuid_v4_from_bytes(&random[56..72])?;
+    candidate.device_id.clear();
+    candidate.install_id.clear();
+    candidate.klink_egdi.clear();
+    candidate.ttreq.clear();
+    candidate.store_region.clear();
+    candidate.store_region_src.clear();
+    candidate.last_device_heartbeat_at = 0;
+    candidate.last_device_heartbeat_attempt_at = 0;
+    candidate.created_at = go_time_from_unix_ms(created_at_ms)?;
+    candidate.registered_at = GoTime::default();
+
+    if candidate.cdid == rejected.cdid
+        || candidate.openudid == rejected.openudid
+        || candidate.clientudid == rejected.clientudid
+        || candidate.oaid == rejected.oaid
+        || candidate.request_id == rejected.request_id
+    {
+        return Err(CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "runtime.series_batch.recovery_identity_not_fresh",
+        ));
+    }
+    candidate.validate()?;
+    Ok(candidate)
+}
+
+fn uuid_v4_from_bytes(raw: &[u8]) -> Result<String, CoreError> {
+    let mut bytes: [u8; 16] = raw.try_into().map_err(|_| {
+        CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "runtime.series_batch.recovery_uuid_length",
+        )
+    })?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let encoded = lower_hex(&bytes);
+    Ok(format!(
+        "{}-{}-{}-{}-{}",
+        &encoded[0..8],
+        &encoded[8..12],
+        &encoded[12..16],
+        &encoded[16..20],
+        &encoded[20..32]
+    ))
+}
+
+fn lower_hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len().saturating_mul(2));
+    for byte in bytes {
+        output.push(char::from(DIGITS[usize::from(byte >> 4)]));
+        output.push(char::from(DIGITS[usize::from(byte & 0x0f)]));
+    }
+    output
+}
+
+fn go_time_from_unix_ms(timestamp_ms: i64) -> Result<GoTime, CoreError> {
+    if timestamp_ms <= 0 {
+        return Err(CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "runtime.series_batch.profile_timestamp",
+        ));
+    }
+    let seconds = timestamp_ms.div_euclid(1_000);
+    let millis = timestamp_ms.rem_euclid(1_000);
+    let days = seconds.div_euclid(86_400);
+    let day_seconds = seconds.rem_euclid(86_400);
+
+    // Inverse of the Gregorian civil-date conversion used by GoTime validation.
+    let shifted_days = days + 719_468;
+    let era = shifted_days.div_euclid(146_097);
+    let day_of_era = shifted_days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096)
+            / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era
+        - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    if month <= 2 {
+        year += 1;
+    }
+    if !(1..=9_999).contains(&year) {
+        return Err(CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "runtime.series_batch.profile_timestamp_range",
+        ));
+    }
+
+    let hour = day_seconds / 3_600;
+    let minute = (day_seconds % 3_600) / 60;
+    let second = day_seconds % 60;
+    let fractional = if millis == 0 {
+        String::new()
+    } else {
+        format!(".{millis:03}")
+    };
+    let rfc3339 = format!(
+        "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}{fractional}Z"
+    );
+    GoTime::parse(rfc3339).map_err(|_| {
+        CoreError::new(
+            ErrorCode::DeviceRegistration,
+            "runtime.series_batch.profile_timestamp",
+        )
+    })
 }
 
 fn merge_series_batch_signature_headers(
@@ -1852,12 +2023,41 @@ mod tests {
         Ok(())
     }
 
+    struct RecordingRegistrationEncoder {
+        captures: std::sync::Arc<std::sync::Mutex<Vec<core_model::DeviceProfile>>>,
+        inner: core_protocol::V103RegistrationEnvelopeEncoder,
+    }
+
+    impl core_protocol::RegistrationEnvelopeEncoder for RecordingRegistrationEncoder {
+        fn encode_registration(
+            &self,
+            profile: &core_model::DeviceProfile,
+            generated_at_unix_ms: i64,
+        ) -> Result<Vec<u8>, core_model::CoreError> {
+            super::lock_unpoison(&self.captures).push(profile.clone());
+            self.inner.encode_registration(profile, generated_at_unix_ms)
+        }
+
+        fn encode_heartbeat(
+            &self,
+            profile: &core_model::DeviceProfile,
+            generated_at_unix_ms: i64,
+        ) -> Result<Vec<u8>, core_model::CoreError> {
+            self.inner.encode_heartbeat(profile, generated_at_unix_ms)
+        }
+
+        fn x_ss_stub(&self, body: &[u8]) -> Result<String, core_model::CoreError> {
+            self.inner.x_ss_stub(body)
+        }
+    }
+
     struct SeriesBatchFakeTransport {
         closed: std::sync::atomic::AtomicBool,
         primary_batch_calls: std::sync::atomic::AtomicUsize,
         registration_calls: std::sync::atomic::AtomicUsize,
         device_rejection_mode: bool,
         device_rejection_codes: std::sync::Mutex<Vec<u32>>,
+        heartbeat_body: std::sync::Mutex<Option<Vec<u8>>>,
         requests: std::sync::Mutex<Vec<core_protocol::HttpRequest>>,
     }
 
@@ -1869,6 +2069,7 @@ mod tests {
                 registration_calls: std::sync::atomic::AtomicUsize::new(0),
                 device_rejection_mode: false,
                 device_rejection_codes: std::sync::Mutex::new(Vec::new()),
+                heartbeat_body: std::sync::Mutex::new(None),
                 requests: std::sync::Mutex::new(Vec::new()),
             }
         }
@@ -1879,7 +2080,14 @@ mod tests {
                 registration_calls: std::sync::atomic::AtomicUsize::new(0),
                 device_rejection_mode: true,
                 device_rejection_codes: std::sync::Mutex::new(codes),
+                heartbeat_body: std::sync::Mutex::new(None),
                 requests: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+        fn with_heartbeat_body(body: Vec<u8>) -> Self {
+            Self {
+                heartbeat_body: std::sync::Mutex::new(Some(body)),
+                ..Self::new()
             }
         }
 
@@ -1998,11 +2206,21 @@ mod tests {
                     body: format!(r#"{{"code":0,"device_id_str":"{device_id}","install_id_str":"{install_id}","klink_egdi":"synthetic-egdi"}}"#).into_bytes(),
                 }
             } else if request.url.contains("/service/2/app_alert_check/") {
+                let body = super::lock_unpoison(&self.heartbeat_body)
+                    .clone()
+                    .unwrap_or_else(|| {
+                        br#"{"code":0,"device_id_str":"7100000000000011","install_id_str":"7200000000000022","klink_egdi":"synthetic-heartbeat-egdi"}"#.to_vec()
+                    });
                 core_protocol::HttpResponse {
                     status: 200,
                     final_url: request.url.clone(),
-                    headers: Vec::new(),
-                    body: br#"{"success":true}"#.to_vec(),
+                    headers: vec![
+                        ("Set-Cookie".to_owned(), "ttreq=heartbeat-ttreq; Path=/".to_owned()),
+                        ("Set-Cookie".to_owned(), "store-region=heartbeat-region; Path=/".to_owned()),
+                        ("Set-Cookie".to_owned(), "store-region-src=heartbeat-source; Path=/".to_owned()),
+                        ("Set-Cookie".to_owned(), "unrelated=must-not-persist; Path=/".to_owned()),
+                    ],
+                    body,
                 }
             } else if request
                 .url
@@ -2079,6 +2297,8 @@ mod tests {
     #[derive(Default)]
     struct SeriesBatchTestLifecycleState {
         profile: Option<core_model::DeviceProfile>,
+        generation: u64,
+        recovery_in_flight: Option<u64>,
         activated: std::collections::HashSet<(String, String)>,
         registration_calls: usize,
         heartbeat_calls: usize,
@@ -2089,6 +2309,7 @@ mod tests {
 
     struct SeriesBatchTestLifecycle {
         state: std::sync::Mutex<SeriesBatchTestLifecycleState>,
+        recovery_changed: std::sync::Condvar,
     }
 
     impl SeriesBatchTestLifecycle {
@@ -2098,6 +2319,7 @@ mod tests {
                     profile,
                     ..SeriesBatchTestLifecycleState::default()
                 }),
+                recovery_changed: std::sync::Condvar::new(),
             }
         }
         fn set_heartbeat_due(&self) -> Result<(), std::io::Error> {
@@ -2132,82 +2354,263 @@ mod tests {
             )
                 -> Result<core_model::DeviceProfile, core_model::CoreError>,
         ) -> Result<core_model::DeviceProfile, core_model::CoreError> {
-            let mut s = self.state.lock().map_err(|_| {
-                core_model::CoreError::new(
-                    core_model::ErrorCode::ProfileStore,
-                    "test.series_batch.lifecycle_lock",
+            let (mut profile, mut generation) = {
+                let mut state = self.state.lock().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.lifecycle_lock",
+                    )
+                })?;
+                if state.profile.is_none() {
+                    state.profile = Some(candidate.clone());
+                    state.generation = state.generation.saturating_add(1);
+                }
+                (
+                    state.profile.clone().unwrap_or_else(|| candidate.clone()),
+                    state.generation,
                 )
-            })?;
-            let mut profile = s.profile.clone().unwrap_or_else(|| candidate.clone());
-            s.profile = Some(profile.clone());
+            };
+
             if profile.device_id.is_empty() && profile.install_id.is_empty() {
-                profile = action(super::DeviceLifecycleAction::Register, &profile)?;
-                s.registration_calls += 1;
-                s.profile = Some(profile.clone());
+                let registered = action(super::DeviceLifecycleAction::Register, &profile)?;
+                let mut state = self.state.lock().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.register_commit_lock",
+                    )
+                })?;
+                let current = state.profile.clone().unwrap_or_else(|| candidate.clone());
+                if state.generation == generation
+                    && current.device_id.is_empty()
+                    && current.install_id.is_empty()
+                {
+                    state.profile = Some(registered.clone());
+                    state.registration_calls += 1;
+                    state.generation = state.generation.saturating_add(1);
+                    profile = registered;
+                } else if !current.device_id.is_empty() && !current.install_id.is_empty() {
+                    profile = current;
+                } else {
+                    return Err(core_model::CoreError::new(
+                        core_model::ErrorCode::DeviceRegistration,
+                        "test.series_batch.register_generation_changed",
+                    ));
+                }
+                generation = state.generation;
             }
-            if s.heartbeat_due {
-                profile.last_device_heartbeat_attempt_at = now_ms;
-                s.profile = Some(profile.clone());
-                profile = action(super::DeviceLifecycleAction::Heartbeat, &profile)?;
-                profile.last_device_heartbeat_at = now_ms;
-                s.heartbeat_calls += 1;
-                s.heartbeat_due = false;
+
+            let heartbeat_attempt = {
+                let mut state = self.state.lock().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.heartbeat_attempt_lock",
+                    )
+                })?;
+                let current = state.profile.clone().unwrap_or_else(|| profile.clone());
+                if state.heartbeat_due
+                    && current.device_id == profile.device_id
+                    && current.install_id == profile.install_id
+                {
+                    let mut attempted = current;
+                    attempted.last_device_heartbeat_attempt_at = now_ms;
+                    state.profile = Some(attempted.clone());
+                    state.heartbeat_due = false;
+                    state.generation = state.generation.saturating_add(1);
+                    Some((attempted, state.generation))
+                } else {
+                    None
+                }
+            };
+
+            if let Some((attempted, attempt_generation)) = heartbeat_attempt {
+                // Attempt is persisted before I/O. Failed heartbeat is best-effort
+                // and never advances the successful timestamp.
+                if let Ok(mut refreshed) =
+                    action(super::DeviceLifecycleAction::Heartbeat, &attempted)
+                {
+                    refreshed.last_device_heartbeat_at = now_ms;
+                    let mut state = self.state.lock().map_err(|_| {
+                        core_model::CoreError::new(
+                            core_model::ErrorCode::ProfileStore,
+                            "test.series_batch.heartbeat_commit_lock",
+                        )
+                    })?;
+                    let current = state.profile.clone().unwrap_or_else(|| attempted.clone());
+                    if state.generation == attempt_generation
+                        && current.device_id == attempted.device_id
+                        && current.install_id == attempted.install_id
+                    {
+                        state.profile = Some(refreshed.clone());
+                        state.heartbeat_calls += 1;
+                        state.generation = state.generation.saturating_add(1);
+                    }
+                }
             }
-            let key = (profile.device_id.clone(), profile.install_id.clone());
-            if !s.activated.contains(&key) {
-                profile = action(super::DeviceLifecycleAction::Activate, &profile)?;
-                s.activation_calls += 1;
-                s.activated.insert(key);
+
+            let (current, current_generation, already_activated) = {
+                let state = self.state.lock().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.activation_snapshot_lock",
+                    )
+                })?;
+                let current = state.profile.clone().unwrap_or_else(|| profile.clone());
+                let key = (current.device_id.clone(), current.install_id.clone());
+                (
+                    current,
+                    state.generation,
+                    state.activated.contains(&key),
+                )
+            };
+            profile = current;
+            generation = current_generation;
+
+            if !already_activated {
+                let key = (profile.device_id.clone(), profile.install_id.clone());
+                let activated = action(super::DeviceLifecycleAction::Activate, &profile)?;
+                let mut state = self.state.lock().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.activation_commit_lock",
+                    )
+                })?;
+                let current = state.profile.clone().unwrap_or_else(|| profile.clone());
+                if state.generation == generation
+                    && current.device_id == profile.device_id
+                    && current.install_id == profile.install_id
+                {
+                    state.profile = Some(activated.clone());
+                    state.activated.insert(key);
+                    state.activation_calls += 1;
+                    state.generation = state.generation.saturating_add(1);
+                    profile = activated;
+                } else {
+                    profile = current;
+                }
             }
+
             profile.validate()?;
-            s.profile = Some(profile.clone());
             Ok(profile)
         }
+
         fn recover_rejected_profile(
             &self,
             rejected: &core_model::DeviceProfile,
+            fresh_candidate: &core_model::DeviceProfile,
             register: &mut dyn FnMut(
                 &core_model::DeviceProfile,
             )
                 -> Result<core_model::DeviceProfile, core_model::CoreError>,
         ) -> Result<core_model::DeviceProfile, core_model::CoreError> {
-            let mut s = self.state.lock().map_err(|_| {
-                core_model::CoreError::new(
-                    core_model::ErrorCode::ProfileStore,
-                    "test.series_batch.recovery_lock",
-                )
-            })?;
-            if let Some(current) = s.profile.as_ref() {
-                if current.device_id != rejected.device_id
-                    || current.install_id != rejected.install_id
-                {
-                    return Ok(current.clone());
-                }
-            }
-            s.recovery_calls += 1;
-            s.registration_calls += 1;
-            let old_key = (rejected.device_id.clone(), rejected.install_id.clone());
-            let mut candidate = rejected.clone();
-            candidate.device_id.clear();
-            candidate.install_id.clear();
-            candidate.klink_egdi.clear();
-            candidate.ttreq.clear();
-            candidate.store_region.clear();
-            candidate.store_region_src.clear();
-            let next = register(&candidate)?;
-            next.validate()?;
-            if next.device_id.is_empty()
-                || next.install_id.is_empty()
-                || (next.device_id == rejected.device_id && next.install_id == rejected.install_id)
+            fresh_candidate.validate()?;
+            if !fresh_candidate.device_id.is_empty()
+                || !fresh_candidate.install_id.is_empty()
+                || fresh_candidate.cdid == rejected.cdid
+                || fresh_candidate.openudid == rejected.openudid
+                || fresh_candidate.clientudid == rejected.clientudid
+                || fresh_candidate.oaid == rejected.oaid
+                || fresh_candidate.request_id == rejected.request_id
+                || !fresh_candidate.klink_egdi.is_empty()
+                || !fresh_candidate.ttreq.is_empty()
+                || !fresh_candidate.store_region.is_empty()
+                || !fresh_candidate.store_region_src.is_empty()
+                || fresh_candidate.last_device_heartbeat_at != 0
+                || fresh_candidate.last_device_heartbeat_attempt_at != 0
+                || !fresh_candidate.registered_at.is_zero()
             {
                 return Err(core_model::CoreError::new(
                     core_model::ErrorCode::DeviceRegistration,
-                    "test.series_batch.recovery_identity",
+                    "test.series_batch.recovery_candidate_not_fresh",
                 ));
             }
-            s.activated.remove(&old_key);
-            s.profile = Some(next.clone());
-            Ok(next)
+
+            let expected_generation = {
+                let mut state = self.state.lock().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.recovery_lock",
+                    )
+                })?;
+                loop {
+                    if let Some(current) = state.profile.as_ref() {
+                        if current.device_id != rejected.device_id
+                            || current.install_id != rejected.install_id
+                        {
+                            return Ok(current.clone());
+                        }
+                    }
+                    if state.recovery_in_flight.is_none() {
+                        let generation = state.generation;
+                        state.recovery_in_flight = Some(generation);
+                        break generation;
+                    }
+                    state = self.recovery_changed.wait(state).map_err(|_| {
+                        core_model::CoreError::new(
+                            core_model::ErrorCode::ProfileStore,
+                            "test.series_batch.recovery_wait",
+                        )
+                    })?;
+                }
+            };
+
+            // The registration callback performs I/O with no lifecycle mutex held.
+            let registration = register(fresh_candidate);
+            let mut state = self.state.lock().map_err(|_| {
+                core_model::CoreError::new(
+                    core_model::ErrorCode::ProfileStore,
+                    "test.series_batch.recovery_commit_lock",
+                )
+            })?;
+            if state.recovery_in_flight == Some(expected_generation) {
+                state.recovery_in_flight = None;
+            }
+
+            let replacement = match registration {
+                Ok(next) => {
+                    next.validate()?;
+                    if next.device_id.is_empty()
+                        || next.install_id.is_empty()
+                        || (next.device_id == rejected.device_id
+                            && next.install_id == rejected.install_id)
+                    {
+                        self.recovery_changed.notify_all();
+                        return Err(core_model::CoreError::new(
+                            core_model::ErrorCode::DeviceRegistration,
+                            "test.series_batch.recovery_identity",
+                        ));
+                    }
+                    let current = state.profile.clone().unwrap_or_else(|| rejected.clone());
+                    if state.generation == expected_generation
+                        && current.device_id == rejected.device_id
+                        && current.install_id == rejected.install_id
+                    {
+                        let old_key =
+                            (rejected.device_id.clone(), rejected.install_id.clone());
+                        state.activated.remove(&old_key);
+                        state.profile = Some(next.clone());
+                        state.generation = state.generation.saturating_add(1);
+                        state.recovery_calls += 1;
+                        state.registration_calls += 1;
+                        next
+                    } else if current.device_id != rejected.device_id
+                        || current.install_id != rejected.install_id
+                    {
+                        current
+                    } else {
+                        self.recovery_changed.notify_all();
+                        return Err(core_model::CoreError::new(
+                            core_model::ErrorCode::ProfileStore,
+                            "test.series_batch.recovery_generation_conflict",
+                        ));
+                    }
+                }
+                Err(error) => {
+                    self.recovery_changed.notify_all();
+                    return Err(error);
+                }
+            };
+            self.recovery_changed.notify_all();
+            Ok(replacement)
         }
     }
 
@@ -2229,6 +2632,259 @@ mod tests {
         (1..=11)
             .map(|index| format!("71000000000002{index:02}"))
             .collect()
+    }
+
+    #[test]
+    fn m6_recovery_profile_creates_fresh_go_compatible_identity_material()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let rejected = series_batch_test_profile(false)?;
+        let fresh = super::fresh_anonymous_device_profile_with_entropy(
+            &rejected,
+            1_796_379_072_345,
+            |bytes| {
+                for (index, byte) in bytes.iter_mut().enumerate() {
+                    *byte = u8::try_from(index).map_err(std::io::Error::other)?;
+                }
+                Ok(())
+            },
+        )?;
+        assert_eq!(fresh.device, rejected.device);
+        assert_ne!(fresh.cdid, rejected.cdid);
+        assert_ne!(fresh.openudid, rejected.openudid);
+        assert_ne!(fresh.clientudid, rejected.clientudid);
+        assert_ne!(fresh.oaid, rejected.oaid);
+        assert_ne!(fresh.request_id, rejected.request_id);
+        assert!(fresh.device_id.is_empty());
+        assert!(fresh.install_id.is_empty());
+        assert!(fresh.klink_egdi.is_empty());
+        assert!(fresh.ttreq.is_empty());
+        assert!(fresh.store_region.is_empty());
+        assert!(fresh.store_region_src.is_empty());
+        assert_eq!(fresh.last_device_heartbeat_at, 0);
+        assert_eq!(fresh.last_device_heartbeat_attempt_at, 0);
+        assert_ne!(fresh.created_at, rejected.created_at);
+        assert!(fresh.registered_at.is_zero());
+        assert_eq!(fresh.cdid.len(), 36);
+        assert_eq!(fresh.clientudid.len(), 36);
+        assert_eq!(fresh.oaid.len(), 36);
+        assert_eq!(fresh.request_id.len(), 36);
+        assert_eq!(fresh.openudid.len(), 16);
+        Ok(())
+    }
+
+    #[test]
+    fn m6_lifecycle_host_releases_lock_for_callbacks_and_coalesces_same_generation_recovery()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::{mpsc, Arc, atomic::{AtomicUsize, Ordering}};
+        use std::time::Duration;
+
+        let profile = series_batch_test_profile(false)?;
+        let lifecycle = Arc::new(SeriesBatchTestLifecycle::new(Some(profile.clone())));
+        lifecycle.set_heartbeat_due()?;
+        let mut action = |kind: super::DeviceLifecycleAction, candidate: &core_model::DeviceProfile| {
+            lifecycle.stats().map_err(|_| {
+                core_model::CoreError::new(
+                    core_model::ErrorCode::ProfileStore,
+                    "test.series_batch.lifecycle_callback_lock_held",
+                )
+            })?;
+            Ok(candidate.clone())
+        };
+        let prepared = super::SeriesBatchDeviceLifecycleHost::prepare_profile(
+            lifecycle.as_ref(),
+            &profile,
+            1_796_379_072_345,
+            &mut action,
+        )?;
+        assert_eq!(prepared.last_device_heartbeat_attempt_at, 1_796_379_072_345);
+        assert_eq!(prepared.last_device_heartbeat_at, 1_796_379_072_345);
+        assert_eq!(lifecycle.stats()?.1, 1);
+
+        let fresh = super::fresh_anonymous_device_profile_with_entropy(
+            &profile,
+            1_796_379_072_345,
+            |bytes| {
+                for (index, byte) in bytes.iter_mut().enumerate() {
+                    *byte = u8::try_from(index + 1).map_err(std::io::Error::other)?;
+                }
+                Ok(())
+            },
+        )?;
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let first_lifecycle = Arc::clone(&lifecycle);
+        let first_rejected = profile.clone();
+        let first_fresh = fresh.clone();
+        let first = std::thread::spawn(move || {
+            let mut register = |candidate: &core_model::DeviceProfile| {
+                first_lifecycle.stats().map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::ProfileStore,
+                        "test.series_batch.recovery_callback_lock_held",
+                    )
+                })?;
+                started_tx.send(()).map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::Canceled,
+                        "test.series_batch.recovery_started_channel",
+                    )
+                })?;
+                release_rx.recv_timeout(Duration::from_secs(2)).map_err(|_| {
+                    core_model::CoreError::new(
+                        core_model::ErrorCode::Canceled,
+                        "test.series_batch.recovery_release_timeout",
+                    )
+                })?;
+                let mut registered = candidate.clone();
+                registered.device_id = "7100000000000102".to_owned();
+                registered.install_id = "7200000000000203".to_owned();
+                Ok(registered)
+            };
+            super::SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+                first_lifecycle.as_ref(),
+                &first_rejected,
+                &first_fresh,
+                &mut register,
+            )
+        });
+        started_rx.recv_timeout(Duration::from_secs(2))?;
+
+        let second_lifecycle = Arc::clone(&lifecycle);
+        let second_rejected = profile.clone();
+        let second_fresh = fresh.clone();
+        let second_calls = Arc::new(AtomicUsize::new(0));
+        let second_calls_worker = Arc::clone(&second_calls);
+        let second = std::thread::spawn(move || {
+            let mut register = |_candidate: &core_model::DeviceProfile| {
+                second_calls_worker.fetch_add(1, Ordering::AcqRel);
+                Err(core_model::CoreError::new(
+                    core_model::ErrorCode::DeviceRegistration,
+                    "test.series_batch.duplicate_registration_forbidden",
+                ))
+            };
+            super::SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+                second_lifecycle.as_ref(),
+                &second_rejected,
+                &second_fresh,
+                &mut register,
+            )
+        });
+        release_tx.send(())?;
+        let first_profile = first.join()
+            .map_err(|_| std::io::Error::other("first recovery thread panicked"))??;
+        let second_profile = second.join()
+            .map_err(|_| std::io::Error::other("second recovery thread panicked"))??;
+        assert_eq!(first_profile.device_id, "7100000000000102");
+        assert_eq!(second_profile, first_profile);
+        assert_eq!(second_calls.load(Ordering::Acquire), 0);
+        assert_eq!(lifecycle.stats()?, (1, 1, 0, 1));
+        Ok(())
+    }
+
+    #[test]
+    fn m6_failed_recovery_does_not_commit_and_can_retry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let profile = series_batch_test_profile(false)?;
+        let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
+        let fresh = super::fresh_anonymous_device_profile_with_entropy(
+            &profile,
+            1_796_379_072_345,
+            |bytes| {
+                bytes.fill(0x5a);
+                Ok(())
+            },
+        )?;
+        let mut canceled = |_candidate: &core_model::DeviceProfile| {
+            Err(core_model::CoreError::new(
+                core_model::ErrorCode::Canceled,
+                "test.series_batch.registration_canceled",
+            ))
+        };
+        assert!(
+            super::SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+                &lifecycle,
+                &profile,
+                &fresh,
+                &mut canceled,
+            )
+            .is_err()
+        );
+        assert_eq!(lifecycle.stats()?.3, 0);
+        let mut retry = |candidate: &core_model::DeviceProfile| {
+            let mut registered = candidate.clone();
+            registered.device_id = "7100000000000103".to_owned();
+            registered.install_id = "7200000000000204".to_owned();
+            Ok(registered)
+        };
+        let replacement = super::SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+            &lifecycle,
+            &profile,
+            &fresh,
+            &mut retry,
+        )?;
+        assert_eq!(replacement.device_id, "7100000000000103");
+        assert_eq!(lifecycle.stats()?.3, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn m6_heartbeat_rejects_v103_rejections_malformed_and_mismatched_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::Arc;
+        let cases: Vec<Vec<u8>> = vec![
+            br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#.to_vec(),
+            br#"{"code":0,"BaseResp":{"StatusCode":263176}}"#.to_vec(),
+            b"{malformed".to_vec(),
+            br#"{"code":0,"device_id_str":"7100000000009999","install_id_str":"7200000000009999"}"#.to_vec(),
+            br#"{"code":0,"device_id_str":"7100000000000011"}"#.to_vec(),
+        ];
+        for body in cases {
+            let protocol = V103CatalogProtocol::default();
+            let ids = vec!["7100000000000201".to_owned()];
+            let plan = protocol.resolve_series_batch_plan(&ids, 4)?;
+            let transport = Arc::new(SeriesBatchFakeTransport::with_heartbeat_body(body));
+            let runtime = super::CoreRuntime::new(
+                Arc::clone(&transport),
+                core_model::CoreConfig {
+                    request_budget: 1,
+                    series_batch_request_budget: 4,
+                    ..core_model::CoreConfig::default()
+                },
+                RuntimeLimits::default(),
+            )?;
+            let signer = core_protocol::V103Signer::new(FakeSignatureBackend {
+                calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            });
+            let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+            let profile = series_batch_test_profile(false)?;
+            let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
+            lifecycle.set_heartbeat_due()?;
+            let mut batch = runtime
+                .begin_operation()?
+                .begin_catalog_series_batch(&plan)?;
+            let result = batch.execute_series_batch(
+                &protocol,
+                &device_protocol,
+                &lifecycle,
+                &profile,
+                &signer,
+                1_796_379_172_345,
+            )?;
+            assert_eq!(
+                result.profile.last_device_heartbeat_attempt_at,
+                1_796_379_172_345
+            );
+            assert_eq!(
+                result.profile.last_device_heartbeat_at,
+                profile.last_device_heartbeat_at
+            );
+            assert_eq!(result.profile.klink_egdi, profile.klink_egdi);
+            assert_eq!(result.profile.ttreq, profile.ttreq);
+            assert_eq!(result.profile.store_region, profile.store_region);
+            assert_eq!(result.profile.store_region_src, profile.store_region_src);
+            assert_eq!(lifecycle.stats()?.1, 0);
+        }
+        Ok(())
     }
 
     #[test]
@@ -2385,7 +3041,16 @@ mod tests {
             let signer = core_protocol::V103Signer::new(FakeSignatureBackend {
                 calls: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             });
-            let device_protocol = core_protocol::V103DeviceProtocol::new_default();
+            let captures = Arc::new(std::sync::Mutex::new(Vec::new()));
+            let encoder = RecordingRegistrationEncoder {
+                captures: Arc::clone(&captures),
+                inner: core_protocol::V103RegistrationEnvelopeEncoder,
+            };
+            let device_protocol = core_protocol::V103DeviceProtocol::new(
+                encoder,
+                "https://log5-applog-lq.fqnovel.com",
+                "https://log5-applog-lf.fqnovel.com",
+            );
             let profile = series_batch_test_profile(false)?;
             let old_identity = (profile.device_id.clone(), profile.install_id.clone());
             let lifecycle = SeriesBatchTestLifecycle::new(Some(profile.clone()));
@@ -2414,6 +3079,30 @@ mod tests {
             assert_eq!(batch.request_budget_used(), 5);
             assert_eq!(batch.request_budget_remaining(), 0);
             assert_eq!(transport.requests()?.len(), 5);
+            let encoded_profiles = super::lock_unpoison(&captures).clone();
+            assert_eq!(encoded_profiles.len(), 1);
+            let submitted = &encoded_profiles[0];
+            assert_ne!(submitted.cdid, profile.cdid);
+            assert_ne!(submitted.openudid, profile.openudid);
+            assert_ne!(submitted.clientudid, profile.clientudid);
+            assert_ne!(submitted.oaid, profile.oaid);
+            assert_ne!(submitted.request_id, profile.request_id);
+            assert!(submitted.klink_egdi.is_empty());
+            assert!(submitted.ttreq.is_empty());
+            assert!(submitted.store_region.is_empty());
+            assert!(submitted.store_region_src.is_empty());
+            assert_eq!(submitted.last_device_heartbeat_at, 0);
+            assert_eq!(submitted.last_device_heartbeat_attempt_at, 0);
+            assert!(submitted.registered_at.is_zero());
+            let registration = transport.requests()?.into_iter()
+                .find(|request| request.url.contains("/service/2/device_register/"))
+                .ok_or_else(|| std::io::Error::other("recovery registration request missing"))?;
+            let body = registration.body.as_deref()
+                .ok_or_else(|| std::io::Error::other("recovery registration body missing"))?;
+            assert!(body.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
+            assert!(body.len() > 64);
+            assert!(registration.url.contains(&format!("req_id={}", submitted.request_id)));
+            assert_ne!(result.profile.cdid, profile.cdid);
             assert_eq!(lifecycle.stats()?, (1, 0, 2, 1));
         }
         Ok(())
@@ -2571,6 +3260,10 @@ mod tests {
             1_796_379_172_345
         );
         assert_eq!(result.profile.last_device_heartbeat_at, 1_796_379_172_345);
+        assert_eq!(result.profile.klink_egdi, "synthetic-heartbeat-egdi");
+        assert_eq!(result.profile.ttreq, "heartbeat-ttreq");
+        assert_eq!(result.profile.store_region, "heartbeat-region");
+        assert_eq!(result.profile.store_region_src, "heartbeat-source");
         assert_eq!(lifecycle.stats()?, (0, 1, 1, 0));
         Ok(())
     }

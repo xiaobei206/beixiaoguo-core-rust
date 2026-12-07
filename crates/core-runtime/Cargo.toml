@@ -13,6 +13,7 @@ core-protocol = { path = "../core-protocol" }
 core-playback = { path = "../core-playback" }
 core-media = { path = "../core-media" }
 serde_json.workspace = true
+getrandom.workspace = true
 
 [lints]
 workspace = true
