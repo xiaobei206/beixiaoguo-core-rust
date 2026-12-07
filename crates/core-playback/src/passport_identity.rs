@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use sha2::Sha512;
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
+use zeroize::{Zeroize, Zeroizing};
 
 const REGISTER_ORIGIN: &str = "https://log5-applog-lq.fqnovel.com";
 const ACTIVATE_ORIGIN: &str = "https://log5-applog-lf.fqnovel.com";
@@ -43,10 +44,28 @@ pub trait PassportEntropy: Send + Sync {
     fn fill_bytes(&self, output: &mut [u8]) -> Result<(), PlaybackIdentityError>;
 }
 
+/// Native operating-system entropy source. There is deliberately no weak fallback.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemPassportEntropy;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PassportEntropy for SystemPassportEntropy {
+    fn fill_bytes(&self, output: &mut [u8]) -> Result<(), PlaybackIdentityError> {
+        getrandom::getrandom(output).map_err(|_| PlaybackIdentityError::RefreshFailed)
+    }
+}
+
 /// Concrete opt-in MiniReel Passport provider. It is not automatically
 /// activated for custom protocol or transport configurations.
 pub struct PassportMiniReelIdentityProvider<E: PassportEntropy> {
     entropy: E,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PassportMiniReelIdentityProvider<SystemPassportEntropy> {
+    /// Creates the production provider backed by the operating system CSPRNG.
+    pub fn system() -> Self { Self::new(SystemPassportEntropy) }
 }
 
 impl<E: PassportEntropy> PassportMiniReelIdentityProvider<E> {
@@ -72,8 +91,8 @@ impl<E: PassportEntropy> PassportMiniReelIdentityProvider<E> {
 
         // A fresh anonymous profile consumes 72 bytes; a registration then
         // gets an independent 32-byte session seed and 16-bit request nonce.
-        let mut random = [0u8; 106];
-        self.entropy.fill_bytes(&mut random)?;
+        let mut random = Zeroizing::new([0u8; 106]);
+        self.entropy.fill_bytes(&mut random[..])?;
         let ids = EphemeralIds::new(&random[..72])?;
         let seed = &random[72..104];
         let nonce = u16::from_le_bytes([random[104], random[105]]);
@@ -133,6 +152,12 @@ struct EphemeralIds {
     client_udid: String,
 }
 
+impl Drop for EphemeralIds {
+    fn drop(&mut self) {
+        self.cdid.zeroize(); self.open_udid.zeroize(); self.client_udid.zeroize();
+    }
+}
+
 impl EphemeralIds {
     fn new(raw: &[u8]) -> Result<Self, PlaybackIdentityError> {
         if raw.len() != 72 {
@@ -157,6 +182,12 @@ struct Registration {
     device_id: String,
     install_id: String,
     egdi: String,
+}
+
+impl Drop for Registration {
+    fn drop(&mut self) {
+        self.device_id.zeroize(); self.install_id.zeroize(); self.egdi.zeroize();
+    }
 }
 
 fn validate_metadata(metadata: &crate::V103DeviceMetadata) -> Result<(), PlaybackIdentityError> {
@@ -400,13 +431,13 @@ fn parse_registration_response(body: &[u8]) -> Result<Registration, PlaybackIden
     if body.len() > MAX_ENVELOPE_BYTES {
         return Err(PlaybackIdentityError::ResponseTooLarge);
     }
-    let plaintext = if body.starts_with(&TT_MAGIC) {
+    let plaintext = Zeroizing::new(if body.starts_with(&TT_MAGIC) {
         decrypt_tt_data(body)?
     } else {
         body.to_vec()
-    };
-    let value: Value =
-        serde_json::from_slice(&plaintext).map_err(|_| PlaybackIdentityError::InvalidResponse)?;
+    });
+    let value: Value = serde_json::from_slice(&plaintext[..])
+        .map_err(|_| PlaybackIdentityError::InvalidResponse)?;
     let object = value
         .as_object()
         .ok_or(PlaybackIdentityError::InvalidResponse)?;
@@ -481,9 +512,9 @@ fn encrypt_tt_data(plaintext: &[u8], seed: &[u8]) -> Result<Vec<u8>, PlaybackIde
         .write(Vec::new(), Compression::best());
     gzip.write_all(plaintext)
         .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
-    let mut compressed = gzip
-        .finish()
-        .map_err(|_| PlaybackIdentityError::RefreshFailed)?;
+    let mut compressed = Zeroizing::new(
+        gzip.finish().map_err(|_| PlaybackIdentityError::RefreshFailed)?,
+    );
     if compressed.len() >= 10 {
         compressed[..10].copy_from_slice(&[0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0]);
     }
@@ -491,16 +522,16 @@ fn encrypt_tt_data(plaintext: &[u8], seed: &[u8]) -> Result<Vec<u8>, PlaybackIde
         return Err(PlaybackIdentityError::ResponseTooLarge);
     }
 
-    let digest = Sha512::digest(&compressed);
-    let mut payload = Vec::with_capacity(64 + compressed.len() + 16);
-    payload.extend_from_slice(&digest);
-    payload.extend_from_slice(&compressed);
+    let digest = Zeroizing::new(Sha512::digest(&compressed[..]).to_vec());
+    let mut payload = Zeroizing::new(Vec::with_capacity(64 + compressed.len() + 16));
+    payload.extend_from_slice(&digest[..]);
+    payload.extend_from_slice(&compressed[..]);
     let plaintext_len = payload.len();
     payload.resize(plaintext_len + 16, 0);
     let (key, iv) = derive_tt_key(seed)?;
-    let ciphertext = CbcEncryptor::new_from_slices(&key, &iv)
+    let ciphertext = CbcEncryptor::new_from_slices(&key[..], &iv[..])
         .map_err(|_| PlaybackIdentityError::InvalidArgument)?
-        .encrypt_padded_mut::<Pkcs7>(&mut payload, plaintext_len)
+        .encrypt_padded_mut::<Pkcs7>(&mut payload[..], plaintext_len)
         .map_err(|_| PlaybackIdentityError::InvalidResponse)?
         .to_vec();
 
@@ -527,16 +558,16 @@ fn decrypt_tt_data(envelope: &[u8]) -> Result<Vec<u8>, PlaybackIdentityError> {
         return Err(PlaybackIdentityError::InvalidResponse);
     }
     let (key, iv) = derive_tt_key(&envelope[TT_MAGIC.len()..header_len])?;
-    let mut buffer = ciphertext.to_vec();
-    let plaintext = CbcDecryptor::new_from_slices(&key, &iv)
+    let mut buffer = Zeroizing::new(ciphertext.to_vec());
+    let plaintext = CbcDecryptor::new_from_slices(&key[..], &iv[..])
         .map_err(|_| PlaybackIdentityError::InvalidResponse)?
-        .decrypt_padded_mut::<Pkcs7>(&mut buffer)
+        .decrypt_padded_mut::<Pkcs7>(&mut buffer[..])
         .map_err(|_| PlaybackIdentityError::InvalidResponse)?;
     if plaintext.len() < 64 {
         return Err(PlaybackIdentityError::InvalidResponse);
     }
     let (digest, compressed) = plaintext.split_at(64);
-    let calculated = Sha512::digest(compressed);
+    let calculated = Zeroizing::new(Sha512::digest(compressed).to_vec());
     let mismatch = digest
         .iter()
         .zip(calculated.iter())
@@ -545,7 +576,7 @@ fn decrypt_tt_data(envelope: &[u8]) -> Result<Vec<u8>, PlaybackIdentityError> {
         return Err(PlaybackIdentityError::InvalidResponse);
     }
     let mut decoder = GzDecoder::new(Cursor::new(compressed));
-    let mut output = Vec::new();
+    let mut output = Zeroizing::new(Vec::new());
     decoder
         .by_ref()
         .take((MAX_PLAINTEXT_BYTES + 1) as u64)
@@ -554,25 +585,29 @@ fn decrypt_tt_data(envelope: &[u8]) -> Result<Vec<u8>, PlaybackIdentityError> {
     if output.len() > MAX_PLAINTEXT_BYTES {
         return Err(PlaybackIdentityError::ResponseTooLarge);
     }
-    Ok(output)
+    Ok(output.to_vec())
 }
 
-fn derive_tt_key(seed: &[u8]) -> Result<(Vec<u8>, Vec<u8>), PlaybackIdentityError> {
+fn derive_tt_key(
+    seed: &[u8],
+) -> Result<(Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>), PlaybackIdentityError> {
     if seed.len() != 32 {
         return Err(PlaybackIdentityError::InvalidArgument);
     }
-    let first = Sha512::digest(seed);
-    let mut salt = Vec::with_capacity(TT_SALT_HEX.len() / 2);
+    let first = Zeroizing::new(Sha512::digest(seed).to_vec());
+    let mut salt = Zeroizing::new(Vec::with_capacity(TT_SALT_HEX.len() / 2));
     for pair in TT_SALT_HEX.as_bytes().chunks_exact(2) {
         let high = hex_nibble(pair[0]).ok_or(PlaybackIdentityError::InvalidResponse)?;
         let low = hex_nibble(pair[1]).ok_or(PlaybackIdentityError::InvalidResponse)?;
         salt.push((high << 4) | low);
     }
-    let mut input = Vec::with_capacity(first.len() + salt.len());
-    input.extend_from_slice(&first);
-    input.extend_from_slice(&salt);
-    let derived = Sha512::digest(&input);
-    Ok((derived[..16].to_vec(), derived[16..32].to_vec()))
+    let mut input = Zeroizing::new(Vec::with_capacity(first.len() + salt.len()));
+    input.extend_from_slice(&first[..]);
+    input.extend_from_slice(&salt[..]);
+    let derived = Zeroizing::new(Sha512::digest(&input[..]).to_vec());
+    let key = Zeroizing::new(derived[..16].to_vec());
+    let iv = Zeroizing::new(derived[16..32].to_vec());
+    Ok((key, iv))
 }
 
 fn passport_gorgon(query: &str, body: &[u8], timestamp: u32, nonce: u16) -> String {
@@ -866,6 +901,14 @@ mod tests {
         );
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn system_entropy_fills_from_the_native_os_source() {
+        let mut bytes = [0u8; 32];
+        assert!(SystemPassportEntropy.fill_bytes(&mut bytes).is_ok());
+        assert!(bytes.iter().any(|byte| *byte != 0));
+    }
+
     #[test]
     fn passport_provider_sends_registration_then_best_effort_activation()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -910,6 +953,10 @@ mod tests {
             Some(APP_PACKAGE)
         );
         assert_eq!(header.get("req_id"), header.get("clientudid"));
+        assert_eq!(header.get("device_category").and_then(Value::as_str), Some("phone"));
+        assert_eq!(header.pointer("/custom/is_android_pad").and_then(Value::as_i64), Some(0));
+        assert!(requests[0].url.contains("dragon_device_type=phone"));
+        assert!(requests[0].url.contains("is_android_pad_screen=0"));
         assert_eq!(
             header.get("oaid").and_then(|value| value.get("id")),
             header.get("cdid")
@@ -920,4 +967,36 @@ mod tests {
         assert!(!format!("{identity:?}").contains("123456789"));
         Ok(())
     }
+#[test]
+    fn passport_activation_timeout_is_best_effort_after_registration()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let provider = PassportMiniReelIdentityProvider::new(FixtureEntropy);
+        let profile = fixture_profile();
+        let mut requests = Vec::new();
+        let mut count = 0usize;
+        let identity = provider.refresh_playback_identity(
+            &profile,
+            1_800_000_000_123,
+            &CancellationToken::new(),
+            &mut |request| {
+                requests.push(request);
+                count += 1;
+                if count == 1 {
+                    Ok(PlaybackResponse {
+                        status_code: 200,
+                        body: br#"{"code":0,"device_id_str":"123456789","install_id_str":"987654321"}"#.to_vec(),
+                    })
+                } else {
+                    Err(PlaybackError::Timeout)
+                }
+            },
+        )?;
+        assert_eq!(identity.device_id(), "123456789");
+        assert_eq!(identity.install_id(), "987654321");
+        assert_eq!(requests.len(), 2);
+        assert!(requests[0].url.contains(REGISTER_PATH));
+        assert!(requests[1].url.contains(ACTIVATE_PATH));
+        Ok(())
+    }
+
 }

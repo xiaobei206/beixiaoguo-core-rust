@@ -12,6 +12,8 @@ pub use identity::{
     CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError,
 };
 pub use passport_identity::{PassportEntropy, PassportMiniReelIdentityProvider};
+#[cfg(not(target_arch = "wasm32"))]
+pub use passport_identity::SystemPassportEntropy;
 pub use resolver::{
     PlaybackIdentityProvider, PlaybackProfile, PlaybackProtocol, PlaybackRequest,
     PlaybackResolveFailure, PlaybackResolveResult, PlaybackResolver, PlaybackResponse,
@@ -30,6 +32,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde::de::Deserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use zeroize::{Zeroize, Zeroizing};
 
 const MAX_STREAMS: usize = 32;
 const MAX_KEY_ENCODED: usize = 24 * 1024;
@@ -239,13 +242,17 @@ pub struct PlaybackKeyMaterial {
     encoded: String,
 }
 
+impl Drop for PlaybackKeyMaterial {
+    fn drop(&mut self) { self.encoded.zeroize(); }
+}
+
 impl PlaybackKeyMaterial {
     pub fn new(encoded: &str) -> Result<Self, PlaybackError> {
         let normalized = encoded.trim();
         if normalized.is_empty() || normalized.len() > MAX_KEY_ENCODED {
             return Err(PlaybackError::InvalidKeyMaterial);
         }
-        let decoded = decode_standard_base64(normalized)?;
+        let decoded = Zeroizing::new(decode_standard_base64(normalized)?);
         if decoded.len() < 4 || decoded.len() > MAX_KEY_DECODED {
             return Err(PlaybackError::InvalidKeyMaterial);
         }
@@ -280,6 +287,10 @@ impl Debug for PlaybackKeyMaterial {
 pub struct PlaybackDerivedKey {
     hex: String,
     version: String,
+}
+
+impl Drop for PlaybackDerivedKey {
+    fn drop(&mut self) { self.hex.zeroize(); self.version.zeroize(); }
 }
 
 impl PlaybackDerivedKey {
@@ -676,7 +687,7 @@ impl PlaybackSelection {
         let material = self
             .key_material()
             .ok_or(PlaybackError::InvalidKeyMaterial)?;
-        derive_spade(material.encoded().as_str())
+        derive_spade(material.encoded.as_str())
     }
 }
 
@@ -1447,7 +1458,7 @@ fn base64_digit(value: u8) -> Option<u8> {
 }
 
 fn derive_spade(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
-    let raw = decode_standard_base64(encoded.trim())?;
+    let raw = Zeroizing::new(decode_standard_base64(encoded.trim())?);
     if raw.len() < 4 {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
@@ -1472,15 +1483,15 @@ fn derive_spade(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
     }
     let marker_a = raw[tail - 2];
     let marker_b = raw[tail - 1];
-    let mut tag = Vec::with_capacity(prefix_len);
+    let mut tag = Zeroizing::new(Vec::with_capacity(prefix_len));
     for index in 0..prefix_len {
         let position = tail + index;
         let value = raw.get(position).ok_or(PlaybackError::InvalidKeyMaterial)?;
         tag.push(marker_b ^ marker_a ^ value);
     }
-    let mut buffer = raw[1..1 + output_len].to_vec();
+    let mut buffer = Zeroizing::new(raw[1..1 + output_len].to_vec());
     let v2 = tag.starts_with(b"app_v2") || tag.starts_with(b"web_v2");
-    scramble_key(&mut buffer, v2);
+    scramble_key(&mut buffer[..], v2);
 
     let version_length = hex_nibble(*buffer.first().ok_or(PlaybackError::InvalidKeyMaterial)?)
         .ok_or(PlaybackError::InvalidKeyMaterial)? as usize;
@@ -1666,8 +1677,13 @@ mod tests {
 
     #[test]
     fn invalid_material_and_invalid_representation_are_rejected() {
-        assert!(PlaybackKeyMaterial::new("not base64!").is_err());
-        assert!(PlaybackKeyMaterial::new("YQ==").is_err());
+        for invalid in [
+            "not base64!", "YQ==", "AAA", "A===", "AA=A", "AAAA====", "AB==", "AAB=",
+        ] {
+            assert!(PlaybackKeyMaterial::new(invalid).is_err(), "accepted {invalid:?}");
+        }
+        assert!(PlaybackKeyMaterial::new(&"A".repeat(MAX_KEY_ENCODED + 4)).is_err());
+        assert!(PlaybackKeyMaterial::new(&"A".repeat(21_848)).is_err());
         let mut invalid = PlaybackStreamCandidate {
             definition: "720p".to_owned(),
             url: "https://media.invalid/v.mp4".to_owned(),
@@ -2044,6 +2060,48 @@ mod tests {
         assert!(!format!("{derived}").contains(&version));
         assert!(!format!("{derived:?}").contains(&hex));
         assert!(!format!("{derived:?}").contains(&version));
+        Ok(())
+    }
+
+
+    #[test]
+    fn drm_key_material_never_bleeds_between_stream_selections()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let raw = fixture_text()?;
+        let mut candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
+        let mut unprotected = candidate.streams.first().ok_or("fixture has no stream")?.clone();
+        candidate.streams[0].codec = "h265".to_owned();
+        candidate.streams[0].definition = "1080p".to_owned();
+        unprotected.codec = "h264".to_owned();
+        unprotected.definition = "720p".to_owned();
+        unprotected.protected = false;
+        unprotected.encryption.clear();
+        candidate.streams.push(unprotected);
+
+        let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)?;
+        let clear_options = PlaybackOptions {
+            capabilities: PlaybackCapabilities {
+                supported_codecs: vec!["h264".to_owned()],
+                preferred_codecs: Vec::new(),
+            },
+            ..PlaybackOptions::default()
+        };
+        let clear = playback.select(&clear_options)?;
+        assert_eq!(clear.stream.codec, "h264");
+        assert!(clear.key_material().is_none());
+        assert_eq!(clear.derive_content_key(), Err(PlaybackError::InvalidKeyMaterial));
+
+        let protected_options = PlaybackOptions {
+            capabilities: PlaybackCapabilities {
+                supported_codecs: vec!["h265".to_owned()],
+                preferred_codecs: Vec::new(),
+            },
+            ..PlaybackOptions::default()
+        };
+        let protected = playback.select(&protected_options)?;
+        assert_eq!(protected.stream.codec, "h265");
+        assert!(protected.key_material().is_some());
+        assert_eq!(protected.derive_content_key()?.hex(), "0123456789abcdef0123456789abcdef");
         Ok(())
     }
 
