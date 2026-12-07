@@ -6963,3 +6963,67 @@ live_verification_checkpoint:
     Then re-inventory branches and open PRs. Do not emulate deletion with force
     updates or create an M5 branch until only main, rotator-state and at most one
     active Milestone branch remain.
+
+
+reviewer_live_readback_2026_12_07:
+  current_role: REVIEWER
+  observed_main_sha: e5c99a51d8f09bd0754a489dc82150191d47773b
+  observed_rotator_state_parent_sha: 84a2085cd81fd8fc7d58643dff1ff72f5d3f40d2
+  m4:
+    work_item_id: M4-PLAYBACK-DRM-001
+    disposition: ALREADY_ACCEPTED_AND_MERGED; NO_REPLACEMENT_PR_OR_BRANCH
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    pr_number: 4
+    pr_state: CLOSED
+    merged: true
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_ci:
+      workflow: Rust Fast CI
+      run_id: 47753015330
+      job_id: 146409991525
+      run_head_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+      status: completed
+      conclusion: success
+      required_steps: panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory
+      tests: "187 passed / 0 failed"
+    pr_head_ci:
+      workflow: Rust Fast CI
+      run_id: 47753147625
+      job_id: 146410400520
+      run_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+      status: completed
+      conclusion: success
+      tests: "187 passed / 0 failed"
+    acceptance_ledger_sha: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+    auditor_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    scoped_findings: "P0=0, P1=0, P2=0"
+    retained_gates: PM-CATALOG-017=M6_KEEP; PM-FIXTURE-029=PENDING_FIXTURE_AUDIT; AUD-M0-002=PRE_RELEASE_RIGHTS_GATE
+    limits: no_live_upstream, no_production_account, no_physical_device, no_physical_playback
+  governance_recheck:
+    branch_count: 8
+    permanent_branches: [main, rotator-state]
+    non_permanent_refs:
+      - rotator/m2-go-compat-transport-20261206
+      - rotator/m2-go-parity-fixes-20261206
+      - rotator/m2-transport-hardening-20261206
+      - rotator/m3-catalog-api-parity-20261206
+      - rotator/m4-playback-drm-20261206
+      - rotator-m2-payload-staging
+    open_pr_count: 0
+    pr1_state: CLOSED_UNMERGED
+    pr1_head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+    safe_delete_ref_capability: UNAVAILABLE_IN_CONNECTED_GITHUB_TOOLS
+    ref_delete_or_force_update_performed: false
+  reviewer_decision:
+    m4: CONFIRMED_ACCEPTED; DO_NOT_REOPEN_OR_REPLACE_PR_4
+    m5: BLOCKED_BY_ROTATOR_OPS_P2_001_UNTIL_SAFE_REF_CLEANUP
+  next_role: REVIEWER
+  next_task: >-
+    Obtain a genuinely authorized safe DELETE-ref capability. Re-fetch each candidate
+    ref and confirm whether unique work must be retained immediately before deletion.
+    Delete only with a real authorized ref-delete operation, then re-inventory every
+    branch and open PR. Do not force-update/repoint refs and do not create M5 until
+    the repository contains only main, rotator-state and at most one active Milestone
+    branch.
