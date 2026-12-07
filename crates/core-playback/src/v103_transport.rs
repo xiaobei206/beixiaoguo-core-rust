@@ -10,8 +10,8 @@ use core_protocol::{
     SigningInput, TransportLimits, V103Signer,
 };
 use std::collections::BTreeSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -348,8 +348,8 @@ fn signing_target(raw: &str) -> Option<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v103::V103DeviceMetadata;
     use crate::resolver::PlaybackProtocol;
+    use crate::v103::V103DeviceMetadata;
     use crate::{PlaybackIdentity, PlaybackProfile, V103PlaybackProfile};
     use core_protocol::{HttpResponse, Signature};
     use std::sync::Mutex;
@@ -643,8 +643,8 @@ mod tests {
     }
 
     #[test]
-    fn pre_cancelled_playback_never_signs_or_reaches_http()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn pre_cancelled_playback_never_signs_or_reaches_http() -> Result<(), Box<dyn std::error::Error>>
+    {
         let profile = profile();
         let request = crate::V103PlaybackProtocol::new().build_playback_request(
             crate::PlaybackRoute::VideoTab,
@@ -723,5 +723,4 @@ mod tests {
         assert_eq!(sent[0].1.max_response_body_bytes, 8);
         Ok(())
     }
-
 }
