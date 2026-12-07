@@ -8705,3 +8705,30 @@ governance_policy_correction_2026_12_07:
     the existing M6 branch and remain unmerged pending independent audit/review.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+
+# Live CI update — M6 governance-doc PR head — 2026-12-07
+
+m6_governance_docs_pr_head_ci_update:
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  observed_pr_head_sha: 2f40479561a27621cea7568b399baef38bd0b79d
+  run_id: 47855729892
+  workflow: Rust Fast CI
+  status_at_observation: in_progress
+  conclusion_at_observation: null
+  correction_to_previous_checkpoint: >-
+    A Rust Fast CI run was observed for the docs-updated PR head after the prior
+    checkpoint was written. The previous expectation that a docs-only update would
+    not require a Rust run remains policy guidance only; it must not override live
+    GitHub workflow facts. This run is not yet evidence of success.
+  next_role: AUDITOR
+  next_task: >-
+    Re-fetch PR #6 live head and Run 47855729892. Do not merge or hand off to Reviewer
+    until the run reaches a terminal conclusion and the exact current head/run relation
+    is verified. If successful, audit the complete current diff, including the new
+    policy and prompt; if failed, collect all failed jobs/steps/logs and return the
+    complete issue set as one remediation batch. Never claim this in-progress run passed.
+  background_worker: NONE
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
