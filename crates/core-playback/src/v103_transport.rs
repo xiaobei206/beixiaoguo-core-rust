@@ -1054,10 +1054,7 @@ mod tests {
         ] {
             let signing_inputs = Arc::new(Mutex::new(Vec::new()));
             let requests = Arc::new(Mutex::new(Vec::new()));
-            let responses = Arc::new(Mutex::new(VecDeque::from([(
-                status,
-                Vec::new(),
-            )])));
+            let responses = Arc::new(Mutex::new(VecDeque::from([(status, Vec::new())])));
             let transport = V103PlaybackTransport::new(
                 Arc::new(ScriptedRoundTripper {
                     responses,
@@ -1085,8 +1082,7 @@ mod tests {
             );
             assert_eq!(result.resolution.diagnostics.requests, 1);
             assert_eq!(
-                result.resolution.diagnostics.selected_route,
-                None,
+                result.resolution.diagnostics.selected_route, None,
                 "HTTP status {status} selected a route"
             );
             assert!(!result.resolution.diagnostics.fallback_used);
@@ -1111,5 +1107,4 @@ mod tests {
         }
         Ok(())
     }
-
 }
