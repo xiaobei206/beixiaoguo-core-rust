@@ -57,3 +57,11 @@
 - Exact candidate CI run #240: `47737939563`, head `5281363a96e4abad7dd9babec51d6ea858c08783`, currently in progress at checkpoint (job `146362267598`). No outcome claimed yet; poll this exact run and inspect Format/Clippy/Build/Test/License.
 - Failure counters remain `root_attempt_count=87`, `same_root_failure_streak=0`, `strategy_switch_count=4`, `infra_failure_count=1`; the new CI is still running and has not yet become a counted failure.
 - Next: close any exact-head CI or behavior issue; extend integration coverage for fallback/error/terminal classifications and verify applicable CLI/parity commands. Only after M4E evidence is complete may work hand off to independent AUDITOR. Do not self-audit, mark ready, merge or release.
+
+## M4E rustfmt correction checkpoint — 2026-12-06
+
+- Exact run #240 (47737939563) completed failure on SHA 5281363a96e4abad7dd9babec51d6ea858c08783; all setup steps passed, but Format failed on the new test signature layout, long assert formatting and trailing blank line. Clippy/Build/Test/license were skipped by the workflow dependency chain. This is one engineering failure, not infrastructure.
+- Failure counters updated monotonically: root_attempt_count=88, same_root_failure_streak=1, strategy_switch_count=4, infra_failure_count=1; deep-replan marker 100 and next threshold 150 remain unchanged. Another same-root failure would hit the threshold of three and trigger a materially different strategy.
+- Corrective commit: d864facf44dbd730107e9e1310372fa5807f93b8 (parent 5281363a96e4abad7dd9babec51d6ea858c08783). It applies the exact rustfmt diff and corrects the dynamic JSON map key to evaluate the content_type_key expression (rather than risk serializing its identifier spelling), which the new content-type-1004 test specifically guards.
+- The integration test in this commit exercises V103 adapter -> Core signer/transport -> resolver -> parser -> selection -> diagnostics. PR #4 remains open/draft/unmerged.
+- Poll Rust Fast CI on exact SHA d864facf44dbd730107e9e1310372fa5807f93b8; no green result is yet claimed. On failure, inspect exact logs, preserve counters, and repair automatically.
