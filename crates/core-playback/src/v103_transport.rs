@@ -2,8 +2,8 @@
 
 use crate::identity::CancellationToken;
 use crate::resolver::{PlaybackRequest, PlaybackResponse, PlaybackTransport};
-use crate::{PlaybackError, PlaybackSigningMode};
 use crate::v103::{V103DeviceMetadata, V103PlaybackProfile};
+use crate::{PlaybackError, PlaybackSigningMode};
 use core_model::{CoreError, ErrorCode};
 use core_protocol::{
     CancellationToken as CoreCancellationToken, HttpClient, HttpRequest, RedirectPolicy,
@@ -79,7 +79,10 @@ impl<T: RoundTripper, B: SignatureBackend> std::fmt::Debug for V103PlaybackTrans
         formatter
             .debug_struct("V103PlaybackTransport")
             .field("config", &self.config)
-            .field("active_requests", &self.active_requests.load(Ordering::Acquire))
+            .field(
+                "active_requests",
+                &self.active_requests.load(Ordering::Acquire),
+            )
             .finish_non_exhaustive()
     }
 }
@@ -109,10 +112,14 @@ impl<T: RoundTripper> RoundTripper for SharedRoundTripper<T> {
         let active = self.active.fetch_add(1, Ordering::AcqRel);
         if active >= self.limit {
             self.active.fetch_sub(1, Ordering::AcqRel);
-            return Err(CoreError::new(ErrorCode::ConcurrencyLimit, "playback.transport.concurrency"));
+            return Err(CoreError::new(
+                ErrorCode::ConcurrencyLimit,
+                "playback.transport.concurrency",
+            ));
         }
         let _guard = ActiveRequestGuard(Arc::clone(&self.active));
-        self.inner.round_trip(request, cancellation, deadline, limits)
+        self.inner
+            .round_trip(request, cancellation, deadline, limits)
     }
 }
 
@@ -293,8 +300,20 @@ fn is_token_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric()
         || matches!(
             byte,
-            0x21 | 0x23 | 0x24 | 0x25 | 0x26 | 0x27 | 0x2A | 0x2B | 0x2D | 0x2E | 0x5E
-                | 0x5F | 0x60 | 0x7C | 0x7E
+            0x21 | 0x23
+                | 0x24
+                | 0x25
+                | 0x26
+                | 0x27
+                | 0x2A
+                | 0x2B
+                | 0x2D
+                | 0x2E
+                | 0x5E
+                | 0x5F
+                | 0x60
+                | 0x7C
+                | 0x7E
         )
 }
 
@@ -403,10 +422,9 @@ mod tests {
                 .map_err(|_| CoreError::new(ErrorCode::Transport, "test.sign.lock"))?
                 .push(input.clone());
             let url = if self.rewrite_path {
-                input.url.replace(
-                    "/reading/bookapi/video_tab/video_model/v1/",
-                    "/unexpected/",
-                )
+                input
+                    .url
+                    .replace("/reading/bookapi/video_tab/video_model/v1/", "/unexpected/")
             } else {
                 input.url.clone()
             };
@@ -452,7 +470,11 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let profile = profile();
         let request = crate::V103PlaybackProtocol::new().build_playback_request(
-            crate::PlaybackRoute::VideoTab, "episode-transport-1", 1, &profile, 1_800_000_000_000
+            crate::PlaybackRoute::VideoTab,
+            "episode-transport-1",
+            1,
+            &profile,
+            1_800_000_000_000
         )?;
         let inputs = Arc::new(Mutex::new(Vec::new()));
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -467,19 +489,40 @@ mod tests {
                 rewrite_path: false,
             }),
         );
-        assert_eq!(transport.execute(&request, &CancellationToken::new(), 4096)?.status_code, 200);
-        let signed = inputs.lock().map_err(|_| std::io::Error::other("signing lock"))?;
+        assert_eq!(
+            transport
+                .execute(&request, &CancellationToken::new(), 4096)?
+                .status_code,
+            200
+        );
+        let signed = inputs
+            .lock()
+            .map_err(|_| std::io::Error::other("signing lock"))?;
         assert_eq!(signed.len(), 1);
         assert_eq!(signed[0].body, Some(Vec::new()));
         assert_eq!(signed[0].family, SigningFamily::PlaybackV5);
         drop(signed);
-        let sent = requests.lock().map_err(|_| std::io::Error::other("http lock"))?;
+        let sent = requests
+            .lock()
+            .map_err(|_| std::io::Error::other("http lock"))?;
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].0.body, None);
         assert!(sent[0].0.signed);
-        assert!(sent[0].0.headers.iter().any(|(name, _)| name == "User-Agent"));
+        assert!(
+            sent[0]
+                .0
+                .headers
+                .iter()
+                .any(|(name, _)| name == "User-Agent")
+        );
         assert!(sent[0].0.headers.iter().any(|(name, _)| name == "Cookie"));
-        assert!(sent[0].0.headers.iter().any(|(name, _)| name == "x-test-signature"));
+        assert!(
+            sent[0]
+                .0
+                .headers
+                .iter()
+                .any(|(name, _)| name == "x-test-signature")
+        );
         assert_eq!(sent[0].1.max_response_body_bytes, 4096);
         Ok(())
     }
@@ -489,7 +532,11 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let profile = profile();
         let request = crate::V103PlaybackProtocol::new().build_playback_request(
-            crate::PlaybackRoute::SingleV5, "episode-transport-2", 1, &profile, 1_800_000_000_000
+            crate::PlaybackRoute::SingleV5,
+            "episode-transport-2",
+            1,
+            &profile,
+            1_800_000_000_000
         )?;
         let inputs = Arc::new(Mutex::new(Vec::new()));
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -506,11 +553,18 @@ mod tests {
         );
         transport.execute(&request, &CancellationToken::new(), 8192)?;
         let signed = inputs.lock().map_err(|_| std::io::Error::other("signing lock"))?;
-        let sent = requests.lock().map_err(|_| std::io::Error::other("http lock"))?;
+        let sent = requests
+            .lock()
+            .map_err(|_| std::io::Error::other("http lock"))?;
         assert_eq!(signed[0].body.as_ref(), Some(&request.body));
         assert_eq!(sent[0].0.body.as_ref(), Some(&request.body));
         assert_eq!(
-            sent[0].0.headers.iter().find(|(name, _)| name == "Content-Encoding").map(|(_, value)| value.as_str()),
+            sent[0]
+                .0
+                .headers
+                .iter()
+                .find(|(name, _)| name == "Content-Encoding")
+                .map(|(_, value)| value.as_str()),
             Some("gzip")
         );
         Ok(())
@@ -520,7 +574,11 @@ mod tests {
     fn signer_cannot_change_authority_or_path() -> Result<(), Box<dyn std::error::Error>> {
         let profile = profile();
         let request = crate::V103PlaybackProtocol::new().build_playback_request(
-            crate::PlaybackRoute::VideoTab, "episode-transport-3", 1, &profile, 1_800_000_000_000
+            crate::PlaybackRoute::VideoTab,
+            "episode-transport-3",
+            1,
+            &profile,
+            1_800_000_000_000
         )?;
         let requests = Arc::new(Mutex::new(Vec::new()));
         let transport = V103PlaybackTransport::new(
@@ -538,7 +596,12 @@ mod tests {
             transport.execute(&request, &CancellationToken::new(), 4096),
             Err(PlaybackError::Signature)
         );
-        assert!(requests.lock().map_err(|_| std::io::Error::other("http lock"))?.is_empty());
+        assert!(
+            requests
+                .lock()
+                .map_err(|_| std::io::Error::other("http lock"))?
+                .is_empty()
+        );
         Ok(())
     }
 
@@ -547,7 +610,11 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let profile = profile();
         let request = crate::V103PlaybackProtocol::new().build_playback_request(
-            crate::PlaybackRoute::VideoTab, "episode-transport-4", 1, &profile, 1_800_000_000_000
+            crate::PlaybackRoute::VideoTab,
+            "episode-transport-4",
+            1,
+            &profile,
+            1_800_000_000_000
         )?;
         let requests = Arc::new(Mutex::new(Vec::new()));
         let transport = V103PlaybackTransport::new(
