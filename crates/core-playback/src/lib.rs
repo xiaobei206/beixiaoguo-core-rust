@@ -3,6 +3,9 @@
 //! Wrapped DRM material is opaque, stream-scoped and redacted from every
 //! ordinary formatting/serialization path.
 
+pub mod identity;
+pub use identity::{CancellationToken, PlaybackIdentity, PlaybackIdentityCache, PlaybackIdentityError};
+
 use std::fmt::{self, Debug, Display, Formatter};
 use std::sync::atomic::{AtomicU32, Ordering};
 
