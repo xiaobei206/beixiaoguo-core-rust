@@ -1,8 +1,8 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M6_AUDIT_RETURN_TO_DEVELOPER
-role: DEVELOPER
+status: M6_AUDIT_READY
+role: AUDITOR
 mode: M6_REMEDIATION_HANDOFF
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
@@ -29,47 +29,80 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
 
-# Historical counters are immutable: retain exact live values, no reset.
+# Historical counters are preserved exactly from the prior live checkpoint.
+# The two intermediate CI failures below were engineering failures, not infrastructure failures.
 root_attempt_count: 131
 strategy_switch_count: 12
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 131
 
 base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-code_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
+code_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
 patch_sha: null
-acceptance_doc_sha: 3f4c82c1935556a647607020421bcbe436937b6f
+acceptance_doc_sha: 5312f08b8d3c6fafbc6e1dc5c3605edec4efd6ed
 candidate_pr_number: 6
 candidate_branch: rotator/m6-runtime-rpc-20261207
 candidate_pr_state: OPEN_UNMERGED
 candidate_pr_base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
-candidate_pr_head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
+candidate_pr_head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
 
 candidate_ci:
   workflow: Rust Fast CI
-  run_id: 47862582688
-  job_id: 146780311362
-  head_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
+  run_id: 47870755747
+  job_id: 146809238739
+  head_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
   status: completed
   conclusion: success
-  required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+  test_count: 221
+  failed_tests: 0
+  required_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
 
 exact_pr_head_ci:
   workflow: Rust Fast CI
-  run_id: 47862859723
-  job_id: 146781297843
-  head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
+  run_id: 47871065709
+  job_id: 146810358152
+  head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
   status: completed
   conclusion: success
-  test_count: 217
+  test_count: 221
   failed_tests: 0
-  required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
-  caveat: Standalone parity-cli verify-m6 process not separately run locally; local Rust toolchain unavailable.
+  required_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
+
+candidate_ci_history:
+  - head_sha: 3358c03ec977c29305bb5723d42aa973c366bc1f
+    run_id: 47869924653
+    job_id: 146806329748
+    conclusion: failure
+    failed_step: Format
+    disposition: Rustfmt diff applied to next candidate; not an infrastructure failure.
+  - head_sha: 8fd9f28a3df152a473de86b32b228dd63b0223ad
+    run_id: 47870260391
+    job_id: 146807517114
+    conclusion: failure
+    failed_step: Clippy
+    root_causes:
+      - identical fake transport response branches
+      - synthetic rejection codes 263175/263176 incorrectly typed as u16
+    disposition: branches consolidated and test response codes widened to u32; current code and exact PR head workflows both passed.
 
 audit_sha: 2991c15a473de6e756fedc94ab0eba7146e77519
 previous_audit_sha: a096cb9303e42d26269625da9bde3be5d62e96af
 reviewed_sha: null
-reviewer_disposition: AUDIT_RETURN_TO_DEVELOPER; P0=0, P1=1, P2=1; not ready for REVIEWER
+reviewer_disposition: AUDITOR_PENDING; developer candidate and exact-SHA CI evidence are ready for independent re-audit; no Reviewer decision exists.
 
 latest_audit_report:
   path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-0124dded.md
@@ -84,31 +117,38 @@ latest_audit_report:
   open_p1: [AUD-M6-006]
   open_p2: [AUD-M6-007]
   verified_fixed: [AUD-M6-001, AUD-M6-004, AUD-M6-005]
-  next_role: DEVELOPER
+  historical_for_current_candidate: true
+  next_role_after_developer_handoff: AUDITOR
 
 latest_handoff:
-  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-0124dded.md
-  handoff_blob_sha: 2e2d2d6864dc4a428f83aa2d9214ee840358e723
-  handoff_commit_sha: 31f830fde82d1f9a674b1d558bbc8e3d46fc00c5
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-516caca.md
+  handoff_blob_sha: fe6d8269d524ea89955a96138a4df4d4b47ab4f4
+  handoff_commit_sha: 9dfcab28b963ca2bd813fb5039272dfa58df3828
   committed_with_state: false
-  next_role: DEVELOPER
+  next_role: AUDITOR
 
 candidate_findings:
   P0: []
   P1:
     - id: AUD-M6-006
-      summary: SeriesBatch path does not classify v1.0.3 device rejection or perform bounded operation-level recovery.
+      summary: SeriesBatch path did not classify v1.0.3 device rejection or perform bounded operation-level recovery.
+      developer_candidate_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+      developer_evidence: Both codes classify before parsing; one-shot host-mediated recovery; entire plan retry under same request budget; repeated rejection and exhaustion tests.
+      independent_status: PENDING_AUDITOR_RECHECK
       required: >-
-        Detect BaseResp StatusCode 263175 and 263176 before parser empty-success handling;
-        propagate typed rejection; at-most-once recovery with the same aggregate request budget;
-        add deterministic tests for both codes, one replacement/retry, repeated rejection and budget exhaustion.
+        Independently verify BaseResp StatusCode 263175 and 263176 precedence; typed rejection;
+        partial-row discard; at-most-once atomic identity recovery; complete-plan restart; and the
+        same aggregate request budget across preflight, recovery, retry and all fallback requests.
   P2:
     - id: AUD-M6-007
-      summary: SeriesBatch preflight drops anonymous guest cookies and repeats activation without heartbeat/state reuse.
+      summary: SeriesBatch preflight dropped anonymous guest cookies and repeated activation without heartbeat/state reuse.
+      developer_candidate_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+      developer_evidence: Allowlisted Set-Cookie propagation; explicit host lifecycle contract for heartbeat attempt/success persistence and activation reuse; deterministic synthetic tests.
+      independent_status: PENDING_AUDITOR_RECHECK
       required: >-
-        Propagate validated allowlisted ttreq/store-region/store-region-src values, implement
-        due/attempt heartbeat under the same bounded budget or a testable host contract, and
-        avoid repeated activation of an unchanged active identity. Add synthetic integration tests.
+        Independently verify cookie parsing and allowlist, host contract semantics, heartbeat
+        callback/timestamp ordering, activation reuse for unchanged identities, and host concurrency
+        requirements. Confirm remaining production host integration boundaries are accurately disclosed.
   verified_fixed:
     - AUD-M6-001: typed one-shot SeriesBatch operation, aggregate budget and real fallback integration tests.
     - AUD-M6-004: corrected parity document paths in candidate Rotator prompt.
@@ -123,10 +163,13 @@ local_rust_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
 next_task: >-
-  On the existing M6 branch and PR #6, fix AUD-M6-006 device-rejection classification and
-  bounded one-shot recovery under the same total request budget. Also resolve AUD-M6-007 guest
-  cookie propagation, heartbeat refresh and repeated activation parity. Add deterministic
-  synthetic integration coverage, update the append-only acceptance ledger/handoff, run
-  exact-new-SHA CI, and request a fresh independent audit. Do not merge, tag or release.
+  Independent AUDITOR: re-fetch the complete exact PR #6 HEAD 516caca19f0f56db717b34391c55dab14d47aaa9,
+  candidate code SHA 3dfab0ef403f4f5431074613487085cad763b3a8, append-only acceptance evidence and both
+  exact-SHA Rust Fast CI runs (47870755747 for code; 47871065709 for final PR HEAD). Re-audit
+  AUD-M6-006 and AUD-M6-007 plus the full cumulative PR diff, all KEEP/source/license/security/
+  resource/concurrency/cancellation boundaries. Do not trust developer assertions as audit findings.
+  If any P0/P1 remains, return the complete set to DEVELOPER for one remediation batch on the same
+  M6 branch/PR. Only if P0/P1 are independently zero may a separate REVIEWER decide acceptance.
+  Do not merge, tag, release or create the next Milestone.
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
