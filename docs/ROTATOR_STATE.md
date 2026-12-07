@@ -7120,3 +7120,117 @@ latest_rotator_turn_verification:
       at most one active Milestone branch may the next role become DEVELOPER for
       one batched M5 work item. If no genuine DELETE-ref operation is available,
       leave refs untouched and keep M5 blocked.
+
+
+latest_governance_tree_recheck:
+  checked_on: "2026-12-07"
+  role: REVIEWER
+  main_head: e5c99a51d8f09bd0754a489dc82150191d47773b
+  rotator_state_parent_sha: 8955195e2bc2e5f0b7983322cc08af7d97ab8cfe
+  rotator_state_blob_before_write: e66c029c28e4c6e022eaaaf0bc7dac3aa3ff1b77
+  m4_live_status:
+    pr_number: 4
+    pr_state: closed
+    merged: true
+    head_ref: rotator/m4-playback-drm-20261206
+    pr_head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+    merge_sha: 128ba6b04a6b4670dd7f1124cc34d68a74ac9e06
+    code_sha: 36acb166f3c40148f941440d512a6366c7cdbd56
+    code_sha_ci: "Rust Fast CI #47753015330 / job 146409991525; exact SHA; completed/success"
+    pr_head_ci: "Rust Fast CI #47753147625 / job 146410400520; exact SHA; completed/success"
+    both_ci_required_steps: [panic_unsafe_policy, Format, Clippy, Build, Test, dependency_license_advisory]
+    tests_each: "187 passed / 0 failed"
+    auditor_report_commit: 7404234c9ecece985c79b48abe5decd4f5ff9265
+    reviewer_report_commit: d248b914ad3fe7b73b15baaece7a9589f6f93ff3
+    m4_scoped_findings: "P0=0, P1=0, P2=0"
+    acceptance_ledger_blob_on_main: 668f0b35e33dd11ffb3e0dd21f353080f3212996
+    parity_matrix_blob_on_main: 216db9974e58ad077259e1c22a5770d43518dc91
+    remaining_m4_gap: NONE_RECORDED
+    disposition: ACCEPTED_AND_MERGED; DO_NOT_REOPEN_OR_REPLACE_PR_4
+    retained_gates: [PM-CATALOG-017_M6_KEEP, PM-FIXTURE-029_PENDING_FIXTURE_AUDIT, AUD-M0-002_PRE_RELEASE_RIGHTS_GATE, production_Legacy_signer_absent, host_CSPRNG_wiring_unproven]
+  live_repository_inventory:
+    main_tree_sha: 2258e7d680df0323d2352101304404460d5e0a3d
+    branch_count: 8
+    open_pr_count: 0
+    permanent_branches: [main, rotator-state]
+    branch_tree_comparison:
+      method: "Exact recursive Git tree blob-SHA comparison against current main; all trees non-truncated."
+      branch_only_paths: 0
+      branches:
+        - ref: rotator/m2-go-compat-transport-20261206
+          head_sha: 9c3dece32bb0e1ff4367044a27662a4dc396f1fe
+          tree_sha: 0547db3599a6a2a13bb4f4a79f303ebec3236114
+          main_paths_missing_from_branch: 92
+          same_paths_with_different_blobs: 14
+          graph_compare: "diverged; 19 ahead / 11 behind"
+          associated_pr: 2
+          pr_disposition: MERGED
+        - ref: rotator/m2-go-parity-fixes-20261206
+          head_sha: 261827bf45fe4e018c10a03d35f90d1c5f690f0e
+          tree_sha: e54c448a2969e91b7218416a7089f514efd18cdd
+          main_paths_missing_from_branch: 92
+          same_paths_with_different_blobs: 17
+          graph_compare: "behind; 0 ahead / 11 behind"
+          associated_pr: NONE
+          pr_disposition: NO_OPEN_PR
+        - ref: rotator/m2-transport-hardening-20261206
+          head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+          tree_sha: 4dd57ac8f101e23fbd9f9f7b4b1cc65caafc73fe
+          main_paths_missing_from_branch: 92
+          same_paths_with_different_blobs: 17
+          graph_compare: "diverged; 4 ahead / 15 behind"
+          associated_pr: 1
+          pr_disposition: CLOSED_UNMERGED; independent audit/reviewer disposition OBSOLETE_REDUNDANT; four historical unique commits
+        - ref: rotator/m3-catalog-api-parity-20261206
+          head_sha: 500f773c4f9b26a5b5a4be5bd538b21582751f3c
+          tree_sha: 8efd73721d95f3cd0c6a2c417e46d8278086b64a
+          main_paths_missing_from_branch: 15
+          same_paths_with_different_blobs: 11
+          graph_compare: "diverged; 90 ahead / 9 behind"
+          associated_pr: 3
+          pr_disposition: MERGED
+        - ref: rotator/m4-playback-drm-20261206
+          head_sha: 3f3c41b9422679f897fb4e181ab6d907602f35e8
+          tree_sha: ac9a679ca2eb0c9fbd0863e1d5bec01da755c9a4
+          main_paths_missing_from_branch: 0
+          same_paths_with_different_blobs: 7
+          differing_paths_are_docs_or_lockfile_only: true
+          code_path_blob_differences: 0
+          graph_compare: "diverged; 99 ahead / 7 behind"
+          associated_pr: 4
+          pr_disposition: MERGED
+        - ref: rotator-m2-payload-staging
+          head_sha: bfe3a1dd9a4709091c02caded254eef028930a6a
+          tree_sha: ca75796ab53102f1d8dab312a3cd9fd93f314d6d
+          main_paths_missing_from_branch: 93
+          same_paths_with_different_blobs: 18
+          graph_compare: "behind; 0 ahead / 34 behind"
+          associated_pr: NONE
+          pr_disposition: NO_OPEN_PR
+    pr_states:
+      pr1: CLOSED_UNMERGED
+      pr2: CLOSED_MERGED
+      pr3: CLOSED_MERGED
+      pr4: CLOSED_MERGED
+  governance_decision:
+    work_item: ROTATOR-OPS-P2-001
+    status: OPEN_HARD_BLOCK_BEFORE_M5_BRANCH_CREATION
+    safe_delete_ref_capability: NOT_EXPOSED_BY_CONNECTED_GITHUB_TOOLS
+    deletion_or_ref_repoint_performed: false
+    note: >-
+      All six non-permanent refs have zero branch-exclusive paths relative to main,
+      but several contain differing older blobs and PR #1 retains four graph-unique
+      commits already independently dispositioned as obsolete/redundant. Tree evidence
+      is recorded for a safe cleanup review; it is not itself a ref deletion. Do not
+      use update_ref force/repointing as a substitute for DELETE. Re-fetch each exact
+      candidate ref and its PR immediately before each genuine authorized deletion.
+  reviewer_result:
+    m4: ACCEPTED_AND_MERGED
+    m5: BLOCKED_PENDING_AUTHORIZED_SAFE_REF_CLEANUP
+    next_role: REVIEWER
+    next_task: >-
+      Obtain a genuinely authorized GitHub DELETE-ref capability. Re-fetch each of
+      the six non-permanent refs and associated PR immediately before deleting it;
+      delete only through the actual DELETE-ref operation. Then re-query all refs and
+      open PRs. Only when the layout is main + rotator-state + at most one active
+      Milestone branch may the next role become DEVELOPER for one batched M5 work item.
