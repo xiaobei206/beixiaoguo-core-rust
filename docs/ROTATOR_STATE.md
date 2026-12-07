@@ -1,8 +1,8 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M6_AUDIT_READY
-role: AUDITOR
+status: M6_REMEDIATION_REQUIRED
+role: DEVELOPER
 mode: M6_REMEDIATION_HANDOFF
 milestone: M6
 work_item_id: M6-RUNTIME-RPC-001
@@ -99,60 +99,71 @@ candidate_ci_history:
       - synthetic rejection codes 263175/263176 incorrectly typed as u16
     disposition: branches consolidated and test response codes widened to u32; current code and exact PR head workflows both passed.
 
-audit_sha: 2991c15a473de6e756fedc94ab0eba7146e77519
-previous_audit_sha: a096cb9303e42d26269625da9bde3be5d62e96af
+audit_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
+previous_audit_sha: 2991c15a473de6e756fedc94ab0eba7146e77519
 reviewed_sha: null
-reviewer_disposition: AUDITOR_PENDING; developer candidate and exact-SHA CI evidence are ready for independent re-audit; no Reviewer decision exists.
+reviewer_disposition: NOT_READY_P0_P1_OPEN; independent Reviewer must wait for a new audited SHA.
 
 latest_audit_report:
-  path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-0124dded.md
-  report_blob_sha: 2991c15a473de6e756fedc94ab0eba7146e77519
-  report_commit_sha: 31f830fde82d1f9a674b1d558bbc8e3d46fc00c5
-  audited_code_sha: aafd75d97d59eb66dc9abe230b131a0e5c5fde6f
-  audited_pr_head_sha: 0124dded0a14a9887c0c5af08ab34267295b037f
+  path: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-516caca.md
+  report_blob_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
+  report_commit_sha: a362f79fa9bd7334e496580705bc85010e0a5223
+  audited_code_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+  audited_pr_head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
   decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
   p0: 0
-  p1: 1
-  p2: 1
-  open_p1: [AUD-M6-006]
-  open_p2: [AUD-M6-007]
-  verified_fixed: [AUD-M6-001, AUD-M6-004, AUD-M6-005]
-  historical_for_current_candidate: true
-  next_role_after_developer_handoff: AUDITOR
+  p1: 2
+  p2: 2
+  open_p1: [AUD-M6-008, AUD-M6-009]
+  open_p2: [AUD-M6-007, AUD-M6-010]
+  verified_fixed: [AUD-M6-001, AUD-M6-004, AUD-M6-005, AUD-M6-006]
+  next_role_after_audit: DEVELOPER
 
 latest_handoff:
-  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-developer-to-auditor-516caca.md
-  handoff_blob_sha: fe6d8269d524ea89955a96138a4df4d4b47ab4f4
-  handoff_commit_sha: 9dfcab28b963ca2bd813fb5039272dfa58df3828
+  path: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-516caca.md
+  handoff_blob_sha: c498a872ec6f26b663f9acd8f66c1b3a25c56b44
+  handoff_commit_sha: a362f79fa9bd7334e496580705bc85010e0a5223
   committed_with_state: false
-  next_role: AUDITOR
+  next_role: DEVELOPER
 
 candidate_findings:
   P0: []
   P1:
-    - id: AUD-M6-006
-      summary: SeriesBatch path did not classify v1.0.3 device rejection or perform bounded operation-level recovery.
+    - id: AUD-M6-008
+      summary: Recovery host reuses rejected profile's local anonymous identity material and stale lifecycle metadata.
       developer_candidate_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
-      developer_evidence: Both codes classify before parsing; one-shot host-mediated recovery; entire plan retry under same request budget; repeated rejection and exhaustion tests.
-      independent_status: PENDING_AUDITOR_RECHECK
+      independent_status: OPEN
       required: >-
-        Independently verify BaseResp StatusCode 263175 and 263176 precedence; typed rejection;
-        partial-row discard; at-most-once atomic identity recovery; complete-plan restart; and the
-        same aggregate request budget across preflight, recovery, retry and all fallback requests.
+        Generate a fresh anonymous profile with secure entropy for recovery; regenerate cdid,
+        openudid, clientudid, oaid and req_id; reset stale cookies, EGDI, heartbeat and registration
+        metadata; set Go-compatible timestamps; and test the actual registration request body.
+    - id: AUD-M6-009
+      summary: Heartbeat treats every 2xx as success without classifying/parsing body or checking identity.
+      developer_candidate_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+      independent_status: OPEN
+      required: >-
+        Classify v1.0.3 rejections, parse the heartbeat registration envelope, require the same
+        identity pair, refresh EGDI and allowlisted cookies only on valid response, and never persist
+        successful-heartbeat time for malformed, rejected, mismatched or failed exchanges.
   P2:
     - id: AUD-M6-007
-      summary: SeriesBatch preflight dropped anonymous guest cookies and repeated activation without heartbeat/state reuse.
-      developer_candidate_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
-      developer_evidence: Allowlisted Set-Cookie propagation; explicit host lifecycle contract for heartbeat attempt/success persistence and activation reuse; deterministic synthetic tests.
-      independent_status: PENDING_AUDITOR_RECHECK
+      summary: Guest cookie propagation and host lifecycle contract are partially implemented; heartbeat response semantics remain open under AUD-M6-009.
+      independent_status: PARTIALLY_FIXED_OPEN
       required: >-
-        Independently verify cookie parsing and allowlist, host contract semantics, heartbeat
-        callback/timestamp ordering, activation reuse for unchanged identities, and host concurrency
-        requirements. Confirm remaining production host integration boundaries are accurately disclosed.
+        Preserve validated cookie allowlist and activation reuse; finish heartbeat semantics and
+        retain explicit host-owned durable ProfileStore/scheduler boundary in documentation.
+    - id: AUD-M6-010
+      summary: Test lifecycle host holds global mutex while network callbacks execute.
+      independent_status: OPEN
+      required: >-
+        Release the state lock around callbacks, then compare generation and atomically commit;
+        add concurrent same-generation recovery and cancellation tests.
   verified_fixed:
-    - AUD-M6-001: typed one-shot SeriesBatch operation, aggregate budget and real fallback integration tests.
-    - AUD-M6-004: corrected parity document paths in candidate Rotator prompt.
-    - AUD-M6-005: removed stale hard-coded current failure count from candidate automation policy.
+    - AUD-M6-001: typed one-shot SeriesBatch operation, aggregate request budget and real fallback integration tests.
+    - AUD-M6-004: corrected parity document paths in dynamic Rotator prompt.
+    - AUD-M6-005: removed stale historical failure-count literal from automation policy.
+    - AUD-M6-006: 263175/263176 classification, typed one-shot recovery, full-plan retry and shared-budget regression coverage.
+
 
 retained_KEEP: [PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017]
 retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
@@ -163,13 +174,39 @@ local_rust_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
 next_task: >-
-  Independent AUDITOR: re-fetch the complete exact PR #6 HEAD 516caca19f0f56db717b34391c55dab14d47aaa9,
-  candidate code SHA 3dfab0ef403f4f5431074613487085cad763b3a8, append-only acceptance evidence and both
-  exact-SHA Rust Fast CI runs (47870755747 for code; 47871065709 for final PR HEAD). Re-audit
-  AUD-M6-006 and AUD-M6-007 plus the full cumulative PR diff, all KEEP/source/license/security/
-  resource/concurrency/cancellation boundaries. Do not trust developer assertions as audit findings.
-  If any P0/P1 remains, return the complete set to DEVELOPER for one remediation batch on the same
-  M6 branch/PR. Only if P0/P1 are independently zero may a separate REVIEWER decide acceptance.
-  Do not merge, tag, release or create the next Milestone.
+  DEVELOPER: perform one complete remediation batch on the existing M6 branch
+  rotator/m6-runtime-rpc-20261207 and PR #6 only. Close AUD-M6-008 and AUD-M6-009 P1 blockers,
+  finish the remaining AUD-M6-007 lifecycle contract, and fix AUD-M6-010 lock-across-I/O test
+  adapter behavior. Preserve PM-CLIENT-001, PM-CLIENT-002 and PM-CATALOG-017; retain host-owned
+  durable ProfileStore and MediaSource boundaries as explicitly disclosed integration contracts.
+  Update tests, synthetic fixtures/provenance and PARITY_ACCEPTANCE as needed without reducing
+  assertions. Complete the whole batch before one PR update. Verify the new exact PR-head SHA with
+  required Rust Fast CI and all relevant checks, then persist a developer-to-auditor handoff.
+  The next role is independent AUDITOR. Do not merge, tag, release, create another branch or PR,
+  or reset historical counters. Local Rust toolchain remains unavailable unless re-verified.
+
 
 Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
+
+latest_auditor_checkpoint:
+  audited_at: 2026-12-07
+  branch: rotator/m6-runtime-rpc-20261207
+  pr_number: 6
+  pr_state: OPEN_UNMERGED
+  base_sha: ab903ca95fa14a7944f1c1f1353c93ebc1f6d1dc
+  code_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+  pr_head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
+  audit_report: audits/M6-RUNTIME-RPC-001-2026-12-07-reaudit-516caca.md
+  audit_report_blob_sha: 78c1c1acef504ddd711f9676f7b63c8921d209ab
+  audit_handoff: handoffs/M6-RUNTIME-RPC-001-2026-12-07-auditor-to-developer-516caca.md
+  audit_commit_sha: a362f79fa9bd7334e496580705bc85010e0a5223
+  code_ci_run: 47870755747
+  code_ci_head_sha: 3dfab0ef403f4f5431074613487085cad763b3a8
+  pr_head_ci_run: 47871065709
+  pr_head_ci_head_sha: 516caca19f0f56db717b34391c55dab14d47aaa9
+  p0: 0
+  p1: 2
+  p2: 2
+  reviewer: NOT_READY
+  merge_authorized: false
+  release_authorized: false
