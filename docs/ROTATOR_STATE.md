@@ -8026,3 +8026,19 @@ latest_reviewer_result:
     Wait for explicit maintainer authorization to update docs/PARITY_MATRIX.md
     or approve an equivalent traceable RU-001 governance disposition. Until then,
     keep PR #5 draft and unmerged; do not create M6 branch or PR.
+
+
+## Live Rotator invocation checkpoint — 2026-12-07 (M4 continuation prompt reconciled against GitHub)
+
+- Live refs re-fetched for this invocation: `main=e5c99a51d8f09bd0754a489dc82150191d47773b`; prior `rotator-state=3dec57f9625e758e63fb570b18091d353039e4bd`.
+- Live branch inventory is exactly `main`, `rotator-state`, and the sole active Milestone branch `rotator/m5-media-cenc-range-20261207=3f0a32926214f9afa0ddb3310c61d029544416bb`. PR #5 is the only open PR.
+- The requested M4 PR #4 cannot be continued: live PR #4 is CLOSED / MERGED, reviewed head `3f3c41b9422679f897fb4e181ab6d907602f35e8`, merge SHA `128ba6b04a6b4670dd7f1124cc34d68a74ac9e06`. The M4 final acceptance ledger row records code SHA `36acb166f3c40148f941440d512a6366c7cdbd56`, exact candidate CI #47753015330, exact reviewed-head CI #47753147625, independent AUDITOR PASS and independent REVIEWER PASS. Both exact CI runs were re-queried and remain completed/success. The M4 branch is absent. No PR #4 reopen, replacement branch, replacement PR or M4 code mutation was made.
+- Current active work item is M5 `M5-MEDIA-CENC-RANGE-001`. ROTATOR_STATE's current code SHA is `fdabe1771221a6404d69f6b14a2b04a84c2f4559`; PR #5 remains OPEN / DRAFT / unmerged on `rotator/m5-media-cenc-range-20261207`, exact live HEAD `3f0a32926214f9afa0ddb3310c61d029544416bb`.
+- Exact code-SHA CI was re-queried: Rust Fast CI #47806518079 / job 146585737144, live `head_sha=fdabe1771221a6404d69f6b14a2b04a84c2f4559`, completed/success. Exact PR-head CI was re-queried: Rust Fast CI #47806894750 / job 146587030697, live `head_sha=3f0a32926214f9afa0ddb3310c61d029544416bb`, completed/success. These are current exact-SHA results, not substituted historical runs.
+- Independent M5 AUDITOR report `audits/M5-MEDIA-CENC-RANGE-001-2026-12-07-reaudit-fdabe177.md` records technical PASS with P0=0 / P1=0 / P2=0 and AUD-M5-004 closed at the candidate level. It explicitly does not grant final M5 acceptance or merge.
+- The independent M5 REVIEWER decision remains `HOLD_NO_APPROVAL_RU001_GATE`. Live main `docs/PARITY_MATRIX.md` blob `216db9974e58ad077259e1c22a5770d43518dc91` still marks RU-001 `PLANNED`; that path is outside the active M5 work-item allowlist. No explicit maintainer authorization to edit that matrix path or approved equivalent governance disposition is present in this invocation. M5 must remain Draft/unmerged; M6 must not start.
+- No product code, PR, Milestone branch, main matrix or acceptance status was changed in this checkpoint. The request to advance M5–M8 does not itself specify the required RU-001 matrix/governance disposition; the existing Reviewer hold is therefore preserved rather than silently bypassed.
+- Preserve `PM-CATALOG-017` as an M6 KEEP, `PM-FIXTURE-029` as pending global fixture audit, and `AUD-M0-002` as mandatory before public Release. Historical counters remain `root_attempt_count=123`, `strategy_switch_count=9`, `infra_failure_count=1`, `same_root_failure_streak=0`. No local Rust toolchain result or live-upstream / physical-device / physical-playback claim is made.
+- Current disposition: `REVIEWER / HOLD`. Next role: `DEVELOPER` only after explicit maintainer authorization for the RU-001 matrix update or an equivalent traceable governance disposition. Re-fetch all refs, the PR head, exact-SHA CI and matrix before resuming. No background worker is running or claimed.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246
