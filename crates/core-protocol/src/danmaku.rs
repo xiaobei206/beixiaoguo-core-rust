@@ -614,7 +614,8 @@ pub fn verify_m3_danmaku(directory: &Path) -> Result<(), Box<dyn Error>> {
         {
             return Err(std::io::Error::other(format!(
                 "Danmaku malformed fixture {fixture} was accepted"
-            )).into());
+            ))
+            .into());
         }
     }
 
