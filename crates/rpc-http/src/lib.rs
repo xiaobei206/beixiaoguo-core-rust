@@ -1062,9 +1062,26 @@ mod tests {
         let mut saturated = TcpStream::connect(address)?;
         saturated.write_all(b"GET /healthz HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
         let mut unavailable = Vec::new();
-        saturated.read_to_end(&mut unavailable)?;
+        let mut buffer = [0u8; 512];
+        loop {
+            match saturated.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => unavailable.extend_from_slice(&buffer[..count]),
+                Err(error)
+                    if error.kind() == io::ErrorKind::ConnectionReset
+                        && unavailable.ends_with(b"{\"error\":\"runtime_unavailable\"}") =>
+                {
+                    // Linux may report RST when a server rejects a connection
+                    // before consuming the already-sent request bytes. The
+                    // complete 503 response must still have reached the peer.
+                    break;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
         let unavailable = String::from_utf8(unavailable)?;
         assert!(unavailable.contains("HTTP/1.1 503 Service Unavailable"));
+        assert!(unavailable.ends_with("{\"error\":\"runtime_unavailable\"}"));
         stop.store(true, Ordering::Release);
         worker
             .join()
