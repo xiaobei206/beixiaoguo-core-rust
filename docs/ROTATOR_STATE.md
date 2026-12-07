@@ -7,7 +7,7 @@ mode: VALIDATE
 milestone: M4
 work_item_id: M4-PLAYBACK-DRM-001
 failure_group_id: M4-PLAYBACK-DRM-001
-root_attempt_count: 107
+root_attempt_count: 108
 strategy_switch_count: 7
 infra_failure_count: 1
 authorization_to_resume: true
@@ -23,26 +23,26 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
   note: >-
-    Maintainer-authorized automatic recovery remains active. One active M4 work item continues on
-    PR #4 / branch rotator/m4-playback-drm-20261206. Current code SHA d08fc53874eeaa2f423285c4a5fa62f8f9c954ac follows the
-    batched implementation commit 4aca7104 and two formatter/lockfile correction commits. The
-    candidate adds native OS CSPRNG-backed opt-in Passport construction, activation-timeout
-    coverage, phone wire assertions, zeroizing wrappers for DRM/Passport transient secrets,
-    per-stream DRM selection isolation, a late non-cooperative identity invalidation race test,
-    Dynamic/DASH resolver E2E, and a six-route by five terminal HTTP status behavior matrix.
-    Legacy remains production-gated behind the injected signer; the fake signer is used only in
-    synthetic route tests and does not bypass production security. CI 47747032217 on 4aca7104
-    failed at Format across multiple new Rust blocks and exposed malformed WASI checksum quoting
-    in Cargo.lock. CI 47747364872 on bfd746ec then failed only on the cfg export ordering; the
-    formatter output was re-read and applied as the sole corrective change. Current exact-SHA
-    Rust Fast CI run 47747491538 on d08fc53874eeaa2f423285c4a5fa62f8f9c954ac is in progress. No CI build, tests, license result,
-    independent audit or reviewer result is claimed yet. M4 remains open pending exact CI,
-    acceptance-ledger synchronization, independent AUDITOR and REVIEWER. Real service/device
-    playback and Legacy production signer parity remain unverified. AUD-M0-002 is a mandatory
-    pre-Release source-rights gate.
+    Maintainer-authorized automatic recovery remains active. One M4 work item continues on
+    existing PR #4 / branch rotator/m4-playback-drm-20261206. Latest candidate code SHA:
+    49f44f2938c846c2ae0c6c36efca3196175877d5. The batched M4 implementation covers native OS CSPRNG-backed opt-in Passport
+    construction, activation-timeout behavior, phone wire assertions, zeroizing wrappers for DRM
+    and Passport transient secrets, per-stream key isolation, late non-cooperative identity
+    invalidation race, Dynamic/DASH resolver E2E, and synthetic six-route by five terminal HTTP
+    status matrix. Legacy production signing remains gated; the fake signer is confined to route
+    tests. CI 47747032217 failed at Format; the full rustfmt diff and malformed WASI checksum were
+    corrected. CI 47747364872 passed Format but failed on one remaining cfg export ordering; exact
+    rustfmt output corrected it. CI 47747491538 on d08fc538 passed Format and failed compile/Clippy
+    on an out-of-scope test constant and Clippy type_complexity; the latest batch imports the
+    constant in the test module and introduces a named zeroizing TT key tuple type. Exact-SHA CI
+    for 49f44f2938c846c2ae0c6c36efca3196175877d5 is pending/awaiting workflow publication. Root attempt count is preserved
+    cumulatively at 108; no same-root streak is active. Next action: verify exact-SHA Rust Fast CI
+    through Format, Clippy, Build, Test and license/advisory checks. Acceptance remains pending
+    independent AUDITOR and REVIEWER; real service/device playback and production Legacy signer
+    parity remain unverified. AUD-M0-002 is a mandatory pre-Release source-rights gate.
 
 base_sha: 4c7a3b787b47dff8e3e92d0e7d6f8e7a69b70bd4
-code_sha: d08fc53874eeaa2f423285c4a5fa62f8f9c954ac
+code_sha: 49f44f2938c846c2ae0c6c36efca3196175877d5
 patch_sha: null
 audit_sha: null
 previous_audit_sha: 270f63e18f01c8cf62ea3a2e7e918b2d44ad9cc2
