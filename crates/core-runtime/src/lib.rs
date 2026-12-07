@@ -1857,7 +1857,7 @@ mod tests {
         primary_batch_calls: std::sync::atomic::AtomicUsize,
         registration_calls: std::sync::atomic::AtomicUsize,
         device_rejection_mode: bool,
-        device_rejection_codes: std::sync::Mutex<Vec<u16>>,
+        device_rejection_codes: std::sync::Mutex<Vec<u32>>,
         requests: std::sync::Mutex<Vec<core_protocol::HttpRequest>>,
     }
 
@@ -1872,7 +1872,7 @@ mod tests {
                 requests: std::sync::Mutex::new(Vec::new()),
             }
         }
-        fn with_device_rejections(codes: Vec<u16>) -> Self {
+        fn with_device_rejections(codes: Vec<u32>) -> Self {
             Self {
                 closed: std::sync::atomic::AtomicBool::new(false),
                 primary_batch_calls: std::sync::atomic::AtomicUsize::new(0),
@@ -2038,16 +2038,10 @@ mod tests {
                         body: format!(r#"{{"code":0,"BaseResp":{{"StatusCode":{code}}}}}"#)
                             .into_bytes(),
                     }
-                } else if self.device_rejection_mode {
-                    core_protocol::HttpResponse {
-                        status: 200,
-                        final_url: request.url.clone(),
-                        headers: Vec::new(),
-                        body: series_batch_fixture_response(request)?,
-                    }
-                } else if request
-                    .url
-                    .starts_with("https://api3-normal-sinfonlinea.fqnovel.com/")
+                } else if self.device_rejection_mode
+                    || request
+                        .url
+                        .starts_with("https://api3-normal-sinfonlinea.fqnovel.com/")
                     || is_legacy
                 {
                     core_protocol::HttpResponse {
@@ -2372,7 +2366,7 @@ mod tests {
     fn m6_series_batch_recovers_both_v103_device_rejections_once()
     -> Result<(), Box<dyn std::error::Error>> {
         use std::sync::Arc;
-        for rejection_code in [263175_u16, 263176_u16] {
+        for rejection_code in [263175_u32, 263176_u32] {
             let protocol = V103CatalogProtocol::default();
             let ids = vec!["7100000000000201".to_owned()];
             let plan = protocol.resolve_series_batch_plan(&ids, 5)?;
@@ -2433,7 +2427,7 @@ mod tests {
         let ids = vec!["7100000000000201".to_owned()];
         let plan = protocol.resolve_series_batch_plan(&ids, 5)?;
         let transport = Arc::new(SeriesBatchFakeTransport::with_device_rejections(vec![
-            263175, 263176,
+            263175_u32, 263176_u32,
         ]));
         let runtime = super::CoreRuntime::new(
             Arc::clone(&transport),
@@ -2483,7 +2477,7 @@ mod tests {
         let ids = vec!["7100000000000201".to_owned()];
         let plan = protocol.resolve_series_batch_plan(&ids, 4)?;
         let transport = Arc::new(SeriesBatchFakeTransport::with_device_rejections(vec![
-            263175,
+            263175_u32,
         ]));
         let runtime = super::CoreRuntime::new(
             Arc::clone(&transport),
