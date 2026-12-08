@@ -2530,3 +2530,135 @@ next_task: >-
   independent Auditor re-review of the new exact SHA. No merge or Release.
 
 The independent Auditor re-fetched live refs, inspected the full PR #7 diff, required baselines/KEEPs, exact-head CI jobs/steps/logs and current candidate files. P1 findings block Reviewer handoff. No production files were modified. No branch/ref cleanup or force update occurred.
+
+
+## M7 developer progress / RCA checkpoint — exact candidate f0a3f0fd (2026-12-07)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_EXACT_HEAD_CI_RCA
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+status: M7_REMEDIATION_IN_PROGRESS
+role: DEVELOPER
+next_role: DEVELOPER
+mode: M7_SINGLE_BATCH_REMEDIATION
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: b9d2fcc9cc79de7ab035b2d619921b4c0bfe2360
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: f0a3f0fd68b992c80bef47436dab943f7f527e25
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: f0a3f0fd68b992c80bef47436dab943f7f527e25
+pr_changed_files: 38
+pr_additions: 6324
+pr_deletions: 21
+
+source_docs:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+
+latest_exact_head_ci:
+  head_sha: f0a3f0fd68b992c80bef47436dab943f7f527e25
+  rust_fast:
+    run_id: 47957230088
+    job_id: 147110184099
+    workflow: Rust Fast CI
+    status_at_checkpoint: in_progress
+    conclusion: null
+    completed_steps: [checkout, workspace_detection, rust_toolchain, rust_cache, panic_unsafe_policy, format]
+    active_step: Clippy
+    pending_steps: [build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 47957230121
+    workflow: Mobile Bindings CI
+    status_at_checkpoint: in_progress
+    conclusion: null
+    android:
+      job_id: 147110333560
+      status_at_checkpoint: in_progress
+      active_step: Configure Android SDK/NDK/CMake
+      pending_steps: [header_generation_and_verification, m7_rust_tests, verifier, AAR_build_and_inspection, emulator_JNI_runtime_smoke, artifact_upload]
+    ios:
+      job_id: 147110334161
+      status_at_checkpoint: in_progress
+      active_step: Install pinned header generator
+      pending_steps: [header_generation_and_verification, m7_rust_tests, verifier, iOS15_XCFramework_build_and_inspection, simulator_runtime_smoke, artifact_upload]
+
+remediation_code_commits:
+  - {sha: 2b24bcac2a1b3e2042ab0e36a28e5df5af482c08, changes: [CallbackHost lifecycle admission and callback drain test, JNI AttachCurrentThread argument, full normalized C ABI header check]}
+  - {sha: bd95ccd9504586ea177b9c605e4ada1d8e0d344b, changes: [exact rustfmt output, executable header verifier mode]}
+  - {sha: d57348986874781f0c6f54a4fb9b0aa38a37cb72, changes: [modern AtomicU64 update API, URI character-pattern lint, module-local callback test helper]}
+  - {sha: f0a3f0fd68b992c80bef47436dab943f7f527e25, changes: [exact rustfmt output for URI authority delimiter search]}
+
+failed_candidate_sha_history_since_previous_checkpoint:
+  - {sha: bd5b0500b09da8fc679dd968d0d08c7ca8fb66f0, rust_run: 47951296447, mobile_run: 47951296684, cause: rustfmt differences; mobile generated-header check failed on cbindgen Option callback wrappers}
+  - {sha: bf51b099b3884e997320f4b0103189b917c16754, rust_run: 47951560561, mobile_run: 47951560581, cause: rustfmt differences plus generated-header verification failure}
+  - {sha: 2b24bcac2a1b3e2042ab0e36a28e5df5af482c08, rust_run: 47956470658, mobile_run: 47956470624, cause: rustfmt differences; iOS Rust test compile failed because callback helper was private to a sibling test module}
+  - {sha: bd95ccd9504586ea177b9c605e4ada1d8e0d344b, rust_run: 47956734361, mobile_run: 47956734474, cause: Clippy rejected deprecated fetch_update and manual char comparison; test helper scope compile error; mobile run cancelled by newer candidate}
+  - {sha: d57348986874781f0c6f54a4fb9b0aa38a37cb72, rust_run: 47957070193, mobile_run: 47957070139, cause: one remaining rustfmt layout mismatch in HTTPS authority delimiter expression; mobile run superseded before completion}
+
+failure_recovery_and_RCA:
+  root_attempt_count: 148
+  strategy_switch_count: 16
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_update: +5 engineering candidate CI failures since prior count 143; +1 substantive verification-strategy switch; no infrastructure failure; no counter reset.
+  rca: >-
+    Five successive candidate heads failed Rust Fast CI or the relevant mobile CI. These
+    were engineering failures, not Runner/API/network/service failures. The dominant
+    verification weakness was the unavailable local Rust toolchain: formatter fixes were
+    initially applied from partial snippets rather than the complete formatter diff; the
+    mobile test helper's private scope was not checked across sibling test modules; the
+    current Rust toolchain exposed a deprecated atomic method and a Clippy pattern lint;
+    the cbindgen generated Option<extern fn> representation needed explicit canonical
+    header normalization. The prior checkpoint's counters and the full per-SHA run history
+    are retained above.
+  revised_strategy: >-
+    After the third failed candidate, the verification strategy changed to exact-head,
+    all-job/all-step/log-driven remediation rather than guessed formatting. The current
+    batch now applies the full CI-produced formatter delta, uses the toolchain-recommended
+    atomic API and character-array pattern, gives the lifecycle test its own in-module
+    callback fixture, and normalizes only the two known cbindgen callback Option wrappers
+    with fail-closed markers before comparing the complete ABI declaration stream and
+    struct layout. Each new head is checked against both Rust Fast CI and Mobile Bindings
+    CI; all failures are collected before another code push. If f0a3 fails, inspect every
+    failing step/log, batch the remaining defects, and revise again rather than looping
+    on the same command.
+  local_preflight: NOT_RUN; no local cargo/rustfmt/Android SDK/Xcode execution is claimed.
+  background_worker: NONE
+
+required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+prior_independent_audit:
+  decision: REMEDIATION_REQUIRED
+  audited_code_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  prior_findings: {p0: 0, p1: 4, p2: 4}
+  current_candidate_reaudit_required: true
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-progress-f0a3f0fd.md
+handoff_required: false
+next_task: >-
+  DEVELOPER: Continue checking Rust Fast run 47957230088 and Mobile Bindings run
+  47957230121, each bound to exact candidate f0a3f0fd68b992c80bef47436dab943f7f527e25.
+  Do not use older SHAs as substitute evidence. If CI passes completely, re-fetch and
+  reconcile full PR diff, artifacts, verifier output and the current KEEP/baseline scope,
+  then write a final developer-to-AUDITOR handoff and request independent audit of
+  f0a3f0fd. If CI fails, inspect all failing jobs/steps/logs and implement one further
+  consolidated remediation batch on the same branch/PR. Do not merge, self-audit or
+  release.
+
