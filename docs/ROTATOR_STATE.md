@@ -1,8 +1,8 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M8_ACTIVE_DEVELOPER_CI_REVALIDATION
-role: DEVELOPER
+status: M8_READY_FOR_INDEPENDENT_AUDITOR
+role: AUDITOR
 mode: M8_FULL_AUDIT_RELEASE_GATES
 milestone: M8
 work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
@@ -31,55 +31,55 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 counters preserved from prior checkpoints.
-root_attempt_count: 201
-strategy_switch_count: 33
+root_attempt_count: 204
+strategy_switch_count: 34
 infra_failure_count: 1
-last_deep_replan_at_root_attempt_count: 199
+last_deep_replan_at_root_attempt_count: 204
 
 base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
-code_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-patch_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-acceptance_doc_sha: 54dc982663b8b49b5cbb1f0e2a7362f3f9f0b99e
-candidate_docs_head_sha: d6d0910f27c6906037ffef1ada665b2be7861595
+code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+patch_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+acceptance_doc_sha: 04050e7969210d4fc0a24f368ddde5d0ed44f8fb
+candidate_docs_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 candidate_rust_workflow_sha: c6b364018c39f2fa736d54aee4ccdba5152964d2
 main_acceptance_doc_sha: 24b2405f3d81d9b7b776634af10cd169383f26b5
 candidate_pr_number: 8
 candidate_branch: rotator/m8-full-audit-release-gates-20261208
 candidate_pr_state: OPEN
 candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
-candidate_pr_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-candidate_developer_code_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-candidate_developer_status: M8_BATCH_AND_RUST_FAST_GREEN; MOBILE_BINDINGS_IN_PROGRESS
-candidate_ci: RUST_FAST_SUCCESS_EXACT_HEAD_MOBILE_BINDINGS_IN_PROGRESS_EXACT_HEAD
-candidate_workflow_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-candidate_ci_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-candidate_rust_fast_run_id: 48026528001
-candidate_rust_fast_job_id: 147340479357
+candidate_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_developer_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_developer_status: M8_BATCH_COMPLETE; EXACT_HEAD_RUST_AND_MOBILE_CI_GREEN; AUDITOR_NEXT
+candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_SUCCESS_EXACT_HEAD
+candidate_workflow_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_ci_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_rust_fast_run_id: 48044643406
+candidate_rust_fast_job_id: 147402526371
 candidate_rust_fast_conclusion: SUCCESS
-candidate_rust_fast_tests: 258 passed across workspace test binaries; 0 failed; verify-m8 and cargo-deny passed
+candidate_rust_fast_tests: all workspace test binaries passed on exact PR head; verify-m8 and cargo-deny passed
 candidate_rust_fast_failed_tests: 0
-candidate_mobile_bindings_run_id: 48026527992
-candidate_mobile_android_job_id: 147340634426
-candidate_mobile_ios_job_id: 147340635038
-candidate_mobile_android_artifact_id: 16148112893
-candidate_mobile_android_artifact_size_bytes: 2030917
-candidate_mobile_android_artifact_sha256: sha256:3d7e052ad6252b82033a95047da8e8c8e980fafce4cae3ea9bb797ec3bb21c1d
+candidate_mobile_bindings_run_id: 48044643429
+candidate_mobile_android_job_id: 147402527266
+candidate_mobile_ios_job_id: 147402527468
+candidate_mobile_android_artifact_id: 16160499124
+candidate_mobile_android_artifact_size_bytes: 2031124
+candidate_mobile_android_artifact_sha256: sha256:c6a272ab4201d1bf36f898c50704620d4be876ce892bf1adafb01c80b078ebac
 candidate_mobile_android_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_mobile_ios_artifact_id: 16148607889
-candidate_mobile_ios_artifact_size_bytes: 35128326
-candidate_mobile_ios_artifact_sha256: sha256:345bfeefa9525b3d69982e2aaf51457492150172def1e858639139b3324e801a
+candidate_mobile_ios_artifact_id: 16161380417
+candidate_mobile_ios_artifact_size_bytes: 35129268
+candidate_mobile_ios_artifact_sha256: sha256:855728864cd4020329d4fe3ffd02f77c4fb226c71f9d3078d2ebd6899f436cdb
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_mobile_bindings_status: IN_PROGRESS
-candidate_mobile_android_smoke_status: PENDING_BUILD_AND_EMULATOR_SMOKE
-candidate_mobile_ios_smoke_status: NATIVE_AND_M8_TESTS_PASS; XCFRAMEWORK_AND_SIMULATOR_SMOKE_PENDING
+candidate_mobile_bindings_status: COMPLETED_SUCCESS
+candidate_mobile_android_smoke_status: PASS_EXACT_RELEASE_AAR_EMULATOR_AND_MINIFIED_CONSUMER
+candidate_mobile_ios_smoke_status: PASS_IOS15_XCFRAMEWORK_AND_SIMULATOR_ABI_LIFECYCLE
 candidate_mobile_android_tests: 27
 candidate_mobile_ios_tests: 27
 candidate_android_release_consumer_instrumentation_tests: 2
 candidate_ios_simulator_lifecycle_smoke: PASS
-candidate_final_pr_head_ci_status: RUST_FAST_SUCCESS_MOBILE_PENDING
-candidate_final_pr_head_ci_verified_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_final_pr_head_ci_status: RUST_FAST_AND_MOBILE_BINDINGS_SUCCESS_EXACT_HEAD
+candidate_final_pr_head_ci_verified_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 candidate_pr_changed_files: 17
-candidate_pr_additions: 1520
+candidate_pr_additions: 1845
 candidate_pr_deletions: 21
 candidate_pr_added_paths: unknown_exact_breakdown_not_needed
 candidate_pr_modified_paths: unknown_exact_breakdown_not_needed
@@ -88,7 +88,7 @@ parity_matrix_changed: false
 candidate_audit_sha: c401460bc270270c54d7cc04e67458fd6fa14f70
 previous_candidate_audit_sha: 98f91741f1d3f5269523cfea50d94da0cc8891e1
 candidate_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
-candidate_audit_decision: PENDING_M8_EXACT_HEAD_CI_AND_INDEPENDENT_AUDIT
+candidate_audit_decision: PENDING_FRESH_INDEPENDENT_AUDITOR_ON_CURRENT_EXACT_HEAD
 candidate_review_decision: REVIEW_PASS_MERGE_M7_WITH_ACCEPTED_P2_FOLLOW_UP
 candidate_reviewed_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_review_report_path: reviews/M7-FFI-MOBILE-001-2026-12-08-reviewer-ae2677bf.md
@@ -141,28 +141,43 @@ m7_accepted_open_p2:
 m8_work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
 m8_branch: rotator/m8-full-audit-release-gates-20261208
 m8_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
-m8_head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+m8_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 m8_branch_created: true
 m8_branch_ref_verified: true
-m8_open_pr_exists: false
-m8_role: DEVELOPER
+m8_open_pr_exists: true
+m8_role: AUDITOR
 
 next_task: >-
-  DEVELOPER: Exact-head Rust Fast run 48026528001 on 6ed2ff6c4b167315e3d8128f9245118a62d727c8
-  completed SUCCESS: Format, Clippy, Build, Test (258 passed/0 failed), verify-m8
-  over 120 Git-blob-pinned M1-M7 fixture/provenance files, and cargo-deny succeeded.
-  Exact-head Mobile Bindings run 48026527992 is IN_PROGRESS: iOS job 147340635038 has
-  passed header generation/header verification/native+M8 fixture tests and is at
-  XCFramework/simulator smoke; Android job 147340634426 has passed setup but is still
-  installing the pinned header generator. Recheck both jobs, smoke tests and artifacts.
-  root_attempt_count=201, strategy_switch_count=33, infra_failure_count=1; the two latest
-  engineering failures were fixed. Keep PM-FIXTURE-029 and AUD-M0-002 OPEN, with M6/M7
-  remediation claims pending independent audit/review. No merge/release/tag/DONE.
+  AUDITOR: review current M8 implementation SHA 81d6043c01e09326491225afee6b2a04e29990b5 and exact PR/docs head
+  618a884dbe1d19a6fac43fd9ed362e8115e58796; exact-head Rust Fast run 48044643406 and Mobile Bindings run
+  48044643429 both completed success. Android job 147402527266 and iOS job
+  147402527468 completed all steps successfully; workflow artifacts 16160499124
+  and 16161380417 are bound to the exact Mobile run/head. Freshly re-review prior
+  findings AUD-M8-001/002/003 and all KEEP, global fixture source evidence, M6 Go
+  cookie compatibility, Android API-24 package contract, FFI/security/license rights.
+  Persist independent report. If any P0/P1 remains, batch-return to DEVELOPER on this
+  same M8 branch/PR; if P0/P1 are zero, hand off to independent REVIEWER. No merge,
+  tag, public Release or DONE. Counters remain root_attempt_count=204,
+  strategy_switch_count=34, infra_failure_count=1, same_root_failure_streak=0.
 
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
 handoff_sha: d39dd171ab9f8931d71a3ed8be0b0b29013b46c3
 handoff_commit_sha: 3d3d58092b8d29df37dd9626480f3d31734c22ce
 handoff_parent_rotator_state_sha: c7dd995cd9f87267cb2f21c7154ad364caecfaf5
+
+m8_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+m8_docs_and_exact_ci_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+m8_rust_fast: {run_id: 48044643406, job_id: 147402526371, conclusion: success}
+m8_mobile_bindings: {run_id: 48044643429, android_job: 147402527266, ios_job: 147402527468, conclusion: success}
+m8_current_audit: PENDING_FRESH_INDEPENDENT_AUDITOR
+m8_previous_audit: {reviewed_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, report_sha: 57a356831cf636f9b086f10290be269c1e22f78c, p0: 0, p1: 1, p2: 2}
+m8_developer_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-618a884d.md
+m8_developer_handoff_blob_sha: c8bbca7f65c8219c40f7e5f721b6f5ac0a5ad8a3
+m8_merge_authorized: false
+m8_release_authorized: false
+m8_tag_authorized: false
+m8_done_authorized: false
+next_role: AUDITOR
 
 # Historical snapshots below are retained; use the live summary above and newest checkpoint at the end.
 
@@ -10224,4 +10239,67 @@ next_task: >-
   618a884dbe1d19a6fac43fd9ed362e8115e58796. On failure, collect all failed logs and
   perform one batch on the same branch/PR. Prior audit only reviewed
   6ed2ff6c4b167315e3d8128f9245118a62d727c8. Do not merge, tag, publish or mark DONE.
+  No background worker exists.
+
+
+## M8 DEVELOPER handoff — exact PR-head Rust and Android/iOS CI green; independent AUDITOR next
+
+checkpoint_kind: M8_DEVELOPER_TO_INDEPENDENT_AUDITOR
+checked_after_utc: "2026-12-08T11:04:00Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: AUDITOR
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 3085c0b6bd9260b7deafee9aebaaeeaf201d4e7d
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_draft: false
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_acceptance_blob_sha: 04050e7969210d4fc0a24f368ddde5d0ed44f8fb
+candidate_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1845
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 14, behind_by: 0}
+candidate_compare_code_to_pr_head: {status: ahead, ahead_by: 2, behind_by: 0, changed_paths: [docs/PARITY_ACCEPTANCE.md]}
+rust_fast_ci: {run_id: 48044643406, job_id: 147402526371, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", status: completed, conclusion: success, steps: [panic_unsafe_policy, format, clippy, build, test, verify_m8, cargo_deny]}
+rust_fast_verifier: PASS_120_GIT_BLOB_PINNED_FIXTURE_FILES_AND_M1_M7_SEMANTIC_VERIFIERS
+mobile_bindings_ci: {run_id: 48044643429, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", status: completed, conclusion: success}
+android_job: {job_id: 147402527266, status: completed, conclusion: success, all_steps_success: true, smoke: ANDROID_EMULATOR_AND_MINIFIED_RELEASE_CONSUMER_PASS}
+ios_job: {job_id: 147402527468, status: completed, conclusion: success, all_steps_success: true, smoke: IOS15_XCFRAMEWORK_AND_SIMULATOR_ABI_LIFECYCLE_PASS}
+android_artifact: {id: 16160499124, name: beixiaoguo-core-android-aar, bytes: 2031124, archive_sha256: "c6a272ab4201d1bf36f898c50704620d4be876ce892bf1adafb01c80b078ebac", run_id: 48044643429, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", expires_at: "2026-12-22T11:00:48Z"}
+ios_artifact: {id: 16161380417, name: beixiaoguo-core-ios15-xcframework, bytes: 35129268, archive_sha256: "855728864cd4020329d4fe3ffd02f77c4fb226c71f9d3078d2ebd6899f436cdb", run_id: 48044643429, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", expires_at: "2026-12-22T11:02:55Z"}
+prior_m8_audit: {report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-6ed2ff6.md, report_blob_sha: 57a356831cf636f9b086f10290be269c1e22f78c, reviewed_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, decision: RETURN_TO_DEVELOPER, p0: 0, p1: 1, p2: 2}
+current_m8_audit: PENDING_FRESH_INDEPENDENT_AUDITOR
+reviewed_sha: null
+audit_sha_for_current_candidate: null
+review_decision_for_current_candidate: PENDING
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+background_worker: NONE
+handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-618a884d.md
+handoff_sha: c8bbca7f65c8219c40f7e5f721b6f5ac0a5ad8a3
+next_task: >-
+  AUDITOR: independently re-read live main, rotator-state, the full PR #8 patch and
+  exact head 618a884dbe1d19a6fac43fd9ed362e8115e58796; review implementation/code SHA 81d6043c01e09326491225afee6b2a04e29990b5 and the exact-head
+  Rust Fast + Mobile Bindings CI. Freshly re-audit the prior P1/P2 findings AUD-M8-001
+  through AUD-M8-003; review all 120 fixture entries and source evidence, M6 Go
+  guest-cookie behavior, Android API-24/AAR/R8 contract, all KEEP/FFI/security/
+  license boundaries. Persist the independent audit report to rotator-state. If any
+  P0/P1 remains, return one batch to DEVELOPER on the same branch/PR. If P0/P1 are
+  zero, hand off to independent REVIEWER. Do not merge, tag, publish, or mark DONE.
   No background worker exists.
