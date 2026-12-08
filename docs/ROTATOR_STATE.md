@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_ANDROID_R8_KEEP_KOTLIN_INTERNALS_CI_IN_PROGRESS
+status: M7_DEVELOPER_ANDROID_R8_FULL_KOTLIN_RUNTIME_CI_IN_PROGRESS
 role: DEVELOPER
 mode: M7_SINGLE_BATCH_REMEDIATION
 milestone: M7
@@ -9,7 +9,7 @@ work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 
 # The full previous state ledger remains preserved byte-for-byte in the archive below.
 # Historical checkpoints and monotonic counters are retained; only this live summary advances.
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 remediation counters; no counter reset or infrastructure-failure reclassification.
-root_attempt_count: 190
+root_attempt_count: 191
 strategy_switch_count: 29
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 181
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 4ee8ab478f8b8d593d43b23d7dcefd1e9dac2d44
+code_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
 patch_sha: null
 acceptance_doc_sha: 686f950e39f1f8371260bb45953b71d818429a53
 candidate_docs_head_sha: null
@@ -46,15 +46,15 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 4ee8ab478f8b8d593d43b23d7dcefd1e9dac2d44
-candidate_developer_code_sha: 4ee8ab478f8b8d593d43b23d7dcefd1e9dac2d44
-candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_R8_KOTLIN_INTERNAL_KEEP_FIX
+candidate_pr_head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+candidate_developer_code_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_R8_FULL_KOTLIN_KEEP_FIX
 candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
-candidate_workflow_sha: e3bcdbef4bf967343e97a0afa53eab4012d98389
-candidate_ci_head_sha: 4ee8ab478f8b8d593d43b23d7dcefd1e9dac2d44
-candidate_rust_fast_run_id: 48011447853
-candidate_mobile_bindings_run_id: 48011447889
-candidate_rust_fast_job_id: 147290097565
+candidate_workflow_sha: 0279a3101072f7b631c1f0c9f9d09fc27c67cbb0
+candidate_ci_head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+candidate_rust_fast_run_id: 48012695875
+candidate_mobile_bindings_run_id: 48012695870
+candidate_rust_fast_job_id: null
 candidate_mobile_android_job_id: null
 candidate_mobile_ios_job_id: null
 candidate_mobile_android_artifact_id: null
@@ -71,10 +71,10 @@ candidate_rust_fast_failed_tests: null
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: PENDING_RUNS_48011447853_AND_48011447889_ON_EXACT_HEAD
+candidate_final_pr_head_ci_status: PENDING_RUNS_48012695875_AND_48012695870_ON_EXACT_HEAD
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
-candidate_pr_additions: 8345
+candidate_pr_additions: 8354
 candidate_pr_deletions: 21
 candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
@@ -103,23 +103,23 @@ historical_branches:
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  DEVELOPER: verify Rust Fast run 48011447853/job 147290097565 and Mobile Bindings
-  run 48011447889 on exact PR #7 head 4ee8ab478f8b8d593d43b23d7dcefd1e9dac2d44; Mobile is newly queued and its
-  job IDs should be read when initialized. The previous exact-head Mobile run
-  48010024437 on 41880f35 failed Android after the unminified instrumentation APK
-  installed and the minified Release target reached app launch. The Release process
-  still threw NoClassDefFoundError kotlin.jvm.internal.Intrinsics from AndroidX
-  Test's AppComponentFactoryRegistry. The preceding 96d16c15 candidate had the same
-  Intrinsics failure after implementation(kotlin-stdlib) was added, so the second
-  consecutive same-root failure triggered strategy switch #29: explicitly retain
-  kotlin.jvm.internal and kotlin.jvm.functions classes in the minified Release
-  consumer app's ProGuard rules, and verify the Intrinsics mapping entry survives R8.
-  Verify Release app starts, both callback tests actually run, all five JNI callback
-  methods/counters pass, and mapping/merged-rule checks pass. Verify exact-head iOS
-  simulator smoke/artifact and Rust Fast. If successful, update M7 acceptance docs and
-  PR #7 body, rerun exact-head CI on the docs-bearing candidate, then hand to an
-  independent AUDITOR. If any job fails, collect all failed step/log evidence and
-  batch-fix on this same branch/PR. No merge, tag, Release or DONE.
+  DEVELOPER: verify Rust Fast run 48012695875 and Mobile Bindings run 48012695870
+  on the exact PR #7 head 1fdb0fa8562126ac6870a2bf9c907b9157882a7e; both runs are newly queued and job IDs should
+  be read after GitHub initializes them. The prior exact-head Mobile run 48011447889
+  failed Android with NoClassDefFoundError kotlin.LazyKt in AndroidX Test's
+  AppComponentFactoryRegistry during target app launch. The preceding head 41880f35
+  failed with missing kotlin.jvm.internal.Intrinsics. The narrower R8 keep rules fixed
+  the Intrinsics mapping check, but did not preserve top-level kotlin.LazyKt, so this is
+  still the same root group: R8 stripped Kotlin runtime classes used by instrumentation
+  from the minified consumer target. Current head 1fdb0fa broadens the CI-only consumer
+  ProGuard policy to keep all kotlin.** classes and interfaces and explicitly checks
+  mapping.txt for kotlin.LazyKt as well as Intrinsics. Verify the Release target initializes,
+  both instrumentation tests actually execute and all five callback names/counters pass.
+  Verify iOS simulator lifecycle smoke/artifact and Rust Fast on exact head. If green,
+  append complete acceptance evidence, update PR body and rerun CI on the docs-bearing
+  exact candidate, then hand off to independent AUDITOR. If failed, collect complete
+  logs and continue one batch on this branch/PR; preserve counters and follow switch
+  threshold. No merge, tag, Release or DONE.
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
 handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
 handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
@@ -8672,3 +8672,72 @@ next_task: >-
   executes both tests and all five JNI calls, and iOS simulator smoke/artifact passes.
   If green, append acceptance evidence and update PR body, run CI again on docs-bearing
   SHA, then hand to independent AUDITOR. No merge/release/tag/DONE.
+
+
+## M7 DEVELOPER checkpoint — R8 kept Intrinsics but still removed kotlin.LazyKt; broaden Kotlin runtime keep
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_R8_KOTLIN_RUNTIME_CLASS_REACHABILITY_FIX
+checked_after_utc: "2026-12-08T07:41:12.676Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 0b2ba35ce4e8248279b0b00762513472474a82ed
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+candidate_pr_head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+candidate_changed_files: 43
+candidate_added_paths: 37
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+candidate_pr_additions: 8354
+candidate_pr_deletions: 21
+parity_matrix_changed: false
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+local_toolchain: UNAVAILABLE_CI_ONLY
+
+previous_exact_head_failure:
+  run_id: 48011447889
+  head_sha: 4ee8ab478f8b8d593d43b23d7dcefd1e9dac2d44
+  android_job_id: 147290164939
+  android_job_conclusion: failure
+  failed_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+  runtime: "Release target and unminified Debug instrumentation installed. Three library Debug tests passed. R8 merged configuration and Intrinsics mapping entry passed. Manual AndroidJUnitRunner launch still crashed before tests with NoClassDefFoundError kotlin.LazyKt."
+  root_cause: "Keeping kotlin.jvm.internal.** and kotlin.jvm.functions.** retained Intrinsics, but AndroidX Test AppComponentFactoryRegistry requires the top-level kotlin.LazyKt class from the target process classloader. R8 stripped that class from the minified target."
+  rust_fast: {run_id: 48011447853, conclusion: success}
+  ios: {job_id: 147290165368, conclusion: success, artifact_id: 16145069529, size_bytes: 35128326, archive_sha256: sha256:1048a867bfc3175be829f532794504056af8848c1aca3e8fe008acf0daf9d0c8, expires_at: "2026-12-22T07:39:51Z"}
+
+root_cause_and_repair:
+  failure_group_id: M7-FFI-MOBILE-001
+  repeated_same_root_failure_streak: 1
+  root_signature: ANDROID_MINIFIED_TARGET_R8_STRIPS_KOTLIN_RUNTIME_USED_BY_INSTRUMENTATION
+  current_repair: "Retain kotlin.** classes and interfaces in release-aar-smoke/proguard-rules.pro; verify merged configuration and mapping.txt explicitly retains kotlin.LazyKt and kotlin.jvm.internal.Intrinsics."
+  change_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+  strategy_switch_count: 29
+  counters: {root_attempt_count: 191, strategy_switch_count: 29, infra_failure_count: 1, same_root_failure_streak: 1, last_deep_replan_at_root_attempt_count: 181}
+
+current_exact_head_ci:
+  rust_fast: {run_id: 48012695875, head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e, status: queued}
+  mobile_bindings: {run_id: 48012695870, head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e, status: queued}
+  workflow_sha: 0279a3101072f7b631c1f0c9f9d09fc27c67cbb0
+
+current_batch:
+  findings: [AUD-M7-015, AUD-M7-016, AUD-M7-017]
+  R8_runtime_fix_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+  changed_files: [bindings/android/release-aar-smoke/proguard-rules.pro, .github/workflows/mobile-bindings-ci.yml]
+  status: EXACT_HEAD_CI_PENDING
+  test_contract: "Release target remains minified, instrumentation APK remains Debug, R8 preserves complete Kotlin runtime classes needed by AndroidX Test app initialization and JNI callback entry points."
+
+retained_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER role and verify exact-head CI on 1fdb0fa8562126ac6870a2bf9c907b9157882a7e. If successful, update
+  M7 acceptance documentation, refresh PR #7 exact-head evidence, rerun CI on final docs
+  head and hand over to independent AUDITOR. No merge/release/tag/DONE.
