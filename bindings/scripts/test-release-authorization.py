@@ -263,7 +263,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def test_placeholder_maintainer_authorization_is_rejected(self):
         text = self.approval.read_text(encoding="utf-8").replace(
             "authorization_evidence: Maintainer grant record RIGHTS-12345",
-            "authorization_evidence: PENDING",
+            "authorization_evidence: PENDING RIGHTS APPROVAL",
         )
         self.approval.write_text(text, encoding="utf-8")
         with self.assertRaisesRegex(MODULE.ValidationError, "placeholder/pending"):

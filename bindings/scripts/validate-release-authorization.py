@@ -401,6 +401,10 @@ def validate_release(
     check_main_protection(protection)
     approval = validate_main_approval(approval_file, code_sha, tag, main_source_sha)
     approval_sha = sha256_file(approval_file)
+    require(
+        license_disposition_file.is_file(),
+        f"Required independent license/NOTICE disposition is missing: {license_disposition_file}",
+    )
     disposition_file_sha = sha256_file(license_disposition_file)
     protection_sha = sha256_file(main_protection_file)
 
