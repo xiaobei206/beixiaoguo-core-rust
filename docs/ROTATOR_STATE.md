@@ -18172,3 +18172,108 @@ next_task: >-
   cross-tool integration tests. Verify the new exact SHA CI, then hand it to a
   fresh independent AUDITOR. Do not create a second branch or PR. Do not merge,
   tag, publish, create source-rights approvals, close external gates or mark DONE.
+
+
+## Developer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — CI_IN_PROGRESS — 2026-12-08
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-97EC5CDE-CI-IN-PROGRESS-20261208
+recorded_at_utc: "2026-12-08T20:41:46.925Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_diff_files: 8
+candidate_diff_additions: 3785
+candidate_diff_deletions: 29
+previous_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-9977ed.md
+previous_audit_report_blob_sha: 52edd1bbcc43e02940c914a4b0b388fec9112476
+previous_audited_sha_not_current: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+remediation_commits:
+  - f42a59201ea384a6afdf214e1b77c22d77081f8d
+  - 87b8c9afbcd3ac5c17faceb2b4087c86198ff3b1
+  - 4f81f9baf33a2903ded616d5c2f35ea2033c4587
+  - 7e29d11068acd1d187107e90f5f000e790cf13d1
+  - 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+remediation_status: REMEDIATION_BATCH_PUSHED_EXACT_SHA_CI_IN_PROGRESS
+remediated_findings:
+  RGL-014: IMPLEMENTED_PORTABLE_ANCESTOR_AND_FINAL_ZIP_PATH_VALIDATION_WITH_SYNTHETIC_FIXTURE
+  RGL-015: IMPLEMENTED_CANONICAL_FOUR_FIELD_IDENTITY_AND_REAL_PRODUCER_VALIDATOR_EVIDENCE_HASH_TEST
+  RGL-016: IMPLEMENTED_BOUNDED_CAP_OMISSION_COUNTS_SAMPLES_AND_PARTIAL_STATUSES_WITH_THREE_CAP_TESTS
+exact_candidate_ci:
+  rust_fast_ci_pr:
+    run_id: 48155480481
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    job_id: 147793532027
+    conclusion: success
+  release_core_sdk_pr:
+    run_id: 48155480504
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793532756, conclusion: success}
+    publish_job: {id: 147793535491, conclusion: skipped_by_pr_guard}
+    android_job: {id: 147794918255, status: in_progress, active_step: "Record resolved Android build dependencies and tool versions"}
+    ios_job: {id: 147794918239, status: queued}
+  mobile_bindings_pr:
+    run_id: 48155480460
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    ios_job: {id: 147793712695, status: in_progress, active_step: "Run iOS simulator ABI and client lifecycle smoke"}
+    android_job: {id: 147793713214, status: in_progress, active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"}
+  release_core_sdk_push:
+    run_id: 48155466073
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793486081, conclusion: success}
+    publish_job: {id: 147793489461, conclusion: skipped_by_non_tag_guard}
+    android_job: {id: 147794867130, status: in_progress}
+    ios_job: {id: 147794867170, status: queued}
+release_metadata_artifact:
+  run_id: 48155480504
+  artifact_id: 16214075061
+  sha256: 761276af428ce8f2be5ffbd031207e5a6ab4fc02ff35e281b3ba644d72ba0732
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  cargo_packages: 44
+  copied_package_license_files: 73
+  unresolved_cargo_items: 40
+  spdx_packages: 44
+  third_party_license_zip_entries: 76
+  unsafe_nonportable_zip_members_observed: 0
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: PRESERVED_FROM_PREVIOUS_VALID_CHECKPOINT; NO_INFRASTRUCTURE_FAILURE_ADDED
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+developer_progress_handoff: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-progress-97ec5cde.md
+document_sha:
+  docs/RELEASE_RIGHTS_INVENTORY.md: 8f18290c4c5e4b52f0c6f27839a5d04f21cc1580
+  docs/ROTATOR_AUTOMATION_POLICY.md: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+next_task: >-
+  DEVELOPER: continue polling the exact candidate SHA 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd in Release Core SDK
+  PR run 48155480504, Mobile Bindings CI PR run 48155480460, Rust Fast CI PR run
+  48155480481 and Release Core SDK push run 48155466073. Rust Fast CI and the
+  Release Core SDK verification jobs passed; Release AAR/XCFramework and mobile
+  simulator/emulator jobs are still running or queued. When all applicable jobs
+  complete successfully, recheck PR #9 and hand the exact SHA to an independent
+  AUDITOR. On failure, collect every failed step and log, then batch-fix on this
+  same branch and PR. Do not self-audit, merge, tag, publish, close rights gates
+  or mark DONE.
