@@ -17264,3 +17264,96 @@ next_task: >-
   rights and complete toolchain/NOTICE disposition. Write a fresh exact-SHA audit report and
   Auditor handoff to rotator-state, re-read and verify. Keep all four rights/license gates OPEN.
   No merge, tag, publication or DONE is authorized.
+
+---
+
+## 2026-12-08 — Independent AUDITOR checkpoint: release rights/license gates on f09a801
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-f09a801-RETURN-TO-DEVELOPER-20261208192935
+recorded_at_utc: 2026-12-08T19:29:35Z
+role_at_checkpoint: AUDITOR
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+decision: RETURN_TO_DEVELOPER
+finding_totals: {P0: 0, P1: 1, P2: 2}
+new_findings: [RGL-011_P1_GRADLE_LICENSE_ZIP_BACKSLASH_PATH_TRAVERSAL, RGL-012_P2_CARGO_LICENSE_SCAN_DEPTH_FALSE_COMPLETE, RGL-013_P2_GRADLE_REVIEW_KEY_RUN_VOLATILITY]
+resolved_on_this_sha: [RGL-005, RGL-006, RGL-007, RGL-008, RGL-009, RGL-010]
+retained_external_findings: [RGL-001_P1_SOURCE_RIGHTS_OPEN, RGL-002_P1_FIXTURE_PROVENANCE_OPEN, RGL-004_P2_BUILD_TOOL_LICENSE_NOTICE_OPEN]
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_diff: 8_files_plus_3346_minus_29
+release_workflow_id: 442972753
+release_workflow_blob_sha: 6daced485023a0609a4dd11f136376f533b6b15e
+authorization_validator_blob_sha: 8d7fbd752dcf2b673af579ab160d757e48ee1466
+package_generator_blob_sha: 1f81b435edc0dbdc18953ad78db4915c58e71ae3
+gradle_collector_blob_sha: cc9f7c51b5ac4e52ed147194753f590a47229ff3
+test_gradle_inventory_blob_sha: 2d12ffeadaebea8f69fe2ad507ff2c26c3f87047
+test_package_generator_blob_sha: ef8aa20ae119b4bfad31a39879a4258a94e75bf3
+rights_inventory_blob_sha: 8f18290c4c5e4b52f0c6f27839a5d04f21cc1580
+validated_main_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  project_charter_sha: bf25f65eb6fdde82d5e7c0a38c6b4763f2e174aa
+  m8_fixture_manifest_sha: 5755b27f9eb3b2be2cbad02ca2e8d73073556e79
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, attempt: 1, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success, job_id: 147697787415}
+  mobile_bindings_ci_pr: {run_id: 48128453211, attempt: 1, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success, android_job_id: 147699701104, ios_job_id: 147699701671}
+  release_core_sdk_pr: {run_id: 48128453238, attempt: 3, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success, verify_job_id: 147721530124, android_job_id: 147721531235, ios_job_id: 147721528408, bundle_job_id: 147723757391, publish_job_id: 147721531364, publish_result: SKIPPED_PR_GUARD}
+  release_core_sdk_push: {run_id: 48128435831, attempt: 4, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success, verify_job_id: 147724639851, android_job_id: 147724640435, ios_job_id: 147724637606, bundle_job_id: 147733681243, publish_job_id: 147724641045, publish_result: SKIPPED_NON_TAG_BRANCH_PUSH}
+bundle_verification:
+  pr: {run_id: 48128453238, artifact_id: 16201713296, bytes: 36591368, sha256: d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd, zip_integrity: PASS, payloads: 20, manifest_rows: 20, payload_hashes: 20_of_20_PASS}
+  push: {run_id: 48128435831, artifact_id: 16201039969, bytes: 36591369, sha256: bf8e7892b0a6f125f1e2dc5f7f40fb63cd9ff15cbbdbf610b6b5ee7295bb9f98, zip_integrity: PASS, payloads: 20, manifest_rows: 20, payload_hashes: 20_of_20_PASS}
+  source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+  cargo_sbom_packages: 44
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+cross_run_comparison:
+  payload_paths_total: 20
+  payloads_byte_identical: 7
+  payloads_run_scoped_different: 13
+  android_inventory_rows: 185
+  rows_with_source_evidence_and_derived_review_key_changed: 171
+  other_inventory_columns_changed: 0
+  gradle_summary: {resolved_coordinates: 171, license_notice_texts_copied: 81, noassertion_rows: 18, modules_without_copied_license_notice_text: 111, sdk_expected: 5, sdk_found: 5, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+branch_protection_live_setting: NOT_VERIFIED_HTTP_403; no inference from denied read
+approval_document_main: NOT_FOUND_AT_REQUIRED_PATH
+license_disposition_main: NOT_FOUND_AT_REQUIRED_PATH
+release_policy_token: NOT_INSPECTABLE_BY_CONNECTOR
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f09a801.md
+audit_report_blob_sha: 9a80d8cbddec024970b0d81e350739ff1b85b129
+auditor_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-f09a801.md
+auditor_handoff_blob_sha: 932b4d1b99772835c48c9185a92f6d889a7f187d
+reviewed_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: on the existing rotator/release-pipeline-gates-20261208 branch and PR #9,
+  implement RGL-011, RGL-012 and RGL-013 as one remediation batch. Preserve all tests and
+  KEEP values; run applicable full verification and exact-head CI. Then return the new
+  candidate SHA to an independent AUDITOR for fresh review. Keep all four rights/license
+  gates OPEN; do not merge, tag, publish or mark DONE.
