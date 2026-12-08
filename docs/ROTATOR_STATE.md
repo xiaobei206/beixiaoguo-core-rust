@@ -31,14 +31,14 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 counters preserved from prior checkpoints.
-root_attempt_count: 200
-strategy_switch_count: 32
+root_attempt_count: 201
+strategy_switch_count: 33
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 199
 
 base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
-code_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
-patch_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
+code_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+patch_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
 acceptance_doc_sha: 54dc982663b8b49b5cbb1f0e2a7362f3f9f0b99e
 candidate_docs_head_sha: d6d0910f27c6906037ffef1ada665b2be7861595
 candidate_rust_workflow_sha: c6b364018c39f2fa736d54aee4ccdba5152964d2
@@ -47,20 +47,20 @@ candidate_pr_number: 8
 candidate_branch: rotator/m8-full-audit-release-gates-20261208
 candidate_pr_state: OPEN
 candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
-candidate_pr_head_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
-candidate_developer_code_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
-candidate_developer_status: M8_BATCH_REMEDIATION_COMPLETE; EXACT_HEAD_REVALIDATION_RUNNING
-candidate_ci: M8_RUST_FAST_IN_PROGRESS_EXACT_HEAD_MOBILE_BINDINGS_PENDING_EXACT_HEAD
-candidate_workflow_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
-candidate_ci_head_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
-candidate_rust_fast_run_id: 48026328607
-candidate_rust_fast_job_id: PENDING_LIVE_JOB_LOOKUP
-candidate_rust_fast_conclusion: IN_PROGRESS
-candidate_rust_fast_tests: PENDING_FINAL_EXACT_HEAD_WORKFLOW
+candidate_pr_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_developer_code_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_developer_status: M8_API24_CONSUMER_FIX_APPLIED; FORMATTER_FIX_APPLIED; EXACT_HEAD_CI_RETRY
+candidate_ci: EXACT_HEAD_RUST_AND_MOBILE_CI_RETRIGGERED
+candidate_workflow_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_ci_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_rust_fast_run_id: PENDING_LIVE_RUN_DISCOVERY
+candidate_rust_fast_job_id: PENDING_LIVE_RUN_DISCOVERY
+candidate_rust_fast_conclusion: PENDING
+candidate_rust_fast_tests: PENDING_ON_NEW_HEAD
 candidate_rust_fast_failed_tests: null
-candidate_mobile_bindings_run_id: 48026328597
-candidate_mobile_android_job_id: PENDING_LIVE_JOB_LOOKUP
-candidate_mobile_ios_job_id: PENDING_LIVE_JOB_LOOKUP
+candidate_mobile_bindings_run_id: PENDING_LIVE_RUN_DISCOVERY
+candidate_mobile_android_job_id: PENDING_LIVE_RUN_DISCOVERY
+candidate_mobile_ios_job_id: PENDING_LIVE_RUN_DISCOVERY
 candidate_mobile_android_artifact_id: 16148112893
 candidate_mobile_android_artifact_size_bytes: 2030917
 candidate_mobile_android_artifact_sha256: sha256:3d7e052ad6252b82033a95047da8e8c8e980fafce4cae3ea9bb797ec3bb21c1d
@@ -69,15 +69,15 @@ candidate_mobile_ios_artifact_id: 16148607889
 candidate_mobile_ios_artifact_size_bytes: 35128326
 candidate_mobile_ios_artifact_sha256: sha256:345bfeefa9525b3d69982e2aaf51457492150172def1e858639139b3324e801a
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_mobile_bindings_status: PENDING
-candidate_mobile_android_smoke_status: PENDING
-candidate_mobile_ios_smoke_status: PENDING
+candidate_mobile_bindings_status: PENDING_ON_NEW_HEAD
+candidate_mobile_android_smoke_status: PENDING_ON_NEW_HEAD
+candidate_mobile_ios_smoke_status: PENDING_ON_NEW_HEAD
 candidate_mobile_android_tests: 27
 candidate_mobile_ios_tests: 27
 candidate_android_release_consumer_instrumentation_tests: 2
 candidate_ios_simulator_lifecycle_smoke: PASS
-candidate_final_pr_head_ci_status: RUST_FAST_IN_PROGRESS_MOBILE_PENDING
-candidate_final_pr_head_ci_verified_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
+candidate_final_pr_head_ci_status: RETRYING_AFTER_ANDROID_API24_CONSUMER_FAILURE_AND_FORMATTER_FAILURE
+candidate_final_pr_head_ci_verified_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
 candidate_pr_changed_files: 17
 candidate_pr_additions: 1520
 candidate_pr_deletions: 21
@@ -118,7 +118,7 @@ historical_branches:
   - rotator/m7-ffi-mobile-bindings-20261207: PR #7 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T09:08:52.034Z"
+last_status_refresh_utc: "2026-12-08T09:09:48.499Z"
 # Current M8 active work identity; M7 implementation remains in the M7 fields above.
 m7_merged_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 m7_merge_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
@@ -148,18 +148,16 @@ m8_open_pr_exists: false
 m8_role: DEVELOPER
 
 next_task: >-
-  DEVELOPER: M8 PR #8 new exact head 8994aada5e35744dd462a3006d31e4b45d69c762
-  is based on unchanged main 5bf7a6325001b95307760f2cfc32022947fa1570. Rust Fast
-  run 48026328607 is IN_PROGRESS and Mobile Bindings run 48026328597 is PENDING on
-  this exact head. Previous Mobile run 48025040242 on d6d0910f failed because
-  bindings/android/release-aar-smoke still declared minSdk 23 while the new AAR
-  declares minSdk 24; Android Gradle manifest merge rejected the consumer. This
-  was engineering, not infrastructure. Fixed the smoke consumer to minSdk 24 and
-  strengthened verify-m8 to check both the AAR library and smoke consumer SDK floors.
-  Counters: root_attempt_count=200, strategy_switch_count=32, infra_failure_count=1,
-  same_root_failure_streak=1. Wait for exact-head Rust+Mobile runs; capture every
-  job, emulator/simulator smoke and artifact. If new failure, collect exact logs and
-  fix a single remediation batch on this same branch/PR. No merge/release/tag/DONE.
+  DEVELOPER: Current M8 PR #8 head is 6ed2ff6c4b167315e3d8128f9245118a62d727c8,
+  base main SHA 5bf7a6325001b95307760f2cfc32022947fa1570. The previous candidate's
+  Android CI found the release-aar-smoke consumer still at minSdk 23 against AAR
+  minSdk 24; fixed consumer minSdk and strengthened verify-m8. The first Rust rerun
+  at head 8994aada5e35744dd462a3006d31e4b45d69c762 failed Format only; applied exact
+  diff from CI log. New exact-head Rust/Mobile runs must be discovered and completely
+  verified. Counters root_attempt_count=201, strategy_switch_count=33,
+  infra_failure_count=1, same_root_failure_streak=1. Both failures are engineering,
+  not infrastructure. Do not hand off to AUDITOR until exact current SHA is fully green.
+  No merge, release, tag, or DONE.
 
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
 handoff_sha: d39dd171ab9f8931d71a3ed8be0b0b29013b46c3
@@ -9530,3 +9528,33 @@ release_authorized: false
 tag_authorized: false
 done_authorized: false
 next_task: Verify Rust Fast run 48026328607 and Mobile Bindings run 48026328597 on exact candidate 8994aada5e35744dd462a3006d31e4b45d69c762. Both platform jobs, smoke and artifact upload must be green before any independent AUDITOR handoff. If another failure occurs, collect complete exact-head logs and fix on the same branch/PR.
+
+
+## M8 developer checkpoint — follow-up fixes, new exact-head CI started
+
+checkpoint_kind: M8_DEVELOPER_FOLLOWUP_REMEDIATION_CI_RETRY
+checked_after_utc: "2026-12-08T09:09:48.499Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+previous_head_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
+android_integration_failure: {run_id: 48025040242, head_sha: d6d0910f27c6906037ffef1ada665b2be7861595, job_id: 147335610619, root_cause: "release-aar-smoke consumer minSdk 23 conflicted with minSdk 24 native AAR", classification: ENGINEERING}
+followup_min_sdk_fix: {commit_sha: 8994aada5e35744dd462a3006d31e4b45d69c762, files: ["bindings/android/release-aar-smoke/build.gradle.kts", "crates/parity-cli/src/main.rs"], note: "Added an invariant to verify both the library AAR and its minified Release smoke consumer are minSdk 24."}
+format_failure: {run_id: 48026328607, head_sha: 8994aada5e35744dd462a3006d31e4b45d69c762, failed_step: Format, root_cause: "Rustfmt required one-line let-binding layout for smoke_gradle read; format-only engineering failure."}
+format_fix_commit_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+root_attempt_count: 201
+strategy_switch_count: 33
+infra_failure_count: 1
+same_root_failure_streak: 1
+last_deep_replan_at_root_attempt_count: 199
+strategy_replan: "For Android package changes, verify all consumers as well as the AAR library in verify-m8. For formatting, apply the exact Rustfmt diff from CI logs and require the Format job green before spending cycles on clippy/build/test. No infra failures have been counted."
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+next_task: Re-enumerate exact-head Rust Fast and Mobile Bindings runs for candidate 6ed2ff6c4b167315e3d8128f9245118a62d727c8. Require every job/step, emulator/simulator smoke and artifact upload to succeed before independent AUDITOR handoff. If failures occur, fetch full logs and fix on same M8 branch/PR.
