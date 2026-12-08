@@ -75,29 +75,82 @@ jobs:
         working-directory: bindings/android
         shell: bash
         run: |
+          set -euo pipefail
           SDK_ROOT="$ANDROID_SDK_ROOT"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
           AVDMANAGER="$(dirname "$SDKMANAGER")/avdmanager"
           echo "no" | "$AVDMANAGER" create avd --force --name bxg-m7-smoke --device pixel_2 \
             -k "system-images;android-35;google_apis;x86_64"
-          emulator -avd bxg-m7-smoke -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader_indirect -no-snapshot -no-metrics > /tmp/bxg-m7-emulator.log 2>&1 &
-          adb wait-for-device
+
+          # Start ADB before the emulator and pin its console/ADB serial.
+          # Never leave CI blocked in adb wait-for-device: every readiness probe is bounded.
+          if ! timeout 15s adb start-server; then
+            echo "ADB server did not start within 15 seconds." >&2
+            exit 1
+          fi
+          ADB_SERIAL="emulator-5554"
+          EMULATOR_LOG="/tmp/bxg-m7-emulator.log"
+          emulator -avd bxg-m7-smoke -port 5554 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -no-metrics > "$EMULATOR_LOG" 2>&1 &
+          EMULATOR_PID=$!
+
+          DEVICE_READY=""
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Android emulator process exited before ADB registration." >&2
+              tail -n 250 "$EMULATOR_LOG" || true
+              exit 1
+            fi
+            DEVICES="$(timeout 3s adb devices 2>/dev/null || true)"
+            if grep -Eq "^$ADB_SERIAL[[:space:]]+device([[:space:]]|$)" <<< "$DEVICES"; then
+              DEVICE_READY="1"
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$DEVICE_READY" != "1" ]]; then
+            echo "Android emulator did not register with ADB within the bounded 5-minute window." >&2
+            timeout 10s adb devices -l || true
+            tail -n 250 "$EMULATOR_LOG" || true
+            exit 1
+          fi
+
           BOOTED=""
           for attempt in $(seq 1 90); do
-            BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "Android emulator process exited before boot completed." >&2
+              tail -n 250 "$EMULATOR_LOG" || true
+              exit 1
+            fi
+            BOOTED="$(timeout 5s adb -s "$ADB_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
             if [[ "$BOOTED" == "1" ]]; then break; fi
             sleep 4
           done
           if [[ "$BOOTED" != "1" ]]; then
-            cat /tmp/bxg-m7-emulator.log
-            echo "Android emulator did not finish booting." >&2
+            echo "Android emulator did not finish booting within the bounded 13.5-minute window." >&2
+            timeout 10s adb devices -l || true
+            timeout 15s adb -s "$ADB_SERIAL" logcat -d -t 2000 || true
+            tail -n 250 "$EMULATOR_LOG" || true
             exit 1
           fi
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          gradle --no-daemon --stacktrace :beixiaoguo-core:connectedDebugAndroidTest
+
+          timeout 10s adb -s "$ADB_SERIAL" shell settings put global window_animation_scale 0
+          timeout 10s adb -s "$ADB_SERIAL" shell settings put global transition_animation_scale 0
+          timeout 10s adb -s "$ADB_SERIAL" shell settings put global animator_duration_scale 0
+
+          set +e
+          timeout --signal=TERM --kill-after=30s 20m gradle --no-daemon --stacktrace :beixiaoguo-core:connectedDebugAndroidTest
+          TEST_STATUS=$?
+          set -e
+          if [[ "$TEST_STATUS" -ne 0 ]]; then
+            echo "Packaged Android JNI instrumentation smoke failed or exceeded its 20-minute bound (exit=$TEST_STATUS)." >&2
+            timeout 20s adb -s "$ADB_SERIAL" logcat -d -t 3000 || true
+            tail -n 300 "$EMULATOR_LOG" || true
+            exit "$TEST_STATUS"
+          fi
+
+          timeout 10s adb -s "$ADB_SERIAL" emu kill || true
+          wait "$EMULATOR_PID" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: beixiaoguo-core-android-aar
