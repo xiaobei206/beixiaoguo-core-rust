@@ -351,10 +351,12 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
                 archive.writestr("META-INF/LICENSE", b"\x00" * (8 * 1024 * 1024))
 
+            with ZipFile(archive_path) as archive:
+                member = archive.getinfo("META-INF/LICENSE")
+                local_header = member.header_offset
+                central_header = archive.start_dir
+
             with archive_path.open("r+b") as handle:
-                contents = handle.read()
-                local_header = contents.find(b"PK\x03\x04")
-                central_header = contents.find(b"PK\x01\x02")
                 self.assertGreaterEqual(local_header, 0)
                 self.assertGreaterEqual(central_header, 0)
                 handle.seek(local_header + 22)
@@ -403,26 +405,23 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 archive.writestr("META-INF/LICENSE", b"readable synthetic license")
                 archive.writestr("META-INF/NOTICE.txt", b"encrypted synthetic notice")
 
-            with archive_path.open("r+b") as handle:
-                contents = handle.read()
-                local_headers = []
+            with ZipFile(archive_path) as archive:
+                members = archive.infolist()
+                self.assertEqual(len(members), 2)
+                local_headers = [member.header_offset for member in members]
                 central_headers = []
-                position = 0
-                while True:
-                    position = contents.find(b"PK\x03\x04", position)
-                    if position < 0:
-                        break
-                    local_headers.append(position)
-                    position += 4
-                position = 0
-                while True:
-                    position = contents.find(b"PK\x01\x02", position)
-                    if position < 0:
-                        break
-                    central_headers.append(position)
-                    position += 4
-                self.assertEqual(len(local_headers), 2)
-                self.assertEqual(len(central_headers), 2)
+                central_position = archive.start_dir
+                for _member in members:
+                    archive.fp.seek(central_position)
+                    central_entry = archive.fp.read(46)
+                    self.assertEqual(len(central_entry), 46)
+                    central_headers.append(central_position)
+                    filename_length = int.from_bytes(central_entry[28:30], "little")
+                    extra_length = int.from_bytes(central_entry[30:32], "little")
+                    comment_length = int.from_bytes(central_entry[32:34], "little")
+                    central_position += 46 + filename_length + extra_length + comment_length
+
+            with archive_path.open("r+b") as handle:
                 handle.seek(local_headers[1] + 6)
                 local_flags = int.from_bytes(handle.read(2), "little")
                 handle.seek(local_headers[1] + 6)
