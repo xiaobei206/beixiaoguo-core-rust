@@ -47,11 +47,11 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_code_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_status: M7_SONAME_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: ANDROID_PACKAGE_ELF_FIX_CI_PENDING
+candidate_ci: RUST_FAST_AND_MOBILE_IN_PROGRESS
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
 candidate_ci_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
-candidate_rust_fast_run_id: null
-candidate_mobile_bindings_run_id: null
+candidate_rust_fast_run_id: 47971337629
+candidate_mobile_bindings_run_id: 47971337684
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -5941,6 +5941,60 @@ next_task: >-
   required, then require exact-head Rust Fast, both platform CI jobs and artifacts.
   Do not hand off to Auditor until every gate passes. Keep PR #7 draft; no self-audit,
   merge, tag, or Release.
+```
+
+No background worker or future-session execution was started.
+
+
+## M7 exact-head CI discovery — ELF remediation candidate (2026-12-08T02:30:54.566Z)
+
+```yaml
+checkpoint_kind: M7_ELF_REMEDIATION_EXACT_HEAD_CI_STARTED
+checked_at_utc: "2026-12-08T02:30:54.566Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: "cc0c4ee9ecde1a54b410fcf4639553d73cb1adf9"
+candidate_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+pr_number: 7
+pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rust_fast:
+  run_id: 47971337629
+  job_id: 147158098999
+  head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  status: in_progress
+  current_step: Build EmbarkStudios/cargo-deny-action@v2
+mobile_bindings:
+  run_id: 47971337684
+  head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  status: in_progress
+  android:
+    job_id: 147158052899
+    status: in_progress
+    current_step: Configure Android SDK/NDK/CMake
+  ios:
+    job_id: 147158052349
+    status: in_progress
+    current_step: Install pinned header generator
+artifacts:
+  current_candidate_artifacts: []
+  sha_substitution: PROHIBITED
+failure_counters:
+  root_attempt_count: 155
+  strategy_switch_count: 20
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 155
+status: PENDING_EXACT_HEAD_WORKFLOWS
+next_task: >-
+  Poll Rust Fast run 47971337629 and Mobile Bindings run 47971337684, verifying exact
+  head SHA cc576c045a9f420fc5bf1b2e16a1f30a821a1a11 on every job. The Android
+  workflow now adds a packaged ELF DT_NEEDED check before emulator smoke. If a job fails,
+  collect all failed steps/logs, classify the root cause, and batch remediation on the
+  existing M7 branch. Require all Rust/panic/unsafe/format/clippy/build/test/license gates,
+  both platform smoke suites, and exact-head artifacts with ID/size/digest/expiry before
+  audit handoff. Keep PR #7 draft; do not self-audit, merge, tag or release.
 ```
 
 No background worker or future-session execution was started.
