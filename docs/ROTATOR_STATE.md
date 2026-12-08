@@ -2,8 +2,8 @@
 
 state_version: 2
 status: M7_REMEDIATION_REQUIRED
-role: DEVELOPER
-mode: M7_REMEDIATION_FINAL_DOCS_HEAD_CI
+role: AUDITOR
+mode: M7_INDEPENDENT_AUDIT_HANDOFF
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -48,12 +48,23 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
 candidate_developer_code_sha: 822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997
-candidate_developer_status: IMPLEMENTATION_AND_CODE_CI_PASS_DOCS_HEAD_CI_PENDING
-candidate_ci: CODE_SHA_ALL_CI_PASS_DOCS_HEAD_CI_PENDING
+candidate_developer_status: IMPLEMENTATION_AND_FINAL_PR_HEAD_CI_PASS_AWAITING_INDEPENDENT_AUDIT
+candidate_ci: FINAL_PR_HEAD_ALL_REQUIRED_CI_PASS
 candidate_workflow_sha: dbf307759756924e66489bafa8b72ff249c5ab9f
 candidate_ci_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
 candidate_rust_fast_run_id: 47977673575
 candidate_mobile_bindings_run_id: 47977673561
+candidate_rust_fast_job_id: 147179006900
+candidate_mobile_android_job_id: 147179121182
+candidate_mobile_ios_job_id: 147179120653
+candidate_mobile_android_artifact_id: 16131697389
+candidate_mobile_android_artifact_size_bytes: 1978727
+candidate_mobile_android_artifact_sha256: sha256:9c347e7f5214f2c6a1b47a5f380027a360b71df10fea4fd1c5cfcb8e879463b2
+candidate_mobile_ios_artifact_id: 16132270078
+candidate_mobile_ios_artifact_size_bytes: 34810942
+candidate_mobile_ios_artifact_sha256: sha256:734dec98df3abcbc6b9e1a5936d3023ba2050cfb1a96f1dfe90d831f1bf0b2af
+candidate_final_pr_head_ci_status: PASS
+candidate_final_pr_head_ci_verified_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -6462,3 +6473,74 @@ next_task: >-
 ```
 
 No background worker or future-session execution was started.
+
+## M7 DEVELOPER handoff complete — final PR-head CI green; independent AUDITOR next
+
+checkpoint_kind: M7_DEVELOPER_TO_INDEPENDENT_AUDITOR
+checked_at_utc: 2026-12-08
+role: AUDITOR
+previous_role: DEVELOPER
+next_role: AUDITOR
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 73a3e6863c90fe4d1d1ffc5fd3f89479132bd868
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_code_sha: 822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997
+candidate_docs_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+candidate_pr_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+acceptance_doc_sha: f4394494bb7079c3ee7e842f9e502640e5688b09
+candidate_changed_files: 41
+parity_matrix_changed: false
+candidate_ci:
+  rust_fast:
+    run_id: 47977673575
+    job_id: 147179006900
+    head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+    status: completed
+    conclusion: success
+    tests: 247_passed_0_failed
+    cargo_deny: {advisories: ok, bans: ok, licenses: ok, sources: ok}
+  mobile_bindings:
+    run_id: 47977673561
+    head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+    status: completed
+    conclusion: success
+    android:
+      job_id: 147179121182
+      release_aar_emulator_smoke: pass
+      artifact_id: 16131697389
+      artifact_size_bytes: 1978727
+      artifact_digest: sha256:9c347e7f5214f2c6a1b47a5f380027a360b71df10fea4fd1c5cfcb8e879463b2
+    ios:
+      job_id: 147179120653
+      simulator_abi_lifecycle_smoke: pass
+      artifact_id: 16132270078
+      artifact_size_bytes: 34810942
+      artifact_digest: sha256:734dec98df3abcbc6b9e1a5936d3023ba2050cfb1a96f1dfe90d831f1bf0b2af
+previous_audit:
+  report_sha: d133434d1793fab046b0f01ad3d236d6a6f3eac9
+  audited_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  counts: {p0: 0, p1: 2, p2: 2}
+current_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+failure_counters:
+  root_attempt_count: 158
+  strategy_switch_count: 22
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  last_deep_replan_at_root_attempt_count: 158
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ff96244a.md
+next_task: >-
+  Independent AUDITOR must re-read live refs, full PR #7 diff, KEEPs, fixtures/provenance,
+  source rights/licenses and exact-head CI/artifacts; independently evaluate AUD-M7-009
+  through AUD-M7-012 plus ABI/FFI/JNI/Swift safety, concurrency, cancellation, resources,
+  error semantics and scope. Persist an audit report and handoff to rotator-state. If P0/P1
+  is nonzero, return one remediation batch to DEVELOPER. If P0/P1=0 and approved, hand
+  off to an independent REVIEWER; do not self-approve or merge.
