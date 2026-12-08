@@ -9679,3 +9679,33 @@ done_authorized: false
 branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
 next_task: >-
   DEVELOPER: handle AUD-M8-001 (P1), AUD-M8-002 (P2) and AUD-M8-003 (P2) as one remediation batch on the existing M8 branch/PR #8. Keep all KEEP assertions and existing fixture bytes intact; add URL-scan negative regression tests and distinguish base inventory from M8-created provenance supplements. Clarify or strengthen the semicolon-value fixture to accurately represent the parsed-cookie contract. After atomic candidate update, enumerate exact new-head Rust Fast plus Android/iOS Mobile Bindings jobs and inspect every relevant failed/changed step if any. Once exact-SHA CI is green, hand the new code SHA to an independent AUDITOR for re-audit. Do not create another branch/PR, merge, tag, publish, or mark DONE. Preserve all historical counters.
+
+
+## M8 audit-artifact hash correction — append-only checkpoint
+
+checkpoint_kind: M8_AUDITOR_ARTIFACT_HASH_CORRECTION
+checked_after_utc: "2026-12-08T10:15:47.172Z"
+role: AUDITOR
+next_role: DEVELOPER
+state_parent_sha: 923ade61c5bb6aaae7e5bd4859f797c510ec70f4
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+correction: "Corrected the audit report's verify_m8 call-site reference to line 1066; no finding, severity, candidate SHA, or decision changed. The audit report and auditor-to-developer handoff were re-read after updates."
+audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-6ed2ff6.md
+audit_report_blob_sha: 57a356831cf636f9b086f10290be269c1e22f78c
+auditor_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-6ed2ff6.md
+auditor_handoff_blob_sha: fbddb69e32b28d1ea5fd36b382f56489516aa80d
+audit_counts: {p0: 0, p1: 1, p2: 2}
+root_attempt_count: 201
+strategy_switch_count: 33
+infra_failure_count: 1
+last_deep_replan_at_root_attempt_count: 199
+same_root_failure_streak: 0
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+next_task: >-
+  DEVELOPER remains next for the existing M8 PR #8 P1/P2 remediation batch described in the independently reviewed report 57a356831cf636f9b086f10290be269c1e22f78c. Re-enumerate exact new-head Rust Fast and Mobile Bindings runs and re-audit after CI passes. Do not merge, tag, publish, or mark DONE.
