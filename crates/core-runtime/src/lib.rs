@@ -1924,7 +1924,7 @@ mod tests {
             assert_eq!(case["input_header"].as_str(), Some(header));
             assert_eq!(case["expected_value"].as_str(), expected_value);
 
-            let mut profile = super::series_batch_test_profile(false)?;
+            let mut profile = series_batch_test_profile(false)?;
             profile.ttreq = "old-ttreq".to_owned();
             profile.store_region = "old-region".to_owned();
             profile.store_region_src = "old-source".to_owned();
