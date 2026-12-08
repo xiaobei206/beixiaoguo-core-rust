@@ -20607,3 +20607,56 @@ next_task: >-
   manifest and every SHA-256, then persist a SHA-bound handoff to independent
   AUDITOR. Keep PR #9 DRAFT and all four external rights/license gates OPEN;
   do not merge, tag, publish, create approval/disposition records or mark DONE.
+
+
+---
+
+## Append-only exact-head CI progress checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-CI-PROGRESS-579D8A11-20261208
+recorded_at_utc: "2026-12-08T23:56:00Z"
+role_at_checkpoint: DEVELOPER
+status: CANDIDATE_COMMITTED_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+exact_head_ci_progress:
+  rust_fast_ci_pr: {run_id: 48191409093, job_id: 147919887618, status: COMPLETED_SUCCESS, head_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be}
+  release_core_sdk_pr: {run_id: 48191409020, job_id: 147919887241, status: IN_PROGRESS, current_step: "Verify M1", failures_observed: NONE}
+  release_core_sdk_push: {run_id: 48191401718, job_id: 147919862422, status: IN_PROGRESS, current_step: "Verify M1", failures_observed: NONE}
+  mobile_bindings_ci_pr: {run_id: 48191409053, status: PENDING, jobs_returned_by_actions_api: 0}
+  publish_only_jobs: SKIPPED_EXPECTED_NON_PUBLISHING_GUARD
+candidate_bundle:
+  current_sha_bundle: NOT_YET_AVAILABLE_RELEASE_FREEZE_PENDING
+  old_sha_2119ab_bundle: NOT_VALID_FOR_CURRENT_CANDIDATE
+failure_counters:
+  root_attempt_count: 220
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_release_tag_publication_done_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Re-query the four workflows attached to exact candidate SHA
+  579d8a113f3002dbd2dc1f766ab3339e81d212be. Rust Fast CI is green, but Release Core
+  SDK PR/push checks and Mobile Bindings CI are not yet complete, so the candidate
+  is not eligible for independent audit. If a current-head failure appears, read
+  all failed steps/logs and repair the full known batch on the existing branch/PR
+  without resetting counters. After all required CI succeeds, inspect the newly
+  frozen non-publishing bundle and validate exact-source provenance, the manifest,
+  every payload SHA-256 and nested archive integrity; then persist a fresh
+  SHA-bound handoff to independent AUDITOR. Keep the PR DRAFT and all four external
+  gates OPEN; no merge/tag/publication/approval/gate closure/DONE.
