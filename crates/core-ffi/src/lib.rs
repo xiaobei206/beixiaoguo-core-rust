@@ -1790,11 +1790,43 @@ mod tests {
                 .get("url")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
+            let body_base64 = if url.contains("/reading/bookapi/search/tab/v") {
+                "eyJjb2RlIjoiMCIsInNlYXJjaF90YWJzIjpbXX0="
+            } else if url.contains("/service/2/device_activate/") {
+                "e30="
+            } else {
+                "eyJkZXZpY2VfaWRfc3RyIjoiNzEwMDAwMDAwMDAwMDAxMSIsImluc3RhbGxfaWRfc3RyIjoiNzIwMDAwMDAwMDAwMDAyMiIsImtsaW5rX2VnZGkiOiJzeW50aGV0aWMtZWdkaSJ9"
+            };
             let response = json!({
                 "status": 200,
                 "final_url": url,
                 "headers": [],
-                "body_base64": "eyJkZXZpY2VfaWRfc3RyIjoiNzEwMDAwMDAwMDAwMDAxMSIsImluc3RhbGxfaWRfc3RyIjoiNzIwMDAwMDAwMDAwMDAyMiIsImtsaW5rX2VnZGkiOiJzeW50aGV0aWMtZWdkaSJ9"
+                "body_base64": body_base64
+            }).to_string();
+            write_lifecycle_callback_output(output, output_capacity, output_len, &response)
+        }
+
+        unsafe extern "C" fn concurrent_lifecycle_sign(
+            _context: *mut c_void,
+            input: *const u8,
+            input_len: usize,
+            output: *mut u8,
+            output_capacity: usize,
+            output_len: *mut usize,
+        ) -> i32 {
+            if input.is_null() || input_len == 0 {
+                return 1;
+            }
+            // SAFETY: CallbackHost owns the input buffer for this callback invocation.
+            let request_bytes = unsafe { std::slice::from_raw_parts(input, input_len) };
+            let request: Value = match serde_json::from_slice(request_bytes) {
+                Ok(value) => value,
+                Err(_) => return 1,
+            };
+            let url = request.get("url").and_then(Value::as_str).unwrap_or_default();
+            let response = json!({
+                "url": url,
+                "headers": []
             }).to_string();
             write_lifecycle_callback_output(output, output_capacity, output_len, &response)
         }
@@ -1898,7 +1930,7 @@ mod tests {
                 struct_size: std::mem::size_of::<BxgHostCallbacks>(),
                 context: Box::into_raw(context) as *mut c_void,
                 exchange: Some(concurrent_lifecycle_exchange),
-                sign: Some(unavailable_json),
+                sign: Some(concurrent_lifecycle_sign),
                 registration_encode: Some(concurrent_lifecycle_registration_encode),
                 cancel_all: None,
                 close: Some(drop_concurrent_lifecycle_context),
@@ -1932,7 +1964,7 @@ mod tests {
 
             let first_handle = handle;
             let first =
-                std::thread::spawn(move || invoke_call(first_handle, "EnsureActiveDevice", "{}"));
+                std::thread::spawn(move || invoke_call(first_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
             registration_entered.recv_timeout(Duration::from_secs(2))?;
 
             let (second_started_tx, second_started_rx) = mpsc::channel();
@@ -1941,7 +1973,7 @@ mod tests {
             let second = std::thread::spawn(move || {
                 let _ = second_started_tx.send(());
                 let _ =
-                    second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
+                    second_result_tx.send(invoke_call(second_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
             });
             second_started_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
@@ -1990,7 +2022,7 @@ mod tests {
 
             let first_handle = handle;
             let first =
-                std::thread::spawn(move || invoke_call(first_handle, "EnsureActiveDevice", "{}"));
+                std::thread::spawn(move || invoke_call(first_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
             heartbeat_entered.recv_timeout(Duration::from_secs(2))?;
 
             let (second_started_tx, second_started_rx) = mpsc::channel();
@@ -1999,7 +2031,7 @@ mod tests {
             let second = std::thread::spawn(move || {
                 let _ = second_started_tx.send(());
                 let _ =
-                    second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
+                    second_result_tx.send(invoke_call(second_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
             });
             second_started_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
