@@ -195,3 +195,56 @@ This append-only entry supersedes the earlier M7 developer-candidate note above 
 ### Documentation-only follow-up CI behavior
 
 This acceptance-ledger change does not alter implementation code. `rust-ci.yml` has no `paths` filter on `pull_request`; Mobile Bindings CI does have a `pull_request.paths` allowlist, but GitHub evaluates the changed-file set for the overall pull request, not just the latest commit. Because this PR still contains changed paths under `bindings/**`, `crates/core-ffi/**` and the M7 fixture/workflow paths, both workflows were queued for the documentation-bearing PR head `d9acd36b0a6c23e1fd264b33ffdb4e32e8268314` (Rust Fast run `47977370693`, Mobile Bindings run `47977370838`). Their results must be rechecked on the eventual final PR head before the independent audit handoff. The earlier Mobile Bindings artifacts above remain valid exact-code-SHA artifacts for `d9acd36b0a6c23e1fd264b33ffdb4e32e8268314`'s parent code SHA `822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997`; do not mislabel them as artifacts built from the docs-bearing head. Keep implementation code SHA, docs blob SHA and PR head SHA distinct.
+
+
+## M7 lifecycle callback remediation evidence — exact code SHA 19cfd8abc2a3b01d32d03ac7323a22fd8406770a
+
+This is a DEVELOPER implementation/evidence record responding to the independent audit findings `AUD-M7-013` (P1) and `AUD-M7-014` (P2). It is not an independent audit, reviewer acceptance, merge authorization or Release decision.
+
+### Candidate and scope
+
+- Work item: `M7-FFI-MOBILE-001`; existing branch `rotator/m7-ffi-mobile-bindings-20261207`; existing PR #7 remains OPEN/DRAFT.
+- Implementation/code SHA: `19cfd8abc2a3b01d32d03ac7323a22fd8406770a`; base SHA: `94bfada8ee78ce58521bb6b51f028b1546f7f006`.
+- The PR at this code SHA has 41 changed paths (35 added, 6 modified), with no deleted paths. `docs/PARITY_MATRIX.md` is unchanged. The remediation stayed on the existing M7 branch and PR.
+- The final docs-bearing PR head will be a separate SHA after this ledger append. Exact final PR-head workflow IDs and artifact metadata must be recorded in the subsequent `rotator-state` checkpoint; do not treat this implementation SHA as the final docs-bearing PR head.
+
+### Finding disposition — developer-reported, independent verification pending
+
+- `AUD-M7-013` (P1): host `cancel_all` and `close` notifications now run serially on a dedicated native lifecycle worker, not inline on the C-ABI Close caller. Core-owned cancellation is signaled before the foreign cancellation notification is queued. Close waits for host lifecycle completion only with the remaining portion of the same grace deadline; a blocked callback results in `close_timeout`, while the opaque context remains retained until the close callback itself returns. Close is queued once, after admitted request callbacks and earlier lifecycle notifications drain.
+- `AUD-M7-014` (P2): lifecycle transitions use nonblocking `try_lifecycle_lock` admission and return `concurrency_limit` on same-client re-entry. Profile replacement now holds that admission across registration/activation callbacks; `ResetProfile` acquires it before cancellation side effects. The ABI callback contract is documented in `bindings/README.md`.
+- New deterministic regressions cover blocked `cancel_all`, blocked `close`, context lifetime and exactly-once close, plus same-client re-entry through the production `ReplaceDeviceProfile` registration-encoder callback. Tests were added; assertions were not weakened and existing tests were not removed.
+
+### Exact code-SHA CI and platform evidence
+
+| Workflow | Run / job | Exact head SHA | Result and evidence |
+|---|---|---|---|
+| Rust Fast CI | Run [47989546601](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47989546601), job `147218188722` | `19cfd8abc2a3b01d32d03ac7323a22fd8406770a` | Completed/success. Panic/unsafe policy, Format, Clippy, workspace Build, workspace Test and cargo-deny dependency/advisory checks all succeeded. Workspace test logs total **250 passed / 0 failed**. |
+| Mobile Bindings CI — Android | Run [47989546608](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47989546608), job `147218239819` | `19cfd8abc2a3b01d32d03ac7323a22fd8406770a` | Completed/success. Header verification, M7 Rust tests and `parity-cli verify-m7`, Release AAR build, arm64-v8a and x86_64 JNI dependency inspection, KVM and exact Release AAR emulator smoke all succeeded. Instrumentation log: **1 test started, 1 test finished**; Gradle reported BUILD SUCCESSFUL. |
+| Mobile Bindings CI — iOS 15 | Run [47989546608](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/47989546608), job `147218240208` | `19cfd8abc2a3b01d32d03ac7323a22fd8406770a` | Completed/success. Header verification, M7 Rust tests and `parity-cli verify-m7`, iOS 15 device+simulator XCFramework build/inspection and simulator ABI/ProfileJSON/Cancel/close-drain smoke all succeeded. Simulator log explicitly reports PASS. |
+
+The Mobile Bindings run's M7 FFI test suite reports **24 passed / 0 failed** on each platform; `verify-m7` reports that the ABI contract, fixture provenance hashes, mobile API inventory, supported targets, and downloaded-asset SHA-256/length/version/ABI comparisons passed. The three new lifecycle regressions are present and passed in the iOS job log; the same 24-test suite and verifier passed in the Android job.
+
+### Platform artifacts (all bound by workflow metadata to code SHA above)
+
+- Android Release AAR: artifact `16137495236`, `beixiaoguo-core-android-aar`, **2,026,022 bytes**, digest `sha256:b58e8cc1c0588917de7042431e1219a8f7f2ee44f8d7e2168727b71edc23a336`, 14-day retention (expires 2026-12-22).
+- iOS 15 XCFramework: artifact `16137230531`, `beixiaoguo-core-ios15-xcframework`, **35,085,394 bytes**, digest `sha256:ac48b1dcad41420248f51962153b605f931db5ce18bde898a368de46dbe824e9`, 14-day retention (expires 2026-12-22).
+- Both artifact records report workflow run `47989546608`, branch `rotator/m7-ffi-mobile-bindings-20261207`, and exact `head_sha` `19cfd8abc2a3b01d32d03ac7323a22fd8406770a`.
+
+### Candidate CI failure analysis and counter continuity
+
+Eight Rust Fast candidate CI attempts failed before the successful code SHA above. They were engineering failures, not infrastructure failures:
+
+1. `8eb298898547254efccc5bdb1678144998e93154`: missing `CallbackHost` impl delimiter (Format).
+2. `21105fff6671bae3f32831c20af876d02c1edd80`: the same delimiter root repeated (Format); the response switched to checking the enclosing impl structure explicitly.
+3. `0ba602884f1a62af0dfeedf3aaa312327e2c124f`: rustfmt layout mismatch (Format).
+4. `ce384b745ff09c9ba6bb3334a3657f6b2cd0ccd6`: raw-pointer field capture did not satisfy the worker closure's `Send` requirement (Build); the worker now captures the explicitly `Send` wrapper as a whole and accesses the pointer through a method.
+5. `ccc1e1c26f7f702bcb0517c8ce7a4e3d580b545a`: the initial same-client re-entry regression did not reach the intended callback (Test).
+6. `6e85c77707900a7f13711f0cd856c40f266bacdc`: one exact rustfmt line-wrap mismatch (Format).
+7. `29431abcbb4fafc9e298874ffd1416f0aabf4889`: the pre-existing async lifecycle test inspected callback release before the worker had finished (Test); completion channels and `wait_for_close` now synchronize the assertion.
+8. `cd44dfd620237b023b5961ff0c9add51d8261fff`: the re-entry test still did not exercise the first foreign callback, which is the registration encoder (Test); the regression now routes re-entry through that production callback on `ReplaceDeviceProfile`.
+
+After the third failed candidate, an RCA/replan was performed. The new validation strategy checks exact failing steps/logs, performs a complete source-shape review before each update, and exercises re-entry through the actual production registration callback. Two formal strategy changes were recorded: the repeated-root correction and the post-third-failure RCA/test-strategy replan. Counter progression from the prior auditor checkpoint is therefore: `root_attempt_count 158 → 166` (eight failed candidate runs); `strategy_switch_count 22 → 24`; `infra_failure_count` remains **1**; `last_deep_replan_at_root_attempt_count` becomes **161**; the latest successful Rust Fast run resets `same_root_failure_streak` to **0**. Mobile runs canceled by subsequent candidate pushes are not counted as failed candidate runs.
+
+### Remaining boundaries
+
+This evidence establishes the recorded CI builds, synthetic emulator/simulator smoke tests and fixture verifier only. It does not establish physical-device operation, live-upstream parity, production credentials/signing, DRM behavior, publisher authentication, or production performance/RSS. The independent AUDITOR must re-check the entire current PR diff, all KEEPs, source/provenance and license rights, ABI/FFI/JNI/Swift ownership, concurrency/cancellation/resource limits and error semantics. `PM-FIXTURE-029_GLOBAL_AUDIT`, `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` and `AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED` remain open. No merge, tag, Release or DONE status is authorized.
