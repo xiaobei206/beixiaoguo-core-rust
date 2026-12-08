@@ -11166,3 +11166,111 @@ next_task: >-
   are green with artifact evidence, hand off to a fresh independent AUDITOR.
   Keep all audit, fixture-origin and source-rights gates open. No merge, tag,
   Release or DONE. No background worker exists.
+
+
+## M8 DEVELOPER live reconciliation — docs-head Rust passed; mobile smoke jobs still active
+
+checkpoint_kind: M8_DEVELOPER_DOCS_HEAD_RUST_PASS_MOBILE_SMOKE_IN_PROGRESS
+checked_after_utc: "2026-12-08T12:44Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "2c2c11d6e92c67df6e16347de8c9b702f7b76254"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2519
+candidate_pr_deletions: 28
+candidate_compare_main: {status: ahead, ahead_by: 23, behind_by: 0}
+
+live_branch_and_pr_recheck:
+  main_head: "5bf7a6325001b95307760f2cfc32022947fa1570"
+  rotator_state_head_before_checkpoint: "2c2c11d6e92c67df6e16347de8c9b702f7b76254"
+  m8_branch_head: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  only_open_pr: 8
+  m6_m7_remote_refs: RETIRED_MERGED_HISTORICAL_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+
+exact_docs_head_rust_fast_ci:
+  run_id: 48061740183
+  job_id: 147461292157
+  head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  status: completed
+  conclusion: success
+  successful_steps: [release_panic_unsafe_policy, format, clippy, build, test, verify_m8, dependency_license_advisory]
+  post_steps: success
+  local_toolchain: UNAVAILABLE_CI_ONLY
+  local_commands_claimed: NONE
+
+exact_docs_head_mobile_bindings_ci:
+  run_id: 48061740198
+  head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  run_status_at_check: in_progress
+  android_job:
+    job_id: 147461292738
+    status: in_progress
+    successful_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests, aar_build_inspection, kvm_setup]
+    active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+    pending_steps: [artifact_upload, job_cleanup]
+    failed_steps: []
+  ios_job:
+    job_id: 147461293378
+    status: in_progress
+    successful_steps: [setup, checkout, rust_toolchain, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests, xcframework_build_inspection]
+    active_step: "Run iOS simulator ABI and client lifecycle smoke"
+    pending_steps: [artifact_upload, job_cleanup]
+    failed_steps: []
+  artifacts_at_check: NONE
+  logs_at_check: NOT_YET_AVAILABLE_WHILE_JOBS_ACTIVE
+  interpretation: "No mobile step has failed. Android and iOS package construction/inspection passed, but final emulator/simulator smoke and upload have not completed. Active-job log endpoint returned BlobNotFound; this is not recorded as an infrastructure failure and not treated as a CI conclusion."
+
+audit_and_release_gates:
+  prior_audit_report: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-f833c385.md
+  prior_audit_blob_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+  prior_audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  prior_audit_counts: {P0: 0, P1: 2, P2: 1}
+  revalidation_targets: [AUD-M8-001, AUD-M8-004, AUD-M6-007]
+  current_audit_report_sha: null
+  reviewed_sha: null
+  review_decision: PENDING
+  retained_pending_reviewer_disposition: [AUD-M7-018]
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+  release_rights_inventory: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+
+failure_history:
+  failed_candidate_ci_attempts_before_current_head: 4
+  latest_complete_candidate_code_ci: SUCCESS_ON_97ca3a392391449e572501e9412d7d97128b3a43
+  docs_head_rust_ci: SUCCESS_ON_ce07b83ea9eb59d271527229a5d1999ba1322518
+  failure_class_for_previous_format_clippy_test_failures: ENGINEERING_NOT_INFRASTRUCTURE
+  root_attempt_count: 209
+  strategy_switch_count: 36
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  last_deep_replan_at_root_attempt_count: 208
+
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: re-poll Mobile Bindings run 48061740198 on exact PR head
+  ce07b83ea9eb59d271527229a5d1999ba1322518. Verify Android job 147461292738
+  and iOS job 147461293378 through final conclusion and every step. Once completed,
+  inspect all failed logs if any; on all-success collect exact-run Android and iOS
+  artifact metadata and hashes, then hand off this exact docs-bearing PR head to
+  a fresh independent AUDITOR. If a CI failure occurs, collect all failed
+  job/step/log evidence and do one remediation batch on the same M8 branch/PR.
+  Keep PM-FIXTURE-029 and AUD-M0-002 open, and preserve AUD-M7-018's pending
+  Reviewer disposition. Do not merge, tag, publish, or mark DONE. No background
+  worker exists.
