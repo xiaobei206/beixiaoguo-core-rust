@@ -166,4 +166,5 @@ with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
         for name in archive.namelist() if not name.endswith("/")
     )
     assert outside_text not in packaged_text
+PY
 echo "Release package generator tests passed (including synthetic nested license/NOTICE fixture)."
