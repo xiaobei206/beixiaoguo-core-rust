@@ -7,7 +7,7 @@
 - Base SHA: `5bf7a6325001b95307760f2cfc32022947fa1570`
 - Audited code SHA: `6ed2ff6c4b167315e3d8128f9245118a62d727c8`
 - Independent audit report: `audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-6ed2ff6.md`
-- Audit report blob SHA: `f9ca91d369dde1894ab476b90649f927a690f8ff`
+- Audit report blob SHA: `57a356831cf636f9b086f10290be269c1e22f78c`
 - Findings: P0=0, P1=1, P2=2
 - Audit report was committed to `rotator-state`; this handoff is not a merge, release, or Reviewer decision.
 
