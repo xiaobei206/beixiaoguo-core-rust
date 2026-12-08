@@ -19,9 +19,9 @@ android {
         getByName("release") {
             isMinifyEnabled = true
             // This is a CI-only consumer application, not a distributable product.
-            // connectedReleaseAndroidTest must install its minified target APK on the
-            // emulator, so sign it with AGP's ephemeral debug key rather than producing
-            // the unsigned release APK. The library AAR remains unsigned and unchanged.
+            // CI installs this minified Release target directly and pairs it with an
+            // unminified Debug instrumentation APK. Sign the CI-only target with AGP's
+            // ephemeral debug key; the library AAR remains unsigned and unchanged.
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

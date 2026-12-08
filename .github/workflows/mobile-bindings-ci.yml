@@ -204,8 +204,24 @@ jobs:
           test -s "$DEBUG_TEST_APK"
           timeout 90s adb -s "$ADB_SERIAL" install -r "$RELEASE_APK"
           timeout 90s adb -s "$ADB_SERIAL" install -r "$DEBUG_TEST_APK"
+          # Inspect the final R8 inputs and output before the runtime test. The merged
+          # configuration must contain the AAR consumer rules for the hard-coded JNI names.
+          MAPPING_DIR="release-aar-smoke/build/outputs/mapping/release"
+          MAPPING_FILE="$MAPPING_DIR/mapping.txt"
+          MERGED_RULES="$MAPPING_DIR/configuration.txt"
+          test -s "$MAPPING_FILE"
+          test -s "$MERGED_RULES"
+          grep -Fq -- 'com.beixiaoguo.core.BeixiaoguoHostCallbacks' "$MERGED_RULES"
+          grep -Fq -- 'exchange(java.lang.String)' "$MERGED_RULES"
+          grep -Fq -- 'sign(java.lang.String)' "$MERGED_RULES"
+          grep -Fq -- 'registrationEncode(java.lang.String)' "$MERGED_RULES"
+          grep -Fq -- 'cancelAll()' "$MERGED_RULES"
+          grep -Fq -- 'close()' "$MERGED_RULES"
+          grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
+          grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
 
-          INSTRUMENTATION_LINE="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list instrumentation | tr -d '\\r' | grep 'target=com.beixiaoguo.core.releaseaar.smoke' | head -n 1)"
+
+          INSTRUMENTATION_LINE="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list instrumentation | tr -d '\r' | grep 'target=com.beixiaoguo.core.releaseaar.smoke' | head -n 1)"
           if [[ -z "$INSTRUMENTATION_LINE" ]]; then
             echo "Release AAR smoke instrumentation package is not registered for the minified target app." >&2
             timeout 10s adb -s "$ADB_SERIAL" shell pm list instrumentation || true
