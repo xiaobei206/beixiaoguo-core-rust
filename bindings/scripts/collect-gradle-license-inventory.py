@@ -488,8 +488,6 @@ def collect_license_texts(
                         continue
                     if is_directory or not is_license_notice_path(member_name):
                         continue
-                    if info.file_size <= 0:
-                        continue
                     if info.file_size > MAX_LICENSE_FILE_BYTES:
                         record_cap_omission(
                             "per-file",
@@ -520,6 +518,8 @@ def collect_license_texts(
                             f"could not be read safely ({type(exc).__name__}); archive scan is incomplete"
                         )
                         break
+                    if not data:
+                        continue
                     if b"\x00" in data[:2048]:
                         continue
                     archive_root = (

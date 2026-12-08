@@ -358,9 +358,9 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 self.assertGreaterEqual(local_header, 0)
                 self.assertGreaterEqual(central_header, 0)
                 handle.seek(local_header + 22)
-                handle.write((1).to_bytes(4, "little"))
+                handle.write((0).to_bytes(4, "little"))
                 handle.seek(central_header + 24)
-                handle.write((1).to_bytes(4, "little"))
+                handle.write((0).to_bytes(4, "little"))
 
             original_read = ZipExtFile.read
             requested_sizes = []
