@@ -16676,3 +16676,95 @@ background_worker: NONE
 connector_action_limit: "Available GitHub Actions writes expose single-job rerun and rerun-failed-jobs, but no full-workflow rerun or workflow_dispatch action; do not claim a full-run restart. If assembly remains absent after iOS succeeds, resolve with an explicitly supported safe path or record the specific dependency limitation while continuing all other checks."
 next_task: >-
   Continue DEVELOPER on the same branch/PR and exact SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll the current PR iOS job 147721528408 and push iOS job 147713819620, inspect every step and precise conclusions, then verify whether the dependent assemble-release-candidate job appears and succeeds in both runs. A full candidate bundle must exist from each event before claiming bundle readiness. For each bundle, independently verify GitHub artifact digest against downloaded ZIP SHA-256, ZIP integrity, exact 20 payload paths plus SHA256SUMS.txt, every manifest hash, source_sha/package_version/provenance, nested XCFramework payloads, and PR-versus-push payload equivalence. If a single-job retry does not re-enable assembly, do not fabricate artifacts, merge, tag, publish, change rights gates, or claim DONE; find an authorized supported rerun path or record the precise action limitation and keep progressing on independent checks. Refresh the stale PR body only after exact-head full-bundle verification, then write and re-read a fresh exact-SHA Developer-to-Auditor handoff/report. Keep all four rights gates OPEN. Preserve historical counters and do not count the zero-step cancellation as a new infrastructure failure without evidence.
+
+
+---
+
+# Developer checkpoint — exact-head PR release bundle independently verified; branch-push iOS still queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PR-BUNDLE-INDEPENDENTLY-VERIFIED-20261208T1855Z
+recorded_at_utc: "2026-12-08T18:55:05Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 30a3f4348edca814a0eb8274ebab1d97df75870d
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_merge_commit_sha: 7071fff2a7908e0c87ce500ad5456fec3906d94e
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success}
+  mobile_bindings_ci_pr: {run_id: 48128453211, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48128453238
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    run_attempt: 3
+    conclusion: success
+    jobs: {verify: [147721530124, success], android-aar: [147721531235, success], ios-xcframework: [147721528408, success], assemble-release-candidate: [147723757391, success], publish: [147721531364, skipped_non_publishing_pr]}
+  release_core_sdk_push:
+    run_id: 48128435831
+    event: push
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    run_attempt: 3
+    run_status: queued
+    jobs: {verify: [147713820016, success], android-aar: [147713821990, success], ios-xcframework: [147713819620, queued], assemble-release-candidate: NOT_YET_PRESENT, publish: [147713892421, skipped_non_tag_push]}
+verified_pr_bundle:
+  artifact_id: 16201713296
+  artifact_name: release-candidate-bundle
+  artifact_bytes: 36591368
+  github_digest: sha256:d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+  independently_downloaded_archive_sha256: d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+  zip_integrity: PASS
+  entries: 21
+  manifest: SHA256SUMS.txt
+  manifest_payload_count: 20
+  manifest_path_set_exact: true
+  all_20_recomputed_payload_hashes_match: true
+  source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  provenance_build_run: 48128453238
+  provenance_event: pull_request
+  provenance_ref: refs/pull/9/merge
+  provenance_build_sha: 7071fff2a7908e0c87ce500ad5456fec3906d94e
+  release_workflow_blob_sha: 6daced485023a0609a4dd11f136376f533b6b15e
+  authorization_validator_blob_sha: 8d7fbd752dcf2b673af579ab160d757e48ee1466
+  nested_artifacts:
+    xcframework_zip: {sha256: 0249e31ceff015285ef70f566cba55a3cdeca456829726eca0e474616cb74279, entries: 12, regular_files: 7, zip_integrity: PASS}
+    android_aar: {sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4, entries: 12, zip_integrity: PASS}
+    android_license_files_zip: {entries: 82, zip_integrity: PASS}
+    sdk_docs_zip: {entries: 8, zip_integrity: PASS}
+    third_party_license_notice_zip: {entries: 76, zip_integrity: PASS}
+  exact_pr_artifact_set: PASS
+cross_run_partial_payload_findings:
+  metadata_zip_sha256: c775118c8c7c0f758262e8cc2a9e3f705a1d6006cd66346f7948240856a80e7d
+  android_asset_zip_sha256: 3b15887ea67e26ee10ccc111831ccd067510e8ceff35348b52fd6a412fc44731
+  aar_sha256_matches_push_partial_bundle: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4
+  gradle_inventory: {rows: 185, stable_identity_set_matches_push_partial: true, rows_differing_only_in_source_evidence_and_derived_review_key: 171, noassertion_rows: 18, resolved_modules_without_copied_license_text: 111, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+  note: "PR/push partial evidence inventories have matching 185-row stable identity set; run-scoped report hashes change source_evidence/review_key for 171 rows. This is cross-run evidence variance and remains subject to independent audit; not a license disposition."
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+connector_action_limit: "Only the iOS single-job retry was available; the attempt-3 DAG automatically created and passed its dependent assembly job, so no alternate workflow trigger needed."
+next_task: >-
+  Continue DEVELOPER on the same candidate branch, PR #9, and exact code SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Re-poll the branch-push Release run 48128435831 and iOS job 147713819620; after iOS succeeds, verify assemble-release-candidate runs and the full release-candidate-bundle artifact is uploaded. Download the push bundle, independently check GitHub digest against downloaded ZIP SHA-256, ZIP integrity, exact 20-payload+SHA256SUMS set, all manifest hashes, source SHA/version/provenance, all nested package ZIPs including every XCFramework file payload, and compare all 20 file contents with the PR bundle while classifying run-scoped differences (e.g. timestamps, tool environment, dependency report hashes) accurately. Update the stale PR body to exact candidate SHA only after the push bundle verification and comparison pass, then write and re-read a fresh exact-SHA Developer-to-Auditor handoff/report. Keep all rights gates OPEN and do not merge, tag, publish or mark DONE.
