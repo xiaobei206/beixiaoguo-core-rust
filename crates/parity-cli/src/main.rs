@@ -1049,8 +1049,19 @@ fn fixture_urls_are_reserved(content: &str) -> bool {
             } else if byte.is_ascii_whitespace()
                 || matches!(
                     byte,
-                    b'/' | b'?' | b'#' | b'"' | b'\'' | 0x60 | b'<' | b'>' | b'(' | b')'
-                        | b'{' | b'}' | b',' | b';'
+                    b'/' | b'?'
+                        | b'#'
+                        | b'"'
+                        | b'\''
+                        | 0x60
+                        | b'<'
+                        | b'>'
+                        | b'('
+                        | b')'
+                        | b'{'
+                        | b'}'
+                        | b','
+                        | b';'
                 )
             {
                 break;
@@ -1114,7 +1125,9 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         || supplements.len() != required_supplements.len()
         || entries.len() != 116 + supplements.len()
     {
-        return Err(io::Error::other("M8 provenance source-map counts or base identity mismatch").into());
+        return Err(
+            io::Error::other("M8 provenance source-map counts or base identity mismatch").into(),
+        );
     }
     let mut mapped_supplements = BTreeSet::new();
     for (path, supplement) in required_supplements.iter().zip(supplements.iter()) {
@@ -1132,7 +1145,9 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
                 && entry["kind"].as_str() == Some("provenance_document")
         });
         if !entry_exists {
-            return Err(io::Error::other("M8 provenance supplement is missing from the manifest").into());
+            return Err(
+                io::Error::other("M8 provenance supplement is missing from the manifest").into(),
+            );
         }
     }
     if source_map["mapping_limit"]
