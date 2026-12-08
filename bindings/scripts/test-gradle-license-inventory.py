@@ -295,6 +295,21 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             "license_text_status": status,
         }))
 
+    def test_member_count_preflight_does_not_trust_forged_eocd_count(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "forged-count.jar"
+            with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                for index in range(6):
+                    archive.writestr(f"META-INF/INDEX-{index}.txt", b"irrelevant")
+            with archive_path.open("r+b") as handle:
+                contents = handle.read()
+                eocd_position = contents.rfind(b"PK\\x05\\x06")
+                self.assertGreaterEqual(eocd_position, 0)
+                handle.seek(eocd_position + 8)
+                handle.write((1).to_bytes(2, "little"))
+                handle.write((1).to_bytes(2, "little"))
+            self.assertEqual(MODULE.zip_archive_member_count(archive_path, 4), 5)
+
     def test_oversized_compressed_archive_is_skipped_and_unresolved(self):
         with patch.object(MODULE, "MAX_COMPRESSED_ARCHIVE_BYTES", 64):
             texts, status, omissions = self._collect_fixture_members([

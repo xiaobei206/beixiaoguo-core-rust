@@ -29,6 +29,7 @@ MAX_COMPRESSED_ARCHIVE_BYTES = 128 * 1024 * 1024
 MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES = 512 * 1024 * 1024
 MAX_ZIP_MEMBERS_PER_COMPONENT = 4096
 _ZIP_EOCD_SIGNATURE = b"PK\x05\x06"
+_ZIP_CENTRAL_DIRECTORY_SIGNATURE = b"PK\x01\x02"
 _ZIP64_EOCD_LOCATOR_SIGNATURE = b"PK\x06\x07"
 _ZIP64_EOCD_SIGNATURE = b"PK\x06\x06"
 _ZIP_EOCD_RECORD = struct.Struct("<4s4H2LH")
@@ -190,8 +191,8 @@ def safe_component(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
 
 
-def zip_archive_member_count(path: Path) -> int | None:
-    """Read ZIP member count from the bounded end records without opening the archive."""
+def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
+    """Count central-directory records incrementally, stopping at the supplied budget."""
     try:
         file_size = path.stat().st_size
         if file_size < _ZIP_EOCD_RECORD.size:
@@ -201,7 +202,8 @@ def zip_archive_member_count(path: Path) -> int | None:
             _ZIP_EOCD_RECORD.size + 65535 + _ZIP64_EOCD_LOCATOR_RECORD.size,
         )
         with path.open("rb") as handle:
-            handle.seek(file_size - tail_size)
+            tail_start = file_size - tail_size
+            handle.seek(tail_start)
             tail = handle.read(tail_size)
             search_end = len(tail)
             while True:
@@ -212,37 +214,93 @@ def zip_archive_member_count(path: Path) -> int | None:
                     record = _ZIP_EOCD_RECORD.unpack_from(tail, eocd_position)
                     comment_length = record[7]
                     if eocd_position + _ZIP_EOCD_RECORD.size + comment_length == len(tail):
-                        _, disk_number, directory_disk, entries_on_disk, entries_total, _, _, _ = record
+                        _, disk_number, directory_disk, entries_on_disk, entries_total, directory_size, directory_offset, _ = record
                         if disk_number != 0 or directory_disk != 0:
                             return None
-                        if entries_total != 0xFFFF:
-                            return entries_total if entries_on_disk == entries_total else None
+                        directory_end = tail_start + eocd_position
+                        if (
+                            entries_total == 0xFFFF
+                            or directory_size == 0xFFFFFFFF
+                            or directory_offset == 0xFFFFFFFF
+                        ):
+                            locator_position = eocd_position - _ZIP64_EOCD_LOCATOR_RECORD.size
+                            if locator_position < 0:
+                                return None
+                            locator = _ZIP64_EOCD_LOCATOR_RECORD.unpack_from(tail, locator_position)
+                            if (
+                                locator[0] != _ZIP64_EOCD_LOCATOR_SIGNATURE
+                                or locator[1] != 0
+                                or locator[3] != 1
+                            ):
+                                return None
+                            handle.seek(locator[2])
+                            zip64_record = handle.read(_ZIP64_EOCD_RECORD.size)
+                            zip64 = _ZIP64_EOCD_RECORD.unpack(zip64_record)
+                            if (
+                                zip64[0] != _ZIP64_EOCD_SIGNATURE
+                                or zip64[1] < 44
+                                or zip64[4] != 0
+                                or zip64[5] != 0
+                                or zip64[6] != zip64[7]
+                            ):
+                                return None
+                            entries_total = zip64[7]
+                            directory_size = zip64[8]
+                            directory_offset = zip64[9]
+                            directory_end = (
+                                tail_start
+                                + eocd_position
+                                - _ZIP64_EOCD_LOCATOR_RECORD.size
+                                - _ZIP64_EOCD_RECORD.size
+                                - max(0, zip64[1] - 44)
+                            )
+                        elif entries_on_disk != entries_total:
+                            return None
 
-                        locator_position = eocd_position - _ZIP64_EOCD_LOCATOR_RECORD.size
-                        if locator_position < 0:
-                            return None
-                        locator = _ZIP64_EOCD_LOCATOR_RECORD.unpack_from(tail, locator_position)
+                        if entries_total > maximum_members:
+                            return maximum_members + 1
+                        directory_start = directory_offset + max(
+                            directory_end - directory_size - directory_offset, 0
+                        )
+                        directory_limit = directory_start + directory_size
                         if (
-                            locator[0] != _ZIP64_EOCD_LOCATOR_SIGNATURE
-                            or locator[1] != 0
-                            or locator[3] != 1
+                            directory_start < 0
+                            or directory_limit > directory_end
+                            or directory_limit > file_size
                         ):
                             return None
-                        handle.seek(locator[2])
-                        zip64_record = handle.read(_ZIP64_EOCD_RECORD.size)
-                        zip64 = _ZIP64_EOCD_RECORD.unpack(zip64_record)
-                        if (
-                            zip64[0] != _ZIP64_EOCD_SIGNATURE
-                            or zip64[1] < 44
-                            or zip64[4] != 0
-                            or zip64[5] != 0
-                            or zip64[6] != zip64[7]
-                        ):
+
+                        actual_count = 0
+                        position = directory_start
+                        while position + 46 <= directory_limit:
+                            handle.seek(position)
+                            fixed_header = handle.read(46)
+                            if len(fixed_header) != 46:
+                                return None
+                            central = struct.unpack("<4s6H3L5H2L", fixed_header)
+                            if central[0] != _ZIP_CENTRAL_DIRECTORY_SIGNATURE:
+                                break
+                            filename_length, extra_length, comment_size = (
+                                central[10],
+                                central[11],
+                                central[12],
+                            )
+                            next_position = (
+                                position + 46 + filename_length + extra_length + comment_size
+                            )
+                            if next_position > directory_limit:
+                                return None
+                            actual_count += 1
+                            if actual_count > maximum_members:
+                                return maximum_members + 1
+                            position = next_position
+                        if actual_count != entries_total:
                             return None
-                        return zip64[7]
+                        return actual_count
                 search_end = eocd_position
     except (OSError, OverflowError, struct.error, ValueError):
         return None
+
 
 
 def collect_license_texts(
@@ -304,14 +362,14 @@ def collect_license_texts(
             break
         scanned_archive_bytes += archive_size
 
-        member_count = zip_archive_member_count(package)
+        remaining_members = MAX_ZIP_MEMBERS_PER_COMPONENT - scanned_zip_members
+        member_count = zip_archive_member_count(package, remaining_members)
         if member_count is None:
             scan_truncated = True
             record_scan_truncation(
                 f"{package.name}: ZIP central-directory member count could not be safely verified; archive scan skipped"
             )
             continue
-        remaining_members = MAX_ZIP_MEMBERS_PER_COMPONENT - scanned_zip_members
         if member_count > remaining_members:
             scan_truncated = True
             record_scan_truncation(
