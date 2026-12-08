@@ -944,6 +944,7 @@ mod callback_lifecycle_tests {
         release: Mutex<std::sync::mpsc::Receiver<()>>,
         close_count: AtomicUsize,
         cancel_count: AtomicUsize,
+        cancel_finished: std::sync::mpsc::Sender<()>,
     }
 
     unsafe extern "C" fn blocking_exchange(
@@ -983,6 +984,7 @@ mod callback_lifecycle_tests {
             // SAFETY: the test owns BlockingContext until the host is dropped.
             let state = unsafe { &*(context as *const BlockingContext) };
             state.cancel_count.fetch_add(1, Ordering::SeqCst);
+            let _ = state.cancel_finished.send(());
         }
     }
 
@@ -999,11 +1001,13 @@ mod callback_lifecycle_tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let (entered_tx, entered_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let (cancel_finished_tx, cancel_finished_rx) = std::sync::mpsc::channel();
         let context = Box::new(BlockingContext {
             entered: entered_tx,
             release: Mutex::new(release_rx),
             close_count: AtomicUsize::new(0),
             cancel_count: AtomicUsize::new(0),
+            cancel_finished: cancel_finished_tx,
         });
         let context_pointer = (&*context as *const BlockingContext) as *mut c_void;
         let callbacks = BxgHostCallbacks {
@@ -1023,6 +1027,7 @@ mod callback_lifecycle_tests {
 
         // A concurrent Cancel reaches its callback without waiting for the blocked exchange.
         host.cancel_all();
+        cancel_finished_rx.recv_timeout(Duration::from_secs(1))?;
         assert_eq!(context.cancel_count.load(Ordering::SeqCst), 1);
 
         // Closing stops new callback admission but must not release the active context yet.
@@ -1038,6 +1043,7 @@ mod callback_lifecycle_tests {
                 .map_err(|_| std::io::Error::other("callback worker panicked"))??,
             "{}"
         );
+        assert!(host.wait_for_close(Duration::from_secs(1)));
         assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
         drop(host);
         assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
