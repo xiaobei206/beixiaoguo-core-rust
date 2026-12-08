@@ -15435,3 +15435,76 @@ background_worker: NONE
 next_role: DEVELOPER
 next_task: >-
   On the existing release branch/PR #9, implement one complete remediation batch for RGL-008, RGL-009 and RGL-010: fail-closed protection validation for stale approval/latest reviewable push (with negative and positive tests); canonical top-level rights Status consistency parsing/tests; bounded deterministic nested Cargo license/NOTICE collection honoring package license_file with synthetic fixtures. Preserve counters and all OPEN rights gates. Push one completed candidate SHA, verify all relevant CI against that exact SHA, then request a new independent Auditor review. No new branch/PR, merge, tag or publication.
+
+
+# Developer checkpoint — RGL-008/RGL-009/RGL-010 consolidated batch committed; exact-head CI pending
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f573935-EXACT-HEAD-CI-PENDING-202612081813
+recorded_at_utc: "2026-12-08T18:13:00Z"
+role_at_checkpoint: DEVELOPER
+previous_role: AUDITOR
+next_role: DEVELOPER
+status_at_checkpoint: EXACT_SHA_PUSHED_CI_PENDING_REMEDIATION_BATCH_COMMITTED_RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+candidate_docs_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+candidate_diff: 8_FILES_PLUS_3345_MINUS_29_NO_DELETIONS
+remediation_batch:
+  RGL-008: IMPLEMENTED_REQUIRES_DISMISS_STALE_REVIEWS_AND_LATEST_PUSH_APPROVAL; NEGATIVE_MISSING_FALSE_TESTS_ADDED
+  RGL-009: IMPLEMENTED_CANONICAL_OPEN_CLOSED_SUMMARY_STATUS_CONSISTENCY_AND_REGRESSION_TESTS
+  RGL-010: IMPLEMENTED_CARGO_LICENSE_FILE_AND_BOUNDED_NESTED_LICENSE_NOTICE_SCAN; SYMLINK_AND_PATH_TRAVERSAL_REJECTED; INCOMPLETE_SCAN_FAILS_CLOSED; SYNTHETIC_FIXTURE_ADDED
+changed_paths:
+  - bindings/scripts/validate-release-authorization.py
+  - bindings/scripts/test-release-authorization.py
+  - bindings/scripts/package-headers-docs.sh
+  - bindings/scripts/test-package-headers-docs.sh
+  - docs/RELEASE_RIGHTS_INVENTORY.md
+candidate_path_blobs:
+  bindings/scripts/validate-release-authorization.py: 8d7fbd752dcf2b673af579ab160d757e48ee1466
+  bindings/scripts/test-release-authorization.py: 0dab6272ee9fb0dc917e2d7fe48c947188e99311
+  bindings/scripts/package-headers-docs.sh: 1f81b435edc0dbdc18953ad78db4915c58e71ae3
+  bindings/scripts/test-package-headers-docs.sh: c3856fb0d42cd026506061d843011601c3c6f422
+  docs/RELEASE_RIGHTS_INVENTORY.md: 8f18290c4c5e4b52f0c6f27839a5d04f21cc1580
+candidate_exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48127402170, workflow_id: 442972754, event: pull_request, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, job_id: 147694038544, active_step: Clippy}
+  mobile_bindings_pr: {run_id: 48127402749, workflow_id: 442972752, event: pull_request, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, android_job: 147694040785, android_active_step: Configure Android SDK/NDK/CMake, ios_job: 147694041166, ios_active_step: Install pinned header generator}
+  release_core_sdk_pr: {run_id: 48127402346, workflow_id: 442972753, event: pull_request, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, verify_job: 147694040567, active_step: Build EmbarkStudios/cargo-deny-action}
+  release_core_sdk_push: {run_id: 48127385860, workflow_id: 442972753, event: push, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, verify_job: 147693981016, active_step: Clippy}
+  publish_jobs: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARDS
+  exact_head_failures_observed: NONE_AT_CHECKPOINT
+candidate_audit_sha: PENDING_NEW_SHA_AUDIT_NOT_REUSABLE_FROM_f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_review_decision: NOT_ELIGIBLE_PENDING_EXACT_HEAD_CI_AND_FRESH_INDEPENDENT_AUDIT
+retained_external_findings: [RGL-001_P1_SOURCE_RIGHTS_NOT_ESTABLISHED, RGL-002_P1_FIXTURE_RIGHTS_REVIEW_INCOMPLETE, RGL-004_P2_BUILD_TOOL_LICENSE_NOTICE_REVIEW_OPEN]
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED_HTTP_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN: NOT_READABLE_BY_CURRENT_CONNECTOR
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters_preserved:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_COMMANDS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: poll only exact SHA f57393515580c83dab2bd383dcec95dcb969d8e6 runs 48127402170, 48127402749, 48127402346 and 48127385860.
+  Verify all jobs and relevant steps succeed. If any actual step fails, collect every failed job/step/log,
+  classify the root cause and perform one consolidated remediation batch on this same branch/PR. If all
+  applicable exact-head CI is green, create a fresh SHA-bound Developer-to-Auditor handoff and let the
+  independent Auditor review the complete diff. Do not merge, tag, publish, close any rights gate or mark DONE.
