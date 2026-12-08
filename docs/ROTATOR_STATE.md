@@ -9988,3 +9988,51 @@ next_task: >-
   Android and iOS jobs/artifacts pass, update PARITY_ACCEPTANCE.md with exact docs-head
   evidence and create a fresh developer-to-independent-AUDITOR handoff. Do not merge,
   tag, publish, or mark DONE; prior independent audit reviewed an older SHA only.
+
+
+## M8 Developer refresh — docs-head Rust green; Android pass; iOS XCFramework build running
+
+checkpoint_kind: M8_DEVELOPER_DOCS_HEAD_ANDROID_PASS_IOS_BUILD_IN_PROGRESS
+checked_after_utc: "2026-12-08T10:49:00Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: a161d9fa9e624b6a1903fb71166268460afce691
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_draft: false
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1816
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 13, behind_by: 0}
+rust_fast_ci: {run_id: 48041856327, job_id: 147392927509, head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859, status: completed, conclusion: success, required_steps: [panic_unsafe_policy, format, clippy, build, test, verify_m8, cargo_deny], workspace_tests: "260 passed / 0 failed"}
+mobile_bindings_ci: {run_id: 48041856346, head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859, status: in_progress, conclusion: null}
+android_job: {job_id: 147392927346, status: completed, conclusion: success, steps: all_success, android_emulator_smoke: success, minified_release_consumer_instrumentation: success, artifact_upload: success}
+android_artifact: {id: 16160216109, name: beixiaoguo-core-android-aar, bytes: 2031124, sha256: "2d873264b515fe033c27e5a659e4835ed3970d9a60a82251f9d4ed771e755682", digest_scope: workflow_artifact_zip, expires_at: "2026-12-22T10:45:06Z"}
+ios_job: {job_id: 147392927805, status: in_progress, conclusion: null, steps_1_to_6: success, active_step_number: 7, active_step: "Build and inspect iOS 15 XCFramework", pending_steps: ["Run iOS simulator ABI and client lifecycle smoke", "Upload artifact"]}
+ios_artifact: {available_at_snapshot: false}
+previous_independent_audit: {decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, p0: 0, p1: 1, p2: 2, reviewed_code_sha: "6ed2ff6c4b167315e3d8128f9245118a62d727c8", report_blob_sha: "57a356831cf636f9b086f10290be269c1e22f78c"}
+current_candidate_audit: PENDING_FRESH_INDEPENDENT_AUDIT
+reviewed_sha: null
+audit_sha_for_current_candidate: null
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+background_worker: NONE
+next_task: >-
+  DEVELOPER: on a later Rotator invocation, re-read PR #8 and confirm exact head c2f6de7d5a885f76e593e698f23d051f1782b859. Recheck Mobile Bindings run 48041856346. Android job 147392927346 and artifact 16160216109 are completed/success and bound to that exact run/head. iOS job 147392927805 has completed steps 1–6 successfully; step 7 (iOS 15 XCFramework build/inspection) is in progress, with simulator ABI/client lifecycle smoke and artifact upload pending. Do not treat pending steps as failures. When the mobile workflow completes, inspect both jobs, every step, exact run/head and artifact metadata; retrieve full logs for any failed steps. If both platform jobs and uploads pass, append exact-head evidence to docs/PARITY_ACCEPTANCE.md, create a fresh developer-to-independent-AUDITOR handoff for code SHA 81d6043c01e09326491225afee6b2a04e29990b5 and the resulting docs/PR head, and revalidate any workflows triggered by that docs-bearing commit. If a step fails, collect all failure logs and perform one root-cause remediation batch on the same M8 branch/PR, then rerun exact-SHA CI. Do not merge, tag, publish or mark DONE. No background worker exists.
