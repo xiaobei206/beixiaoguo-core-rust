@@ -19753,3 +19753,113 @@ next_task: >-
   Verify all platform build/smoke/ABI/freeze steps and exact head_sha. If all pass and a complete
   non-publishing candidate bundle is generated, persist final handoff next_role AUDITOR. No current
   exact-head failed step observed yet. Keep PR #9 DRAFT; no merge, tag or public Release.
+
+
+---
+
+## Final exact-head Developer→Auditor handoff checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08T23:00:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-7C455AA-CI-BUNDLE-GREEN-20261208T230000Z
+recorded_at_utc: "2026-12-08T23:00:00Z"
+role_transition: DEVELOPER_TO_AUDITOR
+candidate_code_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+candidate_compare: {ahead_by: 37, behind_by: 0, changed_files: 8}
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48180736801, job_id: 147882680264, status: completed, conclusion: success, head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6}
+  release_core_sdk_pr:
+    run_id: 48180736837
+    head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+    verify_job: {id: 147882680418, conclusion: success}
+    ios_job: {id: 147884094965, conclusion: success}
+    android_job: {id: 147884095057, conclusion: success}
+    freeze_job: {id: 147886328366, conclusion: success}
+    publish_job: {id: 147882682975, conclusion: skipped, reason: PR_NON_PUBLISHING_GUARD}
+    run_status: completed
+    run_conclusion: success
+  release_core_sdk_push:
+    run_id: 48180728513
+    head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+    verify_job: {id: 147882653410, conclusion: success}
+    ios_job: {id: 147884041753, conclusion: success}
+    android_job: {id: 147884041795, conclusion: success}
+    freeze_job: {id: 147886179824, conclusion: success}
+    publish_job: {id: 147882655771, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH_GUARD}
+    run_status: completed
+    run_conclusion: success
+  mobile_bindings_ci_pr:
+    run_id: 48180736866
+    head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+    ios_job: {id: 147883206514, conclusion: success, simulator_abi_client_lifecycle_smoke: success}
+    android_job: {id: 147883207647, conclusion: success, emulator_and_minified_release_aar_smoke: success}
+    run_status: completed
+    run_conclusion: success
+  failed_current_head_jobs_or_steps: NONE_OBSERVED
+  required_format_clippy_locked_build_test_m1_m8_dependency_license_header_abi_docs_sbom_checks: SUCCESS
+  gradle_license_collector_tests: 16_PASS
+  release_authorization_tests: 29_PASS
+current_pr_bundle:
+  run_id: 48180736837
+  artifact_id: 16227361082
+  artifact_name: release-candidate-bundle
+  size_bytes: 36570416
+  github_digest: "sha256:9cbd95463b2236dda98300e58c5cd2a87dc0e2a18c33fe5f9a25a84ef7086237"
+  locally_recomputed_outer_sha256: "9cbd95463b2236dda98300e58c5cd2a87dc0e2a18c33fe5f9a25a84ef7086237"
+  outer_zip_integrity: PASS
+  entries: 21
+  payload_files: 20
+  manifest_unique_paths: 20
+  manifest_exact_payload_path_set: true
+  payload_sha256: 20_OF_20_PASS
+  nested_archives:
+    xcframework: "12_ENTRIES_PASS"
+    third_party_license_notices: "76_ENTRIES_PASS"
+    android_component_license_evidence: "74_ENTRIES_PASS"
+    android_aar: "12_ENTRIES_PASS"
+    sdk_docs: "8_ENTRIES_PASS"
+  provenance:
+    source_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+    build_run_id: 48180736837
+    event: pull_request
+    ref: refs/pull/9/merge
+    publication_authorization: NONE
+  package_metadata: {cargo_packages: 44, copied_cargo_license_files: 73, unresolved_cargo_scan_items: 40, source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION}
+remediation:
+  retained_rgl017: CLOSED_BY_PRIOR_AUDIT_RETAINED
+  implemented_batch: [RGL-018, RGL-019, RGL-020]
+  collector_blob_sha: c13a1aa56df47d9570aabcc0bc92dae38f35fb7d
+  collector_test_blob_sha: 99ccafe08eac0c40ec72e456ac6b70e4050d8b63
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  retained_rgl_findings: [RGL-001, RGL-002, RGL-004]
+merge_release_tag_done_authorized: false
+failure_counters:
+  root_attempt_count: 218
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-7c455aa.md
+handoff_blob_sha: 10c3dd97cf7a733f8b242bd8889eb849068ef91b
+handoff_commit_sha: d5caf85d416f3f2a13524421b194738289460c86
+handoff_verification: PASS_READBACK_EXACT_CANDIDATE_SHA_AND_NEXT_ROLE
+rotator_state_parent_sha: d5caf85d416f3f2a13524421b194738289460c86
+rotator_state_tree_base_sha: 945643374fdaf1a67b84cec36b81a73d106dc0ca
+next_role: AUDITOR
+next_task: >-
+  Independently audit the complete PR #9 diff at exact candidate SHA
+  7c455aa750d55b6a0a2a3015892d30716c5a45d6. Re-read live refs, handoff,
+  exact-head CI and PR-run artifact 16227361082. Review RGL-018/019/020,
+  retained RGL-017 bounds, prior release pipeline controls, all KEEP and
+  source/license/NOTICE evidence omissions. Produce a fresh independent P0/P1/P2
+  report. Keep all four external rights/license gates OPEN; do not merge, tag,
+  publish or mark DONE. If P0/P1 exist, return one remediation batch to DEVELOPER.
+background_worker: NONE
