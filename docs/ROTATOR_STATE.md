@@ -17357,3 +17357,14 @@ next_task: >-
   KEEP values; run applicable full verification and exact-head CI. Then return the new
   candidate SHA to an independent AUDITOR for fresh review. Keep all four rights/license
   gates OPEN; do not merge, tag, publish or mark DONE.
+
+### Editorial correction checkpoint — 2026-12-08T19:30:28Z
+
+- The exact-SHA audit report and Auditor-to-Developer handoff were read back and verified in the prior checkpoint.
+- A non-substantive wording correction removes an accidental drafting artifact in the paragraph identifying the superseded audit SHA. No finding, severity, evidence, code SHA, CI fact, decision, role, counter or next task changed.
+- Corrected audit report path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f09a801.md
+- Corrected audit report blob SHA: 26b7a1f3caca22c3d5b745a5803c4049c8bc252d
+- Corrected handoff path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-f09a801.md
+- Corrected handoff blob SHA: fd565b7dd31a57454e68826905068d26571877cc
+- Prior state HEAD: dbac80ba27377acb792a32a563c2497fe4bfc40e
+- Next role remains DEVELOPER; RETURN_TO_DEVELOPER remains in force.

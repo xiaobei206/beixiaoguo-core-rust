@@ -9,7 +9,7 @@
 - Base main SHA: 8e713ab94963be450059e11098081e382c3ea08a
 - Audited code SHA: f09a80131b9778493b4859e40b8c0a3bc7662e51
 - Audit report: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f09a801.md
-- Audit report blob SHA: 9a80d8cbddec024970b0d81e350739ff1b85b129
+- Audit report blob SHA: 26b7a1f3caca22c3d5b745a5803c4049c8bc252d
 - Decision: RETURN_TO_DEVELOPER
 - New exact-candidate findings: P0=0, P1=1, P2=2
 

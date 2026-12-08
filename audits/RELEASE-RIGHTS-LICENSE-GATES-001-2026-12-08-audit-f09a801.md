@@ -152,7 +152,7 @@ Review identity is not stable for the same dependency coordinate/scope across eq
 
 ## 4. Prior audit findings independently rechecked
 
-The prior report on superseded SHA f420fc73b3f79aedc832103e538c47f81a3cc67d? No: the prior report audited f420fc73b3f79aedc832103e538c47f81a3cc67d? Correction: this current candidate is f09a80131b9778493b4859e40b8c0a3bc7662e51 and the prior report audited f420fc73b3f79aedc832103e538c47f81a3cc67d. This audit does not reuse that superseded report as evidence of the current SHA.
+The prior Auditor report at audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f420fc7.md covered the superseded candidate SHA f420fc73b3f79aedc832103e538c47f81a3cc67d. It is not reused as evidence for the current candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51.
 
 The following earlier findings are technically remediated on the exact current candidate:
 
