@@ -1919,8 +1919,7 @@ mod tests {
 
         #[test]
         fn independent_cold_start_lifecycle_calls_are_serialized_not_rejected()
-            -> Result<(), Box<dyn std::error::Error>>
-        {
+        -> Result<(), Box<dyn std::error::Error>> {
             let (
                 handle,
                 controls,
@@ -1972,8 +1971,7 @@ mod tests {
 
         #[test]
         fn independent_due_revalidation_calls_share_the_completed_transition()
-            -> Result<(), Box<dyn std::error::Error>>
-        {
+        -> Result<(), Box<dyn std::error::Error>> {
             let (
                 handle,
                 controls,
