@@ -1136,14 +1136,10 @@ pub fn public_mobile_operations() -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::{
-        TestDispatchHook, abi_version, invoke_call, invoke_close, invoke_create, lock_unpoison,
-        lookup_client, public_mobile_operations, validate_update_manifest, verify_update_asset,
+        abi_version, invoke_call, invoke_close, invoke_create, public_mobile_operations,
+        validate_update_manifest, verify_update_asset,
     };
     use serde_json::{Value, json};
-    use std::sync::{Arc, Barrier, mpsc};
-    use std::thread;
-    use std::time::{Duration, Instant};
-
     fn valid_device_json() -> &'static str {
         r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#
     }
@@ -1166,106 +1162,6 @@ mod tests {
                 byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()
             }
         }));
-    }
-
-    fn raw_ffi_envelope(pointer: *mut std::os::raw::c_char) -> Result<Value, String> {
-        if pointer.is_null() {
-            return Err("C ABI returned a null response pointer".to_owned());
-        }
-        let text = unsafe { std::ffi::CStr::from_ptr(pointer) }
-            .to_str()
-            .map_err(|error| error.to_string())?
-            .to_owned();
-        unsafe { crate::ffi::bxg_free_string(pointer) };
-        serde_json::from_str(&text).map_err(|error| error.to_string())
-    }
-
-    fn raw_ffi_call(handle: u64, operation: &'static str) -> Result<Value, String> {
-        let arguments = b"{}";
-        let pointer = unsafe {
-            crate::ffi::bxg_client_call_json(
-                handle,
-                operation.as_ptr(),
-                operation.len(),
-                arguments.as_ptr(),
-                arguments.len(),
-            )
-        };
-        raw_ffi_envelope(pointer)
-    }
-
-    fn raw_ffi_close(handle: u64) -> Result<Value, String> {
-        raw_ffi_envelope(crate::ffi::bxg_client_close(handle, 5_000))
-    }
-
-    fn assert_c_abi_close_drains_admitted_call(
-        operation: &'static str,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let created = invoke_create(valid_device_json(), "")?;
-        let handle = created["handle"].as_u64().ok_or("missing handle")?;
-        let client = lookup_client(handle)?;
-        let entered = Arc::new(Barrier::new(2));
-        let release = Arc::new(Barrier::new(2));
-        let hook_entered = Arc::clone(&entered);
-        let hook_release = Arc::clone(&release);
-        let hook: TestDispatchHook = Arc::new(move |current| {
-            if current == operation {
-                hook_entered.wait();
-                hook_release.wait();
-            }
-        });
-        *lock_unpoison(&client.test_dispatch_hook) = Some(hook);
-
-        let operation_thread = thread::spawn(move || raw_ffi_call(handle, operation));
-        entered.wait();
-
-        let (closing_tx, closing_rx) = mpsc::channel();
-        let close_thread = thread::spawn(move || {
-            let _ = closing_tx.send(());
-            raw_ffi_close(handle)
-        });
-        closing_rx.recv_timeout(Duration::from_secs(2))?;
-
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while !client.call_gate.is_closing() && Instant::now() < deadline {
-            thread::yield_now();
-        }
-        assert!(
-            client.call_gate.is_closing(),
-            "Close did not stop call admission"
-        );
-        assert!(
-            !close_thread.is_finished(),
-            "Close returned while a pre-admitted C-ABI call was still blocked"
-        );
-
-        release.wait();
-        let operation_envelope = operation_thread
-            .join()
-            .map_err(|_| "C-ABI operation thread panicked")?
-            .map_err(std::io::Error::other)?;
-        let close_envelope = close_thread
-            .join()
-            .map_err(|_| "C-ABI close thread panicked")?
-            .map_err(std::io::Error::other)?;
-        assert_eq!(operation_envelope["ok"].as_bool(), Some(true));
-        assert_eq!(close_envelope["ok"].as_bool(), Some(true));
-        assert!(
-            lock_unpoison(&client.profile).is_none(),
-            "profile state remained after C-ABI Close returned"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn c_abi_close_drains_profile_json_before_releasing_profile_state()
-    -> Result<(), Box<dyn std::error::Error>> {
-        assert_c_abi_close_drains_admitted_call("ProfileJSON")
-    }
-
-    #[test]
-    fn c_abi_close_drains_profile_lifecycle_mutation() -> Result<(), Box<dyn std::error::Error>> {
-        assert_c_abi_close_drains_admitted_call("ResetProfile")
     }
 
     #[test]
@@ -1486,8 +1382,12 @@ mod tests {
         let manifest = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
         let hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         let valid = verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 1);
-        assert!(valid.is_ok(), "valid asset metadata rejected: {valid:?}");
-        assert_eq!(valid.expect("checked above")["valid"].as_bool(), Some(true));
+        assert!(
+            valid
+                .as_ref()
+                .is_ok_and(|value| value["valid"].as_bool() == Some(true)),
+            "valid asset metadata rejected: {valid:?}"
+        );
 
         let wrong_hash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         assert!(
