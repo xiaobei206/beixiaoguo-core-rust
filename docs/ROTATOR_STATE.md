@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
 candidate_developer_code_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_AND_MOBILE_PLATFORM_CI_IN_PROGRESS
+candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_CI_IN_PROGRESS
 candidate_workflow_sha: 0ef199ada9097154a7e785b405a2ea9bfc53651e
 candidate_ci_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
 candidate_rust_fast_run_id: 47967906979
@@ -5190,5 +5190,110 @@ next_task: >-
   must be diagnosed from the complete failed job/log and corrected in one batch.
   No self-audit, Reviewer handoff, merge, tag or Release until current exact-head
   platform evidence is complete and an independent AUDITOR passes.
+
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER exact-head CI progress — Rust Fast green, mobile jobs active (2026-12-08T02:07:10.776Z)
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_CI_PROGRESS
+checked_at_utc: "2026-12-08T02:07:10.776Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_rotator_state_head_before_checkpoint: 18b111a9d94a9684666fc47a3e67cd4227daae8e
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+pr_changed_files: 38
+acceptance_doc_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+workflow_blob_sha: 0ef199ada9097154a7e785b405a2ea9bfc53651e
+pr_description_refreshed: true
+pr_reviews: []
+pr_review_comments: []
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47967906979
+    job_id: 147146256225
+    head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+    status: completed
+    conclusion: success
+    test_count: 242
+    failed_tests: 0
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    required_step_result: ALL_SUCCESS
+  mobile_bindings:
+    run_id: 47967907010
+    head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+    status_at_checkpoint: in_progress
+    conclusion: null
+    android:
+      job_id: 147146407323
+      status: in_progress
+      conclusion: null
+      completed_steps_count: 6
+      active_step: "Install pinned header generator"
+      failure_steps: []
+      artifact: NOT_YET_UPLOADED
+    ios:
+      job_id: 147146406873
+      status: in_progress
+      conclusion: null
+      completed_steps_count: 5
+      active_step: "Run M7 Rust tests and fixture verifier"
+      failure_steps: []
+      artifact: NOT_YET_UPLOADED
+  artifacts_for_current_sha: NONE_AT_CHECKPOINT
+
+candidate_scope:
+  original_pr_diff: "38 files; +6388 / -21"
+  delta_since_previous_candidate: [.github/workflows/mobile-bindings-ci.yml]
+  delta_commits: [be977dfdaf744351c0f2880a8bc0cfb98195c9c2, e8e4ee4778b1d9282b32de3c5a16668248a279b0, 0e60da89b5148a15fdcc5303bad88119e7b6cc4d]
+  production_code_changed_in_remediation: false
+  tests_or_assertions_weakened: false
+  parity_matrix_changed: false
+  candidate_base_unchanged: true
+
+failure_counters:
+  root_attempt_count: 152
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+
+branch_lifecycle:
+  permanent_branches: [main, rotator-state]
+  only_active_milestone_branch: rotator/m7-ffi-mobile-bindings-20261207
+  historical_merged_branch: rotator/m6-runtime-rpc-20261207
+  historical_branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  open_prs: [7]
+
+audit_and_release_gates:
+  current_candidate_audit_sha: null
+  current_candidate_reviewed_sha: null
+  independent_auditor_authorized_next_only_after_exact_head_ci: true
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+next_task: >-
+  DEVELOPER: Continue polling exact-head Mobile Bindings run 47967907010 on
+  SHA 0e60da89b5148a15fdcc5303bad88119e7b6cc4d. Verify Android's pinned
+  cbindgen/header/verify-m7/AAR steps, AVD .ini and config.ini checks, ADB
+  registration and bounded boot, packaged connectedDebugAndroidTest, and AAR
+  artifact upload. Verify iOS verify-m7, device/simulator XCFramework build,
+  simulator ABI/client lifecycle smoke and artifact upload. Check both artifact
+  IDs, sizes, SHA-256 digests, expiration, and workflow_run.head_sha. Exact-head
+  Rust Fast CI is already green (242/0). After every exact-head platform gate is
+  green, independently verify evidence, refresh final artifact details in the PR
+  and hand off to independent AUDITOR. Do not self-audit, Reviewer-handoff,
+  merge, tag, or Release prematurely.
 
 No background worker or future-session execution was started.
