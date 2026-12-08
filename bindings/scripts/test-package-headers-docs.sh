@@ -43,6 +43,7 @@ for filename, required in (
     with ZipFile(root / filename) as archive:
         names = set(archive.namelist())
         assert all(name in names for name in required), f"required contents missing from {filename}"
+        assert all(info.date_time == (1980, 1, 1, 0, 0, 0) for info in archive.infolist()), "ZIP entry timestamps must be normalized"
 metadata = json.loads((root / "release-package-metadata.json").read_text(encoding="utf-8"))
 assert metadata["source_rights_status"] == "OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION"
 assert metadata["spdx_sbom"] == "beixiaoguo-core-sbom.spdx.json"

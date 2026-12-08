@@ -89,7 +89,7 @@ import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 root = Path(sys.argv[1]).resolve()
 out = Path(sys.argv[2]).resolve()
@@ -112,6 +112,16 @@ copied_license_files = []
 
 def safe_component(value):
     return "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
+
+
+def write_zip_entry(archive, path, arcname):
+    # Some registry crates preserve a zero/negative SOURCE_DATE_EPOCH on copied
+    # license files. ZIP cannot encode dates before 1980, so use a fixed DOS
+    # timestamp for every entry instead of inheriting source-file mtimes.
+    info = ZipInfo(str(arcname), date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = ZIP_DEFLATED
+    info.external_attr = (0o100644 & 0xFFFF) << 16
+    archive.writestr(info, Path(path).read_bytes())
 
 for package in packages:
     name = package["name"]
@@ -266,14 +276,14 @@ with ZipFile(out / "beixiaoguo-core-sdk-docs.zip", "w", ZIP_DEFLATED) as archive
     for folder_name in ("docs", "headers"):
         for path in sorted((out / folder_name).rglob("*")):
             if path.is_file():
-                archive.write(path, path.relative_to(out).as_posix())
+                write_zip_entry(archive, path, path.relative_to(out).as_posix())
 
 with ZipFile(out / "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "w", ZIP_DEFLATED) as archive:
-    archive.write(notice_path, notice_path.name)
-    archive.write(inventory_path, inventory_path.name)
+    write_zip_entry(archive, notice_path, notice_path.name)
+    write_zip_entry(archive, inventory_path, inventory_path.name)
     for path in sorted((out / "licenses").rglob("*")):
         if path.is_file():
-            archive.write(path, path.relative_to(out).as_posix())
+            write_zip_entry(archive, path, path.relative_to(out).as_posix())
 
 package_meta = {
     "schema_version": 1,
