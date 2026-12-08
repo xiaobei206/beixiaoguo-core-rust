@@ -8279,3 +8279,105 @@ next_task: >-
   Rust Fast is already green on this exact SHA. Do not revise acceptance/PR metadata or
   hand off until Mobile Bindings succeeds. If it fails, collect the full failure evidence
   and batch-remediate the root cause on this same branch/PR. No merge, tag, Release or DONE.
+
+
+## M7 DEVELOPER role-end checkpoint — Rust Fast and iOS green; Android minified Release smoke still active
+
+checkpoint_kind: M7_DEVELOPER_LIVE_CI_RECONCILIATION
+checked_after_utc: "2026-12-08T06:56:26.403Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 7a4ac23a180b1cf471f53230461020be12f4a578
+rotator_state_parent_blob_sha: ddb58589703a91432fa22266222f063cfe39b49a
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_pr_head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_changed_files: 43
+candidate_added_paths: 37
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+parity_matrix_changed: false
+parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+local_toolchain: UNAVAILABLE_CI_ONLY
+
+exact_head_ci:
+  rust_fast:
+    run_id: 48005375527
+    job_id: 147270225924
+    head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+    status: completed
+    conclusion: success
+    tests: 253_passed_0_failed
+    required_steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 48005375536
+    head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+    status: in_progress
+    conclusion: null
+    android:
+      job_id: 147270226164
+      status: in_progress
+      completed_steps: [setup, checkout, rust_toolchain, java_setup, android_sdk_ndk_cmake, gradle_setup, cbindgen_install, generated_header_verification, core_ffi_tests_and_verify_m7, aar_build_and_inspection, kvm_access]
+      active_step_number: 12
+      active_step: Boot Android emulator and execute library + minified Release AAR smoke tests
+      pending_steps: [artifact_upload]
+      latest_observation: "The exact Release AAR build and KVM setup passed; minified release-consumer instrumentation is still executing. No failure is confirmed."
+    ios:
+      job_id: 147270226608
+      status: completed
+      conclusion: success
+      steps: [generated_header_verification, core_ffi_tests_and_verify_m7, ios15_device_and_simulator_xcframework_build_and_inspection, simulator_abi_and_client_lifecycle_smoke, artifact_upload]
+      artifact_id: 16142304689
+      artifact_name: beixiaoguo-core-ios15-xcframework
+      artifact_archive_size_bytes: 35128326
+      artifact_archive_sha256: sha256:c63567b1bbebb0beabc8e51cdfe5d562d6612afe2a16373f0a2b533bd79e63c0
+      artifact_expires_at: "2026-12-22T06:54:50Z"
+      artifact_metadata_head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+      artifact_metadata_run_id: 48005375536
+
+previous_audit:
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  report_blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  decision: RETURN_TO_DEVELOPER
+  counts: {p0: 0, p1: 1, p2: 2}
+current_batch:
+  intended_remediation_findings: [AUD-M7-015, AUD-M7-016, AUD-M7-017]
+  implementation_head: b60a8beff480449e8dbd3c160533d1a48eac93d9
+  status: IMPLEMENTED_PENDING_EXACT_HEAD_MOBILE_CI_AND_FRESH_INDEPENDENT_REAUDIT
+  android_r8_consumer_rules: "Exact five JNI callback method names/descriptors are kept by the AAR consumer-rules.pro; release smoke uses a minified and debug-signed Release consumer APK."
+  android_instrumentation: "ReleaseAarSmokeTest checks the five JNI callback names and call counters (exchange, sign, registrationEncode, cancelAll, close). This checkpoint does not claim the still-active emulator step passed."
+  close_budget: "Android and Swift wrappers compute one monotonic deadline and pass only remaining grace to native close."
+  lifecycle_admission: "Thread-local same-client callback recursion is rejected; ordinary independent callers serialize on the lifecycle mutex and re-check current profile state after acquiring it."
+
+failure_counters_unchanged:
+  root_attempt_count: 186
+  strategy_switch_count: 26
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  note: "Current Android smoke remains in progress, not an engineering failure or infrastructure failure. Historical counters are unchanged."
+
+retained_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+background_worker: NONE
+next_task: >-
+  Continue polling exact-head Mobile Bindings run 48005375536 on PR #7 head
+  b60a8beff480449e8dbd3c160533d1a48eac93d9. Confirm Android job 147270226164
+  completes the minified Release AAR emulator instrumentation (including all five
+  JNI callback name/counter assertions), and retain the already completed iOS job
+  147270226608 and artifact metadata above. Once Mobile Bindings is completed/success,
+  fetch all logs and exact artifact metadata, append the complete M7 developer evidence
+  to docs/PARITY_ACCEPTANCE.md on this same branch, update PR #7 body with the current
+  code/head and CI evidence, then verify both required workflows on the new docs-bearing
+  exact PR head. Only after that hand the exact candidate to a fresh independent
+  AUDITOR. If Android fails, collect all failed step/log evidence and remediate one
+  batch on this same branch and PR. No merge, tag, Release or DONE.
