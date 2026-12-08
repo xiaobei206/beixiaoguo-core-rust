@@ -321,7 +321,10 @@ mod tests {
             .map_err(|_| "C-ABI close thread panicked")?
             .map_err(std::io::Error::other)?;
 
-        assert!(close_started, "Close thread did not start within the bounded wait");
+        assert!(
+            close_started,
+            "Close thread did not start within the bounded wait"
+        );
         assert!(admission_stopped, "Close did not stop call admission");
         assert!(
             !close_returned_while_call_blocked,
