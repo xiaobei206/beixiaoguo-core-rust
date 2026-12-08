@@ -16833,3 +16833,25 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   Continue DEVELOPER on exact candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll retry attempt 4 push run 48128435831 and iOS job 147724637606 until a concrete status is available; if it repeats a queued zero-step cancellation, retain the raw evidence and try a supported exact-job retry or record the real action limitation—do not classify unknown cancellation as a proven infrastructure root cause. Once iOS completes, verify assembly job 147724? and the full push release-candidate-bundle, then check digest, ZIP integrity, exact 20-payload set, all manifest hashes, source/version/provenance and nested XCFramework payload hashes. Compare the full push bundle against verified PR bundle artifact 16201713296 (20 matching paths; report run-scoped differences rather than claiming all bytes identical). Refresh the stale PR body and create/read the exact-SHA Developer-to-Auditor handoff only after this comparison succeeds. Keep rights gates open, no merge/tag/publication/DONE.
+
+
+---
+
+# Developer correction checkpoint — next task uses live job enumeration, no placeholder IDs
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PUSH-RETRY4-STATE-CORRECTION-20261208T1857Z
+recorded_at_utc: "2026-12-08T18:57:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 18ca98840468726335ae2c451e61914ff5b9134c
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+release_core_sdk_push_run: {run_id: 48128435831, exact_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, run_attempt: 4, status: queued, conclusion: null}
+push_attempt4_jobs: [{"id":147724637606,"name":"Build iOS 15 XCFramework","status":"queued","conclusion":null,"runner_id":null,"step_count":0},{"id":147724639851,"name":"Exact-source checks, parity, headers, docs and SBOM","status":"completed","conclusion":"success","runner_id":1000013153,"step_count":27},{"id":147724640435,"name":"Build Android AAR (arm64-v8a and x86_64)","status":"completed","conclusion":"success","runner_id":1000013166,"step_count":14},{"id":147724641045,"name":"Publish only a previously built, independently authorized immutable bundle","status":"completed","conclusion":"skipped","runner_id":null,"step_count":0}]
+correction_to_prior_checkpoint: "Any illustrative assembly job ID in the preceding checkpoint is not a real ID and must not be used. On continuation, enumerate the current run's jobs and dynamically use the exact assembly job ID returned by the live GitHub API; until then, record assembly as NOT_YET_PRESENT."
+next_task: >-
+  Continue DEVELOPER for exact SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll Release Core SDK push run 48128435831 / attempt 4 and its exact live iOS job 147724637606. If it completes successfully, query that run's current jobs collection, locate assemble-release-candidate by name rather than assuming an ID, and verify the full push bundle with the same SHA256/ZIP/nested checks as the PR bundle. If the queued job again ends cancelled with runner_id null, runner_name empty/null and zero steps, capture that exact attempt evidence; keep failure counters unchanged unless a concrete infrastructure root cause is established. Keep all rights gates OPEN and do not merge, tag, publish, or mark DONE.
