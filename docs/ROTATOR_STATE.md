@@ -11061,3 +11061,108 @@ next_task: >-
   AUDITOR handoff for exact PR head ce07b83ea9eb59d271527229a5d1999ba1322518.
   Keep all findings, fixture-origin and source-rights gates open. No merge, tag,
   Release or DONE. No background worker exists.
+
+## M8 DEVELOPER live correction — docs-head Rust green; platform jobs still active
+
+checkpoint_kind: M8_DEVELOPER_DOCS_HEAD_RUST_PASS_MOBILE_IN_PROGRESS
+checked_after_utc: "2026-12-08T12:42Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "869afded121a0cd612b34be3f3dd1d822d2c7ba1"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2519
+candidate_pr_deletions: 28
+candidate_compare_main: {status: ahead, ahead_by: 23, behind_by: 0}
+
+docs_head_exact_ci:
+  head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  rust_fast:
+    run_id: 48061740183
+    job_id: 147461292157
+    run_status: completed
+    run_conclusion: success
+    job_conclusion: success
+    final_steps: [release_panic_unsafe_policy, format, clippy, build, test, verify_m8, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 48061740198
+    overall_status: in_progress
+    android_job:
+      job_id: 147461292738
+      status: in_progress
+      current_step: "Install pinned header generator"
+      completed_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup]
+      pending_steps: [header_symbol_verification, native_and_m8_fixture_contract_tests, aar_build_inspection, kvm_setup, emulator_minified_release_consumer_smoke, artifact_upload]
+      failed_steps: []
+    ios_job:
+      job_id: 147461293378
+      status: in_progress
+      current_step: "Build and inspect iOS 15 XCFramework"
+      completed_steps: [setup, checkout, rust_toolchain, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests]
+      pending_steps: [xcframework_build_inspection, simulator_abi_client_lifecycle_smoke, artifact_upload]
+      failed_steps: []
+    artifacts: PENDING
+  interpretation: "No docs-head Mobile job has failed; the two platform jobs are unfinished, so this head is not ready for independent audit handoff."
+
+exact_code_head_ci_and_archives:
+  code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  rust_run: 48059799106
+  mobile_run: 48059799145
+  android_job: {job_id: 147454776557, conclusion: success}
+  ios_job: {job_id: 147454777313, conclusion: success}
+  rust_tests: "268 passed / 0 failed"
+  android_smoke: "R8-minified Release AAR consumer: OK (2 tests), INSTRUMENTATION_CODE: -1"
+  ios_smoke: "Simulator ABI/ProfileJSON/Cancel/close-drain PASS; core-ffi 27 passed, core-runtime 17 passed"
+  android_archive: {artifact_id: 16168560143, bytes: 2031172, sha256: "9a3f48f29ba4084f2db79ab67826002e1363c3116546abd7336e650372c169c9"}
+  ios_archive: {artifact_id: 16167352558, bytes: 35134482, sha256: "9d817950b3a23f5080b0fcdd02310465362db4a40d5f90f6d90e6b5480fa12e0"}
+  archive_hash_scope: "Downloaded workflow ZIP bytes only, not extracted/published assets."
+
+prior_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-f833c385.md
+prior_audit_report_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+prior_reviewed_code_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+prior_reviewed_docs_head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+current_audit_report_sha: null
+current_reviewed_sha: null
+current_audit_decision: PENDING_FRESH_INDEPENDENT_AUDIT
+current_findings_to_revalidate:
+  P1: [AUD-M8-001, AUD-M8-004]
+  P2: [AUD-M6-007]
+  pending_reviewer_disposition: [AUD-M7-018]
+verified_prior_fixes_preserved: [AUD-M8-002, AUD-M8-003]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_CORE_BUILD_TARGET_PENDING_AUDIT]
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_cargo_gradle_xcode_commands: NOT_RUN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: poll Mobile Bindings run 48061740198 for exact docs-bearing PR head
+  ce07b83ea9eb59d271527229a5d1999ba1322518. Verify Android job 147461292738
+  and iOS job 147461293378 through final conclusion, every step/log and uploaded
+  artifact metadata; calculate downloaded ZIP hashes and update this checkpoint.
+  If any platform step fails, collect all failed logs and fix in one batch on the
+  same M8 branch/PR. Once Rust Fast and both Mobile jobs on this exact docs-head
+  are green with artifact evidence, hand off to a fresh independent AUDITOR.
+  Keep all audit, fixture-origin and source-rights gates open. No merge, tag,
+  Release or DONE. No background worker exists.
