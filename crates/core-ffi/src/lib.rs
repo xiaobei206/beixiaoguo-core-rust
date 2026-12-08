@@ -1679,9 +1679,9 @@ mod tests {
                 abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
                 struct_size: std::mem::size_of::<BxgHostCallbacks>(),
                 context: context_ptr as *mut c_void,
-                exchange: Some(reenter_same_client),
+                exchange: Some(unavailable_json),
                 sign: Some(unavailable_json),
-                registration_encode: None,
+                registration_encode: Some(reenter_same_client),
                 cancel_all: None,
                 close: Some(drop_reentry_context),
             };
