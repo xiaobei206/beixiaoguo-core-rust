@@ -8,7 +8,13 @@ if(NOT EXISTS "${CORE_LIBRARY}")
 endif()
 
 add_library(core_ffi SHARED IMPORTED)
-set_target_properties(core_ffi PROPERTIES IMPORTED_LOCATION "${CORE_LIBRARY}")
+# Rust's cdylib does not currently carry an Android SONAME. Without this property,
+# CMake links the absolute build-tree path into libbxg_jni.so's DT_NEEDED entry,
+# which cannot resolve after the AAR is installed. Link by the packaged library name.
+set_target_properties(core_ffi PROPERTIES
+    IMPORTED_LOCATION "${CORE_LIBRARY}"
+    IMPORTED_NO_SONAME TRUE
+)
 
 add_library(bxg_jni SHARED jni_bridge.c)
 target_include_directories(bxg_jni PRIVATE "${CORE_REPOSITORY_ROOT}/bindings/include")

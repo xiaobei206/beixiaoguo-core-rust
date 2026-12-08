@@ -34,5 +34,34 @@ jar tf "$AAR" | grep -q '^classes.jar$'
 jar tf "$AAR" | grep -q '^jni/arm64-v8a/libcore_ffi.so$'
 jar tf "$AAR" | grep -q '^jni/x86_64/libcore_ffi.so$'
 jar tf "$AAR" | grep -q '^jni/arm64-v8a/libbxg_jni.so$'
-jar tf "$AAR" | grep -q '^jni/x86_64/libbxg_jni.so$'
+jar tf "$AAR" | grep -q '^jni/x86_64/libbxg_jni.so
+
+
+# Packaging entry presence is not enough: the ELF DT_NEEDED table must use a
+# package-resolvable soname, never the runner's absolute build-tree path.
+READELF="$TOOLCHAIN/llvm-readelf"
+if [[ ! -x "$READELF" ]]; then
+    echo "NDK llvm-readelf was not found at $READELF." >&2
+    exit 2
+fi
+VERIFY_DIR="$(mktemp -d)"
+trap 'rm -rf "$VERIFY_DIR"' EXIT
+for ABI in arm64-v8a x86_64; do
+    JNI_SO="$VERIFY_DIR/libbxg_jni-$ABI.so"
+    unzip -p "$AAR" "jni/$ABI/libbxg_jni.so" > "$JNI_SO"
+    DYNAMIC_TABLE="$("$READELF" -d "$JNI_SO")"
+
+    if ! grep -Fq 'Shared library: [libcore_ffi.so]' <<< "$DYNAMIC_TABLE"; then
+        echo "Android $ABI JNI library does not depend on the packaged libcore_ffi.so name." >&2
+        printf '%s\n' "$DYNAMIC_TABLE" >&2
+        exit 1
+    fi
+    if grep -Eq 'Shared library: \\[[^]]*/[^]]+\\]' <<< "$DYNAMIC_TABLE"; then
+        echo "Android $ABI JNI library contains a path-valued DT_NEEDED entry." >&2
+        printf '%s\n' "$DYNAMIC_TABLE" >&2
+        exit 1
+    fi
+    echo "Android $ABI JNI dynamic dependencies verified."
+done
+
 echo "Android AAR verified: $ROOT/bindings/android/$AAR"
