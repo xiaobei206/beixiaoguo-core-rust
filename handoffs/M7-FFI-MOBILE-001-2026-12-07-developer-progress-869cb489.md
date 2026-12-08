@@ -1,4 +1,4 @@
-# M7 Developer progress handoff — 869cb489
+# M7 Developer progress handoff — 869cb489 (Rust Fast passed; mobile CI active)
 
 Date: 2026-12-07 (UTC CI runs crossed into 2026-12-08 UTC)
 Work item / failure group: M7-FFI-MOBILE-001
@@ -29,10 +29,10 @@ Commit `869cb48973b7c4c1b3ce0da3ee1df054a135eb9c` adds the missing `import Beixi
 
 ## New exact-head CI
 
-- Rust Fast CI run 47958375840, head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c: in progress at handoff. Exact steps observed: panic/unsafe policy success, Format success, Clippy success, Build in progress; Test and dependency/license/advisory checks pending.
+- Rust Fast CI run 47958375840, job 147114053043, head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c: completed SUCCESS. Panic/unsafe policy, Format, Clippy, Build, Test and dependency/license/advisory checks all passed; only the unrelated M0 seed report step was skipped.
 - Mobile Bindings CI run 47958375370, same exact head: in progress at handoff.
-  - Android job 147114175875: setup/checkout/toolchain/Java passed; Android SDK/NDK/CMake setup in progress.
-  - iOS job 147114176651: setup/checkout/toolchain passed; pinned header-generator installation in progress.
+  - Android job 147114175875: setup/checkout/toolchain/Java passed; Android SDK/NDK/CMake setup in progress. AAR build, emulator JNI runtime smoke and artifact upload remain pending.
+  - iOS job 147114176651: setup/checkout/toolchain passed; pinned header-generator installation in progress. Header verification, XCFramework build, simulator runtime smoke and artifact upload remain pending.
   - No exact-head packaging, runtime-smoke, artifact or final conclusion is yet available for 869cb489.
 - Do not use run 47957524758 or any older SHA as a pass for the current candidate.
 
