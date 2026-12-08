@@ -9709,3 +9709,59 @@ tag_authorized: false
 done_authorized: false
 next_task: >-
   DEVELOPER remains next for the existing M8 PR #8 P1/P2 remediation batch described in the independently reviewed report 57a356831cf636f9b086f10290be269c1e22f78c. Re-enumerate exact new-head Rust Fast and Mobile Bindings runs and re-audit after CI passes. Do not merge, tag, publish, or mark DONE.
+
+## M8 Developer checkpoint — remediation committed; Rust CI green, Mobile CI pending
+
+checkpoint_kind: M8_DEVELOPER_REMEDIATION_RUST_GREEN_MOBILE_PENDING
+checked_after_utc: "2026-12-08T10:30:08Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: 54dc982663b8b49b5cbb1f0e2a7362f3f9f0b99e
+candidate_pr_changed_files: 17
+candidate_pr_deletions: 21
+remediation_commits:
+  - bc6a9a9e232924904d521c868c03b931ba4db796
+  - 6d2b033b08100480158bb3c98c3be82b52230ddc
+  - 8ba9a4dd1891a944b7cdb296a0a079470d8301e0
+  - 81d6043c01e09326491225afee6b2a04e29990b5
+auditor_findings_remediated_in_candidate: [AUD-M8-001_P1, AUD-M8-002_P2, AUD-M8-003_P2]
+remediation_summary:
+  AUD-M8-001: "Replaced fail-open URL scan with case-insensitive HTTP(S) scheme scanning, JSON slash normalization, wrapper-token discovery, authority/port validation and fail-closed malformed-scheme handling. Added negative/positive unit tests; disallowed test host is outside every reserved suffix."
+  AUD-M8-002: "Manifest schema v2 separates 116 inherited base files from four M8-created provenance supplements first introduced by commit 1a2876b276c724b79175cd80b82055d9e4f52c24. Source map explicitly says origin revisions and blob IDs are not independent evidence of authorship or rights."
+  AUD-M8-003: "Renamed semicolon case to semicolon_parsed_value_rejected_by_validator and narrowed fixture description/comment to the already-parsed http.Cookie.Value validator-level check. No production cookie behavior or inherited fixture bytes changed."
+retained_corpus: {manifest_entries: 120, inherited_base_entries: 116, inherited_blob_matches: 116, m8_authored_supplements: 4, inherited_fixture_bytes_changed: false}
+rust_fast: {run_id: 48039832670, job_id: 147385922964, head_sha: 81d6043c01e09326491225afee6b2a04e29990b5, status: completed, conclusion: success, format: success, clippy: success, build: success, test: success, workspace_test_totals: "260_passed_0_failed", verify_m8: success, fixture_files_pinned: 120, cargo_deny_advisories_bans_licenses_sources: success}
+mobile_bindings: {run_id: 48039832726, head_sha: 81d6043c01e09326491225afee6b2a04e29990b5, status: in_progress}
+android_job: {job_id: 147385968971, status_at_checkpoint: in_progress, completed_steps: ["Set up job", "checkout", "Rust toolchain", "Java setup", "Android SDK/NDK/CMake", "Gradle setup", "header generator", "C header symbols", "native and M8 fixture contract tests"], active_step: "Build and inspect Android AAR", pending_steps: ["KVM", "Android emulator + library/minified Release consumer smoke", "artifact upload"]}
+ios_job: {job_id: 147385969466, status_at_checkpoint: in_progress, completed_steps: ["Set up job", "checkout", "Rust toolchain", "header generator", "C header symbols", "native and M8 fixture contract tests"], active_step: "Build and inspect iOS 15 XCFramework", pending_steps: ["iOS simulator ABI/client lifecycle smoke", "artifact upload"]}
+previous_audit: {decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, p0: 0, p1: 1, p2: 2, reviewed_code_sha: "6ed2ff6c4b167315e3d8128f9245118a62d727c8", report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-6ed2ff6.md, report_sha: 57a356831cf636f9b086f10290be269c1e22f78c, handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-6ed2ff6.md, handoff_sha: fbddb69e32b28d1ea5fd36b382f56489516aa80d}
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+m8_ci_failure_rca:
+  classification: ENGINEERING
+  infrastructure_failures_added: 0
+  failures:
+    - {candidate_sha: "bc6a9a9e232924904d521c868c03b931ba4db796", run_id: 48039235389, job_id: 147383865620, failed_step: Format, root_cause: "Rustfmt requested exact line splitting for the HTTP delimiter matches expression and two long error-return expressions; applied formatter output in 6d2b033."}
+    - {candidate_sha: "6d2b033b08100480158bb3c98c3be82b52230ddc", run_id: 48039394551, job_id: 147384414649, failed_step: Clippy, root_cause: "clippy::if_same_then_else found two identical break branches in IPv6 closing-bracket scan; consolidated branch without lint suppression in 8ba9a4d."}
+    - {candidate_sha: "8ba9a4dd1891a944b7cdb296a0a079470d8301e0", run_id: 48039579242, job_id: 147385046926, failed_step: Test, root_causes: ["negative test mistakenly used unreserved.example.net, which is actually under reserved .example.net", "M8 fixture verifier retained stale semicolon_value_rejected ID after fixture rename"], remediation: "Changed negative host to outside.example.net.evil and synchronized the required fixture ID across the verifier."}
+  strategy_replan: "After three successive failed candidate CI runs, rechecked each failure from exact job logs, applied a different root-cause-specific repair rather than repeating the prior approach, and established cross-file fixture-ID consistency plus explicit comparison of negative URL test hosts against the reserved-domain allowlist as pre-commit checks. Keep exact-head full CI mandatory; do not suppress lints, loosen assertions, change KEEP, or count these engineering failures as infrastructure."
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: keep the current M8 PR/branch unchanged while exact-head Mobile Bindings run 48039832726 completes. Inspect both Android/iOS jobs, every step, emulator/simulator smoke and exact-run artifacts. If either fails, retrieve complete logs and perform one root-cause remediation batch on this same branch/PR. Only after both platform jobs and artifact uploads pass, append exact-head evidence to docs/PARITY_ACCEPTANCE.md, create a fresh developer-to-AUDITOR handoff, and append/re-read a new rotator-state checkpoint. The previous Auditor report reviewed only 6ed2ff6; it does not approve 81d6043c01e09326491225afee6b2a04e29990b5. Do not merge, tag, publish, or mark DONE.
