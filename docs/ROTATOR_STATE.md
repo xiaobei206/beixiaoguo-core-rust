@@ -15319,3 +15319,24 @@ background_worker: NONE
 next_task: >-
   AUDITOR: independently re-fetch main, rotator-state, PR #9 metadata/body, full diff and all 8 candidate blobs at exact code SHA f420fc73b3f79aedc832103e538c47f81a3cc67d. Verify all exact-SHA CI run/job/step conclusions and independently redownload/recompute both bundle digests, ZIP integrity, exact 20-payload manifest and hashes, source SHA/package version/provenance, and all run-scoped variance including the 7 byte-identical regular files inside both XCFramework archives and the 23 source_evidence-only changed Android inventory rows. Independently verify RGL-005/RGL-006/RGL-007 remediation and regressions; retain RGL-001/RGL-002/RGL-004 and all four rights gates OPEN unless actual independent evidence/authorization closes them. Write a fresh exact-SHA audit report and Auditor handoff to rotator-state, re-read to verify; do not modify candidate production code/tests, merge, tag, publish, close rights gates or mark DONE. Only hand to REVIEWER if P0/P1 are zero and all applicable acceptance gates permit review.
 
+# Post-write verification — Developer handoff and state persistence re-read successfully
+verification_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-POST-WRITE-VERIFIED-202612081748
+recorded_at_utc: "2026-12-08T17:48:00Z"
+verification_role: DEVELOPER
+next_role: AUDITOR
+verified_rotator_state_parent_sha: aed2d3dba8b84f98baf07627edaae35184ff14cf
+verified_state_file_parent_blob_sha: 0abded11afac4ca0d56d80453204f2a7d225f86d
+verified_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-f420fc7.md
+verified_handoff_blob_sha: 805f1682a7b7c7174ddfdeac7e6b9c961ff6c7f2
+verified_handoff_content: PRESENT_AND_MATCHES_EXACT_CANDIDATE_SHA
+verified_checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-BUNDLES-VERIFIED-AUDITOR-202612081747
+verified_checkpoint_present_at_file_tail: true
+verified_candidate_branch_head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+verified_pr_number: 9
+verified_pr_state: OPEN_DRAFT
+verified_pr_body_refresh: PRESENT
+verified_main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+handoff_status: CREATED_AND_POST_WRITE_READBACK_VERIFIED
+previous_checkpoint_placeholder: "NEEDS_POST_WRITE_READBACK"
+correction: "The handoff was re-fetched from rotator-state and verified after its creation; this addendum supersedes the pending readback marker in the preceding checkpoint."
+
