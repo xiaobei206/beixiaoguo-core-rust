@@ -6836,3 +6836,98 @@ next_task: >-
   platform step fails, collect all failing logs and issue one remediation batch on the same
   M7 branch and PR. No merge/release/approval is authorized.
 background_worker: NONE
+
+
+## M7 AUDITOR checkpoint — exact-head review returns R8 callback blocker (2026-12-08)
+
+checkpoint_kind: M7_AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+checked_at_utc: 2026-12-08T05:15:00Z
+role: AUDITOR
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status: M7_AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 716939f90a820567a2c223ea60b36bf993a3ed32
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 19cfd8abc2a3b01d32d03ac7323a22fd8406770a
+candidate_pr_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_changed_files: 41
+candidate_added_paths: 35
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+parity_matrix_changed: false
+rust_fast:
+  run_id: 47990588091
+  job_id: 147221619509
+  head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  status: completed
+  conclusion: success
+  tests: 250_passed_0_failed
+mobile_bindings:
+  run_id: 47990588277
+  head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  android_job_id: 147221620735
+  android_status: completed
+  android_conclusion: success
+  ios_job_id: 147221620267
+  ios_status: completed
+  ios_conclusion: success
+  android_artifact:
+    artifact_id: 16137590353
+    size_bytes: 2026022
+    archive_sha256: e00de32362cef3bc211767dcdd4411e4b6979a7c964b2b2d98f29b4da675247e
+    expires_at: 2026-12-22T05:04:20Z
+  ios_artifact:
+    artifact_id: 16137281152
+    size_bytes: 35085388
+    archive_sha256: 003777cb1dd75391ec6896abc49f2674fa5a3acc532839b3d38706490949370b
+    expires_at: 2026-12-22T05:04:03Z
+candidate_audit:
+  path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  audited_pr_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  audited_code_sha: 19cfd8abc2a3b01d32d03ac7323a22fd8406770a
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  counts: {p0: 0, p1: 1, p2: 2}
+  findings:
+    - AUD-M7-015: P1 Android consumer R8 keep rules omit JNI host callback interface/methods; minified release consumer untested
+    - AUD-M7-016: P2 Kotlin/Swift wrapper Close restarts grace budget when entering native Close
+    - AUD-M7-017: P2 try_lifecycle_lock rejects unrelated concurrent callers during activation/revalidation
+  prior_findings:
+    AUD-M7-013: CLOSED_ON_EXACT_CANDIDATE
+    AUD-M7-014: CLOSED_ON_EXACT_CANDIDATE
+handoff:
+  path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
+  blob_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
+  next_role: DEVELOPER
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+failure_counters:
+  root_attempt_count: 166
+  strategy_switch_count: 24
+  infra_failure_count: 1
+  last_deep_replan_at_root_attempt_count: 161
+  same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  DEVELOPER must remediate AUD-M7-015, AUD-M7-016 and AUD-M7-017 in one combined batch
+  on the existing M7 branch and PR #7. Add R8 consumer rules and a minified Release consumer
+  smoke that exercises all JNI host callbacks; make Kotlin/Swift Close share one monotonic
+  grace deadline; and serialize/single-flight ordinary concurrent lifecycle transitions while
+  preserving same-client callback re-entry rejection. Preserve all KEEP rows and history.
+  Run the required Rust/M7/license/header checks plus Android minified Release, packaged AAR,
+  and iOS simulator/device checks; verify exact final PR-head CI and artifact metadata; then
+  hand the exact candidate to an independent AUDITOR. No branch/PR duplication, self-review,
+  merge, tag or Release.
