@@ -10793,3 +10793,82 @@ next_task: >-
   handoff on rotator-state, preserving findings and rights gates. If a job fails,
   read all failed logs and complete one remediation batch on this branch/PR.
   Do not merge, tag, publish or mark DONE. No background worker exists.
+
+
+## M8 DEVELOPER live CI progress refresh — platform package builds passed, final smoke steps running
+
+checkpoint_kind: M8_DEVELOPER_MOBILE_PACKAGE_BUILDS_PASSED_SMOKE_IN_PROGRESS
+checked_after_utc: "2026-12-08T12:32Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "5fd9f7ff3ef1daba46da13cbaf0c61e368b064a5"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+candidate_pr_head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+prior_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-f833c385.md
+prior_audit_report_blob_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+prior_reviewed_code_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+prior_reviewed_docs_head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+current_audit_report_sha: null
+current_reviewed_sha: null
+current_audit_decision: PENDING_FRESH_INDEPENDENT_AUDIT
+
+exact_head_rust_fast_ci:
+  run_id: 48059799106
+  job_id: 147454621810
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  status: completed
+  conclusion: success
+
+exact_head_mobile_bindings_ci:
+  run_id: 48059799145
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  android_job:
+    job_id: 147454776557
+    status: in_progress
+    conclusion: null
+    successful_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests, aar_build_inspection, kvm_setup]
+    active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+    pending_steps: [artifact_upload]
+  ios_job:
+    job_id: 147454777313
+    status: in_progress
+    conclusion: null
+    successful_steps: [setup, checkout, rust_toolchain, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests, xcframework_build_inspection]
+    active_step: "Run iOS simulator ABI and client lifecycle smoke"
+    pending_steps: [artifact_upload]
+  artifact_records: NOT_YET_AVAILABLE
+  log_availability: "GitHub job log archives are not yet available while jobs remain in progress; exact step states were re-read through the workflow jobs/steps APIs."
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_commands_claimed: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: continue exact-head Mobile Bindings run 48059799145 for 97ca3a392391449e572501e9412d7d97128b3a43.
+  Android Release AAR build/package inspection and KVM setup have passed; the
+  Android emulator + minified Release consumer smoke is still running. iOS 15
+  XCFramework build/inspection passed; simulator ABI/client-lifecycle smoke is
+  still running. Re-read job conclusions and every step, then collect artifact
+  metadata only after successful upload. Do not append final acceptance evidence
+  or hand off to AUDITOR until both platform jobs pass. After both pass, append
+  exact-head evidence to docs/PARITY_ACCEPTANCE.md and revalidate that docs head's
+  workflows/artifacts. Keep all audit, fixture-origin and source-rights gates
+  open. No merge, tag, Release, or DONE. No background worker exists.
