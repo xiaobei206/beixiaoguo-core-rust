@@ -3234,3 +3234,130 @@ next_task: >-
   and request independent re-audit. If any fails, capture all failing evidence and
   perform the next consolidated remediation on this same branch/PR. No self-audit,
   merge or release.
+
+
+## M7 exact-head CI progress checkpoint — iOS smoke passed; Android emulator smoke active (2026-12-08 UTC)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_IOS_PLATFORM_GATE_PASSED_ANDROID_RUNTIME_SMOKE_ACTIVE
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+next_role: DEVELOPER
+mode: M7_SINGLE_BATCH_REMEDIATION_CI_RECHECK
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 5916327ada713a06b6f21037972cad0ce7dbaac7
+verified_rotator_state_blob_before_checkpoint: a5e3b9c2016a1b0e1a0e4c78529b12211d27fcac
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_changed_files: 38
+pr_additions: 6335
+pr_deletions: 21
+compare_base_head: {status: ahead, ahead_by: 35, behind_by: 0, total_commits: 35}
+scope_review: all_38_paths_within_M7_scope_and_shared_allowlist; docs/PARITY_MATRIX.md_unchanged
+permanent_refs: [main, rotator-state]
+historical_ref:
+  rotator/m6-runtime-rpc-20261207: c47dcfcb69d797f5c500ba37d1742d05f85f89cf
+  disposition: RETIRED_MERGED
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+active_milestone_branch_count: 1
+
+candidate_evidence:
+  code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+  acceptance_doc_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+  workflow_path: .github/workflows/mobile-bindings-ci.yml
+  workflow_blob_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
+  rust_fast:
+    run_id: 47958375840
+    job_id: 147114053043
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+    passed_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 47958375370
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    conclusion: null
+    ios:
+      job_id: 147114176651
+      status: completed
+      conclusion: success
+      passed_steps: [header_generation_and_verification, core_ffi_tests, verify_m7, ios15_device_and_simulator_xcframework_build_and_inspection, simulator_abi_and_client_lifecycle_smoke, artifact_upload]
+      artifact:
+        id: 16122961583
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 34736100
+        sha256: d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8
+        exact_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+        expired: false
+    android:
+      job_id: 147114175875
+      status: in_progress
+      conclusion: null
+      passed_steps: [sdk_ndk_cmake_setup, gradle_setup, pinned_cbindgen_install, generated_header_verification, core_ffi_tests, verify_m7, android_aar_build_and_archive_inspection]
+      active_step: Boot Android emulator and execute packaged JNI smoke tests
+      pending_steps: [android_emulator_jni_runtime_smoke, android_aar_artifact_upload]
+      artifact: NOT_YET_PRESENT
+  mobile_workflow_observation:
+    workflow_status: in_progress
+    workflow_conclusion: null
+    last_updated_at: "2026-12-08T00:57:45Z"
+    android_job_log_fetch: BlobNotFound_while_job_still_running; not classified_as_infrastructure_failure
+    ios_job_log_fetch: BlobNotFound_before_ios_job_finished; final_job_and_step_summaries_now_success
+    exact_head_required_ci: NOT_COMPLETE_UNTIL_ANDROID_JOB_AND_WORKFLOW_COMPLETE
+
+remediation_from_prior_audit:
+  prior_audited_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  prior_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  prior_audit_report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  prior_findings: {P0: 0, P1: 4, P2: 4}
+  current_code_changes_for_reaudit:
+    - wrapper_call_state_and_cancel_close_races
+    - callback_admission_leases_and_inflight_drain
+    - resolve_playback_runtime_lease_and_registered_cancellation
+    - packaged_android_and_ios_runtime_smoke
+    - jni_attach_current_thread_type
+    - swift_unused_result_warning
+    - full_normalized_cbindgen_header_and_abi_checks
+    - standards_based_https_url_validation
+  disposition: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
+  audit_sha_for_current_candidate: null
+  reviewed_sha_for_current_candidate: null
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+  rationale: "No new failure observed; an in-progress job and BlobNotFound log response are not failures."
+
+required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Continue exact-head Mobile Bindings CI run 47958375370 on
+  869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. Re-fetch Android job 147114175875,
+  inspect the completion and exact emulator JNI runtime smoke result, fetch its full
+  completed log, and verify the Android AAR artifact ID/size/SHA-256 with matching
+  workflow_run.head_sha. Then re-fetch the overall run and require completed/success,
+  both platform jobs completed/success, and both artifacts bound to the same exact SHA.
+  The iOS job and simulator smoke already passed; do not use old candidate runs.
+  If Android smoke fails, collect all failing step/log evidence and implement one
+  consolidated remediation batch on the same M7 branch/PR, preserving counters and
+  all KEEP. If everything passes, reconcile final acceptance and hand the precise
+  complete candidate to an independent AUDITOR; do not self-audit, request Reviewer
+  acceptance, merge, tag, or release yet.
