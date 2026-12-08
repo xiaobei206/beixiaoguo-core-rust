@@ -9595,3 +9595,41 @@ release_authorized: false
 tag_authorized: false
 done_authorized: false
 next_task: Recheck Mobile Bindings run 48026527992 on exact head 6ed2ff6c4b167315e3d8128f9245118a62d727c8; require both Android and iOS success, all smoke and artifacts, then hand off to independent AUDITOR. If any failure, collect all logs and repair same M8 PR/branch.
+
+
+## M8 Developer handoff — exact candidate CI green; independent Auditor next
+
+checkpoint_kind: M8_DEVELOPER_EXACT_SHA_CI_GREEN_HANDOFF
+checked_after_utc: "2026-12-08T09:18:20Z"
+role: DEVELOPER
+next_role: AUDITOR
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1519
+candidate_pr_deletions: 21
+rust_fast: {run_id: 48026528001, job_id: 147340479357, head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, status: completed, conclusion: success, format: success, clippy: success, build: success, test: success, workspace_test_totals: "258_passed_0_failed", verify_m8: success, fixture_files_pinned: 120, cargo_deny_license_advisory: success}
+mobile_bindings: {run_id: 48026527992, head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, status: completed, conclusion: success}
+android_job: {job_id: 147340634426, status: completed, conclusion: success, aar_build_package_inspection: success, emulator_boot: success, library_and_minified_release_consumer_smoke: success, instrumentation: "OK (2 tests); INSTRUMENTATION_CODE: -1", artifact_name: beixiaoguo-core-android-aar, artifact_id: 16151419988, upload_bytes: 2031124, artifact_zip_sha256: "66314a6aa7d5677539b2a5c31190ba4c059f2b5fad9be90604a5e7405864afc3"}
+ios_job: {job_id: 147340635038, status: completed, conclusion: success, xcframework_build_inspection: success, simulator_abi_client_lifecycle_smoke: success, artifact_name: beixiaoguo-core-ios15-xcframework, artifact_id: 16152766568, upload_bytes: 35129262, artifact_zip_sha256: "5f7fd0915f21973397cd858771c53b63fd2a0f1854ff89c0dcaccf33185c1fff"}
+previous_android_min_sdk_failure: {head_sha: "d6d0910f27c6906037ffef1ada665b2be7861595", run_id: 48025040242, root_cause: "smoke consumer minSdk 23 conflicted with native AAR minSdk 24", classification: ENGINEERING}
+followup_min_sdk_fix_sha: 8994aada5e35744dd462a3006d31e4b45d69c762
+previous_format_failure: {head_sha: 8994aada5e35744dd462a3006d31e4b45d69c762, run_id: 48026328607, root_cause: "Rustfmt required one-line smoke_gradle read layout", classification: ENGINEERING}
+format_fix_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+root_attempt_count: 201
+strategy_switch_count: 33
+infra_failure_count: 1
+last_deep_replan_at_root_attempt_count: 199
+same_root_failure_streak: 0
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-6ed2ff6.md
+handoff_blob_sha: 46d90cf57e392295330249a6212a735e8405a1b7
+next_task: AUDITOR — independently inspect the complete live PR #8 diff at exact code SHA 6ed2ff6c4b167315e3d8128f9245118a62d727c8, the required baselines and all KEEP/finding/rights gates. Write a separate path-and-line-level report to rotator-state and re-read to verify it. Do not modify production code/tests, merge, tag, publish or mark DONE. Return P0/P1 findings as one remediation batch on the same branch/PR; otherwise hand off to independent REVIEWER with audit_sha and exact SHA CI evidence.
