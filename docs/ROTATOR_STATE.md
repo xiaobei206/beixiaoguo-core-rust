@@ -16768,3 +16768,68 @@ background_worker: NONE
 connector_action_limit: "Only the iOS single-job retry was available; the attempt-3 DAG automatically created and passed its dependent assembly job, so no alternate workflow trigger needed."
 next_task: >-
   Continue DEVELOPER on the same candidate branch, PR #9, and exact code SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Re-poll the branch-push Release run 48128435831 and iOS job 147713819620; after iOS succeeds, verify assemble-release-candidate runs and the full release-candidate-bundle artifact is uploaded. Download the push bundle, independently check GitHub digest against downloaded ZIP SHA-256, ZIP integrity, exact 20-payload+SHA256SUMS set, all manifest hashes, source SHA/version/provenance, all nested package ZIPs including every XCFramework file payload, and compare all 20 file contents with the PR bundle while classifying run-scoped differences (e.g. timestamps, tool environment, dependency report hashes) accurately. Update the stale PR body to exact candidate SHA only after the push bundle verification and comparison pass, then write and re-read a fresh exact-SHA Developer-to-Auditor handoff/report. Keep all rights gates OPEN and do not merge, tag, publish or mark DONE.
+
+
+---
+
+# Developer checkpoint — push iOS job cancelled without executing; exact-SHA retry queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PUSH-IOS-RETRY4-QUEUED-20261208T1856Z
+recorded_at_utc: "2026-12-08T18:56:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: e7c8d47a0c1633b27de1d0625e01cc942dc6b557
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+release_core_sdk_pr_run: {run_id: 48128453238, exact_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, attempt: 3, conclusion: success, release_candidate_bundle_artifact_id: 16201713296, bundle_digest: sha256:d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd}
+release_core_sdk_push_run:
+  run_id: 48128435831
+  exact_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  failed_attempt: 3
+  outcome: "iOS job 147713819620 cancelled after 15 minutes in queued state with zero executed steps; dependent assembly skipped; no logs are available and cancellation cause is unknown."
+  retry_attempt: 4
+  retry_ios_job: {id: 147724637606, status: queued, conclusion: null, step_count: 0}
+  retry_verify_job: {id: 147724639851, conclusion: success}
+  retry_android_job: {id: 147724640435, conclusion: success}
+  retry_publish_job: {id: 147724641045, conclusion: skipped_non_tag_push}
+  bundle_status: NOT_YET_ASSEMBLED_ON_PUSH_EVENT
+  infra_failure_counter_effect: "none; zero-step cancellation has no confirmed root cause, preserve all historical counters"
+verified_pr_bundle_recap:
+  artifact_id: 16201713296
+  artifact_sha256: d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+  downloaded_archive_sha256_matches_api_digest: true
+  zip_integrity: PASS
+  entries: 21
+  manifest_payload_count: 20
+  path_set_exact: true
+  all_payload_hashes_match_SHA256SUMS: true
+  source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+  xcframework_nested_zip: {sha256: 0249e31ceff015285ef70f566cba55a3cdeca456829726eca0e474616cb74279, entries: 12, regular_files: 7, integrity: PASS}
+  android_aar: {sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4, entries: 12, integrity: PASS}
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on exact candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll retry attempt 4 push run 48128435831 and iOS job 147724637606 until a concrete status is available; if it repeats a queued zero-step cancellation, retain the raw evidence and try a supported exact-job retry or record the real action limitation—do not classify unknown cancellation as a proven infrastructure root cause. Once iOS completes, verify assembly job 147724? and the full push release-candidate-bundle, then check digest, ZIP integrity, exact 20-payload set, all manifest hashes, source/version/provenance and nested XCFramework payload hashes. Compare the full push bundle against verified PR bundle artifact 16201713296 (20 matching paths; report run-scoped differences rather than claiming all bytes identical). Refresh the stale PR body and create/read the exact-SHA Developer-to-Auditor handoff only after this comparison succeeds. Keep rights gates open, no merge/tag/publication/DONE.
