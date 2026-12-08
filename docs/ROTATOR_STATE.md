@@ -38,22 +38,22 @@ last_deep_replan_at_root_attempt_count: 158
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 code_sha: 822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997
 patch_sha: null
-acceptance_doc_sha: 423b25e142438af93d3dc13b3d8f8d06b5f5f278
-candidate_docs_head_sha: 805ff7e406b4f603a49f690123a4de761e76e732
+acceptance_doc_sha: f4394494bb7079c3ee7e842f9e502640e5688b09
+candidate_docs_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
 candidate_rust_workflow_sha: c6b364018c39f2fa736d54aee4ccdba5152964d2
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
 candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 805ff7e406b4f603a49f690123a4de761e76e732
+candidate_pr_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
 candidate_developer_code_sha: 822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997
 candidate_developer_status: IMPLEMENTATION_AND_CODE_CI_PASS_DOCS_HEAD_CI_PENDING
 candidate_ci: CODE_SHA_ALL_CI_PASS_DOCS_HEAD_CI_PENDING
 candidate_workflow_sha: dbf307759756924e66489bafa8b72ff249c5ab9f
-candidate_ci_head_sha: 805ff7e406b4f603a49f690123a4de761e76e732
-candidate_rust_fast_run_id: 47977440257
-candidate_mobile_bindings_run_id: 47977440241
+candidate_ci_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+candidate_rust_fast_run_id: 47977673575
+candidate_mobile_bindings_run_id: 47977673561
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -6409,6 +6409,56 @@ next_task: >-
   DEVELOPER must verify final docs-bearing PR head workflows 47977440257 and 47977440241,
   then perform final evidence refresh and transfer the exact final candidate to an
   independent AUDITOR.
+```
+
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER correction checkpoint — latest PR diff has 41 paths; final-head CI rerun
+
+```yaml
+checkpoint_kind: M7_DEVELOPER_FINAL_PR_HEAD_CI_PENDING
+checked_at_utc: "2026-12-08"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: "94bfada8ee78ce58521bb6b51f028b1546f7f006"
+rotator_state_parent_sha: "2aab42496fedcbc1089ccdd1f90865db76e306ab"
+candidate_branch: "rotator/m7-ffi-mobile-bindings-20261207"
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_code_sha: "822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997"
+candidate_docs_head_sha: "ff96244aa0d524b72a76b80c8a6c3939b7b87c82"
+candidate_pr_head_sha: "ff96244aa0d524b72a76b80c8a6c3939b7b87c82"
+candidate_changed_files: 41
+parity_matrix_changed: false
+acceptance_doc_sha: "f4394494bb7079c3ee7e842f9e502640e5688b09"
+candidate_rust_workflow_sha: "c6b364018c39f2fa736d54aee4ccdba5152964d2"
+candidate_mobile_workflow_sha: "dbf307759756924e66489bafa8b72ff249c5ab9f"
+code_sha_rust_ci: {run_id: 47976143085, job_id: 147173860619, conclusion: success, tests: 247_passed_0_failed}
+code_sha_mobile_ci:
+  run_id: 47976143070
+  conclusion: success
+  android_artifact: {id: 16130892227, size: 1978727, sha256: "f91230342ec84f0f41412ea1567d51114bf6724d4db28707139f857e910b8029"}
+  ios_artifact: {id: 16130776720, size: 34810948, sha256: "cb04895b74d340e407e8a869b736a0f8a81b2e9459662f1065f108d3f0876cb7"}
+final_docs_head_ci:
+  head_sha: "ff96244aa0d524b72a76b80c8a6c3939b7b87c82"
+  rust_fast: {run_id: 47977673575, job_id: 147179006900, status: in_progress}
+  mobile_bindings:
+    run_id: 47977673561
+    android_job_id: 147179121182
+    ios_job_id: 147179120653
+    status: pending_or_in_progress
+audit: {previous_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11", previous_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, current_audit: PENDING}
+merge_authorized: false
+release_authorized: false
+failure_counters: {root_attempt_count: 158, strategy_switch_count: 22, infra_failure_count: 1, same_root_failure_streak: 0, last_deep_replan_at_root_attempt_count: 158}
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+background_worker: NONE
+handoff_path: "handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-continuation-ff96244a.md"
+next_task: >-
+  DEVELOPER must verify the two final PR-head workflows on ff96244aa0d524b72a76b80c8a6c3939b7b87c82, then transfer
+  the final exact candidate to an independent AUDITOR after complete evidence refresh.
 ```
 
 No background worker or future-session execution was started.
