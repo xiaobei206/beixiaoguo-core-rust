@@ -29,53 +29,30 @@ jobs:
     name: Exact-source checks, parity, headers, docs and SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      administration: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify enforced main review policy for public-tag builds
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
+          python3 bindings/scripts/validate-release-authorization.py check-main-protection --file "$RUNNER_TEMP/main-protection.json"
       - name: Fail closed on public-tag source-rights authorization
         if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
         shell: bash
         run: |
           set -euo pipefail
           test -f LICENSE
-          grep -q '^MIT License$' LICENSE
-          # Fetch approval from protected main after the release code SHA is known;
-          # the approval file cannot be embedded in the tag commit and contain its own SHA.
-          if ! git fetch --no-tags origin main:refs/remotes/origin/release-approval; then
-            echo "Unable to fetch main for release authorization review." >&2
-            exit 1
-          fi
-          approval_source_sha="$(git rev-parse refs/remotes/origin/release-approval)"
-          approval="$RUNNER_TEMP/RELEASE_RIGHTS_APPROVAL.md"
-          if ! git show "$approval_source_sha:docs/RELEASE_RIGHTS_APPROVAL.md" > "$approval"; then
-            echo "No separately committed docs/RELEASE_RIGHTS_APPROVAL.md exists on main." >&2
-            exit 1
-          fi
-          grep -Fxq 'status: APPROVED' "$approval"
-          grep -Fxq "approved_code_sha: $GITHUB_SHA" "$approval"
-          grep -Fxq "approved_tag: $GITHUB_REF_NAME" "$approval"
-          grep -Eq '^scope: .{20,}$' "$approval"
-          grep -Eq '^authorization_evidence: .{8,}$' "$approval"
-          if grep -Eiq 'TODO|PLACEHOLDER|PENDING|NOT APPROVED' "$approval"; then
-            echo "Release authorization contains unresolved placeholder/pending language." >&2
-            exit 1
-          fi
-          {
-            echo "status=APPROVED_FOR_EXACT_TAG"
-            echo "approval_ref=refs/heads/main"
-            echo "approval_source_sha=$approval_source_sha"
-            echo "approval_file_sha256=$(sha256sum "$approval" | awk '{print $1}')"
-            echo "approved_code_sha=$GITHUB_SHA"
-            echo "approved_tag=$GITHUB_REF_NAME"
-          } > "$RUNNER_TEMP/release-approval-provenance.txt"
-          inventory="docs/RELEASE_RIGHTS_INVENTORY.md"
-          test -f "$inventory"
-          grep -Fxq 'AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED' "$inventory"
-          grep -Fxq 'PM-FIXTURE-029_GLOBAL_AUDIT: CLOSED' "$inventory"
-          grep -Fxq 'resolved_build_tool_license_gate: CLOSED' "$inventory"
-          grep -Fxq 'NOTICE_ATTRIBUTION_GATE: CLOSED' "$inventory"
-      - uses: dtolnay/rust-toolchain@stable
+          grep -q '^MIT License
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
       - name: Format
@@ -103,7 +80,7 @@ jobs:
       - name: Verify M8
         run: cargo run --release --locked -p parity-cli -- verify-m8
       - name: Dependency advisories, bans, licenses and sources
-        uses: EmbarkStudios/cargo-deny-action@v2
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
         with:
           command: check advisories bans licenses sources
       - name: Install pinned C header generator
@@ -114,12 +91,17 @@ jobs:
         run: bash bindings/scripts/test-package-headers-docs.sh
       - name: Test Android/Gradle license inventory collector
         run: python3 bindings/scripts/test-gradle-license-inventory.py
+      - name: Test fail-closed release authorization gates
+        run: python3 bindings/scripts/test-release-authorization.py
       - name: Generate SDK docs, resolved Cargo license inventory and SPDX SBOM
-        env:
-          PACKAGE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('candidate-{0}', github.sha) }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            PACKAGE_VERSION="$GITHUB_REF_NAME"
+          else
+            PACKAGE_VERSION="candidate-$(git rev-parse HEAD)"
+          fi
           PACKAGE_OUT="$RUNNER_TEMP/bxg-sdk-package"
           bash bindings/scripts/package-headers-docs.sh "$PACKAGE_VERSION" "$PACKAGE_OUT"
           mkdir -p release-output
@@ -144,7 +126,7 @@ jobs:
             rustc --version --verbose
             cargo --version
             cbindgen --version
-            echo "dependency_license_action=EmbarkStudios/cargo-deny-action@v2"
+            echo "dependency_license_action=EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2"
           } > release-output/rust-toolchain-inventory.txt
       - name: Reject unresolved Cargo licenses on public tag builds
         if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
@@ -172,7 +154,7 @@ jobs:
               raise SystemExit(1)
           print(f"Resolved declared license metadata for {len(rows)} Cargo packages.")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-metadata
           path: release-output/
@@ -185,11 +167,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-java@v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
@@ -207,7 +189,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
         with:
           gradle-version: '8.9'
       - name: Build and inspect release AAR
@@ -249,7 +231,7 @@ jobs:
             --test-report release-output/android-test-dependencies.txt \
             --toolchain-report release-output/android-toolchain-inventory.txt \
             --output-dir release-output
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-android-assets
           path: release-output/
@@ -262,10 +244,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Build and validate iOS 15 device/simulator XCFramework
         run: |
           set -euo pipefail
@@ -287,7 +269,7 @@ jobs:
             xcrun --sdk iphonesimulator --show-sdk-version
             echo "LIPO_PATH=$(xcrun --find lipo)"
           } > release-output/ios-toolchain-inventory.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-ios-assets
           path: release-output/
@@ -300,15 +282,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-metadata
           path: release-output
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-android-assets
           path: release-output
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-ios-assets
           path: release-output
@@ -381,7 +363,408 @@ jobs:
           PY
           (cd release-output && sha256sum -c SHA256SUMS.txt)
           cat release-output/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-candidate-bundle
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish approved tag and attach verified assets
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: assemble-release-candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      administration: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: source
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          path: authorization
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-candidate-bundle
+          path: release-output
+      - name: Re-verify exact-main protection, rights, license disposition and asset hashes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
+          main_source_sha="$(git -C authorization rev-parse HEAD)"
+          python3 source/bindings/scripts/validate-release-authorization.py validate \
+            --release-output release-output \
+            --code-sha "$GITHUB_SHA" \
+            --tag "$GITHUB_REF_NAME" \
+            --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
+            --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
+            --rights-inventory source/docs/RELEASE_RIGHTS_INVENTORY.md \
+            --main-protection-file "$RUNNER_TEMP/main-protection.json" \
+            --main-source-sha "$main_source_sha"
+      - name: Publish GitHub Release only from an authorized tag
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          generate_release_notes: true
+          files: |
+            release-output/beixiaoguo-core-android.aar
+            release-output/BeixiaoguoCore.xcframework.zip
+            release-output/beixiaoguo_core.h
+            release-output/beixiaoguo-core-sdk-docs.zip
+            release-output/beixiaoguo-core-sbom.spdx.json
+            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.zip
+            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.md
+            release-output/cargo-license-inventory.tsv
+            release-output/release-package-metadata.json
+            release-output/release-approval-provenance.txt
+            release-output/rust-toolchain-inventory.txt
+            release-output/android-toolchain-inventory.txt
+            release-output/ios-toolchain-inventory.txt
+            release-output/android-gradle-build-environment.txt
+            release-output/android-runtime-dependencies.txt
+            release-output/android-test-dependencies.txt
+            release-output/android-component-license-inventory.tsv
+            release-output/android-component-license-files.zip
+            release-output/android-component-license-report.md
+            release-output/android-component-license-summary.json
+            release-output/SHA256SUMS.txt
+ LICENSE
+          if ! git fetch --no-tags origin main:refs/remotes/origin/release-approval; then
+            echo "Unable to fetch main for release authorization review." >&2
+            exit 1
+          fi
+          approval_source_sha="$(git rev-parse refs/remotes/origin/release-approval)"
+          approval="$RUNNER_TEMP/RELEASE_RIGHTS_APPROVAL.md"
+          license_disposition="$RUNNER_TEMP/RELEASE_LICENSE_DISPOSITION.json"
+          if ! git show "$approval_source_sha:docs/RELEASE_RIGHTS_APPROVAL.md" > "$approval"; then
+            echo "No separately committed docs/RELEASE_RIGHTS_APPROVAL.md exists on main." >&2
+            exit 1
+          fi
+          if ! git show "$approval_source_sha:docs/RELEASE_LICENSE_DISPOSITION.json" > "$license_disposition"; then
+            echo "No independently reviewed docs/RELEASE_LICENSE_DISPOSITION.json exists on main." >&2
+            exit 1
+          fi
+          grep -Fxq 'status: APPROVED' "$approval"
+          grep -Fxq "approved_code_sha: $GITHUB_SHA" "$approval"
+          grep -Fxq "approved_tag: $GITHUB_REF_NAME" "$approval"
+          grep -Eq '^scope: .{20,}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build workspace
+        run: cargo build --workspace --all-targets --locked
+      - name: Test workspace
+        run: cargo test --workspace --all-targets --locked
+      - name: Verify M1
+        run: cargo run --release --locked -p parity-cli -- verify-m1
+      - name: Verify M2
+        run: cargo run --release --locked -p parity-cli -- verify-m2
+      - name: Verify M3
+        run: cargo run --release --locked -p parity-cli -- verify-m3
+      - name: Verify M4
+        run: cargo run --release --locked -p parity-cli -- verify-m4
+      - name: Verify M5
+        run: cargo run --release --locked -p parity-cli -- verify-m5
+      - name: Verify M6
+        run: cargo run --release --locked -p parity-cli -- verify-m6
+      - name: Verify M7
+        run: cargo run --release --locked -p parity-cli -- verify-m7
+      - name: Verify M8
+        run: cargo run --release --locked -p parity-cli -- verify-m8
+      - name: Dependency advisories, bans, licenses and sources
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check advisories bans licenses sources
+      - name: Install pinned C header generator
+        run: cargo install cbindgen --version 0.28.0 --locked
+      - name: Verify generated C header and ABI layout
+        run: bash bindings/scripts/verify-headers.sh
+      - name: Test release package generator
+        run: bash bindings/scripts/test-package-headers-docs.sh
+      - name: Test Android/Gradle license inventory collector
+        run: python3 bindings/scripts/test-gradle-license-inventory.py
+      - name: Generate SDK docs, resolved Cargo license inventory and SPDX SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            PACKAGE_VERSION="$GITHUB_REF_NAME"
+          else
+            PACKAGE_VERSION="candidate-$(git rev-parse HEAD)"
+          fi
+          PACKAGE_OUT="$RUNNER_TEMP/bxg-sdk-package"
+          bash bindings/scripts/package-headers-docs.sh "$PACKAGE_VERSION" "$PACKAGE_OUT"
+          mkdir -p release-output
+          cp "$PACKAGE_OUT/beixiaoguo_core.h" release-output/
+          cp "$PACKAGE_OUT/beixiaoguo-core-sdk-docs.zip" release-output/
+          cp "$PACKAGE_OUT/beixiaoguo-core-sbom.spdx.json" release-output/
+          cp "$PACKAGE_OUT/cargo-license-inventory.tsv" release-output/
+          cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.md" release-output/
+          cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.zip" release-output/
+          cp "$PACKAGE_OUT/release-package-metadata.json" release-output/
+          if [[ -s "$RUNNER_TEMP/release-approval-provenance.txt" ]]; then
+            cp "$RUNNER_TEMP/release-approval-provenance.txt" release-output/release-approval-provenance.txt
+          else
+            printf 'status=NOT_APPLICABLE_NON_TAG_CANDIDATE\n' > release-output/release-approval-provenance.txt
+          fi
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "package_version=$PACKAGE_VERSION"
+            echo "workflow_ref=$GITHUB_REF"
+            echo "workflow_sha=$GITHUB_SHA"
+            echo "runner_os=$RUNNER_OS"
+            rustc --version --verbose
+            cargo --version
+            cbindgen --version
+            echo "dependency_license_action=EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2"
+          } > release-output/rust-toolchain-inventory.txt
+      - name: Reject unresolved Cargo licenses on public tag builds
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          python3 - release-output/cargo-license-inventory.tsv <<'PY'
+          import csv
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          with path.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.DictReader(handle, delimiter="\t"))
+          unresolved = []
+          for row in rows:
+              license_id = row.get("license_declared", "")
+              license_files = row.get("license_files", "")
+              source = row.get("source", "")
+              if not license_id or license_id == "NOASSERTION":
+                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no declared license")
+              if source.startswith(("registry+", "git+")) and license_files == "NOT_FOUND":
+                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no bundled license/notice text found")
+          if unresolved:
+              print("Unresolved Cargo license inventory items prevent public publication:")
+              print("\n".join(f"- {item}" for item in unresolved))
+              raise SystemExit(1)
+          print(f"Resolved declared license metadata for {len(rows)} Cargo packages.")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-metadata
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  android-aar:
+    name: Build Android AAR (arm64-v8a and x86_64)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+        with:
+          gradle-version: '8.9'
+      - name: Build and inspect release AAR
+        run: bash bindings/android/build-aar.sh --ci
+      - name: Record resolved Android build dependencies and tool versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-output
+          cp bindings/android/beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar release-output/beixiaoguo-core-android.aar
+          (cd bindings/android && gradle --no-daemon --console plain buildEnvironment) > release-output/android-gradle-build-environment.txt
+          (cd bindings/android && gradle --no-daemon --console plain :beixiaoguo-core:dependencies --configuration releaseRuntimeClasspath) > release-output/android-runtime-dependencies.txt
+          (cd bindings/android && gradle --no-daemon --console plain :beixiaoguo-core:dependencies --configuration debugAndroidTestRuntimeClasspath) > release-output/android-test-dependencies.txt
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            rustc --version --verbose
+            cargo --version
+            java -version 2>&1
+            gradle --version
+            cmake --version
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_NDK_VERSION=27.2.12479018"
+            echo "ANDROID_PLATFORM=android-35"
+            echo "ANDROID_BUILD_TOOLS=35.0.0"
+            echo "ANDROID_CMAKE=3.22.1"
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+            "$SDKMANAGER" --list_installed 2>&1 || true
+          } > release-output/android-toolchain-inventory.txt
+      - name: Collect exact Gradle/Maven component license evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 bindings/scripts/collect-gradle-license-inventory.py \
+            --cache-root "$HOME/.gradle/caches/modules-2/files-2.1" \
+            --sdk-root "$ANDROID_HOME" \
+            --build-report release-output/android-gradle-build-environment.txt \
+            --runtime-report release-output/android-runtime-dependencies.txt \
+            --test-report release-output/android-test-dependencies.txt \
+            --toolchain-report release-output/android-toolchain-inventory.txt \
+            --output-dir release-output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-android-assets
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-xcframework:
+    name: Build iOS 15 XCFramework
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Build and validate iOS 15 device/simulator XCFramework
+        run: |
+          set -euo pipefail
+          bash bindings/ios/build-xcframework.sh
+          mkdir -p release-output
+          ditto -c -k --sequesterRsrc --keepParent build/native/BeixiaoguoCore.xcframework release-output/BeixiaoguoCore.xcframework.zip
+      - name: Record resolved Apple build tool versions
+        shell: bash
+        run: |
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            sw_vers
+            xcodebuild -version
+            swift --version
+            rustc --version --verbose
+            cargo --version
+            xcrun --sdk iphoneos --show-sdk-version
+            xcrun --sdk iphonesimulator --show-sdk-version
+            echo "LIPO_PATH=$(xcrun --find lipo)"
+          } > release-output/ios-toolchain-inventory.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-ios-assets
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  assemble-release-candidate:
+    name: Hash and validate the complete non-publishing release bundle
+    needs: [verify, android-aar, ios-xcframework]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata
+          path: release-output
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-android-assets
+          path: release-output
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-ios-assets
+          path: release-output
+      - name: Validate all package outputs and compute exact asset SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in \
+            beixiaoguo-core-android.aar \
+            BeixiaoguoCore.xcframework.zip \
+            beixiaoguo_core.h \
+            beixiaoguo-core-sdk-docs.zip \
+            beixiaoguo-core-sbom.spdx.json \
+            THIRD_PARTY_LICENSES_AND_NOTICES.zip \
+            THIRD_PARTY_LICENSES_AND_NOTICES.md \
+            cargo-license-inventory.tsv \
+            release-package-metadata.json \
+            release-approval-provenance.txt \
+            rust-toolchain-inventory.txt \
+            android-toolchain-inventory.txt \
+            ios-toolchain-inventory.txt \
+            android-gradle-build-environment.txt \
+            android-runtime-dependencies.txt \
+            android-test-dependencies.txt \
+            android-component-license-inventory.tsv \
+            android-component-license-files.zip \
+            android-component-license-report.md \
+            android-component-license-summary.json; do
+            test -s "release-output/$asset" || { echo "Missing/empty release output: $asset" >&2; exit 1; }
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          root = Path("release-output")
+          sbom = json.loads((root / "beixiaoguo-core-sbom.spdx.json").read_text(encoding="utf-8"))
+          assert sbom.get("spdxVersion") == "SPDX-2.3", "SBOM must be SPDX 2.3"
+          assert sbom.get("packages"), "SBOM package list is empty"
+          for filename in ("beixiaoguo-core-sdk-docs.zip", "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "BeixiaoguoCore.xcframework.zip"):
+              with ZipFile(root / filename) as archive:
+                  assert archive.namelist(), f"{filename} is empty"
+          with (root / "cargo-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              assert "license_declared" in inventory.readline(), "Cargo license inventory header is invalid"
+          summary = json.loads((root / "android-component-license-summary.json").read_text(encoding="utf-8"))
+          package_metadata = json.loads((root / "release-package-metadata.json").read_text(encoding="utf-8"))
+          assert summary.get("source_sha") == package_metadata.get("source_sha"), "Android license inventory source SHA mismatch"
+          assert summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW", "Android license inventory must retain human review gate"
+          with (root / "android-component-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              header = inventory.readline()
+              assert "license_declared" in header and "scope" in header and "review_status" in header, "Android component license inventory header is invalid"
+          with ZipFile(root / "android-component-license-files.zip") as archive:
+              assert archive.testzip() is None, "Android component license files ZIP is corrupt"
+              assert "README.txt" in archive.namelist(), "Android component license bundle has no scope note"
+          PY
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          root = Path("release-output")
+          files = sorted(path for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS.txt")
+          if not files:
+              raise SystemExit("No release assets were produced")
+          lines = []
+          for path in files:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              lines.append(f"{digest}  {path.name}")
+          (root / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(f"Hashed {len(files)} exact release files.")
+          PY
+          (cd release-output && sha256sum -c SHA256SUMS.txt)
+          cat release-output/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-candidate-bundle
           path: release-output/
@@ -396,7 +779,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-candidate-bundle
           path: release-output
@@ -405,7 +788,748 @@ jobs:
           set -euo pipefail
           (cd release-output && sha256sum -c SHA256SUMS.txt)
       - name: Publish GitHub Release only from an authorized tag
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          generate_release_notes: true
+          files: |
+            release-output/beixiaoguo-core-android.aar
+            release-output/BeixiaoguoCore.xcframework.zip
+            release-output/beixiaoguo_core.h
+            release-output/beixiaoguo-core-sdk-docs.zip
+            release-output/beixiaoguo-core-sbom.spdx.json
+            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.zip
+            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.md
+            release-output/cargo-license-inventory.tsv
+            release-output/release-package-metadata.json
+            release-output/release-approval-provenance.txt
+            release-output/rust-toolchain-inventory.txt
+            release-output/android-toolchain-inventory.txt
+            release-output/ios-toolchain-inventory.txt
+            release-output/android-gradle-build-environment.txt
+            release-output/android-runtime-dependencies.txt
+            release-output/android-test-dependencies.txt
+            release-output/android-component-license-inventory.tsv
+            release-output/android-component-license-files.zip
+            release-output/android-component-license-report.md
+            release-output/android-component-license-summary.json
+            release-output/SHA256SUMS.txt
+ "$approval"
+          grep -Eq '^authorization_evidence: .{8,}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build workspace
+        run: cargo build --workspace --all-targets --locked
+      - name: Test workspace
+        run: cargo test --workspace --all-targets --locked
+      - name: Verify M1
+        run: cargo run --release --locked -p parity-cli -- verify-m1
+      - name: Verify M2
+        run: cargo run --release --locked -p parity-cli -- verify-m2
+      - name: Verify M3
+        run: cargo run --release --locked -p parity-cli -- verify-m3
+      - name: Verify M4
+        run: cargo run --release --locked -p parity-cli -- verify-m4
+      - name: Verify M5
+        run: cargo run --release --locked -p parity-cli -- verify-m5
+      - name: Verify M6
+        run: cargo run --release --locked -p parity-cli -- verify-m6
+      - name: Verify M7
+        run: cargo run --release --locked -p parity-cli -- verify-m7
+      - name: Verify M8
+        run: cargo run --release --locked -p parity-cli -- verify-m8
+      - name: Dependency advisories, bans, licenses and sources
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check advisories bans licenses sources
+      - name: Install pinned C header generator
+        run: cargo install cbindgen --version 0.28.0 --locked
+      - name: Verify generated C header and ABI layout
+        run: bash bindings/scripts/verify-headers.sh
+      - name: Test release package generator
+        run: bash bindings/scripts/test-package-headers-docs.sh
+      - name: Test Android/Gradle license inventory collector
+        run: python3 bindings/scripts/test-gradle-license-inventory.py
+      - name: Generate SDK docs, resolved Cargo license inventory and SPDX SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            PACKAGE_VERSION="$GITHUB_REF_NAME"
+          else
+            PACKAGE_VERSION="candidate-$(git rev-parse HEAD)"
+          fi
+          PACKAGE_OUT="$RUNNER_TEMP/bxg-sdk-package"
+          bash bindings/scripts/package-headers-docs.sh "$PACKAGE_VERSION" "$PACKAGE_OUT"
+          mkdir -p release-output
+          cp "$PACKAGE_OUT/beixiaoguo_core.h" release-output/
+          cp "$PACKAGE_OUT/beixiaoguo-core-sdk-docs.zip" release-output/
+          cp "$PACKAGE_OUT/beixiaoguo-core-sbom.spdx.json" release-output/
+          cp "$PACKAGE_OUT/cargo-license-inventory.tsv" release-output/
+          cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.md" release-output/
+          cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.zip" release-output/
+          cp "$PACKAGE_OUT/release-package-metadata.json" release-output/
+          if [[ -s "$RUNNER_TEMP/release-approval-provenance.txt" ]]; then
+            cp "$RUNNER_TEMP/release-approval-provenance.txt" release-output/release-approval-provenance.txt
+          else
+            printf 'status=NOT_APPLICABLE_NON_TAG_CANDIDATE\n' > release-output/release-approval-provenance.txt
+          fi
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "package_version=$PACKAGE_VERSION"
+            echo "workflow_ref=$GITHUB_REF"
+            echo "workflow_sha=$GITHUB_SHA"
+            echo "runner_os=$RUNNER_OS"
+            rustc --version --verbose
+            cargo --version
+            cbindgen --version
+            echo "dependency_license_action=EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2"
+          } > release-output/rust-toolchain-inventory.txt
+      - name: Reject unresolved Cargo licenses on public tag builds
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          python3 - release-output/cargo-license-inventory.tsv <<'PY'
+          import csv
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          with path.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.DictReader(handle, delimiter="\t"))
+          unresolved = []
+          for row in rows:
+              license_id = row.get("license_declared", "")
+              license_files = row.get("license_files", "")
+              source = row.get("source", "")
+              if not license_id or license_id == "NOASSERTION":
+                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no declared license")
+              if source.startswith(("registry+", "git+")) and license_files == "NOT_FOUND":
+                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no bundled license/notice text found")
+          if unresolved:
+              print("Unresolved Cargo license inventory items prevent public publication:")
+              print("\n".join(f"- {item}" for item in unresolved))
+              raise SystemExit(1)
+          print(f"Resolved declared license metadata for {len(rows)} Cargo packages.")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-metadata
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  android-aar:
+    name: Build Android AAR (arm64-v8a and x86_64)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+        with:
+          gradle-version: '8.9'
+      - name: Build and inspect release AAR
+        run: bash bindings/android/build-aar.sh --ci
+      - name: Record resolved Android build dependencies and tool versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-output
+          cp bindings/android/beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar release-output/beixiaoguo-core-android.aar
+          (cd bindings/android && gradle --no-daemon --console plain buildEnvironment) > release-output/android-gradle-build-environment.txt
+          (cd bindings/android && gradle --no-daemon --console plain :beixiaoguo-core:dependencies --configuration releaseRuntimeClasspath) > release-output/android-runtime-dependencies.txt
+          (cd bindings/android && gradle --no-daemon --console plain :beixiaoguo-core:dependencies --configuration debugAndroidTestRuntimeClasspath) > release-output/android-test-dependencies.txt
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            rustc --version --verbose
+            cargo --version
+            java -version 2>&1
+            gradle --version
+            cmake --version
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_NDK_VERSION=27.2.12479018"
+            echo "ANDROID_PLATFORM=android-35"
+            echo "ANDROID_BUILD_TOOLS=35.0.0"
+            echo "ANDROID_CMAKE=3.22.1"
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+            "$SDKMANAGER" --list_installed 2>&1 || true
+          } > release-output/android-toolchain-inventory.txt
+      - name: Collect exact Gradle/Maven component license evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 bindings/scripts/collect-gradle-license-inventory.py \
+            --cache-root "$HOME/.gradle/caches/modules-2/files-2.1" \
+            --sdk-root "$ANDROID_HOME" \
+            --build-report release-output/android-gradle-build-environment.txt \
+            --runtime-report release-output/android-runtime-dependencies.txt \
+            --test-report release-output/android-test-dependencies.txt \
+            --toolchain-report release-output/android-toolchain-inventory.txt \
+            --output-dir release-output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-android-assets
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-xcframework:
+    name: Build iOS 15 XCFramework
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Build and validate iOS 15 device/simulator XCFramework
+        run: |
+          set -euo pipefail
+          bash bindings/ios/build-xcframework.sh
+          mkdir -p release-output
+          ditto -c -k --sequesterRsrc --keepParent build/native/BeixiaoguoCore.xcframework release-output/BeixiaoguoCore.xcframework.zip
+      - name: Record resolved Apple build tool versions
+        shell: bash
+        run: |
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            sw_vers
+            xcodebuild -version
+            swift --version
+            rustc --version --verbose
+            cargo --version
+            xcrun --sdk iphoneos --show-sdk-version
+            xcrun --sdk iphonesimulator --show-sdk-version
+            echo "LIPO_PATH=$(xcrun --find lipo)"
+          } > release-output/ios-toolchain-inventory.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-ios-assets
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  assemble-release-candidate:
+    name: Hash and validate the complete non-publishing release bundle
+    needs: [verify, android-aar, ios-xcframework]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata
+          path: release-output
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-android-assets
+          path: release-output
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-ios-assets
+          path: release-output
+      - name: Validate all package outputs and compute exact asset SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in \
+            beixiaoguo-core-android.aar \
+            BeixiaoguoCore.xcframework.zip \
+            beixiaoguo_core.h \
+            beixiaoguo-core-sdk-docs.zip \
+            beixiaoguo-core-sbom.spdx.json \
+            THIRD_PARTY_LICENSES_AND_NOTICES.zip \
+            THIRD_PARTY_LICENSES_AND_NOTICES.md \
+            cargo-license-inventory.tsv \
+            release-package-metadata.json \
+            release-approval-provenance.txt \
+            rust-toolchain-inventory.txt \
+            android-toolchain-inventory.txt \
+            ios-toolchain-inventory.txt \
+            android-gradle-build-environment.txt \
+            android-runtime-dependencies.txt \
+            android-test-dependencies.txt \
+            android-component-license-inventory.tsv \
+            android-component-license-files.zip \
+            android-component-license-report.md \
+            android-component-license-summary.json; do
+            test -s "release-output/$asset" || { echo "Missing/empty release output: $asset" >&2; exit 1; }
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          root = Path("release-output")
+          sbom = json.loads((root / "beixiaoguo-core-sbom.spdx.json").read_text(encoding="utf-8"))
+          assert sbom.get("spdxVersion") == "SPDX-2.3", "SBOM must be SPDX 2.3"
+          assert sbom.get("packages"), "SBOM package list is empty"
+          for filename in ("beixiaoguo-core-sdk-docs.zip", "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "BeixiaoguoCore.xcframework.zip"):
+              with ZipFile(root / filename) as archive:
+                  assert archive.namelist(), f"{filename} is empty"
+          with (root / "cargo-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              assert "license_declared" in inventory.readline(), "Cargo license inventory header is invalid"
+          summary = json.loads((root / "android-component-license-summary.json").read_text(encoding="utf-8"))
+          package_metadata = json.loads((root / "release-package-metadata.json").read_text(encoding="utf-8"))
+          assert summary.get("source_sha") == package_metadata.get("source_sha"), "Android license inventory source SHA mismatch"
+          assert summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW", "Android license inventory must retain human review gate"
+          with (root / "android-component-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              header = inventory.readline()
+              assert "license_declared" in header and "scope" in header and "review_status" in header, "Android component license inventory header is invalid"
+          with ZipFile(root / "android-component-license-files.zip") as archive:
+              assert archive.testzip() is None, "Android component license files ZIP is corrupt"
+              assert "README.txt" in archive.namelist(), "Android component license bundle has no scope note"
+          PY
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          root = Path("release-output")
+          files = sorted(path for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS.txt")
+          if not files:
+              raise SystemExit("No release assets were produced")
+          lines = []
+          for path in files:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              lines.append(f"{digest}  {path.name}")
+          (root / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(f"Hashed {len(files)} exact release files.")
+          PY
+          (cd release-output && sha256sum -c SHA256SUMS.txt)
+          cat release-output/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-candidate-bundle
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish approved tag and attach verified assets
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: assemble-release-candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-candidate-bundle
+          path: release-output
+      - name: Re-verify published file set hashes
+        run: |
+          set -euo pipefail
+          (cd release-output && sha256sum -c SHA256SUMS.txt)
+      - name: Publish GitHub Release only from an authorized tag
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          generate_release_notes: true
+          files: |
+            release-output/beixiaoguo-core-android.aar
+            release-output/BeixiaoguoCore.xcframework.zip
+            release-output/beixiaoguo_core.h
+            release-output/beixiaoguo-core-sdk-docs.zip
+            release-output/beixiaoguo-core-sbom.spdx.json
+            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.zip
+            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.md
+            release-output/cargo-license-inventory.tsv
+            release-output/release-package-metadata.json
+            release-output/release-approval-provenance.txt
+            release-output/rust-toolchain-inventory.txt
+            release-output/android-toolchain-inventory.txt
+            release-output/ios-toolchain-inventory.txt
+            release-output/android-gradle-build-environment.txt
+            release-output/android-runtime-dependencies.txt
+            release-output/android-test-dependencies.txt
+            release-output/android-component-license-inventory.tsv
+            release-output/android-component-license-files.zip
+            release-output/android-component-license-report.md
+            release-output/android-component-license-summary.json
+            release-output/SHA256SUMS.txt
+ "$approval"
+          if grep -Eiq 'TODO|PLACEHOLDER|PENDING|NOT APPROVED' "$approval"; then
+            echo "Release authorization contains unresolved placeholder/pending language." >&2
+            exit 1
+          fi
+          inventory="docs/RELEASE_RIGHTS_INVENTORY.md"
+          test -f "$inventory"
+          grep -Fxq 'AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED' "$inventory"
+          grep -Fxq 'PM-FIXTURE-029_GLOBAL_AUDIT: CLOSED' "$inventory"
+          grep -Fxq 'resolved_build_tool_license_gate: CLOSED' "$inventory"
+          grep -Fxq 'NOTICE_ATTRIBUTION_GATE: CLOSED' "$inventory"
+          {
+            echo "status=APPROVED_FOR_EXACT_TAG"
+            echo "approval_ref=refs/heads/main"
+            echo "approval_source_sha=$approval_source_sha"
+            echo "approval_file_sha256=$(sha256sum "$approval" | awk '{print $1}')"
+            echo "license_disposition_file_sha256=$(sha256sum "$license_disposition" | awk '{print $1}')"
+            echo "main_protection_json_sha256=$(sha256sum "$RUNNER_TEMP/main-protection.json" | awk '{print $1}')"
+            echo "approved_code_sha=$GITHUB_SHA"
+            echo "approved_tag=$GITHUB_REF_NAME"
+          } > "$RUNNER_TEMP/release-approval-provenance.txt"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build workspace
+        run: cargo build --workspace --all-targets --locked
+      - name: Test workspace
+        run: cargo test --workspace --all-targets --locked
+      - name: Verify M1
+        run: cargo run --release --locked -p parity-cli -- verify-m1
+      - name: Verify M2
+        run: cargo run --release --locked -p parity-cli -- verify-m2
+      - name: Verify M3
+        run: cargo run --release --locked -p parity-cli -- verify-m3
+      - name: Verify M4
+        run: cargo run --release --locked -p parity-cli -- verify-m4
+      - name: Verify M5
+        run: cargo run --release --locked -p parity-cli -- verify-m5
+      - name: Verify M6
+        run: cargo run --release --locked -p parity-cli -- verify-m6
+      - name: Verify M7
+        run: cargo run --release --locked -p parity-cli -- verify-m7
+      - name: Verify M8
+        run: cargo run --release --locked -p parity-cli -- verify-m8
+      - name: Dependency advisories, bans, licenses and sources
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check advisories bans licenses sources
+      - name: Install pinned C header generator
+        run: cargo install cbindgen --version 0.28.0 --locked
+      - name: Verify generated C header and ABI layout
+        run: bash bindings/scripts/verify-headers.sh
+      - name: Test release package generator
+        run: bash bindings/scripts/test-package-headers-docs.sh
+      - name: Test Android/Gradle license inventory collector
+        run: python3 bindings/scripts/test-gradle-license-inventory.py
+      - name: Generate SDK docs, resolved Cargo license inventory and SPDX SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            PACKAGE_VERSION="$GITHUB_REF_NAME"
+          else
+            PACKAGE_VERSION="candidate-$(git rev-parse HEAD)"
+          fi
+          PACKAGE_OUT="$RUNNER_TEMP/bxg-sdk-package"
+          bash bindings/scripts/package-headers-docs.sh "$PACKAGE_VERSION" "$PACKAGE_OUT"
+          mkdir -p release-output
+          cp "$PACKAGE_OUT/beixiaoguo_core.h" release-output/
+          cp "$PACKAGE_OUT/beixiaoguo-core-sdk-docs.zip" release-output/
+          cp "$PACKAGE_OUT/beixiaoguo-core-sbom.spdx.json" release-output/
+          cp "$PACKAGE_OUT/cargo-license-inventory.tsv" release-output/
+          cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.md" release-output/
+          cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.zip" release-output/
+          cp "$PACKAGE_OUT/release-package-metadata.json" release-output/
+          if [[ -s "$RUNNER_TEMP/release-approval-provenance.txt" ]]; then
+            cp "$RUNNER_TEMP/release-approval-provenance.txt" release-output/release-approval-provenance.txt
+          else
+            printf 'status=NOT_APPLICABLE_NON_TAG_CANDIDATE\n' > release-output/release-approval-provenance.txt
+          fi
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "package_version=$PACKAGE_VERSION"
+            echo "workflow_ref=$GITHUB_REF"
+            echo "workflow_sha=$GITHUB_SHA"
+            echo "runner_os=$RUNNER_OS"
+            rustc --version --verbose
+            cargo --version
+            cbindgen --version
+            echo "dependency_license_action=EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2"
+          } > release-output/rust-toolchain-inventory.txt
+      - name: Reject unresolved Cargo licenses on public tag builds
+        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          python3 - release-output/cargo-license-inventory.tsv <<'PY'
+          import csv
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          with path.open(newline="", encoding="utf-8") as handle:
+              rows = list(csv.DictReader(handle, delimiter="\t"))
+          unresolved = []
+          for row in rows:
+              license_id = row.get("license_declared", "")
+              license_files = row.get("license_files", "")
+              source = row.get("source", "")
+              if not license_id or license_id == "NOASSERTION":
+                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no declared license")
+              if source.startswith(("registry+", "git+")) and license_files == "NOT_FOUND":
+                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no bundled license/notice text found")
+          if unresolved:
+              print("Unresolved Cargo license inventory items prevent public publication:")
+              print("\n".join(f"- {item}" for item in unresolved))
+              raise SystemExit(1)
+          print(f"Resolved declared license metadata for {len(rows)} Cargo packages.")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-metadata
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  android-aar:
+    name: Build Android AAR (arm64-v8a and x86_64)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install pinned Android SDK, NDK and CMake
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
+        with:
+          gradle-version: '8.9'
+      - name: Build and inspect release AAR
+        run: bash bindings/android/build-aar.sh --ci
+      - name: Record resolved Android build dependencies and tool versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-output
+          cp bindings/android/beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar release-output/beixiaoguo-core-android.aar
+          (cd bindings/android && gradle --no-daemon --console plain buildEnvironment) > release-output/android-gradle-build-environment.txt
+          (cd bindings/android && gradle --no-daemon --console plain :beixiaoguo-core:dependencies --configuration releaseRuntimeClasspath) > release-output/android-runtime-dependencies.txt
+          (cd bindings/android && gradle --no-daemon --console plain :beixiaoguo-core:dependencies --configuration debugAndroidTestRuntimeClasspath) > release-output/android-test-dependencies.txt
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            rustc --version --verbose
+            cargo --version
+            java -version 2>&1
+            gradle --version
+            cmake --version
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_NDK_VERSION=27.2.12479018"
+            echo "ANDROID_PLATFORM=android-35"
+            echo "ANDROID_BUILD_TOOLS=35.0.0"
+            echo "ANDROID_CMAKE=3.22.1"
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+            "$SDKMANAGER" --list_installed 2>&1 || true
+          } > release-output/android-toolchain-inventory.txt
+      - name: Collect exact Gradle/Maven component license evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 bindings/scripts/collect-gradle-license-inventory.py \
+            --cache-root "$HOME/.gradle/caches/modules-2/files-2.1" \
+            --sdk-root "$ANDROID_HOME" \
+            --build-report release-output/android-gradle-build-environment.txt \
+            --runtime-report release-output/android-runtime-dependencies.txt \
+            --test-report release-output/android-test-dependencies.txt \
+            --toolchain-report release-output/android-toolchain-inventory.txt \
+            --output-dir release-output
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-android-assets
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-xcframework:
+    name: Build iOS 15 XCFramework
+    needs: verify
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Build and validate iOS 15 device/simulator XCFramework
+        run: |
+          set -euo pipefail
+          bash bindings/ios/build-xcframework.sh
+          mkdir -p release-output
+          ditto -c -k --sequesterRsrc --keepParent build/native/BeixiaoguoCore.xcframework release-output/BeixiaoguoCore.xcframework.zip
+      - name: Record resolved Apple build tool versions
+        shell: bash
+        run: |
+          {
+            echo "source_sha=$(git rev-parse HEAD)"
+            echo "runner_os=$RUNNER_OS"
+            sw_vers
+            xcodebuild -version
+            swift --version
+            rustc --version --verbose
+            cargo --version
+            xcrun --sdk iphoneos --show-sdk-version
+            xcrun --sdk iphonesimulator --show-sdk-version
+            echo "LIPO_PATH=$(xcrun --find lipo)"
+          } > release-output/ios-toolchain-inventory.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-ios-assets
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  assemble-release-candidate:
+    name: Hash and validate the complete non-publishing release bundle
+    needs: [verify, android-aar, ios-xcframework]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata
+          path: release-output
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-android-assets
+          path: release-output
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-ios-assets
+          path: release-output
+      - name: Validate all package outputs and compute exact asset SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          for asset in \
+            beixiaoguo-core-android.aar \
+            BeixiaoguoCore.xcframework.zip \
+            beixiaoguo_core.h \
+            beixiaoguo-core-sdk-docs.zip \
+            beixiaoguo-core-sbom.spdx.json \
+            THIRD_PARTY_LICENSES_AND_NOTICES.zip \
+            THIRD_PARTY_LICENSES_AND_NOTICES.md \
+            cargo-license-inventory.tsv \
+            release-package-metadata.json \
+            release-approval-provenance.txt \
+            rust-toolchain-inventory.txt \
+            android-toolchain-inventory.txt \
+            ios-toolchain-inventory.txt \
+            android-gradle-build-environment.txt \
+            android-runtime-dependencies.txt \
+            android-test-dependencies.txt \
+            android-component-license-inventory.tsv \
+            android-component-license-files.zip \
+            android-component-license-report.md \
+            android-component-license-summary.json; do
+            test -s "release-output/$asset" || { echo "Missing/empty release output: $asset" >&2; exit 1; }
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          root = Path("release-output")
+          sbom = json.loads((root / "beixiaoguo-core-sbom.spdx.json").read_text(encoding="utf-8"))
+          assert sbom.get("spdxVersion") == "SPDX-2.3", "SBOM must be SPDX 2.3"
+          assert sbom.get("packages"), "SBOM package list is empty"
+          for filename in ("beixiaoguo-core-sdk-docs.zip", "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "BeixiaoguoCore.xcframework.zip"):
+              with ZipFile(root / filename) as archive:
+                  assert archive.namelist(), f"{filename} is empty"
+          with (root / "cargo-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              assert "license_declared" in inventory.readline(), "Cargo license inventory header is invalid"
+          summary = json.loads((root / "android-component-license-summary.json").read_text(encoding="utf-8"))
+          package_metadata = json.loads((root / "release-package-metadata.json").read_text(encoding="utf-8"))
+          assert summary.get("source_sha") == package_metadata.get("source_sha"), "Android license inventory source SHA mismatch"
+          assert summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW", "Android license inventory must retain human review gate"
+          with (root / "android-component-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              header = inventory.readline()
+              assert "license_declared" in header and "scope" in header and "review_status" in header, "Android component license inventory header is invalid"
+          with ZipFile(root / "android-component-license-files.zip") as archive:
+              assert archive.testzip() is None, "Android component license files ZIP is corrupt"
+              assert "README.txt" in archive.namelist(), "Android component license bundle has no scope note"
+          PY
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          root = Path("release-output")
+          files = sorted(path for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS.txt")
+          if not files:
+              raise SystemExit("No release assets were produced")
+          lines = []
+          for path in files:
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              lines.append(f"{digest}  {path.name}")
+          (root / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(f"Hashed {len(files)} exact release files.")
+          PY
+          (cd release-output && sha256sum -c SHA256SUMS.txt)
+          cat release-output/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-candidate-bundle
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish approved tag and attach verified assets
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: assemble-release-candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-candidate-bundle
+          path: release-output
+      - name: Re-verify published file set hashes
+        run: |
+          set -euo pipefail
+          (cd release-output && sha256sum -c SHA256SUMS.txt)
+      - name: Publish GitHub Release only from an authorized tag
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           generate_release_notes: true

@@ -254,6 +254,19 @@ def safe_zip_write(archive: ZipFile, name: str, data: bytes) -> None:
     info.external_attr = (0o100644 & 0xFFFF) << 16
     archive.writestr(info, data)
 
+def review_key_for_row(row: dict[str, str]) -> str:
+    identity_fields = ("component_type", "coordinate", "version", "scope", "source_evidence")
+    identity = "\\0".join(row.get(field, "") for field in identity_fields)
+    return hashlib.sha256(identity.encode("utf-8")).hexdigest()
+
+
+def row_needs_independent_disposition(row: dict[str, str]) -> bool:
+    return (
+        row.get("license_declared", "").strip() in {"", "NOASSERTION"}
+        or row.get("license_text_status", "").strip()
+        != "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
+    )
+
 
 def collect(
     cache_root: Path,
@@ -402,10 +415,14 @@ def collect(
             if name in {"Java runtime", "Gradle distribution", "Host CMake"}:
                 unresolved.append(f"{name}@{match.group(1)}: exact host-tool license/NOTICE terms need review")
 
+    for row in rows:
+        row["review_key"] = review_key_for_row(row)
+
     fieldnames = [
         "component_type", "coordinate", "version", "scope", "source_evidence",
         "license_declared", "license_urls", "pom_sha256", "license_metadata_source",
         "license_text_status", "license_text_paths", "distribution_scope", "review_status",
+        "review_key",
     ]
     inventory_path = output_dir / "android-component-license-inventory.tsv"
     with inventory_path.open("w", encoding="utf-8", newline="") as handle:
@@ -476,6 +493,9 @@ def collect(
         "android_sdk_packages_found": sdk_seen,
         "android_sdk_packages_missing": sdk_missing,
         "unresolved_items": unresolved,
+        "review_key_algorithm": "sha256(component_type\\0coordinate\\0version\\0scope\\0source_evidence)",
+        "all_review_keys": sorted(row["review_key"] for row in rows),
+        "unresolved_review_keys": sorted(row["review_key"] for row in rows if row_needs_independent_disposition(row)),
         "review_status": "OPEN_PENDING_INDEPENDENT_REVIEW",
         "input_report_sha256": report_hashes,
         "inventory_sha256": sha256_file(inventory_path),
