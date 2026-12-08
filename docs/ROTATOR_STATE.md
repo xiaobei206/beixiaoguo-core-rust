@@ -16065,3 +16065,126 @@ next_task: >-
   nested XCFramework contents. Refresh and verify PR #9 exact-SHA CI evidence; then create a fresh SHA-bound
   Developer-to-Auditor handoff/report and reread it. Keep all four rights gates OPEN; do not merge, tag,
   publish, close gates, or mark DONE.
+
+
+---
+
+# Developer live evidence refresh — exact candidate CI and registry throttling remain unresolved
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-LIVE-STATUS-202612081830
+recorded_at_utc: "2026-12-08T18:30:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 7e02ee8c622d2184da89afa04d6dd51e2bab7643
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_body_sha_reference: STALE_BODY_STILL_REFERENCES_f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_compare_main:
+  status: ahead
+  ahead_by_commits: 19
+  changed_paths: 8
+  additions: 3346
+  deletions: 29
+  paths:
+    - .github/workflows/release.yml
+    - bindings/scripts/collect-gradle-license-inventory.py
+    - bindings/scripts/package-headers-docs.sh
+    - bindings/scripts/test-gradle-license-inventory.py
+    - bindings/scripts/test-package-headers-docs.sh
+    - bindings/scripts/test-release-authorization.py
+    - bindings/scripts/validate-release-authorization.py
+    - docs/RELEASE_RIGHTS_INVENTORY.md
+exact_head_ci:
+  rust_fast_ci_pr:
+    run_id: 48128453218
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: completed
+    conclusion: success
+    failed_steps: NONE
+    successful_required_steps: UNSAFE_PANIC_POLICY_FORMAT_CLIPPY_BUILD_TEST_M8_FIXTURE_VERIFIER_DEPENDENCY_LICENSE_ADVISORY
+  mobile_bindings_ci_pr:
+    run_id: 48128453211
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: completed
+    conclusion: success
+    android_job: {id: 147699701104, status: completed, conclusion: success}
+    android_steps: HEADER_ABI_NATIVE_M8_FIXTURES_AAR_ANDROID_EMULATOR_MINIFIED_RELEASE_SMOKE_ARTIFACT_UPLOAD_ALL_SUCCESS
+    ios_job: {id: 147699701671, status: completed, conclusion: success}
+    ios_steps: HEADER_ABI_NATIVE_M8_FIXTURES_IOS15_XCFRAMEWORK_SIMULATOR_ABI_CLIENT_LIFECYCLE_SMOKE_ARTIFACT_UPLOAD_ALL_SUCCESS
+  release_core_sdk_pr:
+    run_id: 48128453238
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    overall_status: queued
+    conclusion: null
+    verify_job: {id: 147697787780, status: completed, conclusion: success}
+    verify_steps: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_CARGO_DENY_HEADER_ABI_PACKAGE_GENERATOR_GRADLE_LICENSE_AUTHORIZATION_METADATA_SBOM_ALL_SUCCESS
+    android_job: {id: 147699513578, status: completed, conclusion: success}
+    android_steps: AAR_BUILD_TOOLCHAIN_INVENTORY_GRADLE_LICENSE_INVENTORY_ARTIFACT_UPLOAD_ALL_SUCCESS
+    ios_job: {id: 147699513772, status: queued, conclusion: null}
+    bundle_assembly: PENDING_IOS_JOB
+    publish_job: {id: 147697790905, status: completed, conclusion: skipped, reason: PR_IS_NON_PUBLISHING}
+  release_core_sdk_push:
+    run_id: 48128435831
+    event: push
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    overall_status: queued
+    conclusion: null
+    verify_job: {id: 147697727050, status: completed, conclusion: success}
+    verify_steps: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_CARGO_DENY_HEADER_ABI_PACKAGE_GENERATOR_GRADLE_LICENSE_AUTHORIZATION_METADATA_SBOM_ALL_SUCCESS
+    android_job: {id: 147699436305, status: completed, conclusion: failure}
+    android_failed_step: "Build and inspect release AAR"
+    failure_classification: TRANSIENT_EXTERNAL_DEPENDENCY_REGISTRY_THROTTLING
+    failure_evidence: "Job log records HTTP 429 Too Many Requests from repo.maven.apache.org and plugins.gradle.org for multiple Maven POMs, including org.jdom:jdom2, commons-codec, com.squareup:javawriter and com.google.code.findbugs:jsr305. No project compile/test failure was observed; resolution was rate-limited. The same Android build/license inventory steps passed on exact-SHA PR job 147699513578."
+    ios_job: {id: 147699436332, status: queued, conclusion: null}
+    bundle_assembly: PENDING_ANDROID_RETRY_AND_IOS_JOB
+    publish_job: {id: 147697729985, status: completed, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+retry_observation:
+  prior_retry_action: rerun_workflow_job
+  prior_retry_result: "GitHub API 403 because parent run was still active/queued and iOS job was queued; retry was not accepted."
+  interpretation: "No extra failure counted for unmet retry precondition."
+  next_retry: "After run 48128435831 is completed, retry only failed Android job 147699436305 and re-check all steps; then wait for iOS and bundle assembly to complete."
+exact_head_artifacts:
+  push_run:
+    metadata: {name: release-metadata, id: 16198054433, size_bytes: 92479, digest: sha256:ed8773d9b0d5e4c45b9510056023e11a8df129de2c9e9a8d8b1cf06745a616ca, expired: false}
+    release_candidate_bundle: NOT_YET_ASSEMBLED
+  pr_run:
+    metadata: {name: release-metadata, id: 16198741769, size_bytes: 92490, digest: sha256:c775118c8c7c0f758262e8cc2a9e3f705a1d6006cd66346f7948240856a80e7d, expired: false}
+    android_assets: {name: release-android-assets, id: 16197409475, size_bytes: 2199428, digest: sha256:3b15887ea67e26ee10ccc111831ccd067510e8ceff35348b52fd6a412fc44731, expired: false}
+    release_candidate_bundle: NOT_YET_ASSEMBLED
+  artifact_validation: "Not yet possible: full candidate bundles do not exist; source metadata/Android artifact presence alone does not satisfy manifest, nested XCFramework or bundle comparison requirements."
+branch_classification:
+  resident: [main, rotator-state]
+  active_work_branch: "rotator/release-pipeline-gates-20261208 (POST_M8_RELEASE; not a new Milestone branch)"
+  historical_merged_refs:
+    - {branch: rotator/m6-runtime-rpc-20261207, pr: 6, merged: true, merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37}
+    - {branch: rotator/m7-ffi-mobile-bindings-20261207, pr: 7, merged: true, merge_sha: 5bf7a6325001b95307760f2cfc32022947fa1570}
+    - {branch: rotator/m8-full-audit-release-gates-20261208, pr: 8, merged: true, merge_sha: 8b1805a2a188476d87bc29cfab76491b77c0c921}
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE; no deletion attempted. M6/M7 refs are stale/diverged snapshots after squash/merge and later main progress; PRs #6/#7/#8 are merged, and retained refs do not represent additional active work.
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the existing branch and PR. All currently completed required checks are green on exact SHA f09a80131b9778493b4859e40b8c0a3bc7662e51 except the branch-push Android AAR job, which failed from confirmed external Maven/Gradle registry HTTP 429; the PR Android AAR job passed. Both Release Core SDK runs still show iOS jobs queued and the overall runs are not completed, so the failed branch-push Android retry precondition is not yet met. Do not change source code for this external throttle. Re-fetch live runs/jobs; when the parent run completes, rerun only Android job 147699436305. Then verify successful iOS jobs, final bundle assembly, artifact digest/integrity, exact payload list, source SHA/package version/provenance, all manifest hashes, and PR-versus-push payload comparison including nested XCFramework files. Once all applicable exact-head evidence is complete, write a fresh SHA-bound Developer-to-Auditor handoff/report and reread it. Keep every rights gate OPEN; do not merge, tag, publish, approve rights, close gates or mark DONE.
