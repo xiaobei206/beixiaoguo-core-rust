@@ -4135,3 +4135,29 @@ next_task: >-
   merge, tag, or Release.
 
 No background worker or future-session execution was started.
+
+
+## Live checkpoint — M7 candidate CI recheck (2026-12-08T01:40:05Z)
+
+This checkpoint supersedes the stale M7 "Start work / do not create a PR" next_task above. The M7 candidate PR already exists and is the sole active Milestone PR; no new branch or PR is authorized or needed.
+
+- role: DEVELOPER
+- status: M7_REMEDIATION_CI_IN_PROGRESS
+- branch: rotator/m7-ffi-mobile-bindings-20261207
+- PR: #7, OPEN_DRAFT, base=main
+- main_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+- branch_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+- PR_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+- candidate_code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+- PR_diff: 38 files; all paths fall within the M7 allowed paths/shared allowlist; docs/PARITY_MATRIX.md is not changed.
+- Rust Fast CI: run 47958375840, exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c, completed/success. Job 147114053043; panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps all completed/success.
+- Mobile Bindings CI: run 47958375370, exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c, still in_progress at checkpoint. iOS job 147114176651 completed/success, including header validation, verify-m7, iOS 15 device/simulator XCFramework build/inspection, simulator ABI/client lifecycle smoke and artifact upload. Artifact 16122961583 (beixiaoguo-core-ios15-xcframework), 34,736,100 bytes, SHA-256 digest d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8, unexpired.
+- Android job 147114175875: header validation, verify-m7, AAR build and inspection completed/success; step 11 "Boot Android emulator and execute packaged JNI smoke tests" is still in_progress; artifact upload remains pending. The run is not yet a Mobile Bindings CI pass.
+- exact PR-head combined status endpoint returned no status contexts; workflow run/job records above are the current CI evidence.
+- acceptance_doc_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a; main acceptance baseline: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea; main parity matrix baseline: 27354bd84ee3c1fc9a62dee9c90d01c86593638d.
+- audit_sha: null; reviewed_sha: null; PR reviews/threads/comments: none; merge_authorized: false; release_authorized: false.
+- root_attempt_count: 150; strategy_switch_count: 17; infra_failure_count: 1; same_root_failure_streak: 1 (preserved, no counter reset).
+- branch classification: rotator/m7-ffi-mobile-bindings-20261207 is the only active Milestone branch; rotator/m6-runtime-rpc-20261207 is historical/retired because PR #6 is merged (merge SHA cc506ea971d3c4599c87c7f04a8f02de94a52d37); rotator-state and main are permanent branches. Retained M6 ref does not block M7.
+- local Rust tooling remains unavailable; CI is the validation environment. No local Cargo, Xcode, Android SDK, or physical-device result is claimed.
+
+next_task: DEVELOPER — re-poll Mobile Bindings CI run 47958375370 on exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. If Android emulator smoke and artifact upload pass, verify the complete run/jobs/artifacts and produce the independent AUDITOR handoff; do not merge. If any step fails, collect every failed job/step/log, classify the engineering root cause, fix all known issues in one batch on this same M7 branch/PR, then verify CI on the new exact SHA. The prior developer handoff and M7 candidate diff remain the relevant work item; no M7 audit or independent review has occurred.
