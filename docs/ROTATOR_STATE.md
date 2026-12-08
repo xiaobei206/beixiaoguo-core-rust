@@ -7526,3 +7526,76 @@ next_task: >-
   AUDITOR. If any platform job fails, collect complete logs and fix one combined
   root-cause batch on this same branch and PR. No merge, tag, release or DONE.
 
+
+
+## M7 live-state correction — workflow-only head advance and exact-head CI recheck
+
+checkpoint_kind: M7_DEVELOPER_LIVE_HEAD_CI_RECONCILIATION
+checked_at_utc: "2026-12-08T06:32:00Z"
+previous_state_blob_sha: 174a20d3c6eb7c5ba3d0f30784c93ef757ce08ad
+previous_rotator_state_head_sha: 389c68cc53afe25d2142f93d2afc0b59d93161c3
+role: DEVELOPER
+milestone: M7
+work_item_id: M7-FFI-MOBILE-001
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_implementation_code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+candidate_pr_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+candidate_head_advance: >-
+  One commit after the prior persisted candidate head 861cb754cceed4e7f51cc8b61448d26c41c2139d.
+  Commit cc86caa0becd9157c5582240858d836f551842e7 changes only
+  .github/workflows/mobile-bindings-ci.yml: optional emulator animation settings now warn
+  rather than aborting the Android smoke, while adb get-state remains a required shell check.
+  compare(base=861cb754cceed4e7f51cc8b61448d26c41c2139d, head=cc86caa0becd9157c5582240858d836f551842e7)
+  reports exactly one changed file and one commit.
+candidate_pr_diff: {changed_files: 43, additions: 8273, deletions: 20, head_commit_count: 81}
+candidate_matrix_changed: false
+candidate_rust_fast_run:
+  run_id: 48002510719
+  head_sha: cc86caa0becd9157c5582240858d836f551842e7
+  status: completed
+  conclusion: success
+  job_id: 147260801455
+  job_conclusion: success
+  required_steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+candidate_mobile_bindings_run:
+  run_id: 48002510723
+  head_sha: cc86caa0becd9157c5582240858d836f551842e7
+  status: in_progress
+  conclusion: pending
+  jobs: "Android AAR (arm64-v8a + x86_64)=in_progress/pending (job 147260801510); iOS 15 XCFramework (device + simulator)=in_progress/pending (job 147260802009)"
+  ios_build_and_header_verification: completed_success
+  ios_simulator_smoke: in_progress
+  android_header_verification_and_m7_verifier: completed_success
+  android_aar_build_and_inspection: in_progress
+  android_minified_release_aar_smoke: pending
+candidate_ci_snapshot:
+  rust_fast: "Format, Clippy, Build, Test and License=completed/success"
+  mobile: "Android AAR (arm64-v8a + x86_64)=in_progress/pending (job 147260801510); iOS 15 XCFramework (device + simulator)=in_progress/pending (job 147260802009)"
+candidate_artifacts: PENDING_MOBILE_RUN_COMPLETION
+candidate_audit:
+  prior_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  latest_audit_report_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  counts: {p0: 0, p1: 1, p2: 2}
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  fresh_reaudit: pending_after_combined_remediation
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+merge_authorized: false
+release_authorized: false
+failure_counters_unchanged: {root_attempt_count: 183, strategy_switch_count: 26, infra_failure_count: 1, same_root_failure_streak: 1}
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue checking Mobile Bindings CI run 48002510723 against exact PR head
+  cc86caa0becd9157c5582240858d836f551842e7. Inspect both complete job step conclusions and Android's
+  minified Release AAR instrumentation result. If successful, capture exact artifacts
+  and update docs/PARITY_ACCEPTANCE.md with the combined remediation evidence, final PR
+  head and exact run/job/artifact facts; because that changes PR head, rerun both required
+  workflows on the new exact head before independent Auditor handoff. If Mobile CI fails,
+  collect every failed job/step/log and batch-fix the actual root cause on this same
+  branch/PR. Preserve KEEPs, unchanged docs/PARITY_MATRIX.md, all historical counters,
+  and pending audit findings; no merge, tag, Release or DONE.
