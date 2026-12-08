@@ -12113,3 +12113,45 @@ background_worker: NONE
 
 next_role: DEVELOPER
 next_task: Continue polling and validating all exact-head CI and non-publishing release-bundle artifacts for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2. Inspect any failed job/step/log, fix on the same PR in one batch, and rerun exact-head CI after a source change. Only hand off to an independent AUDITOR after Rust Fast, Mobile Bindings, both Release Core SDK runs and the complete bundle/hash validation succeed. Keep source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN until independently evidenced; no merge, tag, public Release or DONE.
+
+
+# Latest live checkpoint — metadata artifact independently inspected on current candidate
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-dd44ab-METADATA-20261208T135352511Z
+recorded_at_utc: 2026-12-08T13:53:52.511Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; PLATFORM_BUILDS_IN_PROGRESS
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_docs_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_release_workflow_blob_sha: 2439f21a3d34865048c57ab5c3542784436c2fdc
+exact_head_ci:
+  rust_fast: {run_id: 48074627681, job_id: 147506209158, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", conclusion: success}
+  release_verify_push: {run_id: 48074614116, job_id: 147506165107, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", conclusion: success}
+  release_verify_pr: {run_id: 48074627899, job_id: 147506210420, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", conclusion: success}
+  mobile_bindings: {run_id: 48074627603, android_job_id: 147506421924, ios_job_id: 147506422382, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", status: in_progress, observed_failures: 0}
+  release_platform_push: {android_job_id: 147507514836, ios_job_id: 147507514938, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", android: in_progress, ios: queued}
+  release_platform_pr: {android_job_id: 147507759373, ios_job_id: 147507759316, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", android: in_progress, ios: queued}
+metadata_artifact_pr: {run_id: 48074627899, artifact_id: 16173749194, artifact_name: release-metadata, bytes: 92575, downloaded_archive_sha256: "13b771240d2e2197b5d4fff7707617e4653ea472861bae9917f62a9bd3adedd8", verified_source_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", cargo_package_count: 44, unresolved_cargo_items: 0}
+metadata_artifact_push: {run_id: 48074614116, artifact_id: 16174362335, artifact_name: release-metadata, bytes: 92416, expired: false}
+metadata_artifact_scope: "VERIFIED_METADATA_ONLY; NOT THE COMPLETE AAR/XCFRAMEWORK RELEASE BUNDLE"
+candidate_artifact_bundle_status: NOT_YET_AVAILABLE
+candidate_review_status: NOT_YET_AUDITED
+rights_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 207
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+
+next_role: DEVELOPER
+next_task: Continue checking exact-head Mobile Bindings and Release Core SDK Android/iOS jobs for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; inspect failures if any. Once both platform builders finish, verify the assembled non-publishing release-candidate bundle has all required files and each SHA256, and bind the evidence to this exact SHA. Do not hand off to AUDITOR until the whole required CI and bundle validation succeeds. Keep all source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN pending independent evidence; no merge, tag, public Release or DONE.
