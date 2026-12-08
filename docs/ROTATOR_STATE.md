@@ -14961,3 +14961,69 @@ next_task: >-
   DEVELOPER-to-AUDITOR handoff/report on rotator-state. Do not reuse the audit for
   1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. Keep all four rights gates OPEN; no merge,
   tag, publication, rights approval or DONE. No background worker.
+
+ 
+# Latest DEVELOPER checkpoint — mobile iOS simulator smoke now running; release push iOS still queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-IOS-SMOKE-202612081838
+recorded_at_utc: "2026-12-08T17:38:45Z"
+role_at_checkpoint: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status_at_checkpoint: RUST_AND_RELEASE_PR_GREEN; MOBILE_ANDROID_GREEN_IOS_XCFRAMEWORK_GREEN_SIMULATOR_SMOKE_RUNNING; PUSH_VERIFY_AND_ANDROID_GREEN_IOS_QUEUED_BUNDLE_PENDING; AUDITOR_HANDOFF_PENDING
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 00f49905f4d979754a5b0a0d2343d7ff8f0b6111
+rotator_state_file_parent_blob_sha: 3fcdb10c2cd908c9567e4232f095777fc9a1bc33
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_docs_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_exact_head_ci:
+  mobile_bindings_pr:
+    run_id: 48115590204
+    attempt: 2
+    head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    workflow_status: in_progress
+    android_job: {id: 147665258127, conclusion: success}
+    ios_job:
+      id: 147665253187
+      status: in_progress
+      conclusion: null
+      successful_steps: [Set up job, checkout, Rust toolchain, pinned header generator, generated C header symbols, native and M8 fixture contract tests, iOS 15 XCFramework build and inspection]
+      active_step: Run iOS simulator ABI and client lifecycle smoke
+      pending_steps: [upload artifact]
+  release_core_sdk_branch_push:
+    run_id: 48115570158
+    attempt: 2
+    head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    workflow_status: queued
+    verify_job: {id: 147665362302, conclusion: success}
+    android_job: {id: 147665264095, conclusion: success}
+    ios_job: {id: 147665260065, status: queued, conclusion: null, steps: NONE}
+    publish_job: {id: 147665262175, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+    bundle_assembly: PENDING_IOS_AND_ASSEMBLY
+  exact_head_ci_failures: NONE_OBSERVED_ON_ATTEMPT_2
+failure_counters: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2, same_root_failure_streak: 1}
+rights_and_fixture_gates: [AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE=OPEN, PM-FIXTURE-029_GLOBAL_AUDIT=OPEN, resolved_build_tool_license_gate=OPEN, NOTICE_ATTRIBUTION_GATE=OPEN]
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+active_release_branch: rotator/release-pipeline-gates-20261208
+active_release_pr_number: 9
+active_release_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+active_milestone_branch: NONE
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER polling exact SHA f420fc73b3f79aedc832103e538c47f81a3cc67d. Let Mobile Bindings iOS simulator ABI/client lifecycle smoke and upload finish,
+  then verify Release Core SDK branch-push iOS build and complete immutable bundle assembly. Only after both runs are fully
+  successful, independently validate the push bundle digest, ZIP integrity, exact 20-payload manifest, all hashes and
+  source/version/provenance; compare its full payload against the PR bundle including nested XCFramework contents.
+  Then refresh PR evidence and create a new exact-SHA DEVELOPER-to-AUDITOR handoff. Do not reuse the audit for prior SHA
+  1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. No merge, tag, publication, gate closure, rights approval or DONE.
