@@ -10426,3 +10426,94 @@ next_task: >-
   and create a fresh independent Auditor handoff. On failure, collect all failing logs
   and perform a same-branch/PR batch; do not merge, tag, publish or mark DONE.
   Preserve all rights/provenance gates and counters. No background worker exists.
+
+ 
+## M8 DEVELOPER completion — exact code and docs-head CI green; fresh independent AUDITOR requested
+
+checkpoint_kind: M8_DEVELOPER_HANDOFF_TO_FRESH_AUDITOR
+checked_at_local: "2026-12-08T03:21 America/New_York"
+role: DEVELOPER
+next_role: AUDITOR
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 768bdb6a5673658510b9e1ebff9bf49285b4bb53
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 630aa127f06dcfa6b249791136454c0c27cb013f
+candidate_docs_sha: f833c38550c19212035f5996ac2e084ebbb92c94
+candidate_pr_head_sha: f833c38550c19212035f5996ac2e084ebbb92c94
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2164
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 17, behind_by: 0}
+candidate_compare_prior_docs_head: {base: "618a884dbe1d19a6fac43fd9ed362e8115e58796", head: "f833c38550c19212035f5996ac2e084ebbb92c94", ahead_by: 3, behind_by: 0}
+remediation_commits:
+  - "4b62287046d5070b813318966f01a94ece6e820e"
+  - "630aa127f06dcfa6b249791136454c0c27cb013f"
+docs_evidence_commit: "f833c38550c19212035f5996ac2e084ebbb92c94"
+remediated_for_fresh_review: [AUD-M8-001, AUD-M8-004]
+prior_p1_decision: "AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER on code SHA 81d6043c01e09326491225afee6b2a04e29990b5 / docs head 618a884dbe1d19a6fac43fd9ed362e8115e58796"
+prior_audit_counts: {p0: 0, p1: 2, p2: 0}
+current_candidate_audit: PENDING_FRESH_INDEPENDENT_AUDIT
+current_audit_sha: null
+current_audit_counts: null
+reviewed_sha: null
+review_decision: PENDING
+exact_code_sha_ci:
+  rust_fast: {run_id: 48049896082, job_id: 147420609529, head_sha: "630aa127f06dcfa6b249791136454c0c27cb013f", status: completed, conclusion: success}
+  mobile_bindings: {run_id: 48049896064, status: completed, conclusion: success, head_sha: "630aa127f06dcfa6b249791136454c0c27cb013f", android_job_id: 147420757272, android_conclusion: success, ios_job_id: 147420756515, ios_conclusion: success}
+exact_docs_head_ci:
+  rust_fast: {run_id: 48052473169, job_id: 147429437586, head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94", status: completed, conclusion: success}
+  mobile_bindings: {run_id: 48052473156, status: completed, conclusion: success, head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94", android_job_id: 147429438158, android_conclusion: success, ios_job_id: 147429438594, ios_conclusion: success}
+test_evidence:
+  workspace_tests: "265 passed / 0 failed aggregate on both exact-head Rust CI runs"
+  m8_verifier: "passed 120 Git-blob-pinned files, provenance/secret/URL scan, guest-cookie cases and Android API-24 package contract"
+  dependency_checks: "cargo-deny advisories/bans/licenses/sources all ok"
+  mobile_smokes: "Android emulator + minified Release AAR consumer success; iOS 15 simulator ABI/ProfileJSON/Cancel/close-drain smoke success"
+code_sha_platform_artifacts:
+  android: {artifact_id: 16161319572, bytes: 2031124, archive_sha256: "c11e053451ac2222f63f8c4838ce05835c8193d9cc352a3f71e33e4f84ee8995", expires: "2026-12-22T11:34:26Z"}
+  ios15: {artifact_id: 16164470174, bytes: 35129262, archive_sha256: "38b1432b8ef8641c2e0ab824a572907baa75cf4998e4847fab7a73d251ab21c4", expires: "2026-12-22T11:40:55Z"}
+docs_head_platform_artifacts:
+  android: {artifact_id: 16164466412, bytes: 2031124, archive_sha256: "f6ad140b5f38169a60ab0bf435d281cfb91008f15edc17438147d5a85ce78a1a", expires: "2026-12-22T11:48:56Z"}
+  ios15: {artifact_id: 16164339123, bytes: 35129262, archive_sha256: "0cf3ea45626f58fae87191ce4cfd74145d324d685abb64298660ba262acf2a4c", expires: "2026-12-22T11:55:07Z"}
+artifact_digest_semantics: "All listed SHA-256 values identify GitHub uploaded workflow ZIP archives only, not extracted package hashes or published release assets."
+retained_findings_and_gates:
+  AUD_M8_002: PRESERVED_PRIOR_AUDIT_CLOSED_FIX
+  AUD_M8_003: PRESERVED_PRIOR_AUDIT_CLOSED_FIX
+  AUD_M6_007: TECHNICAL_REMEDIATION_PENDING_REVIEWER_DISPOSITION
+  AUD_M7_018: TECHNICAL_REMEDIATION_PENDING_REVIEWER_DISPOSITION
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+root_attempt_count: 205
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_commands_claimed: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-f833c385.md
+handoff_blob_sha: ad69286a52e56bba6c79a2047400e60f2aab3a94
+next_task: >-
+  AUDITOR: independently re-read live main/rotator-state/PR #8 and examine the full
+  17-path diff on documentation-bearing PR head f833c38550c19212035f5996ac2e084ebbb92c94, with implementation
+  candidate code SHA 630aa127f06dcfa6b249791136454c0c27cb013f. Re-review AUD-M8-001 (JSON-Unicode-escaped URL
+  bypass) and AUD-M8-004 (standard PEM private-key labels) against exact code,
+  derive current line numbers, reproduce adversarial cases, and inspect algorithm
+  boundaries. Also re-check all KEEP, prior M8-002/M8-003 fixes, M6-007/M7-018
+  disposition evidence, fixture manifests/blob identity/provenance, source/reuse
+  rights, dependency/license/NOTICE/attribution, ABI/FFI and resource/cancellation
+  constraints, plus exact SHA CI logs and Android/iOS artifacts. Produce a fresh
+  report with P0/P1/P2, stable IDs, paths/lines, evidence, impact, reproduction
+  and objective fixes. Do not change candidate source/tests or merge. If P0/P1
+  remain, return one remediation batch to DEVELOPER on the same PR. Only if audit
+  passes, hand off to independent REVIEWER; no self-approval. Preserve gates and
+  counters; do not tag/release/DONE.
