@@ -19223,3 +19223,91 @@ next_task: >-
   sha256:c5909ab6164f46349f16b3df319ee16d81c1d351babd856ef2dabe6bd3f6f92c).
   Prior audit/review of 97ec5cde is not applicable. Keep PR #9 DRAFT. All four rights/license
   gates remain OPEN; no merge, tag, publish, approval records or DONE transition is authorized.
+
+
+---
+
+## Append-only Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08T22:31:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDIT-0D3293BE-RETURN-DEVELOPER-20261208T2231Z
+recorded_at_utc: "2026-12-08T22:31:00Z"
+role_at_checkpoint: AUDITOR
+next_role: DEVELOPER
+status: BLOCKED_ON_RIGHTS
+mode: RELEASE_PIPELINE_REMEDIATION
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 92d532666c2c537fcbee615f0713e5fe52fafd84
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_code_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_diff: 31_commits_ahead_0_behind_8_files_4065_additions_29_deletions
+audit_report:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-0d3293be.md
+  blob_sha: f50aecdd088ac4da1b35143244445e3954e3cf47
+developer_handoff:
+  path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-remediation-0d3293be.md
+  blob_sha: 5a536cce71d4b657520ddb012a3ca636b0469227
+audit_disposition: RETURN_TO_DEVELOPER_FOR_P1_REMEDIATION
+candidate_findings:
+  P0: 0
+  P1: 2
+  P2: 1
+  RGL-017: CLOSED
+  RGL-018: P1_OPEN_ZIP_DECLARED_SIZE_DECOMPRESSION_BUDGET_BYPASS
+  RGL-019: P1_OPEN_SILENT_ARCHIVE_MEMBER_READ_FAILURE
+  RGL-020: P2_OPEN_UNBOUNDED_CACHED_ARCHIVE_PATH_ENUMERATION
+exact_sha_ci:
+  head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  rust_fast_ci_pr: {run_id: 48172629356, conclusion: success, job_id: 147854288377}
+  mobile_bindings_ci_pr: {run_id: 48172629310, conclusion: success, android_job_id: 147854477637, ios_job_id: 147854476992}
+  release_core_sdk_pr: {run_id: 48172629169, conclusion: success, verify_job_id: 147854287312, android_job_id: 147855915053, ios_job_id: 147855915036, bundle_freeze_job_id: 147864429547, publish_job: skipped_by_pr_guard}
+  release_core_sdk_push: {run_id: 48172612466, conclusion: success, verify_job_id: 147854225729, android_job_id: 147855793938, ios_job_id: 147855794045, bundle_freeze_job_id: 147858137229, publish_job: skipped_by_non_tag_guard}
+candidate_bundle_primary:
+  run_id: 48172629169
+  artifact_id: 16224097076
+  digest: sha256:c5909ab6164f46349f16b3df319ee16d81c1d351babd856ef2dabe6bd3f6f92c
+  size_bytes: 36570400
+  expired: false
+artifact_verification:
+  outer_zip_entries: 21
+  payload_files: 20
+  exact_manifest_match: true
+  payload_sha256_failures: 0
+  nested_archives_testzip: all_passed
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+main_authorization:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+  main_branch_protected_field: false
+  protection_api: 403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION_NOT_VERIFIED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+reviewed_sha: NOT_YET_REVIEWED
+branch_cleanup: CLEANUP_DEFERRED_RETIRED_M6_M7_M8_REFS_REMAIN_NOT_A_GATE
+failure_counters:
+  root_attempt_count: 217
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: NO_CI_FAILURES_OR_INFRA_FAILURE_ON_CURRENT_EXACT_SHA
+local_toolchain: CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_RESULTS_CLAIMED
+background_worker: NONE
+next_task: >-
+  DEVELOPER: remediate RGL-018 and RGL-019 together, and include RGL-020, on the
+  existing rotator/release-pipeline-gates-20261208 branch and PR #9. Preserve the
+  closed RGL-017 limits and every prior KEEP. Run exact-head CI, update handoff and
+  PR evidence, then return the new exact SHA to an independent AUDITOR. Keep PR #9
+  DRAFT. The four external rights/license gates and retained RGL-001/RGL-002/RGL-004
+  remain open; no merge, tag, publish or DONE transition is authorized.
