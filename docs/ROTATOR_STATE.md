@@ -12745,3 +12745,125 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: DEVELOPER
 next_task: "Poll only exact candidate SHA 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd runs 48091566087, 48091554015, 48091566050 and 48091566072 until required PR/push Release, Rust Fast and Mobile Bindings checks finish. Diagnose any failed job from exact logs and repair in one batch on PR #9. When CI succeeds, download current push and PR release-candidate-bundle artifacts; independently verify exact 20-file bundle, every SHA256SUMS line, source metadata and equality between publish asset list and manifest. Update PR description with final evidence, then create a developer-to-auditor handoff for a fresh independent audit. Do not merge, create a tag or publish. Keep all rights, fixture, license and NOTICE gates OPEN; do not claim main branch protection is configured until an authorized live API read confirms it."
+
+
+# Latest DEVELOPER checkpoint — push candidate bundle independently verified; PR Release iOS job remains queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-557e7ac-PUSH-BUNDLE-CHECKED-PR-RELEASE-IOS-QUEUED-20261208T152926Z
+recorded_at_utc: "2026-12-08T15:29:26Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: PUSH_EXACT_HEAD_CI_SUCCESS_AND_BUNDLE_VERIFIED; PR_RELEASE_EXACT_HEAD_RUN_QUEUED; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+candidate_docs_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+candidate_release_workflow_blob_sha: 79185fb972d8d52d662917d25649eafdc07a41c3
+candidate_rights_inventory_blob_sha: ad4074cb07977e7fd72920c572d9a900a774ce30
+candidate_diff_paths:
+  - .github/workflows/release.yml
+  - bindings/scripts/collect-gradle-license-inventory.py
+  - bindings/scripts/package-headers-docs.sh
+  - bindings/scripts/test-gradle-license-inventory.py
+  - bindings/scripts/test-package-headers-docs.sh
+  - bindings/scripts/test-release-authorization.py
+  - bindings/scripts/validate-release-authorization.py
+  - docs/RELEASE_RIGHTS_INVENTORY.md
+current_exact_head_ci:
+  candidate_head_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+  release_core_sdk_push:
+    run_id: 48091554015
+    head_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+    status: completed
+    conclusion: success
+    jobs:
+      verify: {id: 147566242898, conclusion: success}
+      android: {id: 147567887414, conclusion: success}
+      ios: {id: 147567887443, conclusion: success}
+      assemble: {id: 147570952406, conclusion: success}
+      publish: {id: 147571096286, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  release_core_sdk_pr:
+    run_id: 48091566087
+    head_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+    status: queued
+    conclusion: null
+    jobs:
+      verify: {id: 147566286424, conclusion: success}
+      android: {id: 147568145139, conclusion: success}
+      ios: {id: 147568145123, status: queued, conclusion: null}
+      assemble: NOT_STARTED_PENDING_IOS
+      publish: SKIPPED_FOR_PULL_REQUEST
+  rust_fast_ci_pr:
+    run_id: 48091566050
+    head_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+    status: completed
+    conclusion: success
+    job_id: 147566284218
+  mobile_bindings_ci_pr:
+    run_id: 48091566072
+    head_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+    status: completed
+    conclusion: success
+    android_job_id: 147566717147
+    ios_job_id: 147566715881
+candidate_push_bundle_validation:
+  run_id: 48091554015
+  artifact_id: 16182965745
+  artifact_name: release-candidate-bundle
+  downloaded_archive: /mnt/data/release-candidate-557e7ac-push.zip
+  archive_bytes: 36591105
+  archive_sha256: 4638a9ea09d014a55e16cf0f9f26b7f3b9ead56187a3765902886246ffa727df
+  zip_integrity: PASS
+  manifest_entries: 20
+  manifest_hash_checks: 20/20_PASS
+  manifest_set_equals_actual_non_manifest_files: true
+  package_metadata_source_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+  package_version: candidate-557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+  android_inventory_rows: 185
+  android_unresolved_review_keys: 125
+  android_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  note: Artifact archive SHA is not a published GitHub Release asset SHA; no tag or Release exists.
+candidate_pr_bundle_validation: PENDING_PR_RELEASE_RUN_IOS_AND_ASSEMBLY
+pr_description: UPDATED_WITH_EXACT_HEAD_CI_AND_PUSH_BUNDLE_EVIDENCE; PR_REMAINS_OPEN_DRAFT
+prior_audit_reference:
+  reviewed_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+  report_blob_sha: 7b34ffd156c163a1fb1d1324a1aada29766a16d0
+  decision: AUDIT_RETURN_TO_DEVELOPER; P0=0; P1=4; P2=4
+  disposition: PRIOR_SHA_ONLY; FRESH_AUDIT_REQUIRED_FOR_557e7ac
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 213
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue exact-head verification for PR Release run 48091566087, currently queued
+  only on iOS job 147568145123; verify the exact head remains
+  557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd. Once iOS and bundle assembly finish,
+  download the PR release-candidate-bundle and independently verify ZIP integrity,
+  all 20 SHA256SUMS entries, exact asset-set equality, source metadata and parity
+  with the validated push bundle. Diagnose any genuine failed step from its logs and
+  repair only in one consolidated batch on the same PR. Then refresh PR evidence and
+  create a developer-to-independent-AUDITOR handoff for the new exact SHA. Do not
+  merge, tag, publish or mark DONE. Keep all four rights/fixture/license/NOTICE gates
+  OPEN; do not claim main protection or RELEASE_POLICY_TOKEN is configured. Queue
+  state alone is not counted as an infrastructure failure. Preserve all counters.
