@@ -1904,17 +1904,26 @@ mod tests {
             }
         }
 
-        fn create_concurrent_lifecycle_client() -> Result<
-            (
-                u64,
-                Arc<ConcurrentLifecycleControls>,
-                mpsc::Receiver<()>,
-                mpsc::Sender<()>,
-                mpsc::Receiver<()>,
-                mpsc::Sender<()>,
-            ),
-            Box<dyn std::error::Error>,
-        > {
+        type ConcurrentLifecycleClient = (
+            u64,
+            Arc<ConcurrentLifecycleControls>,
+            mpsc::Receiver<()>,
+            mpsc::Sender<()>,
+            mpsc::Receiver<()>,
+            mpsc::Sender<()>,
+        );
+
+        fn join_lifecycle_worker<T>(
+            worker: std::thread::JoinHandle<T>,
+        ) -> Result<T, Box<dyn std::error::Error>> {
+            worker.join().map_err(|_| {
+                Box::new(std::io::Error::other("lifecycle test worker panicked"))
+                    as Box<dyn std::error::Error>
+            })
+        }
+
+        fn create_concurrent_lifecycle_client(
+        ) -> Result<ConcurrentLifecycleClient, Box<dyn std::error::Error>> {
             let (registration_entered_tx, registration_entered_rx) = mpsc::channel();
             let (registration_release_tx, registration_release_rx) = mpsc::channel();
             let (heartbeat_entered_tx, heartbeat_entered_rx) = mpsc::channel();
@@ -1998,10 +2007,7 @@ mod tests {
 
             registration_release.send(())?;
             assert!(
-                first
-                    .join()
-                    .expect("first lifecycle worker panicked")
-                    .is_ok()
+                join_lifecycle_worker(first)?.is_ok()
             );
             assert!(
                 second_result_rx
@@ -2009,7 +2015,7 @@ mod tests {
                     .is_ok(),
                 "the waiting cold-start caller must reuse the activated profile, not receive concurrency_limit"
             );
-            second.join().expect("second lifecycle worker panicked");
+            join_lifecycle_worker(second)?;
             assert!(invoke_close(handle, 2_000).is_ok());
             Ok(())
         }
@@ -2064,10 +2070,7 @@ mod tests {
 
             heartbeat_release.send(())?;
             assert!(
-                first
-                    .join()
-                    .expect("first revalidation worker panicked")
-                    .is_ok()
+                join_lifecycle_worker(first)?.is_ok()
             );
             assert!(
                 second_result_rx
@@ -2075,7 +2078,7 @@ mod tests {
                     .is_ok(),
                 "the waiting revalidation caller must reuse the refreshed TTL state"
             );
-            second.join().expect("second revalidation worker panicked");
+            join_lifecycle_worker(second)?;
             assert!(invoke_close(handle, 2_000).is_ok());
             Ok(())
         }
