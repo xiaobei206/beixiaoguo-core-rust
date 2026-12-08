@@ -17097,3 +17097,69 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   Continue DEVELOPER on exact candidate f09a80131b9778493b4859e40b8c0a3bc7662e51. Re-fetch push run 48128435831 and its current iOS job 147724637606. At this observation, that job is queued with no runner and zero steps; do not retry while queued and do not infer a failure. Once it reaches a terminal outcome, inspect all steps and classify any concrete failure; if successful, enumerate the current run jobs and discover the release-assembly job by its live job name. Independently verify the push bundle archive digest, ZIP integrity, exact 20-payload set plus SHA256SUMS.txt, every manifest hash, source SHA/package version/provenance and nested XCFramework contents; compare all 20 payloads with verified PR artifact 16201713296 and classify run-scoped differences. Keep all four rights/license gates OPEN because generated license evidence is not a license disposition. Only after push bundle verification and cross-run comparison pass may the PR body and fresh Developer-to-Auditor handoff be refreshed. Do not merge, tag, publish, approve rights or mark DONE. Do not change failure counters without evidence.
+
+
+---
+
+# Developer live checkpoint — PR bundle re-verified from downloaded artifact; push iOS build active
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PR-BUNDLE-REHASH-PUSH-IOS-ACTIVE-20261208T1907Z
+recorded_at_utc: "2026-12-08T19:07:15Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 13a9c7e8d3a2540b884626c3062c127799761c14
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+exact_push_ci:
+  run_id: 48128435831
+  attempt: 4
+  head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  status: in_progress
+  conclusion: null
+  iOS_job: {id: 147724637606, status: in_progress, conclusion: null, runner_id: null, step_4_build_xcframework: in_progress, executed_steps: 7}
+  other_jobs: {exact_source: "success (27 steps)", android_aar: "success (14 steps)", publish: "skipped_non_tag_push"}
+  full_push_bundle: NOT_YET_ASSEMBLED
+independent_pr_bundle_download_check:
+  artifact_id: 16201713296
+  run_id: 48128453238
+  expected_github_digest: sha256:d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+  downloaded_archive_sha256: d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+  digest_match: true
+  archive_size_bytes: 36591368
+  zip_integrity: PASS
+  entries: 21
+  payload_files: 20
+  manifest_rows: 20
+  manifest_path_set_exact: true
+  payload_manifest_hashes: 20_of_20_PASS
+  source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  nested_xcframework_zip: {sha256: 0249e31ceff015285ef70f566cba55a3cdeca456829726eca0e474616cb74279, zip_integrity: PASS, entry_count: 12, regular_files: 7}
+  nested_android_aar: {sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4, zip_integrity: PASS, entry_count: 12}
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on exact candidate f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll push run 48128435831 and the live iOS build job 147724637606; as of this checkpoint attempt 4 is in_progress and the XCFramework build step is in_progress. Do not start another retry while this job is active. Once iOS completes, inspect every step and verify the actual run artifacts; if successful, find the bundle assembly job by its current returned name, then independently verify the branch-push bundle's archive digest/ZIP integrity, exact payload set, all manifest hashes, source SHA/version/provenance and nested XCFramework. Compare all 20 payloads against PR artifact 16201713296 and explain run-scoped differences. The PR artifact was re-downloaded and hash-checked in this call; its digest and all 20 internal hashes match. Keep all four rights/license gates OPEN; unresolved license inventory is not approval. Refresh the PR body and exact-SHA Developer-to-Auditor handoff only after push bundle verification and comparison succeed. Do not merge, tag, publish, approve rights or mark DONE.
