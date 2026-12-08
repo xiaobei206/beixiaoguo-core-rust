@@ -146,7 +146,7 @@ m8_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 m8_branch_created: true
 m8_branch_ref_verified: true
 m8_open_pr_exists: true
-m8_role: AUDITOR
+m8_role: DEVELOPER
 
 next_task: >-
   DEVELOPER: on the existing M8 branch rotator/m8-full-audit-release-gates-20261208 and PR #8, complete one remediation batch for AUD-M8-001 (decode valid JSON Unicode escapes before scanning URL strings; add escaped-scheme/colon regressions and fail closed) and AUD-M8-004 (detect standard PEM private-key armor labels; add generic/RSA/EC/DSA/OPENSSH and public-key control regressions). Preserve the closed AUD-M8-002/AUD-M8-003 corrections, all KEEP assertions and fixture hashes. Re-run exact-head Rust Fast and Android/iOS Mobile Bindings CI, then request fresh independent AUDITOR review. Do not create another branch/PR, merge, tag, publish or mark DONE. Preserve counters: root_attempt_count=204, strategy_switch_count=34, infra_failure_count=1, same_root_failure_streak=0. No background worker exists.
@@ -160,7 +160,14 @@ m8_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
 m8_docs_and_exact_ci_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 m8_rust_fast: {run_id: 48044643406, job_id: 147402526371, conclusion: success}
 m8_mobile_bindings: {run_id: 48044643429, android_job: 147402527266, ios_job: 147402527468, conclusion: success}
-m8_current_audit: PENDING_FRESH_INDEPENDENT_AUDITOR
+m8_current_audit: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+m8_audit_counts: {p0: 0, p1: 2, p2: 0}
+m8_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-618a884d.md
+m8_audit_report_blob_sha: 565c9294f79948a0799d0005aa397ebd8a292a8b
+m8_audit_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-618a884d.md
+m8_audit_handoff_blob_sha: 447b28bc4dca8e636c4b4a2f77140eaedb351d92
+m8_audit_reviewed_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+m8_audit_reviewed_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 m8_previous_audit: {reviewed_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, report_sha: 57a356831cf636f9b086f10290be269c1e22f78c, p0: 0, p1: 1, p2: 2}
 m8_developer_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-618a884d.md
 m8_developer_handoff_blob_sha: c8bbca7f65c8219c40f7e5f721b6f5ac0a5ad8a3
