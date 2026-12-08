@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_ANDROID_RELEASE_TARGET_DEBUG_RUNNER_CI_IN_PROGRESS
+status: M7_DEVELOPER_KOTLIN_RUNTIME_TARGET_FIX_CI_IN_PROGRESS
 role: DEVELOPER
 mode: M7_SINGLE_BATCH_REMEDIATION
 milestone: M7
@@ -9,7 +9,7 @@ work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 
 # The full previous state ledger remains preserved byte-for-byte in the archive below.
 # Historical checkpoints and monotonic counters are retained; only this live summary advances.
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 remediation counters; no counter reset or infrastructure-failure reclassification.
-root_attempt_count: 188
+root_attempt_count: 189
 strategy_switch_count: 28
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 181
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 96d16c15a663cd110820421120792a76f5847124
+code_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
 patch_sha: null
 acceptance_doc_sha: 686f950e39f1f8371260bb45953b71d818429a53
 candidate_docs_head_sha: null
@@ -46,17 +46,17 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 96d16c15a663cd110820421120792a76f5847124
-candidate_developer_code_sha: 96d16c15a663cd110820421120792a76f5847124
-candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_RELEASE_TARGET_DEBUG_RUNNER_STRATEGY_REPLAN
+candidate_pr_head_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+candidate_developer_code_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_TARGET_KOTLIN_STDLIB_FIX
 candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
-candidate_workflow_sha: dbf307759756924e66489bafa8b72ff249c5ab9f
-candidate_ci_head_sha: 96d16c15a663cd110820421120792a76f5847124
-candidate_rust_fast_run_id: 48008958145
-candidate_mobile_bindings_run_id: 48008958144
-candidate_rust_fast_job_id: 147281929566
-candidate_mobile_android_job_id: 147281977483
-candidate_mobile_ios_job_id: 147281977742
+candidate_workflow_sha: 432b79e87d60757dd5ef5cef8be1edd7db59f025
+candidate_ci_head_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+candidate_rust_fast_run_id: 48010024467
+candidate_mobile_bindings_run_id: 48010024437
+candidate_rust_fast_job_id: 147285421038
+candidate_mobile_android_job_id: 147285420408
+candidate_mobile_ios_job_id: 147285420083
 candidate_mobile_android_artifact_id: null
 candidate_mobile_android_artifact_size_bytes: null
 candidate_mobile_android_artifact_sha256: null
@@ -71,10 +71,10 @@ candidate_rust_fast_failed_tests: null
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: PENDING_RUNS_48008958145_AND_48008958144_ON_EXACT_HEAD
+candidate_final_pr_head_ci_status: PENDING_RUNS_48010024467_AND_48010024437_ON_EXACT_HEAD
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
-candidate_pr_additions: 8331
+candidate_pr_additions: 8334
 candidate_pr_deletions: 21
 candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
@@ -103,24 +103,23 @@ historical_branches:
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  DEVELOPER: verify fresh exact-head Rust Fast run 48008958145/job 147281929566 and
-  Mobile Bindings run 48008958144 (Android job 147281977483; iOS job 147281977742)
-  on PR #7 head 96d16c15a663cd110820421120792a76f5847124. Three consecutive Android candidate runs failed with the
-  same missing kotlin.jvm.internal.Lambda during AndroidJUnitRunner startup. Run
-  48007327809 still failed after strategy #27 even though the Kotlin keep rules and
-  runtime-only dependency were present; the failure occurs only when the Release
-  instrumentation APK itself is R8-minified. A three-failure RCA triggered strategy
-  switch #28: keep the consumer Release target app minified, but build an unminified
-  Debug instrumentation APK, install both APKs manually with adb, and run the registered
-  test runner against the Release target. Inspect R8 mapping.txt and configuration.txt
-  for the merged BeixiaoguoHostCallbacks rule/signatures, then require explicit
-  "OK (2 tests)" and successful instrumentation exit. The current head includes this
-  workflow replan; verify Android and iOS exact-head jobs and artifact metadata. If all
-  pass, append AUD-M7-015/016/017 evidence to docs/PARITY_ACCEPTANCE.md, update PR #7
-  body with the exact head and current run evidence, rerun both workflows on the
-  docs-bearing exact PR head, then hand the exact candidate to a fresh independent
-  AUDITOR. If any job fails, collect all failed logs and do a fresh RCA/strategy change
-  as required, preserving counters. No merge, tag, Release or DONE.
+  DEVELOPER: verify Rust Fast run 48010024467/job 147285421038 and Mobile Bindings
+  run 48010024437 (Android job 147285420408; iOS job 147285420083) on the exact PR #7
+  head 41880f35c2f76adb1a7724256e9b96fee9dd5651. The prior exact-head run 48008958144 failed Android instrumentation
+  after the runner launched: the separately built Debug test APK and R8-minified Release
+  target installed correctly, and all five callback keep rules appeared in the merged
+  R8 configuration with MinifiedReleaseHostCallbacks unchanged in mapping.txt. The app
+  process then crashed in ReleaseAarSmokeApplication due to missing
+  kotlin.jvm.internal.Intrinsics. Android stdlib existed only under androidTestImplementation,
+  so it was present in the instrumentation APK but absent from the target Release APK.
+  The current code fix adds implementation("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
+  to the consumer app while retaining androidTestImplementation for the test package.
+  Verify the app now launches and both tests run (including callback calls and counters),
+  all five R8 callback names remain unmapped, and iOS simulator smoke/artifact plus Rust
+  Fast are green on this exact head. If any CI step fails, inspect full logs and fix in
+  one batch on this same branch/PR. Once all exact-head jobs pass, update
+  docs/PARITY_ACCEPTANCE.md and PR #7 body, rerun exact-head CI on the docs-bearing
+  candidate, then hand to an independent AUDITOR. No merge, tag, Release or DONE.
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
 handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
 handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
@@ -8527,3 +8526,76 @@ next_task: >-
   inspect exact-head iOS smoke and artifacts. If green, update M7 acceptance evidence and
   PR #7 body, rerun exact-head workflows on the acceptance-updated candidate, then hand
   to an independent AUDITOR. No merge, tag, Release or DONE.
+
+
+## M7 DEVELOPER checkpoint — R8 consumer target missing Kotlin stdlib; target dependency fix pushed
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_RELEASE_TARGET_KOTLIN_RUNTIME_ROOT_CAUSE_FIX
+checked_after_utc: "2026-12-08T07:22:56.270Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 04f9f30545df456a3a560c06bb83ca2cf8ac7c08
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+candidate_pr_head_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+candidate_changed_files: 43
+candidate_added_paths: 37
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+candidate_pr_additions: 8334
+candidate_pr_deletions: 21
+parity_matrix_changed: false
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+local_toolchain: UNAVAILABLE_CI_ONLY
+
+fourth_mobile_failure_evidence:
+  run_id: 48008958144
+  head_sha: 96d16c15a663cd110820421120792a76f5847124
+  android_job_id: 147281977483
+  android_job_conclusion: failure
+  failed_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+  progress: "The library Debug instrumentation ran all 3 tests. The minified Release consumer APK and separate unminified Debug instrumentation APK assembled and installed. R8 mapping and merged configuration checks passed; the five JNI methods appear in consumer rules and MinifiedReleaseHostCallbacks is not obfuscated."
+  root_cause: "The target Release app crashed before test methods with NoClassDefFoundError kotlin.jvm.internal.Intrinsics in AndroidX Test AppComponentFactoryRegistry.instantiateApplication -> ReleaseAarSmokeApplication. Kotlin stdlib was only declared in androidTestImplementation, making it available in the test APK but not the target APK."
+  instrumentation_exit: "INSTRUMENTATION_CODE: 0; Process crashed before tests; not a pass."
+  iOS: {job_id: 147281977742, conclusion: success, artifact_id: 16145565624, size_bytes: 35128326, archive_sha256: sha256:1f9fd293c9a05f91acbe4565c9a69a5ac131e13465a1868508bef73489c59835, expires_at: "2026-12-22T07:19:59Z"}
+  rust_fast: {run_id: 48008958145, job_id: 147281929566, conclusion: success}
+
+root_cause_fix:
+  new_root_signature: ANDROID_MINIFIED_CONSUMER_TARGET_MISSING_KOTLIN_STDLIB
+  fix_commit: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+  change: "Add implementation(org.jetbrains.kotlin:kotlin-stdlib:2.0.21) to release-aar-smoke app's main target runtime dependency set. Retain androidTestImplementation stdlib for test runtime. The target Release APK now packages the runtime needed by Kotlin Application and callback adapter classes."
+  no_strategy_counter_change: "Strategy #28 remains the validation split: minified Release target plus unminified Debug instrumentation. This was a missing runtime dependency in target APK, not a reason to change test strategy again."
+  counters_after_fix: {root_attempt_count: 189, strategy_switch_count: 28, infra_failure_count: 1, same_root_failure_streak: 1, last_deep_replan_at_root_attempt_count: 181}
+
+current_exact_head_ci:
+  rust_fast: {run_id: 48010024467, job_id: 147285421038, head_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651, status: in_progress}
+  mobile_bindings: {run_id: 48010024437, head_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651, status: in_progress}
+  android: {job_id: 147285420408, status: in_progress, active_step: "Configure Android SDK/NDK/CMake"}
+  ios: {job_id: 147285420083, status: in_progress, active_step: "Install pinned header generator"}
+  workflow_sha: 432b79e87d60757dd5ef5cef8be1edd7db59f025
+
+current_batch:
+  findings: [AUD-M7-015, AUD-M7-016, AUD-M7-017]
+  target_runtime_fix_sha: 41880f35c2f76adb1a7724256e9b96fee9dd5651
+  affected_file: bindings/android/release-aar-smoke/build.gradle.kts
+  status: EXACT_HEAD_CI_PENDING
+  R8: "The last run verified consumer rules with exact five callback signatures and unchanged implementation-class mapping. Still require successful minified Release target initialization and actual callback executions on this head."
+
+retained_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER role by verifying 48010024467 and 48010024437 on exact SHA
+  41880f35c2f76adb1a7724256e9b96fee9dd5651. Confirm Release consumer app bundles Kotlin runtime, R8 preserves JNI
+  callback signatures, manual Debug instrumentation runs against minified target and
+  both tests/callback counters pass. Then verify iOS, Rust, artifacts, update acceptance
+  docs and PR, rerun exact-head CI, and hand to independent AUDITOR. No merge, release,
+  tag or DONE.
