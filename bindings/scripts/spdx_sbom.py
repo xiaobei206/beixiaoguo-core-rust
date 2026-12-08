@@ -118,8 +118,8 @@ class _ExpressionParser:
                 raise SpdxValidationError("SPDX exception identifiers cannot use the plus suffix")
         return kind
 
-_LOCAL_LICENSE_REF = re.compile(r"LicenseRef-[A-Za-z0-9.-]+\\Z")
-_EXTERNAL_LICENSE_REF = re.compile(r"DocumentRef-[A-Za-z0-9.-]+:LicenseRef-[A-Za-z0-9.-]+\\Z")
+_LOCAL_LICENSE_REF = re.compile(r"LicenseRef-[A-Za-z0-9.-]+")
+_EXTERNAL_LICENSE_REF = re.compile(r"DocumentRef-[A-Za-z0-9.-]+:LicenseRef-[A-Za-z0-9.-]+")
 
 
 def _get_spdx_licensing():
