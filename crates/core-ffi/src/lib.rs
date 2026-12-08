@@ -128,7 +128,7 @@ impl Client {
     ) -> ApiResult<PlaybackCancellationGuard<'_>> {
         let operation_id = self
             .next_playback_operation_id
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
                 if current == 0 {
                     None
                 } else {
@@ -678,7 +678,7 @@ fn valid_https_asset_url(raw: &str) -> bool {
     }
 
     let authority_end = remainder
-        .find(|character| matches!(character, '/' | '?' | '#'))
+        .find(['/', '?', '#'])
         .unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     if !valid_https_authority(authority) {

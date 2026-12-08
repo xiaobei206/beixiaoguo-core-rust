@@ -822,6 +822,17 @@ mod callback_lifecycle_tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
+    unsafe extern "C" fn unavailable_json_callback(
+        _context: *mut c_void,
+        _input: *const u8,
+        _input_len: usize,
+        _output: *mut u8,
+        _output_capacity: usize,
+        _output_len: *mut usize,
+    ) -> i32 {
+        1
+    }
+
     struct BlockingContext {
         entered: std::sync::mpsc::Sender<()>,
         release: Mutex<std::sync::mpsc::Receiver<()>>,
@@ -894,7 +905,7 @@ mod callback_lifecycle_tests {
             struct_size: std::mem::size_of::<BxgHostCallbacks>(),
             context: context_pointer,
             exchange: Some(blocking_exchange),
-            sign: Some(unused_json_callback),
+            sign: Some(unavailable_json_callback),
             registration_encode: None,
             cancel_all: Some(count_blocking_cancel),
             close: Some(count_blocking_close),
