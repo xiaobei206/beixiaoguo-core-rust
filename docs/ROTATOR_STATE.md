@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_code_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_status: M7_SONAME_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_AND_MOBILE_IN_PROGRESS
+candidate_ci: RUST_FAST_SUCCESS_MOBILE_PLATFORM_SMOKES_IN_PROGRESS
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
 candidate_ci_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_rust_fast_run_id: 47971337629
@@ -5995,6 +5995,92 @@ next_task: >-
   existing M7 branch. Require all Rust/panic/unsafe/format/clippy/build/test/license gates,
   both platform smoke suites, and exact-head artifacts with ID/size/digest/expiry before
   audit handoff. Keep PR #7 draft; do not self-audit, merge, tag or release.
+```
+
+No background worker or future-session execution was started.
+
+
+## M7 exact-head CI progress — Rust Fast passed; platform smoke running (2026-12-08T02:36:35.712Z)
+
+```yaml
+checkpoint_kind: M7_ELF_REMEDIATION_EXACT_HEAD_CI_PROGRESS
+checked_at_utc: "2026-12-08T02:36:35.712Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: "c8df99a595694be6be285c72b74ea1554652896f"
+candidate_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+pr_number: 7
+pr_state: OPEN_DRAFT
+rust_fast:
+  run_id: 47971337629
+  job_id: 147158098999
+  head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  status: completed
+  conclusion: success
+  required_steps:
+    release_panic_unsafe_policy: success
+    format: success
+    clippy: success
+    build: success
+    test: success
+    dependency_license_advisory: success
+  workspace_test_binaries: 242 passed / 0 failed
+  cargo_deny: advisories_ok_bans_ok_licenses_ok_sources_ok
+mobile_bindings:
+  run_id: 47971337684
+  head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  status: in_progress
+  conclusion: null
+  android:
+    job_id: 147158052899
+    status: in_progress
+    current_step: Boot Android emulator and execute packaged JNI smoke tests
+    prior_steps_passed:
+      - Verify generated C header symbols
+      - Run M7 Rust tests and fixture verifier
+      - Configure Android SDK/NDK/CMake
+      - Build and inspect Android AAR is completed before emulator step
+    elf_dynamic_dependency_gate: added_in_candidate; output evidence awaits job completion
+  ios:
+    job_id: 147158052349
+    status: in_progress
+    current_step: Run iOS simulator ABI and client lifecycle smoke
+    prior_steps_passed:
+      - Verify generated C header symbols
+      - Run M7 Rust tests and fixture verifier
+      - Build and inspect iOS 15 XCFramework
+artifacts:
+  current_candidate_count: 0
+  status: upload_not_yet_completed
+  digest_and_workflow_head_verification: pending
+failure_counters:
+  root_attempt_count: 155
+  strategy_switch_count: 20
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 155
+audit:
+  candidate_audit_sha: null
+  independent_auditor: PENDING
+  candidate_reviewed_sha: null
+  independent_reviewer: PENDING
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Continue polling Mobile Bindings run 47971337684 exact head cc576c045a9f420fc5bf1b2e16a1f30a821a1a11.
+  Android packaged JNI instrumentation tests and iOS simulator lifecycle smoke are in progress;
+  Rust Fast is completed/success with 242 passed / 0 failed and all mandatory Rust/license steps
+  passed. Wait for both platform jobs and uploads to finish, then check each artifact ID, name,
+  byte size, digest, expiration and workflow_run.head_sha. If a failure appears, fetch every
+  failed step/log and batch the correction on the same branch. Do not hand off to AUDITOR
+  until all exact-head CI and artifact gates pass; keep PR #7 draft with no merge, tag, release.
 ```
 
 No background worker or future-session execution was started.
