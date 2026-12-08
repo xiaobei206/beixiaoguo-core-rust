@@ -18490,3 +18490,95 @@ next_task: >-
   four external rights/license gates OPEN. Do not merge, tag, publish, create approval
   records, close gates or mark DONE.
 
+
+
+## Independent Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — PASS_TO_REVIEWER_WITH_P2_FOLLOW_UP
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-97EC5CDE-PASS-P2-TO-REVIEWER-20261208
+recorded_at_utc: "2026-12-08T21:04:48.522Z"
+role_at_checkpoint: AUDITOR
+next_role: REVIEWER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 87bf6df53d9fcadf6ab1f9c1df685989cad3e3a8
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_diff: 8_files_3812_additions_29_deletions_28_commits_ahead
+audit_since_previous_candidate: 5_commits_6_files_changed_since_9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_findings:
+  P0: 0
+  P1: 0
+  P2: 1
+  decision: PASS_TO_REVIEWER_WITH_P2_FOLLOW_UP
+remediation_disposition:
+  RGL-014: CLOSED_PORTABLE_PATH_COMPONENT_AND_FINAL_ZIP_MEMBER_VALIDATION_TESTED
+  RGL-015: CLOSED_SHARED_FOUR_FIELD_REVIEW_KEY_AND_REAL_PRODUCER_VALIDATOR_INTEGRATION_TESTED
+  RGL-016: CLOSED_CAP_OMISSION_COUNTS_BOUNDED_SAMPLES_PARTIAL_UNRESOLVED_STATUSES_AND_THREE_CAP_FIXTURES
+  RGL-017: OPEN_P2_UNBOUNDED_ZIP_MEMBER_ENUMERATION_AND_NO_ARCHIVE_SIZE_LIMIT
+audit_report:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-97ec5cde.md
+  blob_sha: 51f3243d6b84c14b4bc85f875a63307bcd9df678
+auditor_handoff:
+  path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-reviewer-97ec5cde.md
+  blob_sha: c31c5fab46312615f4754a185674f85fe24eb6db
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48155480481, head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd, job_id: 147793532027, conclusion: success}
+  mobile_bindings_ci_pr: {run_id: 48155480460, head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd, android_job: {id: 147793713214, conclusion: success}, ios_job: {id: 147793712695, conclusion: success}}
+  release_core_sdk_pr: {run_id: 48155480504, head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd, verify_job: {id: 147793532756, conclusion: success}, android_job: {id: 147794918255, conclusion: success}, ios_job: {id: 147794918239, conclusion: success}, freeze_job: {id: 147800070453, conclusion: success}, publish_job: {id: 147793535491, conclusion: skipped_by_pr_guard}}
+  release_core_sdk_push: {run_id: 48155466073, head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd, verify_job: {id: 147793486081, conclusion: success}, android_job: {id: 147794867130, conclusion: success}, ios_job: {id: 147794867170, conclusion: success}, freeze_job: {id: 147800293228, conclusion: success}, publish_job: {id: 147793489461, conclusion: skipped_by_non_tag_guard}}
+candidate_artifact:
+  run_id: 48155480504
+  artifact_id: 16213212204
+  size_bytes: 36591519
+  github_digest: sha256:4096fdfa8e7c058f6cd5f1fb1274aa4f986150222768092bd055b464d25cfec0
+  recomputed_outer_sha256: 4096fdfa8e7c058f6cd5f1fb1274aa4f986150222768092bd055b464d25cfec0
+  payload_manifest: 20_of_20_hashes_pass
+  nested_archives: AAR_12_PASS; XCFRAMEWORK_12_PASS; SDK_DOCS_8_PASS; CARGO_NOTICES_76_PASS; ANDROID_COMPONENT_LICENSES_82_PASS
+  provenance: PULL_REQUEST_EVENT_NON_PUBLISHING_NOT_VALID_FOR_PUBLISH
+artifact_license_evidence:
+  cargo: {packages: 44, copied_license_files: 73, unresolved_items: 40, unresolved_package: libc_0.2.191}
+  android: {rows: 185, resolved_gradle_coordinates: 171, four_field_keys_match: 185, unique_keys: 185, unresolved_review_keys: 125, noassertion_rows: 18, modules_without_copied_text: 111, sdk_packages_found: 5, sdk_packages_missing: 0}
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+branch_protection:
+  status: NOT_VERIFIED
+  branch_listing_main_protected: false
+  direct_protection_api: 403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+previous_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_REUSE_AND_REDISTRIBUTION_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_AUTHORSHIP_AND_REDISTRIBUTION_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_AND_NOTICE_ATTRIBUTION
+  RGL-005_through_RGL-013: TECHNICAL_CLOSURES_RECHECKED_NO_REGRESSION; RGL-008_LIVE_PROTECTION_NOT_VERIFIED
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: PRESERVED_NO_NEW_CI_OR_INFRA_FAILURE
+local_toolchain: NOT_RUN_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_CLAIM
+independent_artifact_checks: PYTHON_OUTER_SHA256_MANIFEST_NESTED_ZIP_AND_INVENTORY_RECHECK_PASS
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  REVIEWER: independently re-read current main, rotator-state, PR #9 diff/head/base,
+  exact-SHA CI, audit report and rights gates. Explicitly decide whether RGL-017
+  (unbounded Gradle ZIP member enumeration and missing archive-size cap, P2)
+  may remain a tracked follow-up or must return to DEVELOPER. Decide merge only
+  under ROTATOR_AUTOMATION_POLICY.md and PARITY_ACCEPTANCE.md. Keep PR #9 DRAFT
+  until that independent review is complete. All four external rights/license
+  gates remain OPEN; no approval files, merge, tag, publication or DONE is authorized.
