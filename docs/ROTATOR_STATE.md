@@ -12,9 +12,9 @@ authorization_to_resume: true
 same_root_failure_streak: 1
 
 latest_live_observation:
-  observed_at_utc: "2026-12-08T16:42:16.712Z"
+  observed_at_utc: "2026-12-08T16:47:32.926Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: a566ed95db69b5567d4da15c94cf1e1256107db9
+  rotator_state_head_before_checkpoint: b04011a3d528e592fc71dccc7a6f4fe1bb40446b
   active_release_branch: rotator/release-pipeline-gates-20261208
   candidate_branch_head_sha: d9f176334dffa7699ccf828e258d785097301e71
   active_pr:
@@ -40,40 +40,163 @@ latest_live_observation:
     mobile_bindings_ci_pr:
       run_id: 48107785228
       head_sha: d9f176334dffa7699ccf828e258d785097301e71
-      status: queued
-      android_job: {id: 147624345957, status: in_progress}
-      ios_job: {id: 147624346294, status: queued}
+      status: in_progress
+      conclusion: null
+      android_job: {id: 147624345957, status: completed, conclusion: success}
+      ios_job: {id: 147624346294, status: in_progress, conclusion: null, active_step: "Install pinned header generator"}
+      remaining_ios_steps: [Verify generated C header symbols, native and M8 fixture contract tests, iOS 15 XCFramework build, iOS simulator ABI/client lifecycle smoke, upload artifact]
     release_core_sdk_pr:
       run_id: 48107785233
       head_sha: d9f176334dffa7699ccf828e258d785097301e71
       status: queued
-      verify_job: {id: 147624151983, job_status: completed, conclusion: success}
-      publish_job: {id: 147624155427, job_status: completed, conclusion: skipped}
-      android_job: {id: 147625669590, status: in_progress}
-      ios_job: {id: 147625669665, status: queued}
-      verify_job_step_detail: INCONSISTENT_WITH_JOB_SUMMARY_REQUIRES_RECHECK
+      conclusion: null
+      verify_job: {id: 147624151983, status: completed, conclusion: success}
+      verify_steps: ALL_SUCCESS_OR_EXPECTED_SKIP
+      expected_non_workflow_dispatch_skip: "Validate requested immutable release build inputs"
+      android_job: {id: 147625669590, status: completed, conclusion: success}
+      ios_job: {id: 147625669665, status: queued, conclusion: null}
+      publish_job: {id: 147624155427, status: completed, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING}
     release_core_sdk_push:
       run_id: 48107772965
       head_sha: d9f176334dffa7699ccf828e258d785097301e71
-      status: queued
-      verify_job: {id: 147624111977, job_status: completed, conclusion: success}
-      publish_job: {id: 147624114378, job_status: completed, conclusion: skipped}
-      android_job: {id: 147625851962, status: completed, conclusion: success}
-      ios_job: {id: 147625852210, status: queued}
+      status: completed
+      conclusion: success
+      verify_job: {id: 147624111977, conclusion: success}
+      verify_steps: ALL_SUCCESS_OR_EXPECTED_SKIP
+      android_job: {id: 147625851962, conclusion: success}
+      ios_job: {id: 147625852210, conclusion: success}
+      bundle_assembly_job: {id: 147631895436, conclusion: success}
+      publish_job: {id: 147624114378, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  resolved_step_detail_inconsistency: "Verify job summary and step detail agree; workflow_dispatch-only source validation is an expected skip on PR/push runs."
   observed_ci_failures: NONE
   external_rights_license_gates: ALL_FOUR_OPEN_NOT_APPROVED
   merge_release_tag_done_authorized: false
   counters_preserved: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2}
   next_role: DEVELOPER
   next_task: >-
-    Continue exact-head CI polling for candidate SHA d9f176334dffa7699ccf828e258d785097301e71.
-    Recheck all remaining queued/in-progress Mobile Bindings PR, Release Core SDK PR,
-    and Release Core SDK push jobs/steps; resolve the verify-job step-detail inconsistency.
-    On complete exact-head success, refresh PR #9 body to name the current head and exact CI,
-    then write Developer-to-Auditor handoff and transition role. On failure, collect every
-    failed step/log and prepare one consolidated remediation batch on the same branch/PR.
-    Do not merge, tag, publish, create approval records, close rights/license gates, or mark DONE.
+    Continue exact-head validation on SHA d9f176334dffa7699ccf828e258d785097301e71.
+    Release Core SDK branch-push run 48107772965 is now fully completed/success, including
+    exact-source checks, Android AAR, iOS 15 XCFramework and 20-file candidate bundle assembly;
+    its publish-only job was correctly skipped. Rust Fast CI PR run 48107785425 is also green.
+    Remaining work is Mobile Bindings CI PR run 48107785228 (iOS job 147624346294 currently
+    in progress at Install pinned header generator) and Release Core SDK PR run 48107785233
+    (iOS job 147625669665 queued). Verify all remaining steps/jobs finish successfully at
+    the exact head. Resolve no new failure unless actual failed steps appear. Once all PR
+    workflows are green, refresh PR #9 body with the exact SHA and current run/job evidence,
+    then write a fresh Developer-to-Auditor handoff and transition role. Do not merge, tag,
+    publish, create approvals, close rights/license gates, or mark DONE.
   background_worker: NONE
+
+automation_policy:
+  source: docs/ROTATOR_AUTOMATION_POLICY.md
+  effective_main_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  legacy_six_failure_fuse: RETIRED
+  same_root_failure_switch_threshold: 2
+  cumulative_deep_replan_threshold: null
+  authorization_to_resume_is_gate: false
+
+# Monotonic counters preserved; this observation did not identify a new CI/root/infra failure.
+root_attempt_count: 214
+strategy_switch_count: 35
+infra_failure_count: 2
+last_infra_failure: "Transient GitHub connector RemoteProtocolError (server disconnected); subsequent retry succeeded, no CI failure."
+last_deep_replan_at_root_attempt_count: 204
+
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: d9f176334dffa7699ccf828e258d785097301e71
+patch_sha: d9f176334dffa7699ccf828e258d785097301e71
+acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+main_acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+candidate_docs_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+
+candidate_pr_number: 9
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_state: OPEN_DRAFT; RGL-009_REMEDIATION_IMPLEMENTED; EXACT_HEAD_CI_PARTIAL_GREEN; PR_IOS_JOBS_PENDING; NOT_READY_FOR_AUDIT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_developer_code_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_developer_status: TWO_PHASE_IMMUTABLE_BUNDLE_BUILD_AND_PUBLISH_ONLY; FOUR_GATES_OPEN; PUSH_BUNDLE_BUILT_AND_VALIDATED; PR_IOS_JOBS_IN_PROGRESS
+candidate_pr_changed_files: 8
+candidate_pr_additions: 2815
+candidate_pr_deletions: 29
+candidate_pr_removed_paths: NONE
+parity_matrix_changed: false
+parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+
+candidate_release_workflow_blob_sha: b6908167efc1a80c1338c25aec9ac1915694c24d
+candidate_validator_blob_sha: fca4306b39fc67147b69c843b4ae6d5eb8edb381
+candidate_test_release_authorization_blob_sha: f633a29998bce34e3997b4bcc48c18eb439d4d7f
+candidate_rights_inventory_blob_sha: 365f5c9da0b940b414e0df3c1a56087a91c6c73f
+candidate_ci:
+  exact_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+  rust_fast_ci_pr: {run_id: 48107785425, job_id: 147624166471, status: completed, conclusion: success}
+  mobile_bindings_ci_pr: {run_id: 48107785228, status: in_progress, android_job: 147624345957, android_conclusion: success, ios_job: 147624346294, ios_status: in_progress}
+  release_core_sdk_pr: {run_id: 48107785233, status: queued, verify_job: 147624151983, verify_conclusion: success, android_job: 147625669590, android_conclusion: success, ios_job: 147625669665, ios_status: queued, publish_job: 147624155427, publish_conclusion: skipped}
+  release_core_sdk_push: {run_id: 48107772965, status: completed, conclusion: success, verify_job: 147624111977, android_job: 147625851962, ios_job: 147625852210, bundle_job: 147631895436, publish_job: 147624114378, publish_conclusion: skipped}
+  resolved_verify_step_detail_inconsistency: true
+  observed_ci_failures: NONE
+
+previous_candidate_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-1d2be4c.md
+previous_candidate_audit_report_sha: 2b53bcddc09379a779d8cf1d80116a69d85db3e8
+previous_candidate_audit_reviewed_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+previous_candidate_audit_counts: {p0: 0, p1: 1, p2: 0}
+previous_candidate_audit_decision: RETURN_TO_DEVELOPER_FOR_P1_REMEDIATION_RGL-009
+candidate_audit_report_path: NONE_PENDING_NEW_SHA_AUDIT
+candidate_audit_sha: NONE_PENDING_NEW_SHA_AUDIT
+candidate_audit_reviewed_sha: NONE_PENDING_NEW_SHA_AUDIT
+candidate_review_decision: NOT_ELIGIBLE_PENDING_EXACT_HEAD_CI_AND_INDEPENDENT_AUDIT
+candidate_reviewed_sha: NONE_PENDING_REMEDIATION
+candidate_reviewed_head_sha: NONE_PENDING_REMEDIATION
+candidate_review_report_path: NONE_PENDING_REVIEW
+candidate_review_report_blob_sha: NONE_PENDING_REVIEW
+candidate_review_report_commit_sha: NONE_PENDING_REVIEW
+
+candidate_developer_handoff_path: NONE_PENDING_EXACT_HEAD_CI
+candidate_developer_handoff_blob_sha: NONE_PENDING_EXACT_HEAD_CI
+candidate_auditor_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-1d2be4c.md
+candidate_auditor_handoff_blob_sha: 3edb018e82b82bda4ce143673763f7beadac3b19
+candidate_handoff_commit_sha: NONE_PENDING_EXACT_HEAD_CI
+
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+retained_follow_up: AUD-M8-005_CLOSED_FIX_VERIFIED
+retained_open_gates: [AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, PM-FIXTURE-029_GLOBAL_AUDIT, resolved_build_tool_license_gate, NOTICE_ATTRIBUTION_GATE, maintainer/source-rights authorization, actual published-asset SHA-256 verification]
+rights_gate_values: ALL_FOUR_OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+rgl_001_status: OPEN_UPSTREAM_SOURCE_RIGHTS_NOT_GRANTED
+rgl_002_status: OPEN_120_FIXTURE_ORIGIN_GLOBAL_AUDIT_NOT_COMPLETED
+rgl_003_status: REMEDIATION_IMPLEMENTED; EXACT_HEAD_CI_PARTIAL_GREEN; FRESH_INDEPENDENT_AUDIT_PENDING
+rgl_004_status: TECHNICAL_EVIDENCE_GENERATOR_ADDED; FINAL_INDEPENDENT_REVIEW_AND_DISPOSITION_OPEN
+
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS; RETAINED_MERGED_REFS_ARE_NOT_A_GATE
+historical_branches:
+  - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
+  - rotator/m7-ffi-mobile-bindings-20261207: PR #7 merged; RETIRED_MERGED; retained ref is not a gate
+  - rotator/m8-full-audit-release-gates-20261208: PR #8 merged; RETIRED_MERGED; retained ref is not a gate
+active_release_branch: rotator/release-pipeline-gates-20261208
+active_release_pr_number: 9
+active_release_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+active_milestone_branch: NONE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+last_status_refresh_utc: "2026-12-08T16:47:32.926Z"
+
+next_role: DEVELOPER
+next_task: >-
+  Continue polling exact-head PR iOS job 147624346294 in Mobile Bindings CI run 48107785228
+  and iOS job 147625669665 in Release Core SDK PR run 48107785233. Release Core SDK push
+  run 48107772965 has completed successfully at exact SHA d9f176334dffa7699ccf828e258d785097301e71,
+  including verify, Android, iOS and complete bundle assembly. Rust Fast CI PR is green.
+  On completion of all remaining PR jobs, update PR #9 evidence and hand off the exact candidate
+  SHA to an independent AUDITOR. If an actual step fails, collect all failed logs and do one
+  remediation batch on the same branch/PR. No merge, tag, publish, approval records, gate closure,
+  DONE, or background worker.
+
+handoff_path: NONE_PENDING_EXACT_HEAD_CI
+handoff_sha: NONE_PENDING_EXACT_HEAD_CI
+handoff_commit_sha: NONE_PENDING_EXACT_HEAD_CI
 
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 state_history_archive:
@@ -13736,3 +13859,65 @@ handoff_blob_sha: 395cab906029d8a4c168cb9af7985bbcf2e5eb6d
 next_task: >-
   Independent AUDITOR: audit exact PR head 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6; decide on release-pipeline findings and
   run-specific artifact variance. Do not change code, approve rights, merge PR #9, tag, publish or DONE.
+
+
+# Latest DEVELOPER checkpoint — push Release complete; exact-head PR iOS checks remain active
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-d9f1763-PUSH-GREEN-PR-IOS-PENDING-20261208164732926
+recorded_at_utc: "2026-12-08T16:47:32.926Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: EXACT_HEAD_CI_PARTIAL_GREEN; PUSH_RELEASE_AND_BUNDLE_SUCCESS; PR_IOS_JOBS_PENDING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: b04011a3d528e592fc71dccc7a6f4fe1bb40446b
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_docs_sha: d9f176334dffa7699ccf828e258d785097301e71
+exact_head_ci:
+  rust_fast_ci_pr:
+    run_id: 48107785425
+    job_id: 147624166471
+    conclusion: success
+  mobile_bindings_ci_pr:
+    run_id: 48107785228
+    head_sha: d9f176334dffa7699ccf828e258d785097301e71
+    android_job: {id: 147624345957, conclusion: success}
+    ios_job: {id: 147624346294, status: in_progress, active_step: "Install pinned header generator"}
+  release_core_sdk_pr:
+    run_id: 48107785233
+    head_sha: d9f176334dffa7699ccf828e258d785097301e71
+    verify_job: {id: 147624151983, conclusion: success}
+    android_job: {id: 147625669590, conclusion: success}
+    ios_job: {id: 147625669665, status: queued}
+    publish_job: {id: 147624155427, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING}
+  release_core_sdk_push:
+    run_id: 48107772965
+    head_sha: d9f176334dffa7699ccf828e258d785097301e71
+    conclusion: success
+    verify_job: {id: 147624111977, conclusion: success}
+    android_job: {id: 147625851962, conclusion: success}
+    ios_job: {id: 147625852210, conclusion: success}
+    bundle_assembly_job: {id: 147631895436, conclusion: success}
+    publish_job: {id: 147624114378, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  resolved_verify_step_detail_inconsistency: true
+  observed_ci_failures: NONE
+external_rights_license_gates: ALL_FOUR_OPEN_NOT_APPROVED
+failure_counters: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2, same_root_failure_streak: 1}
+pr_body: STALE_REFERENCES_SUPERSEDED_SHA_1d2be4c; UPDATE_AFTER_ALL_EXACT_HEAD_CI_GREEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue exact-head PR iOS checks on candidate SHA d9f176334dffa7699ccf828e258d785097301e71:
+  Mobile Bindings CI PR run 48107785228 job 147624346294 and Release Core SDK PR run
+  48107785233 job 147625669665. After successful completion, update PR #9 evidence and
+  create fresh developer-to-auditor handoff for this exact SHA. On failure, inspect every
+  failed job/step/log and perform one consolidated remediation batch on the existing branch/PR.
+  Keep all four external gates OPEN; no merge, tag, publish, approvals or DONE.
