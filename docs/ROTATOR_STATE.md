@@ -2958,3 +2958,90 @@ next_task: >-
   logs and remediate the known batch on this existing branch/PR. Do not merge or release.
 
 No background worker or future-session execution was started.
+
+
+## M7 exact-head CI update — Rust Fast passed; platform jobs still active (2026-12-07)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_RUST_FAST_SUCCESS_MOBILE_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+next_role: DEVELOPER
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_changed_files: 38
+pr_additions: 6335
+pr_deletions: 21
+
+latest_exact_head_ci:
+  code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+  rust_fast:
+    run_id: 47958375840
+    job_id: 147114053043
+    status: completed
+    conclusion: success
+    steps:
+      panic_unsafe_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_advisory: success
+      report_m0_seed_state: skipped
+    interpretation: All required Rust Fast gates passed on exact candidate SHA.
+  mobile_bindings:
+    run_id: 47958375370
+    status_at_checkpoint: in_progress
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    android:
+      job_id: 147114175875
+      status_at_checkpoint: in_progress
+      completed_steps: [setup, checkout, rust_toolchain, java17]
+      active_step: Configure Android SDK/NDK/CMake
+      remaining_steps: [gradle_setup, pinned_header_generator, generated_header_validation, core_ffi_tests, verify_m7, aar_build_and_inspection, emulator_jni_runtime_smoke, artifact_upload]
+    ios:
+      job_id: 147114176651
+      status_at_checkpoint: in_progress
+      completed_steps: [setup, checkout, rust_toolchain]
+      active_step: Install pinned header generator
+      remaining_steps: [generated_header_validation, core_ffi_tests, verify_m7, ios15_device_and_simulator_xcframework_build, simulator_runtime_smoke, artifact_upload]
+    artifacts: []
+  superseded_mobile_run:
+    run_id: 47957524758
+    head_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+    status: completed
+    conclusion: cancelled
+    note: Android runtime smoke was cancelled by the new candidate; iOS smoke failed due missing file-local import and its artifact upload was skipped.
+
+counter_update: none; successful Rust Fast exact-head CI adds no failure or infrastructure count.
+root_attempt_count: 150
+strategy_switch_count: 17
+infra_failure_count: 1
+same_root_failure_streak: 1
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+local_preflight: NOT_RUN
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+background_worker: NONE
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-progress-869cb489.md
+next_task: >-
+  DEVELOPER: Continue exact-head Mobile Bindings CI run 47958375370 on SHA
+  869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. Inspect all Android and iOS jobs,
+  every step and all final logs; confirm AAR and XCFramework packaging, Android
+  emulator JNI runtime smoke, iOS simulator ABI/client lifecycle smoke, and both
+  uploaded artifacts. Do not use any earlier SHA as evidence. Only when Mobile
+  Bindings CI passes in full on this exact SHA together with the already-green Rust
+  Fast run 47958375840 may the complete candidate be handed to the independent
+  AUDITOR. Any failure must be fully collected and remediated on this existing PR.
+  Do not merge or release.
+
+No background worker or future-session execution was started.
