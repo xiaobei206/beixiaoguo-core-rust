@@ -140,6 +140,7 @@ m7_accepted_open_p2:
   target_milestone: M8
   deadline: Before any public distribution/release of an AAR that continues to claim minSdk 23
   verification: Either build both Android native ABIs for API 23 and run bounded load/ABI/client/ProfileJSON/Close/injected-host-callback smoke on API 23, or raise/document minSdk 24 and validate package contract; preserve R8/ABI/lifecycle tests
+  current_disposition: REVIEWER_ACCEPTED_API24_PACKAGE_ALTERNATIVE; inventory label corrected on M8 head 6ff165347233b5b135d9977a50781e4444526770
 m8_work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
 m8_branch: rotator/m8-full-audit-release-gates-20261208
 m8_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
@@ -165,10 +166,10 @@ next_task: >-
   root_attempt_count=204, strategy_switch_count=34, infra_failure_count=2 and
   same_root_failure_streak=0. No background worker exists.
 
-handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
-handoff_sha: d39dd171ab9f8931d71a3ed8be0b0b29013b46c3
-handoff_commit_sha: 3d3d58092b8d29df37dd9626480f3d31734c22ce
-handoff_parent_rotator_state_sha: c7dd995cd9f87267cb2f21c7154ad364caecfaf5
+handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-reviewer-6ff1653.md
+handoff_sha: 83578314f41d49fd94c676fecb604e1ac2967a17
+handoff_commit_sha: ec95963e084c3996daf983bcd49a7664155632b5
+handoff_parent_rotator_state_sha: NOT_VERIFIED_FOR_CURRENT_HANDOFF
 
 m8_code_sha: 97ca3a392391449e572501e9412d7d97128b3a43
 m8_docs_and_exact_ci_head_sha: 6ff165347233b5b135d9977a50781e4444526770
@@ -185,6 +186,7 @@ m8_audit_reviewed_pr_head_sha: ce07b83ea9eb59d271527229a5d1999ba1322518
 m8_previous_audit: {reviewed_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, report_sha: 57a356831cf636f9b086f10290be269c1e22f78c, p0: 0, p1: 1, p2: 2}
 m8_developer_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-reviewer-6ff1653.md
 m8_developer_handoff_blob_sha: 83578314f41d49fd94c676fecb604e1ac2967a17
+m8_developer_handoff_commit_sha: ec95963e084c3996daf983bcd49a7664155632b5
 m8_merge_authorized: false
 m8_release_authorized: false
 m8_tag_authorized: false
