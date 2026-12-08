@@ -3715,3 +3715,111 @@ next_task: >-
   branch/PR. Do not self-audit, hand off to Reviewer, merge, tag or release.
 
 No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER live recheck — Android packaged JNI smoke remains active; no CI failure confirmed (2026-12-08 UTC)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_ANDROID_SMOKE_STILL_RUNNING
+checked_at_utc: "2026-12-08T01:24:18Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 21fc501f029a9c656b2a4aeef0a1b73171385aff
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_compare: ahead_by_35; behind_by_0; changed_files=38; additions=6335; deletions=21
+scope: all changed paths previously enumerated within authorized M7 paths/shared allowlist; docs/PARITY_MATRIX.md absent from PR diff
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47958375840
+    job_id: 147114053043
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+    passed_tests: 242
+    failed_tests: 0
+    required_checks: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    dependency_license_advisory: "advisories=ok; bans=ok; licenses=ok; sources=ok"
+  mobile_bindings:
+    run_id: 47958375370
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    conclusion: null
+    last_run_updated_at: "2026-12-08T00:57:45Z"
+    ios:
+      job_id: 147114176651
+      status: completed
+      conclusion: success
+      simulator_smoke: "PASS — exact XCFramework was linked and run in simulator; ABI version, ProfileJSON, concurrent Cancel and close/drain exercised"
+      artifact:
+        id: 16122961583
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 34736100
+        sha256: d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8
+        workflow_run_id: 47958375370
+        workflow_run_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+        expired: false
+    android:
+      job_id: 147114175875
+      status: in_progress
+      conclusion: null
+      successful_steps: [setup, checkout, Rust, Java, Android SDK_NDK_CMake, Gradle, cbindgen, generated_header, M7_tests_and_verifier, AAR_build_and_archive_inspection]
+      active_step: "Boot Android emulator and execute packaged JNI smoke tests"
+      step_number: 11
+      artifact_upload: pending
+      artifact: NOT_YET_PRESENT
+      latest_steps_retrieved_at_utc: "2026-12-08T01:24:18Z"
+      latest_job_log_fetch:
+        response: BlobNotFound_while_job_in_progress
+        classification: NOT_A_CONFIRMED_JOB_FAILURE_OR_INFRA_FAILURE
+    exact_head_required_ci: INCOMPLETE_UNTIL_ANDROID_JOB_AND_WORKFLOW_COMPLETE
+
+developer_static_remediation_review:
+  classification: "DEVELOPER implementation inspection only; not independent audit or acceptance"
+  AUD-M7-001: "Kotlin and Swift wrappers increment active-call leases under a short state lock, release lock before native call, and dispatch Cancel/Close independently; deterministic blocked-call lifecycle tests are present."
+  AUD-M7-002: "CallbackHost has closing admission state, active callback leases, close_called guard, and defers platform close callback until admitted callback count reaches zero; callback lease drops outside platform callback."
+  AUD-M7-003: "ResolvePlayback now takes Runtime begin_operation lease, registers a shared playback cancellation token and uses bounded V103 transport/request budgets for the resolver sequence."
+  AUD-M7-004: "iOS exact-XCFramework simulator smoke passed. Android packaged-JNI emulator smoke is still in progress, so this P1 acceptance gate is not yet closed."
+  AUD-M7-005: "JNI AttachCurrentThread uses JNIEnv** form; prior void** cast warning was removed in current source."
+  AUD-M7-006: "Swift intentional result discard is explicit."
+  AUD-M7-007: "Header verifier normalizes and compares the full generated/checked-in declaration text and includes a drift-probe plus callback layout type assertions."
+  AUD-M7-008: "Current URL validation adds authority/host/port and URI-component checks; independent Auditor must decide whether this meets the prior parser requirement. No independent finding is marked closed here."
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+  rationale: "Android job and step remain in_progress. The job log endpoint again returned BlobNotFound while active; this is not a confirmed failure. No retry, remediation, counter increment, or role transition."
+
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Continue re-fetching exact-head Mobile Bindings run 47958375370 and
+  Android job 147114175875 on SHA 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c.
+  Do not use the unavailable live log blob as a failure. Once Android job completes,
+  retrieve its full log, inspect the emulator packaged JNI smoke result, require job
+  and whole workflow completed/success, and verify Android AAR artifact ID/size/
+  SHA-256/workflow_run.head_sha. Then verify both iOS and Android artifacts share
+  this exact SHA and only then refresh the PR body/handoff and transition to AUDITOR.
+  If a real step failure appears, gather all job/step/log evidence and fix one batch
+  on this existing branch/PR. No self-audit, Reviewer handoff, merge, tag or Release.
+
+No background worker or future-session execution was started.
