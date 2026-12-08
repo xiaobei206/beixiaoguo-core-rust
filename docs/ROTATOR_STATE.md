@@ -12199,3 +12199,61 @@ background_worker: NONE
 
 next_role: DEVELOPER
 next_task: Resume by rereading live PR #9 and state. Poll exact-head runs for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; Rust Fast and both Release Core SDK verification jobs have completed successfully, while Android/iOS platform jobs and Mobile Bindings are still running/queued with no observed failures. Validate completion of all four current exact-head CI runs, verify the completed release-candidate bundle and its SHA256 list, and inspect any failed job/step/log. Only after every required exact-head check and bundle validation passes may work be handed to an independent AUDITOR. Keep source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN until independently accepted. Do not merge, tag, publish or mark DONE.
+
+
+# Latest live checkpoint — exact-head Android artifacts verified; Apple builds pending
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-dd44ab-ANDROID-ARTIFACTS-20261208T140041Z
+recorded_at_utc: 2026-12-08T14:00:41.245Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; IOS_BUILDS_PENDING
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 9eb205c35ba40c37c20fc5df32866d11c865fd1d
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_docs_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_release_workflow_blob_sha: 2439f21a3d34865048c57ab5c3542784436c2fdc
+candidate_diff: {commits: 4, files: 4, additions: 738, deletions: 23}
+current_exact_head_ci:
+  rust_fast_pr: {run_id: 48074627681, job_id: 147506209158, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", conclusion: SUCCESS}
+  release_core_sdk_push:
+    run_id: 48074614116
+    verify_job: {id: 147506165107, conclusion: SUCCESS}
+    android_job: {id: 147507514836, conclusion: SUCCESS}
+    ios_job: {id: 147507514938, status: completed/failure, active_step: "Build and validate iOS 15 device/simulator XCFramework"}
+  release_core_sdk_pr:
+    run_id: 48074627899
+    verify_job: {id: 147506210420, conclusion: SUCCESS}
+    android_job: {id: 147507759373, conclusion: SUCCESS}
+    ios_job: {id: 147507759316, status: queued}
+  mobile_bindings_pr:
+    run_id: 48074627603
+    android_job: {id: 147506421924, conclusion: SUCCESS, smoke_test: "Android emulator library and minified Release AAR smoke passed"}
+    ios_job: {id: 147506422382, status: queued}
+observed_artifacts:
+  release_metadata_pr: {artifact_id: 16173749194, archive_sha256: "13b771240d2e2197b5d4fff7707617e4653ea472861bae9917f62a9bd3adedd8", verified_source_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", cargo_package_count: 44, missing_declared_license_count: 0, missing_registry_license_text_count: 0}
+  release_metadata_push: {artifact_id: 16174362335, archive_sha256: "5b785318580cac3ece59fd0f783a7ff405b98b9edb19429225014f24503688df", verified_source_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", cargo_package_count: 44, missing_declared_license_count: 0, missing_registry_license_text_count: 0}
+  release_android_assets_pr: {artifact_id: 16174906868, archive_sha256: "b8b8a61eb15802cea7140b36d7b7bd08cb091e2d79841c213a60c0a8b7342bc0", aar_sha256: "991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4", verified_source_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", abis: [arm64-v8a, x86_64]}
+  mobile_android_smoke_pr: {artifact_id: 16174661528, archive_sha256: "6c218c8218d50ce8f34ccdca38f895092ca4ef5df02df1614b8d669a44c193c9", aar_sha256: "991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4", verified_job_id: 147506421924, conclusion: SUCCESS}
+  metadata_scope: "Package graph / metadata artifacts only; not the complete release bundle or rights approval."
+artifact_bundle_status: NOT_YET_AVAILABLE; WAITING_FOR_EXACT_HEAD_IOS_BUILDS
+candidate_review_status: NOT_YET_AUDITED
+reviewed_sha: 8e713ab94963be450059e11098081e382c3ea08a
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+root_attempt_count: 207
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Resume by rereading live PR #9 and ROTATOR_STATE. Continue checking exact-head iOS XCFramework jobs 147507514938, 147507759316 and Mobile Bindings iOS job 147506422382. Inspect any failing job/step/log and batch any genuine source/workflow issue on the same PR. Once all required exact-head CI passes, verify the complete non-publishing release-candidate-bundle artifact and SHA256SUMS.txt against every expected file and source_sha; only then hand off to the independent AUDITOR. Keep all source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN; do not merge, tag, publish or mark DONE.
