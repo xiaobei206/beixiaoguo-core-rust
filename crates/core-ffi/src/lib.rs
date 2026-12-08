@@ -129,7 +129,11 @@ impl Client {
         let operation_id = self
             .next_playback_operation_id
             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
-                if current == 0 { None } else { current.checked_add(1) }
+                if current == 0 {
+                    None
+                } else {
+                    current.checked_add(1)
+                }
             })
             .map_err(|_| {
                 ApiError::new(
@@ -659,7 +663,9 @@ fn valid_https_asset_url(raw: &str) -> bool {
     if raw.is_empty()
         || raw.len() > 2_048
         || !raw.is_ascii()
-        || raw.bytes().any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\')
+        || raw
+            .bytes()
+            .any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\')
     {
         return false;
     }
@@ -735,8 +741,14 @@ fn valid_dns_or_ipv4_host(host: &str) -> bool {
         && host.split('.').all(|label| {
             !label.is_empty()
                 && label.len() <= 63
-                && label.as_bytes().first().is_some_and(|byte| byte.is_ascii_alphanumeric())
-                && label.as_bytes().last().is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label
+                    .as_bytes()
+                    .last()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric())
                 && label
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
@@ -1064,7 +1076,10 @@ mod tests {
             "https://xn--bcher-kva.example/a.aar",
         ] {
             let candidate = base.replace("https://updates.example.invalid/a.aar", url);
-            assert!(validate_update_manifest(&candidate).is_ok(), "valid URL rejected: {url}");
+            assert!(
+                validate_update_manifest(&candidate).is_ok(),
+                "valid URL rejected: {url}"
+            );
         }
 
         for url in [
@@ -1085,7 +1100,10 @@ mod tests {
             "https://updates.example.invalid/a.aar#fragment",
         ] {
             let candidate = base.replace("https://updates.example.invalid/a.aar", url);
-            assert!(validate_update_manifest(&candidate).is_err(), "invalid URL accepted: {url}");
+            assert!(
+                validate_update_manifest(&candidate).is_err(),
+                "invalid URL accepted: {url}"
+            );
         }
     }
 

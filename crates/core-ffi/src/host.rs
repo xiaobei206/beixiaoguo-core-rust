@@ -5,8 +5,8 @@
 //! the opaque context for the full client lifetime and must make callbacks thread-safe.
 
 use std::ffi::c_void;
-use std::sync::{Arc, Mutex, MutexGuard};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 use core_model::{CoreError, DeviceProfile, ErrorCode};
@@ -181,9 +181,10 @@ impl CallbackHost {
         if lifecycle.closing {
             return Err(CoreError::new(ErrorCode::Canceled, operation));
         }
-        lifecycle.active_callbacks = lifecycle.active_callbacks.checked_add(1).ok_or_else(|| {
-            CoreError::new(ErrorCode::ConcurrencyLimit, operation)
-        })?;
+        lifecycle.active_callbacks = lifecycle
+            .active_callbacks
+            .checked_add(1)
+            .ok_or_else(|| CoreError::new(ErrorCode::ConcurrencyLimit, operation))?;
         Ok(CallbackLease { host: self })
     }
 
@@ -818,6 +819,12 @@ mod callback_ownership_tests {
         Ok(())
     }
 }
+ 
+#[cfg(test)]
+mod callback_lifecycle_tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
     struct BlockingContext {
         entered: std::sync::mpsc::Sender<()>,
         release: Mutex<std::sync::mpsc::Receiver<()>>,
@@ -904,7 +911,7 @@ mod callback_ownership_tests {
         host.cancel_all();
         assert_eq!(context.cancel_count.load(Ordering::SeqCst), 1);
 
-        // Close signals cancellation but must not release the host context yet.
+        // Closing stops new callback admission but must not release the active context yet.
         host.close();
         assert_eq!(context.cancel_count.load(Ordering::SeqCst), 1);
         assert_eq!(context.close_count.load(Ordering::SeqCst), 0);
@@ -919,4 +926,4 @@ mod callback_ownership_tests {
         assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
         Ok(())
     }
-
+}
