@@ -1,0 +1,32 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.beixiaoguo.core.releaseaar.smoke"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.beixiaoguo.core.releaseaar.smoke"
+        minSdk = 23
+        targetSdk = 35
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    // This is the exact Release AAR produced by build-aar.sh in the same workflow job.
+    implementation(files("../beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar"))
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+}

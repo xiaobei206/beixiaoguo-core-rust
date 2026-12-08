@@ -89,7 +89,7 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
 
-      - name: Boot Android emulator and execute packaged JNI smoke tests
+      - name: Boot Android emulator and execute exact Release AAR smoke tests
         working-directory: bindings/android
         shell: bash
         run: |
@@ -179,11 +179,11 @@ jobs:
           timeout 10s adb -s "$ADB_SERIAL" shell settings put global animator_duration_scale 0
 
           set +e
-          timeout --signal=TERM --kill-after=30s 20m gradle --no-daemon --stacktrace :beixiaoguo-core:connectedDebugAndroidTest
+          timeout --signal=TERM --kill-after=30s 20m gradle --no-daemon --stacktrace :release-aar-smoke:connectedDebugAndroidTest
           TEST_STATUS=$?
           set -e
           if [[ "$TEST_STATUS" -ne 0 ]]; then
-            echo "Packaged Android JNI instrumentation smoke failed or exceeded its 20-minute bound (exit=$TEST_STATUS)." >&2
+            echo "Exact Release AAR emulator smoke failed or exceeded its 20-minute bound (exit=$TEST_STATUS)." >&2
             timeout 20s adb -s "$ADB_SERIAL" logcat -d -t 3000 || true
             tail -n 300 "$EMULATOR_LOG" || true
             exit "$TEST_STATUS"

@@ -333,6 +333,28 @@ public final class BeixiaoguoClient {
     public func resetProfile() throws -> String { try call("ResetProfile") }
     public func replaceDeviceProfile() throws -> String { try call("ReplaceDeviceProfile") }
     public func profileJSON() throws -> String { try call("ProfileJSON") }
+    public func validateUpdateManifest(_ manifestJSON: String) throws -> String {
+        try call("ValidateUpdateManifest", ["manifest_json": manifestJSON])
+    }
+    public func verifyUpdateAsset(
+        manifestJSON: String,
+        platform: String,
+        architecture: String,
+        actualSHA256: String,
+        actualSizeBytes: UInt64,
+        actualCoreVersion: String,
+        actualABIVersion: UInt32 = BeixiaoguoClient.abiVersion
+    ) throws -> String {
+        try call("VerifyUpdateAsset", [
+            "manifest_json": manifestJSON,
+            "platform": platform,
+            "architecture": architecture,
+            "actual_sha256": actualSHA256,
+            "actual_size_bytes": actualSizeBytes,
+            "actual_core_version": actualCoreVersion,
+            "actual_abi_version": actualABIVersion
+        ])
+    }
 
     public func setOperationTimeoutMillis(_ milliseconds: Int64) throws {
         _ = try call("SetOperationTimeoutMillis", ["milliseconds": milliseconds])

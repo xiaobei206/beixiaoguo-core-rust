@@ -69,6 +69,24 @@ Kotlin, the host callback implementations must come from the application's
 authorized implementation—not from copied Go implementation code or production
 credentials embedded in this SDK.
 
+## Update asset verification
+
+\`ValidateUpdateManifest\` validates the schema, current ABI compatibility, HTTPS
+asset locator, digest syntax, size bound and the exact supported target set:
+Android \`arm64-v8a\` / \`x86_64\`, and the iOS \`arm64-device\` XCFramework package.
+It does not claim that a syntactically valid digest matches a downloaded file.
+
+After downloading an asset, the host must compute SHA-256 over the exact bytes
+and count the exact byte length (streaming is permitted, up to the 2 GiB Core
+asset bound). It must also inspect the package's Core version and ABI metadata.
+Call \`verifyUpdateAsset\` on Android or iOS with those observed values. Core
+compares the observed digest, byte length, platform/architecture, Core version
+and ABI against the selected manifest entry and the current ABI; a mismatch
+returns \`invalid_update_asset\`. The SDK does not download, extract, replace
+executables, or implement crash rollback. SHA-256 comparison is an integrity
+check against the supplied manifest, not publisher authentication; the host
+must obtain the manifest through its trusted update channel.
+
 ## Verification and release limits
 
 bindings/scripts/verify-headers.sh, cargo test --locked -p core-ffi, and

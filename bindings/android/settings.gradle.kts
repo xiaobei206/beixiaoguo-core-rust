@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "beixiaoguo-core-mobile"
 include(":beixiaoguo-core")
+include(":release-aar-smoke")

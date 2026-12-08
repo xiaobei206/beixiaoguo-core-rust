@@ -132,8 +132,50 @@ pub fn verify_m7(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
         .into());
     }
 
+    for target in expected_targets {
+        let asset = assets
+            .iter()
+            .find(|asset| {
+                asset["platform"].as_str() == Some(target.0)
+                    && asset["architecture"].as_str() == Some(target.1)
+            })
+            .ok_or_else(|| io::Error::other("M7 target asset disappeared after target validation"))?;
+        let digest = asset["sha256"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("M7 target asset SHA-256 is missing"))?;
+        let size = asset["size_bytes"]
+            .as_u64()
+            .ok_or_else(|| io::Error::other("M7 target asset byte length is missing"))?;
+        let version = manifest["core_version"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("M7 core version is missing"))?;
+        let abi = manifest["minimum_abi_version"]
+            .as_u64()
+            .and_then(|value| u32::try_from(value).ok())
+            .ok_or_else(|| io::Error::other("M7 minimum ABI version is invalid"))?;
+        let verified = crate::verify_update_asset(
+            manifest_source, target.0, target.1, digest, size, version, abi,
+        )
+        .map_err(|error| io::Error::other(error.to_string()))?;
+        if verified["valid"].as_bool() != Some(true) {
+            return Err(io::Error::other("M7 synthetic asset metadata comparison failed").into());
+        }
+    }
+
+    let first = assets.first().ok_or_else(|| io::Error::other("M7 assets are empty"))?;
+    let platform = first["platform"].as_str().ok_or_else(|| io::Error::other("M7 platform missing"))?;
+    let architecture = first["architecture"].as_str().ok_or_else(|| io::Error::other("M7 architecture missing"))?;
+    let digest = first["sha256"].as_str().ok_or_else(|| io::Error::other("M7 digest missing"))?;
+    let size = first["size_bytes"].as_u64().ok_or_else(|| io::Error::other("M7 size missing"))?;
+    let version = manifest["core_version"].as_str().ok_or_else(|| io::Error::other("M7 version missing"))?;
+    if crate::verify_update_asset(
+        manifest_source, platform, architecture, digest, size.saturating_add(1), version, abi_version(),
+    ).is_ok() {
+        return Err(io::Error::other("M7 verifier accepted a mismatched asset byte length").into());
+    }
+
     println!(
-        "M7 verification passed: ABI contract, fixture provenance hashes, mobile API inventory and synthetic update-manifest validation."
+        "M7 verification passed: ABI contract, fixture provenance hashes, mobile API inventory, supported targets and downloaded-asset SHA-256/length/version/ABI comparisons."
     );
     Ok(())
 }

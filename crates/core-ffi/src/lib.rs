@@ -20,8 +20,8 @@ pub mod verify;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::host::{CallbackHost, CallbackRoundTripper};
 use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
@@ -108,7 +108,90 @@ struct Client {
     next_playback_operation_id: AtomicU64,
     last_active_check_ms: AtomicU64,
     closed: AtomicBool,
+    call_gate: ClientCallGate,
+    #[cfg(test)]
+    test_dispatch_hook: Mutex<Option<TestDispatchHook>>,
 }
+
+#[derive(Default)]
+struct CallAdmissionState {
+    closing: bool,
+    active_calls: usize,
+}
+
+#[derive(Default)]
+struct ClientCallGate {
+    state: Mutex<CallAdmissionState>,
+    drained: Condvar,
+}
+
+struct ClientCallLease<'a> {
+    gate: &'a ClientCallGate,
+}
+
+impl ClientCallGate {
+    fn enter(&self) -> ApiResult<ClientCallLease<'_>> {
+        let mut state = lock_unpoison(&self.state);
+        if state.closing {
+            return Err(ApiError::new("closed", "Client is closed."));
+        }
+        state.active_calls = state.active_calls.checked_add(1).ok_or_else(|| {
+            ApiError::new("concurrency_limit", "Client call count is exhausted.")
+        })?;
+        Ok(ClientCallLease { gate: self })
+    }
+
+    fn stop_admission(&self) {
+        let mut state = lock_unpoison(&self.state);
+        state.closing = true;
+        if state.active_calls == 0 {
+            self.drained.notify_all();
+        }
+    }
+
+    fn wait_for_drain(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        let mut state = lock_unpoison(&self.state);
+        while state.active_calls != 0 {
+            let now = Instant::now();
+            if now >= deadline {
+                return false;
+            }
+            let remaining = deadline.saturating_duration_since(now);
+            match self.drained.wait_timeout(state, remaining) {
+                Ok((next, result)) => {
+                    state = next;
+                    if result.timed_out() && state.active_calls != 0 {
+                        return false;
+                    }
+                }
+                Err(poisoned) => {
+                    let (next, _) = poisoned.into_inner();
+                    state = next;
+                }
+            }
+        }
+        true
+    }
+
+    #[cfg(test)]
+    fn is_closing(&self) -> bool {
+        lock_unpoison(&self.state).closing
+    }
+}
+
+impl Drop for ClientCallLease<'_> {
+    fn drop(&mut self) {
+        let mut state = lock_unpoison(&self.gate.state);
+        state.active_calls = state.active_calls.saturating_sub(1);
+        if state.active_calls == 0 {
+            self.gate.drained.notify_all();
+        }
+    }
+}
+
+#[cfg(test)]
+type TestDispatchHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 struct PlaybackCancellationGuard<'a> {
     registry: &'a Mutex<HashMap<u64, PlaybackCancellationToken>>,
@@ -190,6 +273,11 @@ impl Client {
             return Err(ApiError::new("closed", "Client is closed."));
         }
 
+        #[cfg(test)]
+        if let Some(hook) = lock_unpoison(&self.test_dispatch_hook).clone() {
+            hook(operation);
+        }
+
         if let Some(result) = self.dispatch_typed(operation, &args) {
             return result;
         }
@@ -267,6 +355,34 @@ impl Client {
                     "maximum_abi_version": manifest.maximum_abi_version,
                     "asset_count": manifest.assets.len()
                 }))
+            }
+            "VerifyUpdateAsset" => {
+                let source = args.get("manifest_json").and_then(Value::as_str).ok_or_else(|| {
+                    ApiError::new("invalid_update_asset", "manifest_json must be a JSON string.")
+                })?;
+                let platform = args.get("platform").and_then(Value::as_str).ok_or_else(|| {
+                    ApiError::new("invalid_update_asset", "platform must be a string.")
+                })?;
+                let architecture = args.get("architecture").and_then(Value::as_str).ok_or_else(|| {
+                    ApiError::new("invalid_update_asset", "architecture must be a string.")
+                })?;
+                let actual_sha256 = args.get("actual_sha256").and_then(Value::as_str).ok_or_else(|| {
+                    ApiError::new("invalid_update_asset", "actual_sha256 must be a string.")
+                })?;
+                let actual_size_bytes = args.get("actual_size_bytes").and_then(Value::as_u64).ok_or_else(|| {
+                    ApiError::new("invalid_update_asset", "actual_size_bytes must be an unsigned integer.")
+                })?;
+                let actual_core_version = args.get("actual_core_version").and_then(Value::as_str).ok_or_else(|| {
+                    ApiError::new("invalid_update_asset", "actual_core_version must be a string.")
+                })?;
+                let actual_abi_version = args.get("actual_abi_version").and_then(Value::as_u64)
+                    .and_then(|value| u32::try_from(value).ok()).ok_or_else(|| {
+                        ApiError::new("invalid_update_asset", "actual_abi_version must fit u32.")
+                    })?;
+                verify_update_asset(
+                    source, platform, architecture, actual_sha256,
+                    actual_size_bytes, actual_core_version, actual_abi_version,
+                )
             }
             _ if PUBLIC_OPERATIONS.contains(&operation) => Err(ApiError::new(
                 "capability_unavailable",
@@ -413,6 +529,9 @@ fn create_client(
         next_playback_operation_id: AtomicU64::new(1),
         last_active_check_ms: AtomicU64::new(0),
         closed: AtomicBool::new(false),
+        call_gate: ClientCallGate::default(),
+        #[cfg(test)]
+        test_dispatch_hook: Mutex::new(None),
     });
     lock_unpoison(clients()).insert(handle, client);
 
@@ -452,6 +571,7 @@ fn call_client(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value
         ));
     }
     let client = lookup_client(handle)?;
+    let _call_lease = client.call_gate.enter()?;
     client.dispatch(operation, args)
 }
 
@@ -466,6 +586,12 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
         })?
     };
 
+    let grace = Duration::from_millis(u64::from(grace_ms.min(30_000)));
+    let deadline = Instant::now() + grace;
+
+    // Stop all future C-ABI call admission before cancellation. Calls that already
+    // hold a client lease are allowed to finish; no callback is invoked under this lock.
+    client.call_gate.stop_admission();
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
     client.cancel_active_playback();
@@ -474,11 +600,19 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     }
     client.runtime.runtime().cancel_all();
     client.runtime.runtime().cancel_prefetch();
-    let grace = Duration::from_millis(u64::from(grace_ms.min(30_000)));
-    if !client.runtime.close(grace) {
+
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if !client.call_gate.wait_for_drain(remaining) {
         return Err(ApiError::new(
             "close_timeout",
-            "The client is closed; one or more operations did not drain before the grace deadline.",
+            "The client is closed; admitted C-ABI calls did not drain before the grace deadline.",
+        ));
+    }
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if !client.runtime.close(remaining) {
+        return Err(ApiError::new(
+            "close_timeout",
+            "The client is closed; runtime operations or callbacks did not drain before the grace deadline.",
         ));
     }
     *lock_unpoison(&client.profile) = None;
@@ -606,6 +740,22 @@ struct UpdateAsset {
     size_bytes: u64,
 }
 
+fn supported_update_target(platform: &str, architecture: &str) -> bool {
+    matches!(
+        (platform, architecture),
+        ("android", "arm64-v8a")
+            | ("android", "x86_64")
+            | ("ios", "arm64-device")
+    )
+}
+
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
 fn valid_version(value: &str) -> bool {
     let parts = value.split('.').collect::<Vec<_>>();
     parts.len() == 3
@@ -647,15 +797,9 @@ pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest
 
     let mut seen = std::collections::HashSet::new();
     for asset in &manifest.assets {
-        if !matches!(asset.platform.as_str(), "android" | "ios")
-            || asset.architecture.is_empty()
-            || asset.architecture.len() > 64
+        if !supported_update_target(&asset.platform, &asset.architecture)
             || !valid_https_asset_url(&asset.url)
-            || asset.sha256.len() != 64
-            || !asset
-                .sha256
-                .bytes()
-                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+            || !valid_sha256(&asset.sha256)
             || asset.size_bytes == 0
             || asset.size_bytes > MAX_ASSET_BYTES
             || !seen.insert(format!("{}:{}", asset.platform, asset.architecture))
@@ -667,6 +811,64 @@ pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest
         }
     }
     Ok(manifest)
+}
+
+/// Verifies host-observed metadata for the exact downloaded update asset.
+/// The host must hash and count the downloaded bytes before calling this function.
+pub(crate) fn verify_update_asset(
+    source: &str,
+    platform: &str,
+    architecture: &str,
+    actual_sha256: &str,
+    actual_size_bytes: u64,
+    actual_core_version: &str,
+    actual_abi_version: u32,
+) -> ApiResult<Value> {
+    let manifest = validate_update_manifest(source).map_err(|_| {
+        ApiError::new("invalid_update_asset", "The update manifest is invalid.")
+    })?;
+    if !supported_update_target(platform, architecture)
+        || !valid_sha256(actual_sha256)
+        || actual_size_bytes == 0
+        || actual_size_bytes > MAX_ASSET_BYTES
+        || !valid_version(actual_core_version)
+        || actual_core_version != manifest.core_version
+        || actual_abi_version != ABI_VERSION
+        || actual_abi_version < manifest.minimum_abi_version
+        || actual_abi_version > manifest.maximum_abi_version
+    {
+        return Err(ApiError::new(
+            "invalid_update_asset",
+            "Observed asset metadata does not match the supported platform, version, ABI, digest or size contract.",
+        ));
+    }
+
+    let asset = manifest
+        .assets
+        .iter()
+        .find(|asset| asset.platform == platform && asset.architecture == architecture)
+        .ok_or_else(|| {
+            ApiError::new(
+                "invalid_update_asset",
+                "The manifest does not declare this supported platform/architecture target.",
+            )
+        })?;
+    if actual_sha256 != asset.sha256 || actual_size_bytes != asset.size_bytes {
+        return Err(ApiError::new(
+            "invalid_update_asset",
+            "The downloaded asset SHA-256 or byte length does not match the manifest.",
+        ));
+    }
+
+    Ok(json!({
+        "valid": true,
+        "platform": platform,
+        "architecture": architecture,
+        "core_version": actual_core_version,
+        "abi_version": actual_abi_version,
+        "sha256": actual_sha256,
+        "size_bytes": actual_size_bytes
+    }))
 }
 
 /// Strict, dependency-free RFC 3986 HTTPS URI subset for update assets.
@@ -902,9 +1104,12 @@ pub fn public_mobile_operations() -> &'static [&'static str] {
 mod tests {
     use super::{
         abi_version, invoke_call, invoke_close, invoke_create, public_mobile_operations,
-        validate_update_manifest,
+        validate_update_manifest, verify_update_asset, lookup_client, lock_unpoison,
     };
     use serde_json::{Value, json};
+    use std::sync::{Arc, Barrier, mpsc};
+    use std::thread;
+    use std::time::{Duration, Instant};
 
     fn valid_device_json() -> &'static str {
         r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#
@@ -928,6 +1133,104 @@ mod tests {
                 byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()
             }
         }));
+    }
+
+    fn raw_ffi_envelope(pointer: *mut std::os::raw::c_char) -> Result<Value, String> {
+        if pointer.is_null() {
+            return Err("C ABI returned a null response pointer".to_owned());
+        }
+        let text = unsafe { std::ffi::CStr::from_ptr(pointer) }
+            .to_str()
+            .map_err(|error| error.to_string())?
+            .to_owned();
+        unsafe { crate::ffi::bxg_free_string(pointer) };
+        serde_json::from_str(&text).map_err(|error| error.to_string())
+    }
+
+    fn raw_ffi_call(handle: u64, operation: &'static str) -> Result<Value, String> {
+        let arguments = b"{}";
+        let pointer = unsafe {
+            crate::ffi::bxg_client_call_json(
+                handle,
+                operation.as_ptr(),
+                operation.len(),
+                arguments.as_ptr(),
+                arguments.len(),
+            )
+        };
+        raw_ffi_envelope(pointer)
+    }
+
+    fn raw_ffi_close(handle: u64) -> Result<Value, String> {
+        raw_ffi_envelope(crate::ffi::bxg_client_close(handle, 5_000))
+    }
+
+    fn assert_c_abi_close_drains_admitted_call(
+        operation: &'static str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let created = invoke_create(valid_device_json(), "")?;
+        let handle = created["handle"].as_u64().ok_or("missing handle")?;
+        let client = lookup_client(handle)?;
+        let entered = Arc::new(Barrier::new(2));
+        let release = Arc::new(Barrier::new(2));
+        let hook_entered = Arc::clone(&entered);
+        let hook_release = Arc::clone(&release);
+        let hook: TestDispatchHook = Arc::new(move |current| {
+            if current == operation {
+                hook_entered.wait();
+                hook_release.wait();
+            }
+        });
+        *lock_unpoison(&client.test_dispatch_hook) = Some(hook);
+
+        let operation_thread = thread::spawn(move || raw_ffi_call(handle, operation));
+        entered.wait();
+
+        let (closing_tx, closing_rx) = mpsc::channel();
+        let close_thread = thread::spawn(move || {
+            let _ = closing_tx.send(());
+            raw_ffi_close(handle)
+        });
+        closing_rx.recv_timeout(Duration::from_secs(2))?;
+
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !client.call_gate.is_closing() && Instant::now() < deadline {
+            thread::yield_now();
+        }
+        assert!(client.call_gate.is_closing(), "Close did not stop call admission");
+        assert!(
+            !close_thread.is_finished(),
+            "Close returned while a pre-admitted C-ABI call was still blocked"
+        );
+
+        release.wait();
+        let operation_envelope = operation_thread
+            .join()
+            .map_err(|_| "C-ABI operation thread panicked")?
+            .map_err(std::io::Error::other)?;
+        let close_envelope = close_thread
+            .join()
+            .map_err(|_| "C-ABI close thread panicked")?
+            .map_err(std::io::Error::other)?;
+        assert_eq!(operation_envelope["ok"].as_bool(), Some(true));
+        assert_eq!(close_envelope["ok"].as_bool(), Some(true));
+        assert!(
+            lock_unpoison(&client.profile).is_none(),
+            "profile state remained after C-ABI Close returned"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn c_abi_close_drains_profile_json_before_releasing_profile_state()
+    -> Result<(), Box<dyn std::error::Error>> {
+        assert_c_abi_close_drains_admitted_call("ProfileJSON")
+    }
+
+    #[test]
+    fn c_abi_close_drains_profile_lifecycle_mutation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        assert_c_abi_close_drains_admitted_call("ResetProfile")
     }
 
     #[test]
@@ -1075,7 +1378,7 @@ mod tests {
 
     #[test]
     fn update_manifest_validates_https_uri_authority_and_components() {
-        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"ios","architecture":"arm64","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"ios","architecture":"arm64-device","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
 
         for url in [
             "https://updates.example.invalid/a.aar",
@@ -1115,6 +1418,44 @@ mod tests {
                 "invalid URL accepted: {url}"
             );
         }
+    }
+
+    #[test]
+    fn update_manifest_rejects_unsupported_platform_architecture_pairs() {
+        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        for (platform, architecture) in [
+            ("ios", "x86_64"),
+            ("ios", "arm64"),
+            ("android", "arm64-device"),
+            ("android", "arm64"),
+            ("android", "armeabi-v7a"),
+        ] {
+            let candidate = base
+                .replace("\"platform\":\"android\"", &format!("\"platform\":\"{platform}\""))
+                .replace("\"architecture\":\"arm64-v8a\"", &format!("\"architecture\":\"{architecture}\""));
+            assert!(
+                validate_update_manifest(&candidate).is_err(),
+                "unsupported target accepted: {platform}/{architecture}"
+            );
+        }
+    }
+
+    #[test]
+    fn update_asset_verification_compares_hash_size_target_version_and_abi() {
+        let manifest = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        let hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let valid = verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 1);
+        assert!(valid.is_ok(), "valid asset metadata rejected: {valid:?}");
+        assert_eq!(valid.expect("checked above")["valid"].as_bool(), Some(true));
+
+        let wrong_hash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        assert!(verify_update_asset(manifest, "android", "arm64-v8a", wrong_hash, 42, "0.1.0", 1).is_err());
+        assert!(verify_update_asset(manifest, "android", "arm64-v8a", hash, 41, "0.1.0", 1).is_err());
+        assert!(verify_update_asset(manifest, "ios", "x86_64", hash, 42, "0.1.0", 1).is_err());
+        assert!(verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 1).is_err());
+        assert!(verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.2.0", 1).is_err());
+        assert!(verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 2).is_err());
+        assert!(verify_update_asset(manifest, "android", "arm64-v8a", "not-a-digest", 42, "0.1.0", 1).is_err());
     }
 
     #[test]

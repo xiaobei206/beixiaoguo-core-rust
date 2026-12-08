@@ -153,6 +153,26 @@ class BeixiaoguoClient internal constructor(
     fun resetProfile(): String = call("ResetProfile")
     fun replaceDeviceProfile(): String = call("ReplaceDeviceProfile")
     fun profileJSON(): String = call("ProfileJSON")
+    fun validateUpdateManifest(manifestJSON: String): String =
+        call("ValidateUpdateManifest", "manifest_json" to manifestJSON)
+    fun verifyUpdateAsset(
+        manifestJSON: String,
+        platform: String,
+        architecture: String,
+        actualSHA256: String,
+        actualSizeBytes: Long,
+        actualCoreVersion: String,
+        actualABIVersion: Long = ABI_VERSION
+    ): String = call(
+        "VerifyUpdateAsset",
+        "manifest_json" to manifestJSON,
+        "platform" to platform,
+        "architecture" to architecture,
+        "actual_sha256" to actualSHA256,
+        "actual_size_bytes" to actualSizeBytes,
+        "actual_core_version" to actualCoreVersion,
+        "actual_abi_version" to actualABIVersion
+    )
 
     fun setOperationTimeoutMillis(milliseconds: Long) {
         call("SetOperationTimeoutMillis", "milliseconds" to milliseconds)

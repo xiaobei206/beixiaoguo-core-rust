@@ -184,7 +184,9 @@ pub unsafe extern "C" fn bxg_free_string(value: *mut c_char) {
 
 #[cfg(test)]
 mod tests {
-    use super::{bxg_client_call_json, bxg_client_close, bxg_client_create_json, bxg_free_string};
+    use super::{
+        bxg_client_call_json, bxg_client_close, bxg_client_create_json, bxg_free_string, guarded,
+    };
     use serde_json::Value;
     use std::ffi::CStr;
 
@@ -230,6 +232,21 @@ mod tests {
         let closed_json: Value = serde_json::from_str(closed_text)?;
         assert_eq!(closed_json["ok"].as_bool(), Some(true));
         unsafe { bxg_free_string(closed) };
+        Ok(())
+    }
+
+    #[test]
+    fn guarded_abi_panic_returns_owned_error_envelope()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let response = guarded(|| -> Result<Value, crate::ApiError> {
+            panic!("synthetic M7 panic-boundary regression");
+        });
+        assert!(!response.is_null());
+        let text = unsafe { CStr::from_ptr(response) }.to_str()?.to_owned();
+        unsafe { bxg_free_string(response) };
+        let envelope: Value = serde_json::from_str(&text)?;
+        assert_eq!(envelope["ok"].as_bool(), Some(false));
+        assert_eq!(envelope["error"]["code"].as_str(), Some("panic"));
         Ok(())
     }
 
