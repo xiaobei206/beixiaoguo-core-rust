@@ -2098,11 +2098,10 @@ mod tests {
 
             heartbeat_release.send(())?;
             assert!(join_lifecycle_worker(first)?.is_ok());
+            let second_result = second_result_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
-                second_result_rx
-                    .recv_timeout(Duration::from_secs(2))?
-                    .is_ok(),
-                "the waiting revalidation caller must reuse the refreshed TTL state"
+                second_result.is_ok(),
+                "the waiting revalidation caller must reuse the refreshed TTL state; result={second_result:?}"
             );
             join_lifecycle_worker(second)?;
             assert_eq!(
