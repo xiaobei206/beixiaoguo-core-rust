@@ -13921,3 +13921,133 @@ next_task: >-
   create fresh developer-to-auditor handoff for this exact SHA. On failure, inspect every
   failed job/step/log and perform one consolidated remediation batch on the existing branch/PR.
   Keep all four external gates OPEN; no merge, tag, publish, approvals or DONE.
+
+# Latest DEVELOPER → AUDITOR checkpoint — exact-head Release CI green; both candidate bundles independently validated
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-d9f1763-TO-AUDITOR-20261208165444
+recorded_at_utc: "2026-12-08T16:55:46.369Z"
+role_at_checkpoint: DEVELOPER
+previous_role: DEVELOPER
+next_role: AUDITOR
+status_at_checkpoint: EXACT_HEAD_REQUIRED_CI_GREEN; PR_AND_PUSH_BUNDLES_INDEPENDENTLY_VALIDATED; FRESH_AUDIT_PENDING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 004b39656c47942c03efa33bb337e02b89db14d4
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_docs_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_pr_diff: {changed_files: 8, additions: 2815, deletions: 29}
+candidate_pr_body_updated_at_utc: "2026-12-08T16:54:14Z"
+candidate_release_workflow_blob_sha: b6908167efc1a80c1338c25aec9ac1915694c24d
+candidate_validator_blob_sha: fca4306b39fc67147b69c843b4ae6d5eb8edb381
+candidate_gradle_collector_blob_sha: cc9f7c51b5ac4e52ed147194753f590a47229ff3
+candidate_rights_inventory_blob_sha: 365f5c9da0b940b414e0df3c1a56087a91c6c73f
+parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+parity_acceptance_blob_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+exact_head_ci:
+  head_sha: d9f176334dffa7699ccf828e258d785097301e71
+  rust_fast_pr: {run_id: 48107785425, job_id: 147624166471, conclusion: success}
+  mobile_bindings_pr:
+    run_id: 48107785228
+    android_job: {id: 147624345957, conclusion: success}
+    ios_job: {id: 147624346294, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48107785233
+    verify_job: {id: 147624151983, conclusion: success}
+    android_job: {id: 147625669590, conclusion: success}
+    ios_job: {id: 147625669665, conclusion: success}
+    bundle_job: {id: 147635288430, conclusion: success}
+    publish_job: {id: 147624155427, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING}
+  release_core_sdk_push:
+    run_id: 48107772965
+    verify_job: {id: 147624111977, conclusion: success}
+    android_job: {id: 147625851962, conclusion: success}
+    ios_job: {id: 147625852210, conclusion: success}
+    bundle_job: {id: 147631895436, conclusion: success}
+    publish_job: {id: 147624114378, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  observed_exact_head_ci_failures: NONE
+candidate_bundles:
+  pr:
+    run_id: 48107785233
+    artifact_id: 16190563266
+    archive_bytes: 36591365
+    archive_sha256: 49942e93e855c65c407c4125440c17c9503e650afb88f4e88d514effd3c90219
+    zip_integrity: PASS
+    manifest_entries: 20
+    actual_payload_files: 20
+    manifest_equals_payload_set: true
+    recomputed_hashes: 20_OF_20_PASS
+    metadata_source_sha: d9f176334dffa7699ccf828e258d785097301e71
+    package_version: candidate-d9f176334dffa7699ccf828e258d785097301e71
+  push:
+    run_id: 48107772965
+    artifact_id: 16190970447
+    archive_bytes: 36591371
+    archive_sha256: dd412219b458b366e64aa846e62b217c0b0383b906f79ea1ab70b0d634723bf5
+    zip_integrity: PASS
+    manifest_entries: 20
+    actual_payload_files: 20
+    manifest_equals_payload_set: true
+    recomputed_hashes: 20_OF_20_PASS
+    metadata_source_sha: d9f176334dffa7699ccf828e258d785097301e71
+    package_version: candidate-d9f176334dffa7699ccf828e258d785097301e71
+  cross_run_comparison:
+    same_payload_paths: true
+    byte_identical_assets: 8
+    run_scoped_different_assets: 12
+    xcframework_inner_paths: 12
+    xcframework_inner_payloads_equal: true
+    android_inventory_rows: 185
+    android_resolved_gradle_coordinates: 171
+    noassertion_license_metadata_rows: 18
+    resolved_modules_without_copied_license_notice_text: 111
+    expected_android_sdk_packages: 5
+    found_android_sdk_packages: 5
+    missing_android_sdk_packages: 0
+    review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  all_variance_disclosed_for_auditor: true
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED; API_READ_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN_secret: NOT_VERIFIED; NOT_READABLE_BY_CURRENT_CONNECTOR
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+  repository_releases_api: EMPTY
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+pr_reviews: NONE
+pr_review_threads: NONE
+pr_review_comments: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-d9f1763.md
+handoff_blob_sha: 369a8f110d233a51e7d3842c22446bcdb73d838a
+background_worker: NONE
+next_task: >-
+  Independent AUDITOR: re-fetch and audit the complete PR #9 diff at exact head
+  d9f176334dffa7699ccf828e258d785097301e71. Independently review the current release workflow,
+  authorization validator and synthetic tests; all KEEP and the four open release gates; exact-head
+  Rust/Mobile/Release CI; both 20-file candidate bundles and their independent SHA-256 manifests;
+  run-scoped variance across 12 payload assets (including 171/185 Android evidence-key changes);
+  XCFramework inner-file equality; and Android/toolchain license evidence (185 rows, 18 NOASSERTION,
+  111 rows lacking copied license/NOTICE text). Reassess historical RGL-003/RGL-004 only for this
+  exact SHA; preserve RGL-001/RGL-002 unless genuine rights/provenance evidence is produced. Do not
+  change production code/tests, fabricate or approve rights, merge, tag, publish or mark DONE.
+  Write an exact-SHA audit report and next-role handoff to rotator-state. Previous candidate audits
+  are not valid for this SHA.
+
