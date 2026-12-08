@@ -80,3 +80,24 @@ Local Rust/Cargo/Gradle/Xcode toolchains are unavailable in this execution envir
 ## Next action
 
 Continue checking the live workflow runs/jobs/steps for the exact SHA above. When all required Rust Fast CI, Release Core SDK PR/push verification and platform build jobs, and Mobile Bindings PR Android/iOS checks are completed successfully, write a final Developer handoff with those exact run/job/step conclusions and hand this SHA to an independent AUDITOR. If any current-SHA job fails, retrieve every failed job/step/log, classify the root cause and remediate in one batch on this same branch/PR; rerun CI on the resulting exact new SHA. Do not self-audit, approve, merge, publish or close any rights/license gate.
+
+
+## CI progress update — exact candidate 0d3293be — 2026-12-08T22:13Z
+
+This addendum supersedes the earlier "still running" status for the Release Core SDK push platform jobs and the earlier running status for the Release Core SDK PR Android job. The exact head remains `0d3293be122bae6d8369cc3aa294f97ee35ea8a1`; the branch and PR did not move.
+
+Completed on the exact SHA:
+- Rust Fast CI PR run `48172629356`, job `147854288377`: SUCCESS.
+- Release Core SDK PR run `48172629169`, verification job `147854287312`: SUCCESS; Android AAR job `147855915053`: SUCCESS; iOS XCFramework job `147855915036`: QUEUED at last check.
+- Release Core SDK push run `48172612466`: workflow SUCCESS. Verification job `147854225729`, Android AAR job `147855793938`, iOS XCFramework job `147855794045`, and non-publishing bundle freeze job `147858137229`: all SUCCESS.
+- Mobile Bindings CI PR run `48172629310`, Android AAR / minified Release smoke job `147854477637`: SUCCESS. iOS XCFramework / simulator job `147854476992`: still IN_PROGRESS at `Run iOS simulator ABI and client lifecycle smoke`; no failure step observed.
+
+The successful Release Core SDK push run produced, without public publication:
+- `release-candidate-bundle`, artifact ID `16221949665`, 36,570,373 bytes, digest `sha256:c75b02143407ec34209342589b38f67d54f646bad00afc8eeb6f658c531a9d8b`, expiry `2027-03-08T22:06:05Z`.
+- `release-android-assets`, artifact ID `16223302966`, digest `sha256:e7c1f732329663c885ce34b01ecc14a04ac1ac82e8f71db7e172d9eff7081636`.
+- `release-ios-assets`, artifact ID `16222943063`, digest `sha256:a24c21a2a78937bb0583ac8f2f75c7e11e56d5e7a4d622867d30f5c5f126dde1`.
+- `release-metadata`, artifact ID `16223951001`, digest `sha256:86be7a65493dd5ce450e7aa169ba5a2371d3e0ed1a46d96ab83a8f9a1853ef5f`.
+
+The release-candidate bundle is a non-publishing Actions artifact, not a GitHub Release. The publish-only job was skipped by the expected non-tag guard. The independent Auditor should download and inspect artifact `16221949665` from run `48172612466` and bind findings to its digest along with the exact source SHA. It is not legal approval or publication.
+
+Remaining exact-SHA gates before Auditor handoff: finish Mobile Bindings CI iOS job `147854476992` and Release Core SDK PR iOS job `147855915036`; confirm the parent PR workflow reaches a terminal success and no failures emerge. Prior Audit/Review does not cover this candidate. All four external rights/license gates stay OPEN, PR #9 stays DRAFT, and no merge/tag/public release/DONE is authorized.

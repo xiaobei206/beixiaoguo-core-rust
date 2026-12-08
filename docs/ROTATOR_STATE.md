@@ -18787,3 +18787,72 @@ next_task: >-
   and hand off to an independent AUDITOR; if any fail, fetch all failed logs and batch-fix
   on the existing branch/PR, then revalidate the new exact SHA. Keep PR #9 DRAFT and all
   four rights/license gates OPEN; do not merge, approve, tag, publish or mark DONE.
+
+
+## Developer progress checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — PUSH CI GREEN; PR iOS SMOKE REMAINS
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-RGL017-0D3293BE-PUSH-CI-GREEN-20261208
+recorded_at_utc: "2026-12-08T22:13Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: bfe8447043ecfb0b8d3d249c93d8a38793309f78
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+remediation_status: RGL-017_IMPLEMENTED; RUST_FAST_AND_RELEASE_VERIFICATION_GREEN; PUSH_PLATFORM_AND_FREEZE_GREEN; PR_MOBILE_IOS_AND_RELEASE_IOS_PENDING
+exact_sha_ci:
+  head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  rust_fast_ci_pr: {run_id: 48172629356, job_id: 147854288377, status: completed, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48172629169
+    verify_job: {id: 147854287312, status: completed, conclusion: success}
+    android_job: {id: 147855915053, status: completed, conclusion: success}
+    ios_job: {id: 147855915036, status: queued}
+    publish_job: {id: 147854290133, status: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48172612466
+    workflow_status: completed
+    workflow_conclusion: success
+    verify_job: {id: 147854225729, status: completed, conclusion: success}
+    android_job: {id: 147855793938, status: completed, conclusion: success}
+    ios_job: {id: 147855794045, status: completed, conclusion: success}
+    bundle_freeze_job: {id: 147858137229, status: completed, conclusion: success}
+    publish_job: {id: 147854228709, status: skipped_by_non_tag_guard}
+    candidate_bundle_artifact: {id: 16221949665, name: release-candidate-bundle, size_bytes: 36570373, digest: "sha256:c75b02143407ec34209342589b38f67d54f646bad00afc8eeb6f658c531a9d8b"}
+  mobile_bindings_ci_pr:
+    run_id: 48172629310
+    android_job: {id: 147854477637, status: completed, conclusion: success}
+    ios_job: {id: 147854476992, status: in_progress, active_step: "Run iOS simulator ABI and client lifecycle smoke"}
+  candidate_audit_sha: PENDING_FRESH_AUDIT_OF_0D3293BE
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 217
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: NO_CURRENT_SHA_CI_FAILURE_OBSERVED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+background_worker: NONE
+next_task: >-
+  DEVELOPER: finish monitoring Mobile Bindings CI PR job 147854476992 and Release Core SDK PR iOS job
+  147855915036 on exact SHA 0d3293be122bae6d8369cc3aa294f97ee35ea8a1. Rust Fast, Release Core SDK
+  PR verification/Android, and full Release Core SDK push (verification, Android, iOS, candidate bundle
+  freeze) are green. Once the outstanding exact-SHA PR iOS/simulator checks and workflow run complete
+  successfully, record final job/step conclusions and pass SHA 0d3293be to an independent AUDITOR;
+  require review of candidate artifact 16221949665 from run 48172612466. If any job fails, collect all
+  failed logs and fix in one batch on the same branch/PR, then rerun exact-SHA CI. Keep PR #9 DRAFT
+  and all four rights/license gates OPEN; never merge, tag, publish or mark DONE from this checkpoint.
