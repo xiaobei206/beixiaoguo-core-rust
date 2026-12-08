@@ -77,8 +77,9 @@ test "$(cat "$TEMP_DIR/unowned-output/sentinel.txt")" = "keep-unowned"
 # Exercise Cargo metadata's explicit license_file and nested license/NOTICE collection.
 SYNTHETIC_PACKAGE_DIR="$TEMP_DIR/synthetic-package"
 UNSAFE_PACKAGE_DIR="$TEMP_DIR/unsafe-synthetic-package"
+DEEP_PACKAGE_DIR="$TEMP_DIR/deep-synthetic-package"
 FAKE_BIN_DIR="$TEMP_DIR/fake-bin"
-mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$FAKE_BIN_DIR"
+mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$FAKE_BIN_DIR"
 printf '%s\n' '[package]' 'name = "synthetic-license-fixture"' 'version = "1.2.3"' 'license = "MIT"' 'license-file = "licenses/CUSTOM-LICENSE.txt"' > "$SYNTHETIC_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "synthetic root LICENSE" > "$SYNTHETIC_PACKAGE_DIR/LICENSE"
 printf '%s\n' "synthetic nested NOTICE" > "$SYNTHETIC_PACKAGE_DIR/licenses/NOTICE"
@@ -86,10 +87,13 @@ printf '%s\n' "synthetic custom license" > "$SYNTHETIC_PACKAGE_DIR/licenses/CUST
 printf '%s\n' "outside secret license text" > "$TEMP_DIR/outside-license.txt"
 printf '%s\n' '[package]' 'name = "unsafe-synthetic-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' 'license-file = "../outside-license.txt"' > "$UNSAFE_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "untrusted package root license" > "$UNSAFE_PACKAGE_DIR/LICENSE"
+printf '%s\n' '[package]' 'name = "synthetic-deep-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' > "$DEEP_PACKAGE_DIR/Cargo.toml"
+printf '%s\n' "synthetic deep fixture root LICENSE" > "$DEEP_PACKAGE_DIR/LICENSE"
+printf '%s\n' "synthetic deep fixture NOTICE" > "$DEEP_PACKAGE_DIR/a/b/c/d/e/NOTICE"
 ln -s "$TEMP_DIR/outside-license.txt" "$UNSAFE_PACKAGE_DIR/licenses/SYMLINKED-NOTICE.txt"
 
 REAL_CARGO_BIN="$(command -v cargo)"
-export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR
+export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR DEEP_PACKAGE_DIR
 cat > "$TEMP_DIR/augment-cargo-metadata.py" <<'PY'
 import json
 import os
@@ -117,6 +121,10 @@ metadata["packages"].append(package(
 metadata["packages"].append(package(
     "unsafe-synthetic-license-fixture", "1.0.0",
     Path(os.environ["UNSAFE_PACKAGE_DIR"]), "../outside-license.txt",
+))
+metadata["packages"].append(package(
+    "synthetic-deep-license-fixture", "1.0.0",
+    Path(os.environ["DEEP_PACKAGE_DIR"]), "",
 ))
 json.dump(metadata, sys.stdout)
 PY
@@ -155,7 +163,13 @@ required = {
 assert required.issubset(set(fixture["license_files"].split(";"))), fixture["license_files"]
 unsafe = rows["unsafe-synthetic-license-fixture"]
 assert unsafe["license_files"] == "NOT_FOUND", unsafe["license_files"]
+deep = rows["synthetic-deep-license-fixture"]
+assert deep["license_files"] == "NOT_FOUND", deep["license_files"]
 metadata = json.loads((output / "release-package-metadata.json").read_text(encoding="utf-8"))
+assert any(
+    "synthetic-deep-license-fixture@1.0.0: nested license/NOTICE scan reached the depth-4 cap; skipped subtree a/b/c/d/e" in item
+    for item in metadata["unresolved_cargo_items"]
+), metadata["unresolved_cargo_items"]
 assert any("manifest license_file is missing or unsafe" in item for item in metadata["unresolved_cargo_items"])
 with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
     names = set(archive.namelist())

@@ -68,6 +68,85 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             self.assertEqual(len(texts), 2)
             self.assertTrue(any("LICENSE" in name for name, _ in texts))
 
+    def test_unsafe_zip_member_paths_are_omitted_and_recorded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module_dir = root / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            module_dir.mkdir(parents=True)
+            with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", "safe license text\\n")
+                archive.writestr("licenses/NOTICE.txt", "safe notice text\\n")
+                archive.writestr(r"META-INF\LICENSE\..\..\..\..\..\escaped.txt", "backslash traversal")
+                archive.writestr("../NOTICE", "forward traversal")
+                archive.writestr("/META-INF/NOTICE", "absolute path")
+                archive.writestr("C:/../../NOTICE", "drive path")
+                archive.writestr("C:NOTICE", "drive-relative path")
+                archive.writestr("META-INF//NOTICE", "empty path segment")
+                archive.writestr("META-INF/./NOTICE", "dot path segment")
+                archive.writestr("META-INF/NOTICE\\x01.txt", "control character")
+
+            texts, status = MODULE.collect_license_texts(
+                root / "cache", "org.example", "demo-lib", "1.2.3"
+            )
+            self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED")
+            self.assertEqual(
+                {name.rsplit("/", 1)[-1] for name, _ in texts},
+                {"LICENSE", "NOTICE.txt"},
+            )
+            for name, _ in texts:
+                self.assertNotIn(chr(92), name)
+                self.assertNotIn("/../", name)
+                self.assertFalse(name.startswith("/"))
+
+    def test_report_hash_changes_do_not_change_component_review_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            report = Path(temp) / "runtime.txt"
+            report.write_text(
+                "+--- org.example:demo-lib:1.2.3\\nBUILD SUCCESSFUL in 7s\\n",
+                encoding="utf-8",
+            )
+            first_components = {}
+            first_report_hash = MODULE.parse_report(
+                report, "ANDROID_PRODUCTION_RUNTIME", first_components
+            )
+            first_item = first_components["org.example:demo-lib:1.2.3"]
+            first_row = {
+                "component_type": "MAVEN_GRADLE_MODULE",
+                "coordinate": "org.example:demo-lib:1.2.3",
+                "version": "1.2.3",
+                "scope": "ANDROID_PRODUCTION_RUNTIME",
+                "source_evidence": ";".join(sorted(first_item["evidence"])),
+            }
+            first_key = MODULE.review_key_for_row(first_row)
+
+            report.write_text(
+                "+--- org.example:demo-lib:1.2.3\\nBUILD SUCCESSFUL in 11s; unrelated footer changed\\n",
+                encoding="utf-8",
+            )
+            second_components = {}
+            second_report_hash = MODULE.parse_report(
+                report, "ANDROID_PRODUCTION_RUNTIME", second_components
+            )
+            second_item = second_components["org.example:demo-lib:1.2.3"]
+            second_row = {
+                **first_row,
+                "source_evidence": ";".join(sorted(second_item["evidence"])),
+            }
+            second_key = MODULE.review_key_for_row(second_row)
+
+            self.assertNotEqual(first_report_hash, second_report_hash)
+            self.assertEqual(first_row["source_evidence"], second_row["source_evidence"])
+            self.assertEqual(first_key, second_key)
+            for field, changed_value in (
+                ("component_type", "ANDROID_SDK_PACKAGE"),
+                ("coordinate", "org.example:demo-lib:1.2.4"),
+                ("version", "1.2.4"),
+                ("scope", "ANDROID_TEST_RUNTIME"),
+            ):
+                changed_row = dict(first_row)
+                changed_row[field] = changed_value
+                self.assertNotEqual(first_key, MODULE.review_key_for_row(changed_row))
+
     def test_collector_separates_scopes_and_keeps_review_open(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -85,6 +164,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             )
             with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
                 archive.writestr("META-INF/LICENSE", "Synthetic license text\n")
+                archive.writestr("../LICENSE", "unsafe path must remain unresolved")
 
             sdk.mkdir()
             (sdk / "licenses").mkdir()
@@ -139,6 +219,10 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             self.assertGreater(len(lines), 5)
             self.assertEqual(summary["source_sha"], "a" * 40)
             self.assertEqual(summary["review_status"], "OPEN_PENDING_INDEPENDENT_REVIEW")
+            self.assertTrue(
+                any("unsafe ZIP member paths omitted" in item for item in summary["unresolved_items"]),
+                summary["unresolved_items"],
+            )
             self.assertEqual(summary["android_sdk_packages_found"], 5)
             with ZipFile(out / "android-component-license-files.zip") as archive:
                 self.assertIsNone(archive.testzip())

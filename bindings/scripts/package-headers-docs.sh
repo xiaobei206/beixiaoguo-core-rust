@@ -249,7 +249,7 @@ for package in packages:
 
         scanned_entries = 0
         scan_truncated = False
-        depth_truncated = False
+        depth_truncated_paths = []
         for current, directory_names, file_names in os.walk(
             package_root, topdown=True, followlinks=False
         ):
@@ -259,32 +259,30 @@ for package in packages:
             if scanned_entries > MAX_LICENSE_SCAN_ENTRIES:
                 scan_truncated = True
                 break
-            if depth >= MAX_LICENSE_SCAN_DEPTH and any(
-                directory_name.lower() in LICENSE_DIRECTORY_NAMES
-                for directory_name in directory_names
-            ):
-                depth_truncated = True
-
             safe_directories = []
-            if depth < MAX_LICENSE_SCAN_DEPTH:
-                for directory_name in sorted(directory_names, key=lambda value: (value.casefold(), value)):
-                    directory_path = current_path / directory_name
-                    if directory_path.is_symlink():
-                        if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
-                            collection_incomplete = True
-                            unresolved.append(
-                                f"{name}@{package_version}: symlink license directory omitted from collection"
-                            )
-                        continue
-                    if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
-                        continue
-                    try:
-                        resolved_directory = directory_path.resolve(strict=True)
-                        resolved_directory.relative_to(package_root)
-                    except (OSError, RuntimeError, ValueError):
-                        continue
-                    if resolved_directory.is_dir():
+            for directory_name in sorted(directory_names, key=lambda value: (value.casefold(), value)):
+                directory_path = current_path / directory_name
+                if directory_path.is_symlink():
+                    if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: symlink license directory omitted from collection"
+                        )
+                    continue
+                if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
+                    continue
+                try:
+                    resolved_directory = directory_path.resolve(strict=True)
+                    resolved_directory.relative_to(package_root)
+                except (OSError, RuntimeError, ValueError):
+                    continue
+                if resolved_directory.is_dir():
+                    if depth < MAX_LICENSE_SCAN_DEPTH:
                         safe_directories.append(directory_name)
+                    else:
+                        depth_truncated_paths.append(
+                            directory_path.relative_to(package_root).as_posix()
+                        )
             directory_names[:] = safe_directories
 
             for file_name in sorted(file_names, key=lambda value: (value.casefold(), value)):
@@ -328,11 +326,13 @@ for package in packages:
             unresolved.append(
                 f"{name}@{package_version}: nested license/NOTICE scan reached the {MAX_LICENSE_SCAN_ENTRIES}-entry cap"
             )
-        if depth_truncated:
+        if depth_truncated_paths:
             collection_incomplete = True
-            unresolved.append(
-                f"{name}@{package_version}: nested license/NOTICE scan reached the depth-{MAX_LICENSE_SCAN_DEPTH} cap"
-            )
+            for skipped_path in sorted(set(depth_truncated_paths)):
+                unresolved.append(
+                    f"{name}@{package_version}: nested license/NOTICE scan reached the "
+                    f"depth-{MAX_LICENSE_SCAN_DEPTH} cap; skipped subtree {skipped_path}"
+                )
 
         ordered_candidates = sorted(
             candidates.items(), key=lambda item: (item[0].casefold(), item[0])

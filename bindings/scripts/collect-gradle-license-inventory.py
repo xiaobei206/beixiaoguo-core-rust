@@ -66,7 +66,7 @@ def parse_report(path: Path, scope: str, components: dict[str, dict]) -> str:
                 {"group": group, "artifact": artifact, "version": version, "scopes": set(), "evidence": set()},
             )
             entry["scopes"].add(scope)
-            entry["evidence"].add(f"{path.name}:L{line_number}:SHA256={report_hash}")
+            entry["evidence"].add(f"{path.name}:L{line_number}")
     return report_hash
 
 
@@ -145,12 +145,27 @@ def pom_license_metadata(
     return "NOASSERTION", license_urls, sha256_file(pom), f"{pom}:NO_LICENSE_METADATA_OR_INHERITANCE"
 
 
-def is_license_notice_path(name: str) -> bool:
+def safe_archive_member_path(name: str) -> PurePosixPath | None:
+    """Return a canonical, portable ZIP member path or None for unsafe names."""
+    if not name or "\\" in name or name.startswith("/") or re.match(r"^[A-Za-z]:", name):
+        return None
+    if any(ord(character) < 32 or ord(character) == 127 for character in name):
+        return None
+    parts = name.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        return None
     path = PurePosixPath(name)
-    if path.is_absolute() or ".." in path.parts:
+    if path.is_absolute() or path.as_posix() != name:
+        return None
+    return path
+
+
+def is_license_notice_path(name: str) -> bool:
+    path = safe_archive_member_path(name)
+    if path is None:
         return False
     base = path.name.lower()
-    lowered = name.lower()
+    lowered = path.as_posix().lower()
     if base in {"manifest.mf", "index.list", "module-info.class"}:
         return False
     if lowered.startswith("meta-inf/") and base.endswith((".sf", ".rsa", ".dsa", ".ec")):
@@ -177,10 +192,15 @@ def collect_license_texts(
     prefix = safe_component(f"{group}_{artifact}-{version}")
     collected: list[tuple[str, bytes]] = []
     total_bytes = 0
+    unsafe_member_count = 0
     for package in artifacts:
         try:
             with ZipFile(package) as archive:
                 for info in sorted(archive.infolist(), key=lambda item: item.filename.lower()):
+                    member_path = safe_archive_member_path(info.filename)
+                    if member_path is None:
+                        unsafe_member_count += 1
+                        continue
                     if info.is_dir() or not is_license_notice_path(info.filename):
                         continue
                     if info.file_size <= 0 or info.file_size > MAX_LICENSE_FILE_BYTES:
@@ -195,16 +215,30 @@ def collect_license_texts(
                         continue
                     if b"\x00" in data[:2048]:
                         continue
-                    arcname = (
-                        f"gradle-third-party/{prefix}/{package.name}/"
-                        f"{PurePosixPath(info.filename).as_posix()}"
+                    archive_root = (
+                        PurePosixPath("gradle-third-party")
+                        / prefix
+                        / safe_component(package.name)
                     )
+                    outer_path = archive_root / member_path
+                    arcname = outer_path.as_posix()
+                    validated_outer = safe_archive_member_path(arcname)
+                    if (
+                        validated_outer is None
+                        or validated_outer.parts[:len(archive_root.parts)] != archive_root.parts
+                    ):
+                        unsafe_member_count += 1
+                        continue
                     collected.append((arcname, data))
                     total_bytes += len(data)
         except (OSError, ValueError):
             continue
         if len(collected) >= MAX_LICENSE_FILES_PER_COMPONENT or total_bytes >= MAX_COMPONENT_LICENSE_BYTES:
             break
+    if unsafe_member_count:
+        if collected:
+            return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED"
+        return [], "UNSAFE_ARCHIVE_MEMBERS_OMITTED"
     if collected:
         return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
     return [], "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS"
@@ -255,7 +289,7 @@ def safe_zip_write(archive: ZipFile, name: str, data: bytes) -> None:
     archive.writestr(info, data)
 
 def review_key_for_row(row: dict[str, str]) -> str:
-    identity_fields = ("component_type", "coordinate", "version", "scope", "source_evidence")
+    identity_fields = ("component_type", "coordinate", "version", "scope")
     identity = "\0".join(row.get(field, "") for field in identity_fields)
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
@@ -311,8 +345,13 @@ def collect(
             distribution_scope = "CI_BUILD_CLASSPATH_ONLY_NOT_SHIPPED_IN_AAR"
         if license_declared == "NOASSERTION":
             unresolved.append(f"{coordinate}: POM license metadata missing or parent license cannot be resolved")
-        if not texts:
+        if text_status == "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS":
             unresolved.append(f"{coordinate}: no license/NOTICE text found in cached resolved artifacts")
+        elif text_status in {
+            "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED",
+            "UNSAFE_ARCHIVE_MEMBERS_OMITTED",
+        }:
+            unresolved.append(f"{coordinate}: unsafe ZIP member paths omitted from collected license evidence")
         rows.append({
             "component_type": "MAVEN_GRADLE_MODULE",
             "coordinate": coordinate,
@@ -493,7 +532,7 @@ def collect(
         "android_sdk_packages_found": sdk_seen,
         "android_sdk_packages_missing": sdk_missing,
         "unresolved_items": unresolved,
-        "review_key_algorithm": "sha256(component_type\\0coordinate\\0version\\0scope\\0source_evidence)",
+        "review_key_algorithm": "sha256(component_type\\0coordinate\\0version\\0scope)",
         "all_review_keys": sorted(row["review_key"] for row in rows),
         "unresolved_review_keys": sorted(row["review_key"] for row in rows if row_needs_independent_disposition(row)),
         "review_status": "OPEN_PENDING_INDEPENDENT_REVIEW",
