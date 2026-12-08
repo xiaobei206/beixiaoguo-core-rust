@@ -12600,3 +12600,58 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: AUDITOR
 next_task: Independently review the exact PR #9 diff at 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf against base 8e713ab94963be450059e11098081e382c3ea08a. Verify all KEEP/contracts, workflow trigger/permissions, tagged-build authorization from protected main, branch/PR fail-closed behavior, Android/iOS ABI packaging, toolchain and dependency inventories, checksum/publication set parity, source/fixture rights provenance, license/NOTICE sufficiency, and exact-head CI/artifact hashes. Return P0/P1/P2 with reproducible evidence. The release asset-set P1 was fixed and verified but must be reviewed independently. All four rights/fixture/toolchain/NOTICE gates remain OPEN; do not merge, create tag, publish or mark DONE without independent approval and separate maintainer authorization.
+
+
+# Latest effective checkpoint — independent release audit returned candidate
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-8a2b4a7-20261208T145007Z
+recorded_at_utc: 2026-12-08T14:50:07Z
+role_at_checkpoint: AUDITOR
+status_at_checkpoint: AUDIT_RETURN_TO_DEVELOPER_P1; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 08421a416549bf765f21cc998973c5b955c66c13
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+candidate_docs_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+candidate_release_workflow_sha: aa595f9a512cfbc374f6e11a040474d1694dedf8
+candidate_diff: {commits: 8, files: 6, additions: 1501, deletions: 23, behind_by: 0}
+candidate_exact_head_ci:
+  release_push_run: {id: 48078955547, head_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf, conclusion: success}
+  release_pr_run: {id: 48078971894, head_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf, conclusion: success}
+  rust_fast_pr_run: {id: 48078971949, head_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf, conclusion: success}
+  mobile_bindings_pr_run: {id: 48078971872, head_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf, conclusion: success}
+candidate_artifact_bundle:
+  pr_artifact_id: 16176308063
+  archive_sha256: b39f18bc95b68ff3913c08a357ba447f31a4c86309410764b1997606c26396d8
+  manifest_entries: 20
+  manifest_sha256_checks: 20/20_PASS
+  publish_asset_set_matches_manifest: true
+candidate_audit:
+  report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-8a2b4a7.md
+  report_blob_sha: 7b34ffd156c163a1fb1d1324a1aada29766a16d0
+  decision: AUDIT_RETURN_TO_DEVELOPER
+  counts: {p0: 0, p1: 4, p2: 4}
+candidate_audit_handoff:
+  path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-8a2b4a7.md
+  blob_sha: 266e018031720b85fd48e6d6fea9aa51824852d3
+unresolved_external_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 211
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Complete one consolidated remediation batch for RGL-003 through RGL-008 on existing PR #9; keep RGL-001/RGL-002 and all four release gates OPEN. Then rerun exact-head CI and bundle validation and request a fresh independent audit. No merge/tag/public Release/DONE.
