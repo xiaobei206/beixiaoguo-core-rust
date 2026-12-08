@@ -29,6 +29,7 @@ private final class BlockingClientBridge: ClientBridge {
     private let lock = NSLock()
     private var didClose = false
     private var didCloseAfterProfileReturn = false
+    private var storedCloseGraceMillis: UInt32?
 
     func call(handle: UInt64, operation: String, argumentsJSON: String) throws -> String {
         switch operation {
@@ -40,6 +41,8 @@ private final class BlockingClientBridge: ClientBridge {
             profileCallbackReturned.signal()
             return success("{\"schema_version\":1}")
         case "Cancel":
+            // This synchronous bridge delay consumes the same end-to-end Close budget.
+            Thread.sleep(forTimeInterval: 0.15)
             cancelCalled.signal()
             release.signal()
             return success("")
@@ -51,9 +54,16 @@ private final class BlockingClientBridge: ClientBridge {
     func close(handle: UInt64, graceMillis: UInt32) throws -> String {
         lock.lock()
         didClose = true
+        storedCloseGraceMillis = graceMillis
         didCloseAfterProfileReturn = profileCallbackReturned.wait(timeout: .now()) == .success
         lock.unlock()
         return success("")
+    }
+
+    func closeGraceMillis() -> UInt32? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedCloseGraceMillis
     }
 
     func closeWasCalled() -> Bool {
@@ -138,6 +148,7 @@ private func runClientConcurrencySmoke() throws {
         throw BeixiaoguoCoreError(code: "smoke_timeout", message: "Blocked close-test call did not start.")
     }
 
+    let closeStartedNanos = DispatchTime.now().uptimeNanoseconds
     let closing = DispatchGroup()
     closing.enter()
     DispatchQueue.global(qos: .userInitiated).async {
@@ -157,6 +168,12 @@ private func runClientConcurrencySmoke() throws {
     }
     guard closeBridge.closeWasCalled(), closeBridge.closeFollowedBlockedCallback() else {
         throw BeixiaoguoCoreError(code: "close_order", message: "Close released the handle before the blocked bridge call returned.")
+    }
+    guard let nativeGrace = closeBridge.closeGraceMillis(), nativeGrace > 0, nativeGrace < 5_000 else {
+        throw BeixiaoguoCoreError(code: "close_budget", message: "Native Close received the original grace budget instead of the remaining budget.")
+    }
+    guard DispatchTime.now().uptimeNanoseconds - closeStartedNanos < 5_500_000_000 else {
+        throw BeixiaoguoCoreError(code: "close_budget", message: "Wrapper Close exceeded one end-to-end grace budget.")
     }
     if let error = closeOutcome.errorMessage() {
         throw BeixiaoguoCoreError(code: "close_smoke_failed", message: error)

@@ -80,6 +80,7 @@ class BeixiaoguoClientSmokeTest {
         assertTrue("blocked operation did not start", bridge.started.await(2, TimeUnit.SECONDS))
 
         val closeFailure = arrayOfNulls<Throwable>(1)
+        val closeStartedNanos = System.nanoTime()
         val closer = Thread {
             try {
                 client.close()
@@ -99,6 +100,15 @@ class BeixiaoguoClientSmokeTest {
         assertFalse("operation thread remained blocked", operation.isAlive)
         assertTrue("native close did not run", bridge.closeCalled.get())
         assertTrue("native close ran before the blocked native call returned", bridge.profileReturned.get())
+        assertTrue(
+            "native close restarted the full grace budget",
+            bridge.closeGraceMillis.get() in 1 until 5_000
+        )
+        assertTrue(
+            "Close exceeded one end-to-end grace budget",
+            System.nanoTime() - closeStartedNanos <
+                TimeUnit.MILLISECONDS.toNanos(5_500)
+        )
         assertNull(closeFailure[0])
         assertNull(operationFailure[0])
     }
@@ -109,6 +119,7 @@ class BeixiaoguoClientSmokeTest {
         val cancelCalled = CountDownLatch(1)
         val profileReturned = AtomicBoolean(false)
         val closeCalled = AtomicBoolean(false)
+        val closeGraceMillis = java.util.concurrent.atomic.AtomicInteger(-1)
 
         override fun call(handle: Long, operation: String, argumentsJson: String): String =
             when (operation) {
@@ -122,6 +133,8 @@ class BeixiaoguoClientSmokeTest {
                 }
                 "Cancel" -> {
                     cancelCalled.countDown()
+                    // The synchronous cancellation bridge consumes the same Close budget.
+                    Thread.sleep(150)
                     release.countDown()
                     success("")
                 }
@@ -129,6 +142,7 @@ class BeixiaoguoClientSmokeTest {
             }
 
         override fun close(handle: Long, graceMillis: Int): String {
+            closeGraceMillis.set(graceMillis)
             closeCalled.set(true)
             return success("")
         }

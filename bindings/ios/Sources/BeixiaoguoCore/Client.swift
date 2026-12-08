@@ -363,6 +363,10 @@ public final class BeixiaoguoClient {
     public func cancel() throws { _ = try call("Cancel") }
 
     public func close(graceMillis: UInt32 = 5_000) throws {
+        let effectiveGraceMillis = min(graceMillis, 30_000)
+        let graceNanos = UInt64(effectiveGraceMillis) * 1_000_000
+        let closeDeadlineNanos = DispatchTime.now().uptimeNanoseconds &+ graceNanos
+
         condition.lock()
         if handle == 0 {
             while closing { condition.wait() }
@@ -383,14 +387,25 @@ public final class BeixiaoguoClient {
         }
 
         condition.lock()
-        let deadline = Date().addingTimeInterval(Double(graceMillis) / 1_000.0)
-        while activeCalls > 0 && condition.wait(until: deadline) {}
+        while activeCalls > 0 {
+            let now = DispatchTime.now().uptimeNanoseconds
+            if now >= closeDeadlineNanos { break }
+            let remainingSeconds = Double(closeDeadlineNanos - now) / 1_000_000_000
+            if !condition.wait(until: Date(timeIntervalSinceNow: remainingSeconds)) {
+                break
+            }
+        }
         let operationsDrained = activeCalls == 0
         condition.unlock()
 
+        let now = DispatchTime.now().uptimeNanoseconds
+        let remainingNanos = closeDeadlineNanos > now ? closeDeadlineNanos - now : 0
+        let remainingGraceMillis = UInt32(
+            min(remainingNanos / 1_000_000, UInt64(effectiveGraceMillis))
+        )
         var closeFailure: Error?
         do {
-            let raw = try bridge.close(handle: oldHandle, graceMillis: graceMillis)
+            let raw = try bridge.close(handle: oldHandle, graceMillis: remainingGraceMillis)
             _ = try Self.unwrapEnvelope(raw)
         } catch {
             closeFailure = error

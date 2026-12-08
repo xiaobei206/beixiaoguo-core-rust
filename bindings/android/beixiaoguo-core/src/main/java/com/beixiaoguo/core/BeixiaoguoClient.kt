@@ -183,6 +183,8 @@ class BeixiaoguoClient internal constructor(
     }
 
     override fun close() {
+        val closeDeadlineNanos =
+            System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
         val oldHandle = stateLock.run {
             lock()
             try {
@@ -209,7 +211,7 @@ class BeixiaoguoClient internal constructor(
         var operationsDrained = false
         stateLock.lock()
         try {
-            var remaining = java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+            var remaining = closeDeadlineNanos - System.nanoTime()
             while (activeCalls > 0 && remaining > 0) {
                 remaining = try {
                     drained.awaitNanos(remaining)
@@ -223,15 +225,22 @@ class BeixiaoguoClient internal constructor(
                     }
                     0L
                 }
+                if (activeCalls > 0) {
+                    remaining = closeDeadlineNanos - System.nanoTime()
+                }
             }
             operationsDrained = activeCalls == 0
         } finally {
             stateLock.unlock()
         }
 
+        val nativeGraceMillis = ((closeDeadlineNanos - System.nanoTime()).coerceAtLeast(0L) /
+            java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(1))
+            .coerceAtMost(5_000L)
+            .toInt()
         var closeFailure: RuntimeException? = null
         try {
-            unwrapEnvelope(bridge.close(oldHandle, 5_000))
+            unwrapEnvelope(bridge.close(oldHandle, nativeGraceMillis))
         } catch (error: RuntimeException) {
             closeFailure = error
         } finally {

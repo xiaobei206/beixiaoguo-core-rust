@@ -6,12 +6,20 @@ plugins {
 android {
     namespace = "com.beixiaoguo.core.releaseaar.smoke"
     compileSdk = 35
+    testBuildType = "release"
 
     defaultConfig {
         applicationId = "com.beixiaoguo.core.releaseaar.smoke"
         minSdk = 23
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 
     compileOptions {

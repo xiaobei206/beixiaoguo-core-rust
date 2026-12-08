@@ -18,7 +18,8 @@ mod client_ops;
 
 pub mod verify;
 
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -94,6 +95,29 @@ impl ApiError {
 }
 
 pub(crate) type ApiResult<T> = Result<T, ApiError>;
+
+thread_local! {
+    // Host callbacks are invoked synchronously on the operation thread. Tracking
+    // lifecycle locks per thread rejects recursive same-client entry while letting
+    // unrelated callers wait for the in-flight transition.
+    static ACTIVE_LIFECYCLE_LOCKS: RefCell<HashSet<usize>> = RefCell::new(HashSet::new());
+}
+
+struct LifecycleTransitionGuard<'a> {
+    client_key: usize,
+    guard: Option<MutexGuard<'a, ()>>,
+}
+
+impl Drop for LifecycleTransitionGuard<'_> {
+    fn drop(&mut self) {
+        // Release the mutex before clearing the recursion marker. No host callback
+        // runs between these operations.
+        drop(self.guard.take());
+        ACTIVE_LIFECYCLE_LOCKS.with(|active| {
+            active.borrow_mut().remove(&self.client_key);
+        });
+    }
+}
 
 struct Client {
     device: DeviceDescriptor,
@@ -253,15 +277,26 @@ impl Client {
         })
     }
 
-    fn try_lifecycle_lock(&self) -> ApiResult<MutexGuard<'_, ()>> {
-        match self.lifecycle_lock.try_lock() {
-            Ok(guard) => Ok(guard),
-            Err(std::sync::TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
-            Err(std::sync::TryLockError::WouldBlock) => Err(ApiError::new(
+    fn lock_lifecycle_transition(&self) -> ApiResult<LifecycleTransitionGuard<'_>> {
+        let client_key = &self.lifecycle_lock as *const Mutex<()> as usize;
+        let reentrant = ACTIVE_LIFECYCLE_LOCKS.with(|active| active.borrow().contains(&client_key));
+        if reentrant {
+            return Err(ApiError::new(
                 "concurrency_limit",
-                "A device lifecycle transition is already in progress; same-client callback re-entry is rejected.",
-            )),
+                "Synchronous same-client lifecycle callback re-entry is rejected.",
+            ));
         }
+
+        // Independent operations serialize here. They re-check lifecycle state
+        // after acquiring the mutex rather than failing on incidental contention.
+        let guard = lock_unpoison(&self.lifecycle_lock);
+        ACTIVE_LIFECYCLE_LOCKS.with(|active| {
+            active.borrow_mut().insert(client_key);
+        });
+        Ok(LifecycleTransitionGuard {
+            client_key,
+            guard: Some(guard),
+        })
     }
 
     fn cancel_active_playback(&self) {
@@ -1703,5 +1738,244 @@ mod tests {
             assert!(invoke_close(handle, 1_000).is_ok());
             Ok(())
         }
+
+        struct ConcurrentLifecycleControls {
+            block_registration: AtomicBool,
+            block_heartbeat: AtomicBool,
+        }
+
+        struct ConcurrentLifecycleContext {
+            controls: Arc<ConcurrentLifecycleControls>,
+            registration_entered: mpsc::Sender<()>,
+            registration_release: Mutex<mpsc::Receiver<()>>,
+            heartbeat_entered: mpsc::Sender<()>,
+            heartbeat_release: Mutex<mpsc::Receiver<()>>,
+        }
+
+        fn write_lifecycle_callback_output(
+            output: *mut u8,
+            output_capacity: usize,
+            output_len: *mut usize,
+            value: &str,
+        ) -> i32 {
+            if output.is_null() || output_len.is_null() || value.len() > output_capacity {
+                return 4;
+            }
+            // SAFETY: the callback ABI supplies a writable output buffer and length pointer.
+            unsafe {
+                std::ptr::copy_nonoverlapping(value.as_ptr(), output, value.len());
+                *output_len = value.len();
+            }
+            0
+        }
+
+        unsafe extern "C" fn concurrent_lifecycle_exchange(
+            _context: *mut c_void,
+            input: *const u8,
+            input_len: usize,
+            output: *mut u8,
+            output_capacity: usize,
+            output_len: *mut usize,
+        ) -> i32 {
+            if input.is_null() || input_len == 0 {
+                return 1;
+            }
+            // SAFETY: CallbackHost owns the input buffer for this callback invocation.
+            let request_bytes = unsafe { std::slice::from_raw_parts(input, input_len) };
+            let request: Value = match serde_json::from_slice(request_bytes) {
+                Ok(value) => value,
+                Err(_) => return 1,
+            };
+            let url = request.get("url").and_then(Value::as_str).unwrap_or_default();
+            let response = json!({
+                "status": 200,
+                "final_url": url,
+                "headers": [],
+                "body_base64": "eyJkZXZpY2VfaWRfc3RyIjoiNzEwMDAwMDAwMDAwMDAxMSIsImluc3RhbGxfaWRfc3RyIjoiNzIwMDAwMDAwMDAwMDAyMiIsImtsaW5rX2VnZGkiOiJzeW50aGV0aWMtZWdkaSJ9"
+            }).to_string();
+            write_lifecycle_callback_output(output, output_capacity, output_len, &response)
+        }
+
+        unsafe extern "C" fn concurrent_lifecycle_registration_encode(
+            context: *mut c_void,
+            input: *const u8,
+            input_len: usize,
+            output: *mut u8,
+            output_capacity: usize,
+            output_len: *mut usize,
+        ) -> i32 {
+            if context.is_null() || input.is_null() || input_len == 0 {
+                return 1;
+            }
+            // SAFETY: CallbackHost retains this context and input buffer for this call.
+            let context = unsafe { &*(context as *const ConcurrentLifecycleContext) };
+            let input_bytes = unsafe { std::slice::from_raw_parts(input, input_len) };
+            let request: Value = match serde_json::from_slice(input_bytes) {
+                Ok(value) => value,
+                Err(_) => return 1,
+            };
+            match request.get("operation").and_then(Value::as_str).unwrap_or_default() {
+                "encode_registration" if context.controls.block_registration.swap(false, Ordering::SeqCst) => {
+                    let _ = context.registration_entered.send(());
+                    let release = match context.registration_release.lock() {
+                        Ok(guard) => guard,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    let _ = release.recv();
+                }
+                "encode_heartbeat" if context.controls.block_heartbeat.swap(false, Ordering::SeqCst) => {
+                    let _ = context.heartbeat_entered.send(());
+                    let release = match context.heartbeat_release.lock() {
+                        Ok(guard) => guard,
+                        Err(poisoned) => poisoned.into_inner(),
+                    };
+                    let _ = release.recv();
+                }
+                _ => {}
+            }
+
+            let response = if request.get("operation").and_then(Value::as_str) == Some("x_ss_stub") {
+                json!({ "x_ss_stub": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }).to_string()
+            } else {
+                json!({ "body_base64": "AQ==" }).to_string()
+            };
+            write_lifecycle_callback_output(output, output_capacity, output_len, &response)
+        }
+
+        unsafe extern "C" fn drop_concurrent_lifecycle_context(context: *mut c_void) {
+            if !context.is_null() {
+                // SAFETY: Core invokes Close once after admitted callback invocations have drained.
+                let _ = unsafe { Box::from_raw(context as *mut ConcurrentLifecycleContext) };
+            }
+        }
+
+        fn create_concurrent_lifecycle_client() -> Result<
+            (
+                u64,
+                Arc<ConcurrentLifecycleControls>,
+                mpsc::Receiver<()>,
+                mpsc::Sender<()>,
+                mpsc::Receiver<()>,
+                mpsc::Sender<()>,
+            ),
+            Box<dyn std::error::Error>,
+        > {
+            let (registration_entered_tx, registration_entered_rx) = mpsc::channel();
+            let (registration_release_tx, registration_release_rx) = mpsc::channel();
+            let (heartbeat_entered_tx, heartbeat_entered_rx) = mpsc::channel();
+            let (heartbeat_release_tx, heartbeat_release_rx) = mpsc::channel();
+            let controls = Arc::new(ConcurrentLifecycleControls {
+                block_registration: AtomicBool::new(false),
+                block_heartbeat: AtomicBool::new(false),
+            });
+            let context = Box::new(ConcurrentLifecycleContext {
+                controls: Arc::clone(&controls),
+                registration_entered: registration_entered_tx,
+                registration_release: Mutex::new(registration_release_rx),
+                heartbeat_entered: heartbeat_entered_tx,
+                heartbeat_release: Mutex::new(heartbeat_release_rx),
+            });
+            let callbacks = BxgHostCallbacks {
+                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+                context: Box::into_raw(context) as *mut c_void,
+                exchange: Some(concurrent_lifecycle_exchange),
+                sign: Some(unavailable_json),
+                registration_encode: Some(concurrent_lifecycle_registration_encode),
+                cancel_all: None,
+                close: Some(drop_concurrent_lifecycle_context),
+            };
+            let created = invoke_create_with_host(valid_device_json(), "", callbacks)?;
+            let handle = created["handle"].as_u64().ok_or("missing lifecycle test handle")?;
+            Ok((
+                handle,
+                controls,
+                registration_entered_rx,
+                registration_release_tx,
+                heartbeat_entered_rx,
+                heartbeat_release_tx,
+            ))
+        }
+
+        #[test]
+        fn independent_cold_start_lifecycle_calls_are_serialized_not_rejected()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let (handle, controls, registration_entered, registration_release,
+                _heartbeat_entered, _heartbeat_release) = create_concurrent_lifecycle_client()?;
+            controls.block_registration.store(true, Ordering::SeqCst);
+
+            let first_handle = handle;
+            let first = std::thread::spawn(move || {
+                invoke_call(first_handle, "EnsureActiveDevice", "{}")
+            });
+            registration_entered.recv_timeout(Duration::from_secs(2))?;
+
+            let (second_started_tx, second_started_rx) = mpsc::channel();
+            let (second_result_tx, second_result_rx) = mpsc::channel();
+            let second_handle = handle;
+            let second = std::thread::spawn(move || {
+                let _ = second_started_tx.send(());
+                let _ = second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
+            });
+            second_started_rx.recv_timeout(Duration::from_secs(2))?;
+            assert!(
+                second_result_rx.recv_timeout(Duration::from_millis(100)).is_err(),
+                "the independent cold-start caller should wait for the in-flight transition"
+            );
+
+            registration_release.send(())?;
+            assert!(first.join().expect("first lifecycle worker panicked").is_ok());
+            assert!(
+                second_result_rx.recv_timeout(Duration::from_secs(2))?.is_ok(),
+                "the waiting cold-start caller must reuse the activated profile, not receive concurrency_limit"
+            );
+            second.join().expect("second lifecycle worker panicked");
+            assert!(invoke_close(handle, 2_000).is_ok());
+            Ok(())
+        }
+
+        #[test]
+        fn independent_due_revalidation_calls_share_the_completed_transition()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let (handle, controls, _registration_entered, _registration_release,
+                heartbeat_entered, heartbeat_release) = create_concurrent_lifecycle_client()?;
+
+            // Establish a registered + activated synthetic profile before making its TTL stale.
+            assert!(invoke_call(handle, "EnsureActiveDevice", "{}").is_ok());
+            crate::lookup_client(handle)?
+                .last_active_check_ms
+                .store(0, Ordering::Release);
+            controls.block_heartbeat.store(true, Ordering::SeqCst);
+
+            let first_handle = handle;
+            let first = std::thread::spawn(move || {
+                invoke_call(first_handle, "EnsureActiveDevice", "{}")
+            });
+            heartbeat_entered.recv_timeout(Duration::from_secs(2))?;
+
+            let (second_started_tx, second_started_rx) = mpsc::channel();
+            let (second_result_tx, second_result_rx) = mpsc::channel();
+            let second_handle = handle;
+            let second = std::thread::spawn(move || {
+                let _ = second_started_tx.send(());
+                let _ = second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
+            });
+            second_started_rx.recv_timeout(Duration::from_secs(2))?;
+            assert!(
+                second_result_rx.recv_timeout(Duration::from_millis(100)).is_err(),
+                "the independent revalidation caller should wait for the in-flight heartbeat"
+            );
+
+            heartbeat_release.send(())?;
+            assert!(first.join().expect("first revalidation worker panicked").is_ok());
+            assert!(
+                second_result_rx.recv_timeout(Duration::from_secs(2))?.is_ok(),
+                "the waiting revalidation caller must reuse the refreshed TTL state"
+            );
+            second.join().expect("second revalidation worker panicked");
+            assert!(invoke_close(handle, 2_000).is_ok());
+            Ok(())
+        }
+
     }
 }

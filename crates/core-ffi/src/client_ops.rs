@@ -256,8 +256,27 @@ impl Client {
             return Ok(snapshot);
         }
 
-        let _lifecycle = self.try_lifecycle_lock()?;
+        let _lifecycle = self.lock_lifecycle_transition()?;
         let mut profile = self.profile_snapshot()?;
+
+        // Another ordinary caller may have completed registration/activation while
+        // this thread waited. Re-read lifecycle state under the lock so it reuses
+        // the completed result instead of issuing duplicate transition traffic.
+        let now_ms = Self::timestamp_ms()?;
+        let now_ms_u = u64::try_from(now_ms)
+            .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?;
+        let active_pair = (profile.device_id.clone(), profile.install_id.clone());
+        let active = lock_unpoison(&self.activated_identity).as_ref() == Some(&active_pair);
+        let last_check = self.last_active_check_ms.load(Ordering::Acquire);
+        if !force
+            && !profile.device_id.is_empty()
+            && !profile.install_id.is_empty()
+            && active
+            && now_ms_u.saturating_sub(last_check) < ACTIVE_CHECK_TTL_MS
+        {
+            return Ok(profile);
+        }
+
         let device_protocol = V103DeviceProtocol::with_default_origins(
             CallbackRegistrationEncoder::new(host.clone()),
         );
@@ -1096,7 +1115,7 @@ impl Client {
     pub(super) fn replace_profile_candidate(&self) -> ApiResult<String> {
         // Keep one transition admission across registration/activation callbacks so a
         // synchronous same-client re-entry is rejected instead of mutating this profile.
-        let _lifecycle = self.try_lifecycle_lock()?;
+        let _lifecycle = self.lock_lifecycle_transition()?;
         let original = self.profile_snapshot()?;
         let host = self.require_host()?;
         self.cancel_active_playback();

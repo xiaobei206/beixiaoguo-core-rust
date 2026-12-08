@@ -81,10 +81,13 @@ Pass a BeixiaoguoHostCallbacks value when constructing the client:
     )
 
 The closures may be called concurrently and must preserve the callback JSON contract.
-The adapter is owned by the client until Core invokes its close closure. As in
-Kotlin, the host callback implementations must come from the application's
-authorized implementation—not from copied Go implementation code or production
-credentials embedded in this SDK.
+The adapter is owned by the client until Core invokes its close closure.
+Independent callers that need registration/activation/revalidation are serialized
+and reuse a completed lifecycle result; synchronous same-client re-entry from a
+host callback returns `concurrency_limit` rather than deadlocking. As in Kotlin,
+the host callback implementations must come from the application's authorized
+implementation—not from copied Go implementation code or production credentials
+embedded in this SDK.
 
 ## Update asset verification
 
