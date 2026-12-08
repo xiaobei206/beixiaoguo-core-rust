@@ -12075,3 +12075,41 @@ same_root_failure_streak: 1
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Verify all CI and candidate output artifacts tied to dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; fix any failure on PR #9 before creating the independent Auditor handoff.
+
+
+# Latest live checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 current-head CI progress
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-dd44ab-CI-POLL-20261208T135254613Z
+recorded_at_utc: 2026-12-08T13:52:54.613Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; EXACT_HEAD_CI_IN_PROGRESS
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_docs_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_release_workflow_blob_sha: 2439f21a3d34865048c57ab5c3542784436c2fdc
+candidate_diff: {commits: 4, files: 4, additions: 738, deletions: 23, behind_by: 0}
+exact_head_ci:
+  rust_fast: {run_id: 48074627681, job_id: 147506209158, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", conclusion: success}
+  mobile_bindings: {run_id: 48074627603, android_job_id: 147506421924, ios_job_id: 147506422382, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", status: queued_or_in_progress, observed_failures: 0}
+  release_core_sdk_push: {run_id: 48074614116, job_id: 147506165107, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", status: in_progress, active_step: "Install pinned C header generator", observed_failures: 0}
+  release_core_sdk_pr: {run_id: 48074627899, job_id: 147506210420, head_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", status: in_progress, active_step: "Install pinned C header generator", observed_failures: 0}
+artifact_bundle_status: NOT_YET_AVAILABLE
+candidate_review_status: NOT_YET_AUDITED
+rights_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 207
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+
+next_role: DEVELOPER
+next_task: Continue polling and validating all exact-head CI and non-publishing release-bundle artifacts for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2. Inspect any failed job/step/log, fix on the same PR in one batch, and rerun exact-head CI after a source change. Only hand off to an independent AUDITOR after Rust Fast, Mobile Bindings, both Release Core SDK runs and the complete bundle/hash validation succeed. Keep source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN until independently evidenced; no merge, tag, public Release or DONE.
