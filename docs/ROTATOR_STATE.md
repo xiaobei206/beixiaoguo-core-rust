@@ -7599,3 +7599,131 @@ next_task: >-
   collect every failed job/step/log and batch-fix the actual root cause on this same
   branch/PR. Preserve KEEPs, unchanged docs/PARITY_MATRIX.md, all historical counters,
   and pending audit findings; no merge, tag, Release or DONE.
+
+
+## M7 DEVELOPER live CI checkpoint — iOS passed; Android minified Release-AAR smoke still running
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_MOBILE_CI_PARTIAL_RECHECK
+checked_at_utc: "2026-12-08T06:35:37Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_ANDROID_MINIFIED_RELEASE_SMOKE_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: f3208e98465d4583e8c800b8186135d9824d2326
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_implementation_code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+candidate_pr_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+candidate_workflow_only_head_advance: true
+candidate_diff: {changed_files: 43, additions: 8273, deletions: 20, removed_paths: 0}
+candidate_compare: {status: ahead, ahead_by: 81, behind_by: 0}
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+candidate_matrix_changed: false
+
+current_exact_head_ci:
+  rust_fast:
+    workflow: Rust Fast CI
+    run_id: 48002510719
+    job_id: 147260801455
+    head_sha: cc86caa0becd9157c5582240858d836f551842e7
+    status: completed
+    conclusion: success
+    required_steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    step_conclusions: all_success
+  mobile_bindings:
+    workflow: Mobile Bindings CI
+    run_id: 48002510723
+    head_sha: cc86caa0becd9157c5582240858d836f551842e7
+    status: in_progress
+    conclusion: null
+    android:
+      job_id: 147260801510
+      status: in_progress
+      conclusion: null
+      completed_success_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup, header_generator, generated_header_verification, m7_rust_tests_and_verify_m7, android_aar_build_and_inspection, kvm_access]
+      active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+      active_step_number: 12
+      minified_release_consumer_instrumentation: pending
+      artifact: pending
+      job_logs: "not yet available while job is in progress; fetch at 2026-12-08T06:35:37Z returned BlobNotFound for the log blob, not a job failure"
+    ios:
+      job_id: 147260802009
+      status: completed
+      conclusion: success
+      successful_steps: [setup, checkout, rust_toolchain, header_generator, generated_header_verification, m7_rust_tests_and_verify_m7, ios15_device_simulator_xcframework_build_and_inspection, simulator_abi_client_lifecycle_smoke, artifact_upload]
+      artifact:
+        id: 16140644563
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 35128326
+        archive_sha256: sha256:2b1abfe4e53d5b1934d6a3d538359f84bd5a8b5d6b646673e5759a23c3fcc081
+        created_at: "2026-12-08T06:33:30Z"
+        expires_at: "2026-12-22T06:33:26Z"
+        exact_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+
+previous_candidate_failure:
+  head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+  mobile_run_id: 48000684326
+  android_job_id: 147254767618
+  classification: ENGINEERING_CI_HARNESS_OPTIONAL_ADB_SETTING_FAILURE
+  remediation_commit: cc86caa0becd9157c5582240858d836f551842e7
+  changed_path: .github/workflows/mobile-bindings-ci.yml
+  fix: "adb get-state remains required; three optional animation settings now warn and continue; Gradle test failures remain fatal"
+
+auditor_status:
+  previous_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  previous_report_blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  previous_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  previous_counts: {p0: 0, p1: 1, p2: 2}
+  current_head_independently_audited: false
+  fresh_reaudit_required_after_exact_head_mobile_ci_and_acceptance_update: true
+
+failure_counters:
+  root_attempt_count: 184
+  strategy_switch_count: 26
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 181
+  note: "No new failure counter increment: current exact-head Mobile Bindings run remains in progress. Rust Fast and iOS completed successfully."
+
+branch_inventory:
+  permanent: [main, rotator-state]
+  active_milestone: [rotator/m7-ffi-mobile-bindings-20261207]
+  retired_merged:
+    - branch: rotator/m6-runtime-rpc-20261207
+      pr: 6
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      live_pr_state: MERGED
+      cleanup: CLEANUP_DEFERRED
+      gate: false
+
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+merge_authorized: false
+release_authorized: false
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+pr_body_correction: "PR #7 metadata still contains stale fbf94af0 head/evidence text and old diff counts; update it together with the acceptance-ledger evidence after exact-head mobile CI is terminal and successful."
+
+next_task: >-
+  DEVELOPER: re-fetch Mobile Bindings CI run 48002510723 on exact PR head
+  cc86caa0becd9157c5582240858d836f551842e7. Inspect both platform jobs to terminal
+  conclusion and all final steps/logs. Android must prove both
+  :beixiaoguo-core:connectedDebugAndroidTest and
+  :release-aar-smoke:connectedReleaseAndroidTest pass against the exact Release AAR,
+  with R8 minification enabled; inspect merged consumer rules/mapping and all five
+  JNI callback counters (exchange, sign, registrationEncode, cancelAll, close).
+  Verify/upload the Android AAR artifact metadata and preserve the already verified
+  iOS artifact record above. If both platform jobs and Rust Fast are successful on
+  this exact head, append AUD-M7-015/016/017 developer evidence to
+  docs/PARITY_ACCEPTANCE.md on the same PR branch, correct PR #7 body/head/diff
+  metadata, verify both required workflows on the resulting docs-bearing exact head,
+  then hand off for a fresh independent AUDITOR. If Android fails, collect complete
+  failed step/log evidence and make one combined root-cause fix on the same branch
+  and PR. Preserve all KEEPs, unchanged docs/PARITY_MATRIX.md, failure counters and
+  retained gates. Do not merge, tag, release or mark DONE.
