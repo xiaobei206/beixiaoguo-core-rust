@@ -25,6 +25,132 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
 
+# Monotonic counters preserved; no new failed CI/root/infra event has been observed on the live candidate.
+root_attempt_count: 214
+strategy_switch_count: 35
+infra_failure_count: 2
+last_infra_failure: "Transient GitHub connector RemoteProtocolError (server disconnected); subsequent retry succeeded, no CI failure."
+last_deep_replan_at_root_attempt_count: 204
+
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: d9f176334dffa7699ccf828e258d785097301e71
+patch_sha: d9f176334dffa7699ccf828e258d785097301e71
+acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+candidate_docs_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+main_acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+
+candidate_pr_number: 9
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_state: OPEN_DRAFT; RGL-009_REMEDIATION_IMPLEMENTED; EXACT_HEAD_CI_IN_PROGRESS; NOT_READY_FOR_AUDIT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_developer_code_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_developer_status: TWO_PHASE_IMMUTABLE_BUNDLE_BUILD_AND_PUBLISH_ONLY; POST_BUILD_MAIN_AUTHORIZATION_SNAPSHOT; FOUR_GATES_OPEN; EXACT_HEAD_CI_IN_PROGRESS
+candidate_pr_changed_files: 8
+candidate_pr_additions: 2815
+candidate_pr_deletions: 29
+candidate_pr_added_paths: [bindings/scripts/collect-gradle-license-inventory.py, bindings/scripts/package-headers-docs.sh, bindings/scripts/test-gradle-license-inventory.py, bindings/scripts/test-package-headers-docs.sh, bindings/scripts/test-release-authorization.py, bindings/scripts/validate-release-authorization.py]
+candidate_pr_modified_paths: [.github/workflows/release.yml, docs/RELEASE_RIGHTS_INVENTORY.md]
+candidate_pr_removed_paths: NONE
+parity_matrix_changed: false
+parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+
+candidate_release_workflow_blob_sha: b6908167efc1a80c1338c25aec9ac1915694c24d
+candidate_validator_blob_sha: fca4306b39fc67147b69c843b4ae6d5eb8edb381
+candidate_test_release_authorization_blob_sha: f633a29998bce34e3997b4bcc48c18eb439d4d7f
+candidate_rights_inventory_blob_sha: 365f5c9da0b940b414e0df3c1a56087a91c6c73f
+candidate_ci_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_ci:
+  exact_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+  rust_fast_ci_pr: {run_id: 48107785425, job_id: 147624166471, status: completed, conclusion: success, head_sha: d9f176334dffa7699ccf828e258d785097301e71}
+  release_core_sdk_pr: {run_id: 48107785233, status: in_progress, head_sha: d9f176334dffa7699ccf828e258d785097301e71, verify_job: 147624151983, publish_job: 147624155427, publish_conclusion: skipped_pull_request}
+  mobile_bindings_ci_pr: {run_id: 48107785228, status: queued, head_sha: d9f176334dffa7699ccf828e258d785097301e71, android_job: 147624345957, android_status: in_progress, ios_job: 147624346294, ios_status: queued}
+  release_core_sdk_push: {run_id: 48107772965, status: in_progress, head_sha: d9f176334dffa7699ccf828e258d785097301e71, verify_job: 147624111977, publish_job: 147624114378, publish_conclusion: skipped_non_tag_push}
+  completed_current_head_checks: [Rust Fast CI PR]
+  pending_current_head_checks: [Release Core SDK PR, Mobile Bindings CI PR, Release Core SDK branch push]
+  superseded_sha_runs_not_used_for_acceptance: [48107003675, 48107003908, 48107003441, 48106985568]
+
+# Previous candidate audit remains historical and is not an audit of this SHA.
+previous_candidate_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-1d2be4c.md
+previous_candidate_audit_report_sha: 2b53bcddc09379a779d8cf1d80116a69d85db3e8
+previous_candidate_audit_reviewed_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+previous_candidate_audit_counts: {p0: 0, p1: 1, p2: 0}
+previous_candidate_audit_decision: RETURN_TO_DEVELOPER_FOR_P1_REMEDIATION_RGL-009
+candidate_audit_report_path: NONE_PENDING_NEW_SHA_AUDIT
+candidate_audit_sha: NONE_PENDING_NEW_SHA_AUDIT
+candidate_audit_reviewed_sha: NONE_PENDING_NEW_SHA_AUDIT
+candidate_review_decision: NOT_ELIGIBLE_PENDING_EXACT_HEAD_CI_AND_INDEPENDENT_AUDIT
+candidate_reviewed_sha: NONE_PENDING_REMEDIATION
+candidate_reviewed_head_sha: NONE_PENDING_REMEDIATION
+candidate_review_report_path: NONE_PENDING_REVIEW
+candidate_review_report_blob_sha: NONE_PENDING_REVIEW
+candidate_review_report_commit_sha: NONE_PENDING_REVIEW
+
+candidate_previous_developer_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-5201363.md
+candidate_previous_developer_handoff_blob_sha: 7a68f27fb023a2925a6950c15a88481795a5f4de
+candidate_previous_auditor_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-1d2be4c.md
+candidate_previous_auditor_handoff_blob_sha: 3edb018e82b82bda4ce143673763f7beadac3b19
+candidate_developer_handoff_path: NONE_PENDING_EXACT_HEAD_CI
+candidate_developer_handoff_blob_sha: NONE_PENDING_EXACT_HEAD_CI
+
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+retained_follow_up: AUD-M8-005_CLOSED_FIX_VERIFIED
+retained_open_gates: [AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, PM-FIXTURE-029_GLOBAL_AUDIT, resolved_build_tool_license_gate, NOTICE_ATTRIBUTION_GATE, maintainer/source-rights authorization, actual published-asset SHA-256 verification]
+rights_gate_values: ALL_FOUR_OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+rgl_001_status: OPEN_UPSTREAM_SOURCE_RIGHTS_NOT_GRANTED
+rgl_002_status: OPEN_120_FIXTURE_ORIGIN_GLOBAL_AUDIT_NOT_COMPLETED
+rgl_003_status: REMEDIATION_IMPLEMENTED; EXACT_HEAD_CI_IN_PROGRESS; INDEPENDENT_AUDIT_PENDING
+rgl_004_status: TECHNICAL_EVIDENCE_GENERATOR_ADDED; FINAL_INDEPENDENT_REVIEW_AND_DISPOSITION_OPEN
+
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS; RETAINED_MERGED_REFS_ARE_NOT_A_GATE
+historical_branches:
+  - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
+  - rotator/m7-ffi-mobile-bindings-20261207: PR #7 merged; RETIRED_MERGED; retained ref is not a gate
+  - rotator/m8-full-audit-release-gates-20261208: PR #8 merged; RETIRED_MERGED; retained ref is not a gate
+active_release_branch: rotator/release-pipeline-gates-20261208
+active_release_pr_number: 9
+active_release_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+active_milestone_branch: NONE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+last_status_refresh_utc: "2026-12-08T16:37:22.040Z"
+
+next_role: DEVELOPER
+next_task: >-
+  Continue DEVELOPER validation for exact candidate SHA d9f176334dffa7699ccf828e258d785097301e71 on existing branch
+  rotator/release-pipeline-gates-20261208 / PR #9. Poll only exact-head required CI:
+  Release Core SDK PR run 48107785233, Mobile Bindings CI PR run 48107785228, and
+  Release Core SDK branch-push run 48107772965; Rust Fast CI PR run 48107785425 is green.
+  Confirm every required job and step concludes success; publish-only jobs must be skipped
+  for PR/branch events. If any job fails, collect every failed step/log and do one
+  consolidated remediation batch on the same branch. If all exact-head CI is green,
+  update PR evidence and write a fresh Developer-to-Auditor handoff for SHA d9f176334dff
+  after rechecking main, PR diff, code/docs blob SHAs, all exact-head jobs and the four
+  gates. Do not self-audit, merge, tag, publish, create approvals, close gates, or mark
+  DONE. No background worker is running.
+
+handoff_path: NONE_PENDING_EXACT_HEAD_CI
+handoff_sha: NONE_PENDING_EXACT_HEAD_CI
+handoff_commit_sha: NONE_PENDING_EXACT_HEAD_CI
+
+# Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
+state_history_archive:
+  path: docs/ROTATOR_STATE_HISTORY_2026-12-07.md
+  preserved_previous_blob_sha: 80e1dd9fd3c7bec34a72f5f79aa68cb0660b230a
+  archival_method: SAME_GIT_BLOB_RELINKED_IN_TREE
+
+automation_policy:
+  source: docs/ROTATOR_AUTOMATION_POLICY.md
+  effective_main_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  legacy_six_failure_fuse: RETIRED
+  same_root_failure_switch_threshold: 2
+  cumulative_deep_replan_threshold: null
+  authorization_to_resume_is_gate: false
+
 # Monotonic counters preserved; this audit did not observe a new CI/root/infra failure.
 root_attempt_count: 214
 strategy_switch_count: 35
