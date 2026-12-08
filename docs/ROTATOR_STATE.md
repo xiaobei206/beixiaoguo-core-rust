@@ -20220,3 +20220,96 @@ next_task: >-
   gates. Run all applicable exact-head CI, regenerate/inspect the frozen bundle, then hand off the new exact
   SHA to an independent AUDITOR. Keep all four external gates OPEN; no merge, tag, release, publication,
   rights-gate closure or DONE. Preserve historical counters and failure-group identity.
+
+---
+
+## Append-only Developer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-RGL025-0E6B1EE
+recorded_at_utc: "2026-12-08T23:50:06Z"
+role_at_checkpoint: DEVELOPER
+status: CANDIDATE_COMMITTED_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 4bde4c96a80208de3b62139f982b0595f16d77d6
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 0e6b1eec2952438ee8570a4be1a5ba74438724aa
+candidate_pr_changed_files: 12
+candidate_pr_additions: 5024
+candidate_pr_deletions: 29
+candidate_paths_changed_in_this_batch:
+  - bindings/scripts/spdx_sbom.py
+  - bindings/scripts/test-spdx-sbom.py
+  - bindings/scripts/requirements-spdx-validation.txt
+  - .github/workflows/release.yml
+  - docs/RELEASE_RIGHTS_INVENTORY.md
+candidate_blob_shas:
+  bindings/scripts/spdx_sbom.py: b58394bcec45ff722b3a5c7182381e9dd2290637
+  bindings/scripts/test-spdx-sbom.py: 52b2e5184e8d42eb9ad2b255baa3418361012a05
+  bindings/scripts/requirements-spdx-validation.txt: 788d5736e4d90b9c09dcbbb13f45377456d09971
+  .github/workflows/release.yml: 7693d3dc39f60a12f254ea837be1693470c53e54
+  docs/RELEASE_RIGHTS_INVENTORY.md: edbed85a8a539a0e261c89db2c049d3b5f0bbbc8
+code_sha: 0e6b1eec2952438ee8570a4be1a5ba74438724aa
+patch_sha: 0e6b1eec2952438ee8570a4be1a5ba74438724aa
+candidate_audit_report_for_previous_sha:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-2119ab5.md
+  blob_sha: dfd29e16cfb4cf757905cdb438bccb6b1d16a139
+  applies_to_sha_only: 2119ab5657eaee968cb2a77b18b4b11a568069c4
+candidate_audit_sha: PENDING_FRESH_AUDIT_OF_0E6B1EEC
+candidate_audit_reviewed_sha: NONE
+candidate_review_decision: NOT_ELIGIBLE_PENDING_FRESH_AUDIT
+candidate_reviewed_sha: NONE
+candidate_review_report_path: NONE
+exact_head_ci:
+  pull_request:
+    rust_fast_ci_run_id: 48190407156
+    release_core_sdk_run_id: 48190407161
+    mobile_bindings_ci_run_id: 48190407148
+  branch_push:
+    release_core_sdk_run_id: 48190399553
+  observed_head_sha: 0e6b1eec2952438ee8570a4be1a5ba74438724aa
+  observation: IN_PROGRESS_NO_FAILURES_OBSERVED_YET
+  current_jobs_at_observation:
+    rust_fast_ci: {id: 147916424739, status: in_progress}
+    release_sdk_pr: {id: 147916424728, status: in_progress}
+    mobile_android_pr: {id: 147916424526, status: in_progress}
+    mobile_ios_pr: {id: 147916425042, status: in_progress}
+    release_sdk_push: {id: 147916398442, status: in_progress}
+    release_sdk_push_completed_steps: [setup, pinned cargo-deny action, checkout, fmt]
+    release_sdk_push_current_step: Clippy
+    expected_publish_guards: SKIPPED_NOT_PUBLISHING_EVENT
+bundle:
+  current_candidate_bundle: NOT_YET_BUILT_FOR_0E6B1EEC
+  previous_2119ab5_artifacts_are_historical_and_must_not_be_reused_for_acceptance: true
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+authorization_inputs:
+  docs/RELEASE_RIGHTS_APPROVAL.md: ABSENT_ON_MAIN
+  docs/RELEASE_LICENSE_DISPOSITION.json: ABSENT_ON_MAIN
+main_branch_protection: NOT_VERIFIED_API_403
+merge_release_tag_publication_done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+failure_counters:
+  root_attempt_count: 219
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+background_worker: NONE
+developer_summary: >-
+  RGL-025 remediation committed in one atomic commit on the existing branch and PR. Parentheses now preserve/restrict AST node kinds so special NONE/NOASSERTION values cannot be hidden in groups or combined with AND/OR; parenthesized expressions are limited to compound expressions; malformed use of WITH and plus suffixes is rejected. Ordinary license and exception identifiers are checked against the pinned license-expression SPDX identifier/exception data. Correct local LicenseRef and external DocumentRef:LicenseRef forms are handled; unknown/bad identifiers normalize to NOASSERTION with a diagnostic. A pinned spdx-tools SPDX 2.3 parser/full-document validator is now invoked fail-closed for generated SBOM documents. Added synthetic positive/negative expression and full document fixtures; CI installs the pinned packages and runs them. Existing release authorization boundaries, caps, KEEP, fixtures and production Rust crates were not changed. This is implementation progress only, not an independent audit or rights decision.
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch current main, rotator-state HEAD, branch, PR #9 and current exact-SHA workflow runs/jobs/steps. Monitor all four current-head run IDs above and inspect all steps/logs. If any current candidate check fails, gather full failing jobs/steps/logs and fix the entire known root cause in one batch on the same branch/PR; do not count expected publish-guard skips as failures. If all required CI passes, independently inspect the exact 0e6b1eec candidate bundle generated by the PR Release Core SDK run, verify provenance binds exact source SHA and PR event, exact manifest payload path set and all payload SHA-256 values, inspect nested AAR/XCFramework/docs/notices/license evidence ZIPs, and only then persist a fresh Developer-to-Auditor handoff bound to this exact code SHA. Preserve historical counters and failure group; keep all four rights/license gates OPEN. No merge, tag, release, publication, rights-gate closure or DONE.
