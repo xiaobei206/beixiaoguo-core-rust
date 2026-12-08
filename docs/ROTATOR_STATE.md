@@ -19091,3 +19091,135 @@ next_task: >-
   collect every failed step/log and batch-fix on this same branch/PR before new exact-SHA CI.
   Keep PR #9 DRAFT and all four rights/license gates OPEN; do not approve, merge, tag,
   publish, or mark DONE.
+
+## Final Developer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — exact candidate CI green; AUDITOR handoff
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-RGL017-0D3293BE-CI-GREEN-AUDITOR-HANDOFF-20261208T2223Z
+recorded_at_utc: "2026-12-08T22:23Z"
+role_at_checkpoint: DEVELOPER
+next_role: AUDITOR
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 4435eb6693f81a0a09e3ff65178a7d7333c7a803
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_code_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_draft: true
+candidate_base_branch: main
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_diff: 31_commits_ahead_0_behind_8_files_4065_additions_29_deletions
+candidate_document:
+  path: docs/RELEASE_RIGHTS_INVENTORY.md
+  blob_sha: 8f18290c4c5e4b52f0c6f27839a5d04f21cc1580
+candidate_paths:
+  - .github/workflows/release.yml
+  - bindings/scripts/collect-gradle-license-inventory.py
+  - bindings/scripts/package-headers-docs.sh
+  - bindings/scripts/test-gradle-license-inventory.py
+  - bindings/scripts/test-package-headers-docs.sh
+  - bindings/scripts/test-release-authorization.py
+  - bindings/scripts/validate-release-authorization.py
+  - docs/RELEASE_RIGHTS_INVENTORY.md
+rgl_017_paths:
+  bindings/scripts/collect-gradle-license-inventory.py: {blob_sha: d243e5e6a63ac35a7cd4d34634bd77f986d3a8e1}
+  bindings/scripts/test-gradle-license-inventory.py: {blob_sha: 57bd2da291a86f0d65f058d205a9f2470260d89e}
+exact_sha_ci:
+  head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  rust_fast_ci_pr:
+    run_id: 48172629356
+    event: pull_request
+    workflow_status: completed
+    workflow_conclusion: success
+    job: {id: 147854288377, status: completed, conclusion: success, required_steps_success: true}
+    intentional_skipped_step: "Report M0 seed state (not applicable to this workspace candidate)"
+  mobile_bindings_ci_pr:
+    run_id: 48172629310
+    event: pull_request
+    workflow_status: completed
+    workflow_conclusion: success
+    android_job: {id: 147854477637, status: completed, conclusion: success, all_steps_success: true}
+    ios_job: {id: 147854476992, status: completed, conclusion: success, all_steps_success: true}
+  release_core_sdk_pr:
+    run_id: 48172629169
+    event: pull_request
+    workflow_status: completed
+    workflow_conclusion: success
+    verify_job: {id: 147854287312, status: completed, conclusion: success, all_required_steps_success: true}
+    android_job: {id: 147855915053, status: completed, conclusion: success, all_steps_success: true}
+    ios_job: {id: 147855915036, status: completed, conclusion: success, all_steps_success: true}
+    bundle_freeze_job: {id: 147864429547, status: completed, conclusion: success, all_steps_success: true}
+    publish_job: {id: 147854290133, status: completed, conclusion: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48172612466
+    event: push
+    workflow_status: completed
+    workflow_conclusion: success
+    verify_job: {id: 147854225729, status: completed, conclusion: success, all_required_steps_success: true}
+    android_job: {id: 147855793938, status: completed, conclusion: success, all_steps_success: true}
+    ios_job: {id: 147855794045, status: completed, conclusion: success, all_steps_success: true}
+    bundle_freeze_job: {id: 147858137229, status: completed, conclusion: success, all_steps_success: true}
+    publish_job: {id: 147854228709, status: completed, conclusion: skipped_by_non_tag_guard}
+candidate_bundle_primary:
+  run_id: 48172629169
+  artifact_id: 16224097076
+  name: release-candidate-bundle
+  size_bytes: 36570400
+  digest: "sha256:c5909ab6164f46349f16b3df319ee16d81c1d351babd856ef2dabe6bd3f6f92c"
+  expired: false
+  expires_at: "2027-03-08T22:06:11Z"
+candidate_bundle_secondary_same_code_sha:
+  run_id: 48172612466
+  artifact_id: 16221949665
+  name: release-candidate-bundle
+  size_bytes: 36570373
+  digest: "sha256:c75b02143407ec34209342589b38f67d54f646bad00afc8eeb6f658c531a9d8b"
+  expired: false
+  expires_at: "2027-03-08T22:06:05Z"
+audit_status:
+  candidate_audit_sha: PENDING_FRESH_AUDIT_OF_0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  audit_report_sha: NOT_YET_CREATED
+  previous_audit_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd_NOT_APPLICABLE_TO_CURRENT_CANDIDATE
+reviewed_sha: NOT_YET_REVIEWED
+previous_reviewed_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd_NOT_APPLICABLE_TO_CURRENT_CANDIDATE
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+branch_cleanup: CLEANUP_DEFERRED_RETIRED_M6_M7_M8_REFS_REMAIN_NOT_A_GATE
+failure_counters:
+  root_attempt_count: 217
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: NO_FAILURES_ON_CURRENT_EXACT_SHA
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_RESULTS_CLAIMED
+background_worker: NONE
+developer_handoff:
+  handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-progress-rgl017-0d3293be.md
+  status: COMPLETE_CI_GREEN_EXACT_SHA
+  required_auditor_scope:
+    - inspect complete 8-file PR diff at exact SHA 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+    - inspect the RGL-017 Gradle collector and synthetic regression tests without treating developer claims as audit conclusions
+    - inspect primary immutable non-publishing bundle artifact 16224097076 from PR run 48172629169 and bind findings to its digest
+    - optionally cross-check same-code-SHA push bundle artifact 16221949665 from run 48172612466
+    - review source/fixture rights, SPDX/Cargo and Gradle evidence, third-party/build-tool licenses, NOTICE/attribution, fail-closed publication workflow and all retained KEEP/security/resource boundaries
+    - report P0/P1/P2 with IDs, path/line, evidence, impact, reproduction and repair standard; do not approve or merge
+next_task: >-
+  AUDITOR: independently inspect the exact candidate SHA 0d3293be122bae6d8369cc3aa294f97ee35ea8a1,
+  all eight files in PR #9, exact-SHA CI runs 48172629356, 48172629310, 48172629169 and
+  48172612466, and primary candidate artifact 16224097076 (digest
+  sha256:c5909ab6164f46349f16b3df319ee16d81c1d351babd856ef2dabe6bd3f6f92c).
+  Prior audit/review of 97ec5cde is not applicable. Keep PR #9 DRAFT. All four rights/license
+  gates remain OPEN; no merge, tag, publish, approval records or DONE transition is authorized.

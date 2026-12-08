@@ -116,3 +116,34 @@ Newly verified on that exact SHA:
 No current-head failure was observed. The independent audit must wait until the remaining Release PR iOS job and parent workflow are terminal-success. The previous audit/review of 97ec5cde... does not cover this head. All four external rights/license gates remain OPEN; no merge, tag, release, publication or DONE authorization exists. Local Rust/Cargo/Gradle/Xcode toolchains remain unavailable in this execution environment; no local command result is claimed.
 
 Next action: keep monitoring job 147855915036; if green, write the final Developer checkpoint and hand exact SHA 0d3293be... to independent AUDITOR. If it fails, fetch every failed step/log and fix in one batch on the same branch/PR, then rerun exact-SHA CI.
+
+## Final Developer CI evidence — exact candidate 0d3293be — 2026-12-08T22:23Z
+
+### Current GitHub state
+- Main remains 8e713ab94963be450059e11098081e382c3ea08a.
+- Only open PR is #9, OPEN / DRAFT / unmerged, base main@8e713ab94963be450059e11098081e382c3ea08a, head rotator/release-pipeline-gates-20261208@0d3293be122bae6d8369cc3aa294f97ee35ea8a1.
+- Current candidate compare: 31 commits ahead, 0 behind; 8 files, +4,065 / -29. Exact paths: .github/workflows/release.yml; bindings/scripts/collect-gradle-license-inventory.py; bindings/scripts/package-headers-docs.sh; bindings/scripts/test-gradle-license-inventory.py; bindings/scripts/test-package-headers-docs.sh; bindings/scripts/test-release-authorization.py; bindings/scripts/validate-release-authorization.py; docs/RELEASE_RIGHTS_INVENTORY.md.
+- Candidate document blob: docs/RELEASE_RIGHTS_INVENTORY.md = 8f18290c4c5e4b52f0c6f27839a5d04f21cc1580. RGL-017 source/test blobs remain d243e5e6a63ac35a7cd4d34634bd77f986d3a8e1 and 57bd2da291a86f0d65f058d205a9f2470260d89e.
+
+### Exact-SHA workflow results
+All parent runs below report the exact head SHA 0d3293be122bae6d8369cc3aa294f97ee35ea8a1 and are terminal SUCCESS:
+- Rust Fast CI PR run 48172629356: job 147854288377 SUCCESS. Release unsafe/panic policy, Format, Clippy, Build, Test, M8/Android package contract verifier and dependency checks passed. The M0 seed-state report step was intentionally skipped as not applicable.
+- Mobile Bindings CI PR run 48172629310: Android job 147854477637 and iOS job 147854476992 both SUCCESS, with all steps SUCCESS, including Android emulator/minified Release consumer smoke and iOS simulator ABI/client-lifecycle smoke.
+- Release Core SDK PR run 48172629169: verify job 147854287312 SUCCESS; Android job 147855915053 SUCCESS; iOS 15 device/simulator XCFramework job 147855915036 SUCCESS; complete bundle-freeze job 147864429547 SUCCESS. Publish-only job 147854290133 was skipped by the expected PR guard, not a release failure or authorization.
+- Release Core SDK push run 48172612466: verify job 147854225729, Android job 147855793938, iOS job 147855794045 and bundle-freeze job 147858137229 all SUCCESS. Publish-only job 147854228709 was skipped by the expected non-tag guard, not release authorization.
+
+For verification, the exact job-step lists were fetched for Rust Fast; Mobile Android/iOS; Release PR verification, Android, iOS and bundle freeze; and Release push verification, Android, iOS and bundle freeze. All required steps completed SUCCESS. No failure occurred on this candidate SHA. This Rotator environment did not have Rust/Cargo/Gradle/Xcode toolchains; no local cargo or platform command result is claimed.
+
+### Non-publishing artifacts
+Primary artifact for independent inspection:
+- Run 48172629169; artifact 16224097076; release-candidate-bundle; 36,570,400 bytes; digest sha256:c5909ab6164f46349f16b3df319ee16d81c1d351babd856ef2dabe6bd3f6f92c; unexpired; expiry 2027-03-08T22:06:11Z.
+
+Same-code-SHA push-run cross-check artifact:
+- Run 48172612466; artifact 16221949665; release-candidate-bundle; 36,570,373 bytes; digest sha256:c75b02143407ec34209342589b38f67d54f646bad00afc8eeb6f658c531a9d8b; unexpired; expiry 2027-03-08T22:06:05Z.
+
+Both are non-publishing workflow artifacts, not GitHub Releases or public authorization.
+
+### Release restrictions and role transfer
+All four external rights/license gates remain OPEN: AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, PM-FIXTURE-029_GLOBAL_AUDIT, resolved_build_tool_license_gate and NOTICE_ATTRIBUTION_GATE. No main-branch docs/RELEASE_RIGHTS_APPROVAL.md or docs/RELEASE_LICENSE_DISPOSITION.json exists. PR #9 must remain DRAFT. No merge, tag, public release, publication, gate closure or DONE is authorized. The previous Auditor/Reviewer SHA 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd does not apply to this candidate.
+
+Developer role is complete for this exact candidate and is handed to an independent AUDITOR. Required scope: inspect the full 8-file diff, RGL-017 collector and tests, all KEEP/resource/security boundaries, source/fixture rights, exact CI, release inventory and primary artifact 16224097076. The Auditor must create its own report in rotator-state and return any P0/P1 as one remediation batch; Developer must not self-audit or approve.
