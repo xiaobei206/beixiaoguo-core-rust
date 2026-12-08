@@ -15508,3 +15508,34 @@ next_task: >-
   classify the root cause and perform one consolidated remediation batch on this same branch/PR. If all
   applicable exact-head CI is green, create a fresh SHA-bound Developer-to-Auditor handoff and let the
   independent Auditor review the complete diff. Do not merge, tag, publish, close any rights gate or mark DONE.
+
+
+# Developer CI poll correction — latest exact-head observations
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f573935-CI-POLL-CORRECTION-202612081814
+recorded_at_utc: "2026-12-08T18:14:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+candidate_branch_head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+exact_head_ci_latest:
+  rust_fast_ci_pr: {run_id: 48127402170, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, status: completed, conclusion: success}
+  mobile_bindings_pr: {run_id: 48127402749, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, status: in_progress, conclusion: null}
+  release_core_sdk_pr: {run_id: 48127402346, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, status: in_progress, conclusion: null}
+  release_core_sdk_push: {run_id: 48127385860, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, status: in_progress, conclusion: null}
+  poll_raw_summary: "48127402749:pull_request:Mobile Bindings CI:in_progress:null; 48127402346:pull_request:Release Core SDK:in_progress:null; 48127402170:pull_request:Rust Fast CI:completed:success; 48127385860:push:Release Core SDK:in_progress:null"
+  observed_failures: NONE
+rights_gates: ALL_FOUR_OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+failure_counters_preserved: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2, same_root_failure_streak: 1}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER by re-polling only the exact-head CI runs listed above and their jobs/steps.
+  Rust Fast CI is green; Mobile Bindings, Release Core SDK PR and branch-push verification remain in progress.
+  If any run fails, capture all failed steps/logs and use one consolidated remediation batch on this branch.
+  If all applicable checks pass, write a fresh exact-SHA Developer-to-Auditor handoff. Do not merge, tag,
+  publish, close rights gates or mark DONE.
