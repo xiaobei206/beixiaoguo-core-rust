@@ -13187,3 +13187,135 @@ next_task: >-
   to a fresh independent AUDITOR. Do not merge, tag, publish or mark DONE. Keep all four rights, fixture,
   license and NOTICE gates OPEN; do not claim main branch protection or RELEASE_POLICY_TOKEN is
   configured. No background worker exists.
+
+# Latest DEVELOPER checkpoint — PR bundle still queued; obsolete M2 branch disposition reconciled
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-1d2be4c-PR-BUNDLE-PENDING-PR1-OBSOLETE-RECONCILED-20261208
+recorded_at_utc: "2026-12-08T15:48:24.106Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: EXACT_HEAD_CI_PARTIAL_GREEN; PR_RELEASE_IOS_QUEUED; PR_BUNDLE_PENDING; PR1_OBSOLETE_REDUNDANCY_CONFIRMED; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_pre_checkpoint_blob_sha: a97acf9061e243e0948214ab7861828c9d9a0c8e
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_docs_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_ci:
+  exact_head_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  release_core_sdk_pr:
+    run_id: 48095020618
+    run_status: QUEUED
+    verify_job: {id: 147578659131, conclusion: success}
+    android_job: {id: 147580572823, conclusion: success}
+    ios_job: {id: 147580572731, status: queued, conclusion: null}
+    bundle_assembly: NOT_STARTED_PENDING_IOS
+    current_artifacts: [release-metadata: 16183822546, release-android-assets: 16183903515]
+    full_candidate_bundle: NOT_YET_AVAILABLE
+  release_core_sdk_push:
+    run_id: 48095000781
+    run_status: completed
+    conclusion: success
+    verify_job: 147578590959
+    android_job: 147580336690
+    ios_job: 147580337034
+    assemble_job: 147582902167
+    publish_job: {id: 147583171953, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  rust_fast_ci_pr:
+    run_id: 48095020479
+    conclusion: success
+  mobile_bindings_ci_pr:
+    run_id: 48095020502
+    conclusion: success
+    android_job: 147578882939
+    ios_job: 147578882402
+push_bundle_independent_validation:
+  artifact_id: 16182373362
+  archive_bytes: 36591071
+  archive_sha256: f0ce188a50b96e48d1cc07cdf6fece6f8c3139e08793d4c52ab9d70a9aada4dc
+  zip_integrity: PASS
+  manifest_entries: 20
+  actual_non_manifest_files: 20
+  manifest_hashes: 20_OF_20_PASS
+  manifest_equals_actual_asset_set: true
+  manifest_equals_workflow_publish_asset_set: true
+  package_metadata_source_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  package_version: candidate-1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  embedded_android_aar_integrity: PASS
+  embedded_ios_xcframework_zip_integrity: PASS
+  android_license_inventory_rows: 185
+  android_license_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+pr9_bundle_validation: PENDING_PR_RELEASE_IOS_AND_ASSEMBLY
+pr9_fresh_audit_for_candidate_sha: NOT_YET_STARTED; prior report only applies to older SHA 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+
+historical_unmerged_pr_reconciliation:
+  pr_number: 1
+  state: CLOSED_UNMERGED
+  head_sha: 498998106d8d5ac44b4c2c1d4151dfd4060efcce
+  reviewer_disposition:
+    issue_comment_id: 7473146042
+    recorded_at_utc: "2026-12-07T05:49:40Z"
+    decision: CLOSED_AS_OBSOLETE_REDUNDANT_DO_NOT_MERGE
+    reviewer_evidence: >-
+      The PR repeated validate_request, parse_absolute_url, resolve_redirect and mod tests four times;
+      current main retains signed-HTTPS enforcement and strict IPv6 parsing omitted from that PR copy;
+      its device-fixture constructor correction is already present on main. The reviewer concluded
+      no M2 KEEP needed porting from PR #1.
+  live_reconciliation:
+    remote_branch_ref_present: false
+    pr1_head_transport_blob_sha: 8be8eef0d1396e7fa6741d7ee2d53f4829d6ff24
+    current_main_transport_blob_sha: e8e180769cb777fb2f217e3a13c6eb4589ad8bca
+    current_main_device_blob_sha: 58cec2f128cc7234eea7a3db4775e345e23a94f3
+    device_fixture_constructor_fix_retained: true
+    outstanding_m2_keep_to_port: NONE_IDENTIFIED_BY_PRIOR_INDEPENDENT_REVIEW
+    decision: HISTORICAL_CLOSED_UNMERGED_PR; NO_ACTIVE_WORK_ITEM; NO_BRANCH_DELETE_ATTEMPT
+  stale_gate_superseded:
+    old_reviewer_note: ROTATOR-OPS-P2-001 treated safe deletion of stale refs as prerequisite to later Milestone work
+    effective_policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+    current_policy: >-
+      Merged historical refs do not count as active work; branch deletion is optional cleanup and
+      CLEANUP_DEFERRED is not a gate. No PR #1 remote ref currently appears in the live branch list.
+    retained_m6_m7_m8_refs: rotator/m6-runtime-rpc-20261207, rotator/m7-ffi-mobile-bindings-20261207, rotator/m8-full-audit-release-gates-20261208
+    cleanup_status: CLEANUP_DEFERRED_NOT_A_GATE
+
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_inventory_at_checkpoint:
+  permanent_refs: [main, rotator-state]
+  active_work_ref: rotator/release-pipeline-gates-20261208
+  retired_merged_refs: [rotator/m6-runtime-rpc-20261207, rotator/m7-ffi-mobile-bindings-20261207, rotator/m8-full-audit-release-gates-20261208]
+  pr1_branch_ref_present: false
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Resume exact candidate SHA 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. Re-fetch Release PR run
+  48095020618 and iOS job 147580572731; confirm the PR head SHA remains exact and wait for the
+  job to complete through a subsequent Rotator invocation. If successful, confirm bundle assembly
+  succeeds, download the PR release-candidate-bundle, and independently compare its ZIP integrity,
+  20-file SHA256SUMS set/hashes, source metadata, package version, and all publish-asset hashes
+  against push artifact 16182373362. After PR/push bundle equality is established, update the
+  PR evidence and create a fresh exact-SHA independent AUDITOR handoff. Diagnose any actual
+  failed job from all failed step logs and perform one consolidated remediation batch on PR #9.
+  Do not merge, tag, publish, or mark DONE. Keep all four rights/fixture/license/NOTICE gates OPEN.
+  Queue state is not an infrastructure failure.
+
