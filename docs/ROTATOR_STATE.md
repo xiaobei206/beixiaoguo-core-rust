@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_ANDROID_R8_FULL_KOTLIN_RUNTIME_CI_IN_PROGRESS
+status: M7_DEVELOPER_ANDROID_R8_COMPANION_API_KEEP_CI_IN_PROGRESS
 role: DEVELOPER
 mode: M7_SINGLE_BATCH_REMEDIATION
 milestone: M7
@@ -9,7 +9,7 @@ work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 0
 
 # The full previous state ledger remains preserved byte-for-byte in the archive below.
 # Historical checkpoints and monotonic counters are retained; only this live summary advances.
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 remediation counters; no counter reset or infrastructure-failure reclassification.
-root_attempt_count: 191
+root_attempt_count: 192
 strategy_switch_count: 29
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 181
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 patch_sha: null
 acceptance_doc_sha: 686f950e39f1f8371260bb45953b71d818429a53
 candidate_docs_head_sha: null
@@ -46,17 +46,17 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
-candidate_developer_code_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
-candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_R8_FULL_KOTLIN_KEEP_FIX
+candidate_pr_head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_developer_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_COMPANION_API_KEEP_FIX
 candidate_ci: RUST_FAST_SUCCESS_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
-candidate_workflow_sha: 0279a3101072f7b631c1f0c9f9d09fc27c67cbb0
-candidate_ci_head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
-candidate_rust_fast_run_id: 48012695875
-candidate_mobile_bindings_run_id: 48012695870
-candidate_rust_fast_job_id: 147294215335
-candidate_mobile_android_job_id: 147294215410
-candidate_mobile_ios_job_id: 147294215061
+candidate_workflow_sha: e0fde9aee7f2b027017f5b92e573459993835f7d
+candidate_ci_head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_rust_fast_run_id: 48013908836
+candidate_mobile_bindings_run_id: 48013909121
+candidate_rust_fast_job_id: 147298205925
+candidate_mobile_android_job_id: 147298422216
+candidate_mobile_ios_job_id: 147298421623
 candidate_mobile_android_artifact_id: null
 candidate_mobile_android_artifact_size_bytes: null
 candidate_mobile_android_artifact_sha256: null
@@ -65,16 +65,16 @@ candidate_mobile_ios_artifact_id: null
 candidate_mobile_ios_artifact_size_bytes: null
 candidate_mobile_ios_artifact_sha256: null
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_rust_fast_conclusion: SUCCESS
-candidate_rust_fast_tests: 253
-candidate_rust_fast_failed_tests: 0
+candidate_rust_fast_conclusion: IN_PROGRESS
+candidate_rust_fast_tests: null
+candidate_rust_fast_failed_tests: null
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: RUST_FAST_SUCCESS_MOBILE_BINDINGS_IN_PROGRESS_RUNS_48012695875_AND_48012695870_ON_EXACT_HEAD
+candidate_final_pr_head_ci_status: PENDING_RUNS_48013908836_AND_48013909121_ON_EXACT_HEAD
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
-candidate_pr_additions: 8354
+candidate_pr_additions: 8366
 candidate_pr_deletions: 21
 candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
@@ -103,23 +103,21 @@ historical_branches:
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  DEVELOPER: verify Rust Fast run 48012695875 and Mobile Bindings run 48012695870
-  on the exact PR #7 head 1fdb0fa8562126ac6870a2bf9c907b9157882a7e; both runs are newly queued and job IDs should
-  be read after GitHub initializes them. The prior exact-head Mobile run 48011447889
-  failed Android with NoClassDefFoundError kotlin.LazyKt in AndroidX Test's
-  AppComponentFactoryRegistry during target app launch. The preceding head 41880f35
-  failed with missing kotlin.jvm.internal.Intrinsics. The narrower R8 keep rules fixed
-  the Intrinsics mapping check, but did not preserve top-level kotlin.LazyKt, so this is
-  still the same root group: R8 stripped Kotlin runtime classes used by instrumentation
-  from the minified consumer target. Current head 1fdb0fa broadens the CI-only consumer
-  ProGuard policy to keep all kotlin.** classes and interfaces and explicitly checks
-  mapping.txt for kotlin.LazyKt as well as Intrinsics. Verify the Release target initializes,
-  both instrumentation tests actually execute and all five callback names/counters pass.
-  Verify iOS simulator lifecycle smoke/artifact and Rust Fast on exact head. If green,
-  append complete acceptance evidence, update PR body and rerun CI on the docs-bearing
-  exact candidate, then hand off to independent AUDITOR. If failed, collect complete
-  logs and continue one batch on this branch/PR; preserve counters and follow switch
-  threshold. No merge, tag, Release or DONE.
+  DEVELOPER: verify Rust Fast run 48013908836/job 147298205925 and Mobile Bindings
+  run 48013909121 (Android job 147298422216; iOS job 147298421623) on exact PR #7
+  head e0e65c13b6bd820502573b92d02e2d597b617820. The previous exact-head Mobile run 48012695870 on 1fdb0fa passed
+  AAR build, all 3 library Debug tests, full Kotlin runtime R8 mapping checks and
+  launched the separate Debug instrumentation APK against the minified Release target.
+  Both Release AAR instrumentation tests ran but failed with NoSuchFieldError for
+  BeixiaoguoClient.Companion. The AAR's existing consumer keep for BeixiaoguoClient
+  did not preserve the nested companion singleton field/class as consumed by Kotlin
+  call sites. Current candidate adds explicit keep rules for BeixiaoguoClient$Companion
+  and the static Companion field, plus CI mapping/merged-rule assertions. Verify the
+  companion field/class remains in mapping, both tests pass, and all five JNI callback
+  names/counters are actually exercised; verify iOS and Rust exact-head CI. On green,
+  update PARITY_ACCEPTANCE.md and PR #7 body, rerun exact-head CI on the docs-bearing
+  head, and hand to independent AUDITOR. If failed, collect complete logs and batch-fix
+  on this same branch/PR. No merge, tag, Release or DONE.
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
 handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
 handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
@@ -8741,3 +8739,73 @@ next_task: >-
   Continue DEVELOPER role and verify exact-head CI on 1fdb0fa8562126ac6870a2bf9c907b9157882a7e. If successful, update
   M7 acceptance documentation, refresh PR #7 exact-head evidence, rerun CI on final docs
   head and hand over to independent AUDITOR. No merge/release/tag/DONE.
+
+
+## M7 DEVELOPER checkpoint — minified consumer reaches tests; Kotlin Companion field missing
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_COMPANION_FIELD_R8_CONSUMER_RULE_FIX
+checked_after_utc: "2026-12-08T07:50:31.421Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: f4b3257a3cff2f9f403ec2765a8794e3b54d57c4
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_pr_head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_changed_files: 43
+candidate_added_paths: 37
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+candidate_pr_additions: 8366
+candidate_pr_deletions: 21
+parity_matrix_changed: false
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+local_toolchain: UNAVAILABLE_CI_ONLY
+
+previous_exact_head_android_evidence:
+  run_id: 48012695870
+  head_sha: 1fdb0fa8562126ac6870a2bf9c907b9157882a7e
+  android_job_id: 147294215410
+  job_conclusion: failure
+  build: "Android AAR built successfully for arm64-v8a and x86_64; 3 library Debug instrumentation tests passed."
+  r8: "Whole kotlin.** runtime was preserved. Merged rules and mapping assertions passed, including kotlin.LazyKt and Intrinsics."
+  instrumentation: "Debug instrumentation APK installed against the R8-minified Release target. AndroidJUnitRunner started and ran both Release smoke test methods. Both failed with NoSuchFieldError: BeixiaoguoClient.Companion."
+  root_cause: "The test bytecode compiles Kotlin companion-object static-field access against the public nested singleton field. Existing consumer keep rule for BeixiaoguoClient alone did not preserve the nested Companion class/field in the final R8 target as required by the test consumer."
+  iOS: {job_id: 147294215061, conclusion: success, artifact_id: 16145069529, size_bytes: 35128326, archive_sha256: sha256:1048a867bfc3175be829f532794504056af8848c1aca3e8fe008acf0daf9d0c8, expires_at: "2026-12-22T07:39:51Z"}
+  rust_fast: {run_id: 48012695875, conclusion: success, tests: 253_passed_0_failed}
+
+root_cause_and_fix:
+  failure_group_id: M7-FFI-MOBILE-001
+  new_root_signature: ANDROID_MINIFIED_RELEASE_API_COMPANION_FIELD_REMOVED
+  remediation: "Add consumer keep for BeixiaoguoClient$Companion and explicit public static final Companion field in BeixiaoguoClient; check merged R8 configuration and mapping output for the nested class and static field."
+  fix_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+  counters_after_attempt: {root_attempt_count: 192, strategy_switch_count: 29, infra_failure_count: 1, same_root_failure_streak: 0, last_deep_replan_at_root_attempt_count: 181}
+
+current_exact_head_ci:
+  rust_fast: {run_id: 48013908836, job_id: 147298205925, head_sha: e0e65c13b6bd820502573b92d02e2d597b617820, status: in_progress}
+  mobile_bindings: {run_id: 48013909121, head_sha: e0e65c13b6bd820502573b92d02e2d597b617820, status: in_progress}
+  android: {job_id: 147298422216, status: in_progress}
+  ios: {job_id: 147298421623, status: in_progress}
+  workflow_sha: e0fde9aee7f2b027017f5b92e573459993835f7d
+
+current_batch:
+  findings: [AUD-M7-015, AUD-M7-016, AUD-M7-017]
+  companion_keep_fix_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+  files: [bindings/android/beixiaoguo-core/consumer-rules.pro, .github/workflows/mobile-bindings-ci.yml]
+  status: EXACT_HEAD_CI_PENDING
+  test_contract: "The Release consumer's Kotlin companion singleton field/class must survive R8. The separately installed Debug instrumentation APK must run both tests against that exact minified target, including each JNI callback and counter assertion."
+
+retained_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER role; verify exact-head CI on e0e65c13b6bd820502573b92d02e2d597b617820. If Android/Rust/iOS are
+  green, update acceptance and PR evidence on this branch, rerun exact-head CI, and hand
+  to independent AUDITOR. No merge/release/tag/DONE.
