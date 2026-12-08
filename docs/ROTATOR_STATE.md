@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+status: M7_DEVELOPER_DOCUMENTED_HEAD_CI_IN_PROGRESS
 role: DEVELOPER
 mode: M7_SINGLE_BATCH_REMEDIATION
 milestone: M7
@@ -9,7 +9,7 @@ work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 3
+same_root_failure_streak: 0
 
 # The full previous state ledger remains preserved byte-for-byte in the archive below.
 # Historical checkpoints and monotonic counters are retained; only this live summary advances.
@@ -19,8 +19,8 @@ state_history_archive:
   archival_method: SAME_GIT_BLOB_RELINKED_IN_TREE
   note: >-
     The prior 564107-character ledger remains available in the history archive.
-    Historical checkpoints and counters below remain intact; they are not rewritten
-    to make older candidates appear current.
+    Historical checkpoints and counters are preserved below and not rewritten to
+    make older candidates appear current.
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
@@ -30,7 +30,7 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
 
-# Monotonic counters retained from the current failure group; this CI run is not yet complete.
+# Monotonic M7 counters carried forward; previous complete candidate now passed all current code-head checks.
 root_attempt_count: 196
 strategy_switch_count: 30
 infra_failure_count: 1
@@ -39,28 +39,28 @@ last_deep_replan_at_root_attempt_count: 181
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 patch_sha: null
-acceptance_doc_sha: 686f950e39f1f8371260bb45953b71d818429a53
-candidate_docs_head_sha: null
+acceptance_doc_sha: 24b2405f3d81d9b7b776634af10cd169383f26b5
+candidate_docs_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_rust_workflow_sha: c6b364018c39f2fa736d54aee4ccdba5152964d2
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
 candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+candidate_pr_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_developer_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
-candidate_developer_status: RUST_FAST_SUCCESS_MOBILE_BINDINGS_ANDROID_IOS_SMOKE_IN_PROGRESS
-candidate_ci: RUST_FAST_SUCCESS_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
+candidate_developer_status: DOCUMENTED_HEAD_RUST_GREEN_MOBILE_CI_IN_PROGRESS
+candidate_ci: RUST_FAST_SUCCESS_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_DOCUMENTED_HEAD
 candidate_workflow_sha: f4d5b6878e47cd880a80aea2aacffdea16ae2b3c
-candidate_ci_head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
-candidate_rust_fast_run_id: 48015950110
-candidate_rust_fast_job_id: 147304915369
+candidate_ci_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+candidate_rust_fast_run_id: 48017469454
+candidate_rust_fast_job_id: 147309937985
 candidate_rust_fast_conclusion: SUCCESS
 candidate_rust_fast_tests: 253
 candidate_rust_fast_failed_tests: 0
-candidate_mobile_bindings_run_id: 48015949953
-candidate_mobile_android_job_id: 147304914885
-candidate_mobile_ios_job_id: 147304914468
+candidate_mobile_bindings_run_id: 48017469462
+candidate_mobile_android_job_id: 147309937952
+candidate_mobile_ios_job_id: 147309937421
 candidate_mobile_android_artifact_id: null
 candidate_mobile_android_artifact_size_bytes: null
 candidate_mobile_android_artifact_sha256: null
@@ -72,7 +72,7 @@ candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: PENDING_MOBILE_BINDINGS_ON_EXACT_HEAD
+candidate_final_pr_head_ci_status: PENDING_MOBILE_BINDINGS_ON_EXACT_DOCUMENTED_HEAD
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
 candidate_pr_additions: 8371
@@ -103,25 +103,22 @@ historical_branches:
   - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T08:09:16Z"
+last_status_refresh_utc: "2026-12-08T08:13:10Z"
 next_task: >-
-  DEVELOPER: Recheck Mobile Bindings run 48015949953 on exact PR head
-  12d1f4f69835a3a10340a5daaba7d022575d0b11. Latest observed jobs are Android
-  147304914885 at "Boot Android emulator and execute library + minified Release AAR smoke tests"
-  and iOS 147304914468 at "Run iOS simulator ABI and client lifecycle smoke"; all earlier
-  setup, header, M7 test/verifier and native package-build steps succeeded. Rust Fast run
-  48015950110/job 147304915369 completed/success with 253 passed / 0 failed and
-  cargo-deny advisories/bans/licenses/sources all ok. If Mobile Bindings succeeds, append
-  evidence for this tested code head to docs/PARITY_ACCEPTANCE.md, update PR #7's body,
-  and verify both workflows on the resulting docs-bearing head before handing to a fresh
-  independent AUDITOR. If a Mobile job fails, collect every failed step and log, then
-  perform one combined remediation on this same branch/PR; do not reset counters.
-  No merge, tag, Release, or DONE is authorized.
+  DEVELOPER: Rust Fast run 48017469454/job 147309937985 has completed/success on the
+  final documentation-bearing PR head ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb,
+  with 253 passed / 0 failed and all required policy, Format, Clippy, Build, Test and
+  dependency checks green. Mobile Bindings run 48017469462 is still in progress on the
+  same exact head: Android job 147309937952 and iOS job 147309937421. Do not update the
+  branch while this run is active. Once both jobs and uploaded artifacts are successful,
+  verify final-head artifact metadata and PR/body state, then write a developer-to-auditor
+  handoff and update this state to AUDITOR next. On failure, gather all failed step/logs
+  and batch-fix on this same branch/PR. No merge, tag, Release or DONE.
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
 handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
 handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
 
-# Historical snapshots below are retained; use the live summary above and the newest checkpoint at the end.
+# Historical snapshots below are retained; use the live summary above and newest checkpoint at the end.
 live_candidate_ci:
   branch: rotator/m7-ffi-mobile-bindings-20261207
   pr: 7
@@ -9070,3 +9067,74 @@ next_task: >-
   concurrency policy cancels earlier runs for the same ref. Once both Android and iOS
   jobs complete, record exact-head status and artifacts; only a full pass permits the
   acceptance-ledger and PR-body update before a fresh exact-head CI recheck and audit handoff.
+
+
+## M7 DEVELOPER checkpoint — acceptance ledger committed; docs-bearing-head Rust green and Mobile CI active
+
+checkpoint_kind: M7_DEVELOPER_DOCUMENTED_HEAD_CI_IN_PROGRESS
+checked_after_utc: "2026-12-08T08:13:10Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 45982f89940d9822677fb44706dc9a4e0372691b
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_implementation_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_code_and_workflow_ci_head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+candidate_docs_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+candidate_acceptance_blob_sha: 24b2405f3d81d9b7b776634af10cd169383f26b5
+candidate_pr_changed_files: 43
+candidate_pr_additions: 8371
+candidate_pr_deletions: 21
+candidate_pr_removed_paths: 0
+parity_matrix_changed: false
+
+previous_exact_code_and_workflow_head:
+  head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+  rust_fast:
+    run_id: 48015950110
+    job_id: 147304915369
+    conclusion: success
+    tests: 253_passed_0_failed
+  mobile_bindings:
+    run_id: 48015949953
+    android_job_id: 147304914885
+    ios_job_id: 147304914468
+    conclusion: success
+    android_release_consumer_smoke: OK_2_TESTS_INSTRUMENTATION_CODE_MINUS_1
+    ios_simulator_smoke: PASS
+    android_artifact: {id: 16148415815, size_bytes: 2030917, sha256: sha256:099836e12f3f701b73d153e46dadc733bde965927b7e532190e6de9bf7469c34, expires_at: "2026-12-22T08:11:05Z"}
+    ios_artifact: {id: 16147577415, size_bytes: 35128332, sha256: sha256:e562e169b962f2b68e1ad62dc74853f026f8552faf22e8621fccb48e03e2653b, expires_at: "2026-12-22T08:11:21Z"}
+
+final_documented_head_ci:
+  head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+  rust_fast: {run_id: 48017469454, job_id: 147309937985, status: completed, conclusion: success, tests: 253_passed_0_failed}
+  mobile_bindings: {run_id: 48017469462, status: in_progress}
+  android: {job_id: 147309937952, status: in_progress}
+  ios: {job_id: 147309937421, status: in_progress}
+  final_artifacts: pending
+
+failure_counters:
+  root_attempt_count: 196
+  strategy_switch_count: 30
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  last_deep_replan_at_root_attempt_count: 181
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+candidate_audit_decision: PENDING_FRESH_INDEPENDENT_REAUDIT_ON_FINAL_DOCUMENTED_HEAD
+candidate_audit_counts_last_independent_review: {p0: 0, p1: 1, p2: 2}
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+merge_authorized: false
+release_authorized: false
+next_task: >-
+  Recheck Mobile Bindings run 48017469462 on exact documented PR head
+  ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb. Do not push code or docs until both jobs
+  and final artifacts are complete because the workflow concurrency setting cancels runs
+  on this ref. If both jobs pass, verify artifacts and logs, then create a developer-to-auditor
+  handoff and persist AUDITOR as next role. No merge, tag, Release or DONE.
