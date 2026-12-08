@@ -16601,3 +16601,78 @@ candidate_audit_sha: PENDING_FRESH_AUDIT_FOR_f09a80131b9778493b4859e40b8c0a3bc76
 candidate_reviewed_sha: NONE
 next_task: >-
   Continue DEVELOPER on the same branch, PR #9 and exact candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Re-fetch Release Core SDK PR run 48128453238 (attempt 2, current iOS job 147710607851) and branch-push run 48128435831 (attempt 3, current iOS job 147713819620), and inspect every step. Do not change source code for the already-resolved Maven HTTP 429: both current Android retry jobs succeeded. After iOS is done, ensure assembly runs and both full release-candidate-bundle artifacts exist. If assembly remains absent because the partial rerun did not revisit the skipped downstream job, recover using a supported safe way to run the complete candidate workflow at one exact SHA; do not fabricate an artifact, merge, tag, publish or change rights gates. Verify each bundle's API/downloaded SHA-256, ZIP integrity, exact 20-payload + SHA256SUMS.txt set, all 20 manifest hashes, source SHA/version/provenance, and full PR-vs-push payload comparison including all nested XCFramework file payloads. Then update the stale PR body with correct exact-SHA evidence, create a fresh Developer-to-Auditor handoff/report for this exact SHA, and re-read/verify every rotator-state write. Keep all four rights/license gates OPEN. Preserve counters; do not treat queued jobs/cancellations without evidence as new infra failures.
+
+
+---
+
+# Developer live checkpoint — exact-SHA iOS retry started; final bundles still pending
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PR-IOS-RETRY-IN-PROGRESS-20261208T1851Z
+recorded_at_utc: "2026-12-08T18:51:22Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: e16697a0e7c75eb15fa3b151e0a015313143b797
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_diff: {changed_paths: 8, additions: 3346, deletions: 29, compare_status: ahead, ahead_by_commits: 19}
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success}
+  mobile_bindings_ci_pr: {run_id: 48128453211, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48128453238
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    run_attempt: 3
+    status: in_progress
+    verify_job: {id: 147721530124, conclusion: success}
+    android_job: {id: 147721531235, conclusion: success}
+    ios_retry_job: {id: 147721528408, status: in_progress, current_step: "Build and validate iOS 15 device/simulator XCFramework"}
+    publish_job: {id: 147721531364, conclusion: skipped, reason: PR_IS_NON_PUBLISHING}
+    release_bundle: PENDING_IOS_COMPLETION_AND_ASSEMBLY
+  release_core_sdk_push:
+    run_id: 48128435831
+    event: push
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    run_attempt: 3
+    status: queued
+    verify_job: {id: 147713820016, conclusion: success}
+    android_job: {id: 147713821990, conclusion: success}
+    ios_job: {id: 147713819620, status: queued, conclusion: null}
+    publish_job: {id: 147713892421, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+    release_bundle: PENDING_IOS_COMPLETION_AND_ASSEMBLY
+previous_ios_retry_outcome:
+  pr_attempt_2_job: {id: 147710607851, status: completed, conclusion: cancelled, step_count: 0}
+  cancellation_cause: UNKNOWN_NO_EXECUTED_STEPS_OR_LOG_EVIDENCE
+  recovery: "Retried only the cancelled PR iOS job after the PR workflow run had completed; attempt 3 is now executing its iOS build step."
+  counters_changed: false
+artifacts:
+  pr_release_candidate_bundle: NOT_YET_PRESENT_OR_VERIFIED
+  push_release_candidate_bundle: NOT_YET_PRESENT_OR_VERIFIED
+  full_bundle_verification: PENDING
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+connector_action_limit: "Available GitHub Actions writes expose single-job rerun and rerun-failed-jobs, but no full-workflow rerun or workflow_dispatch action; do not claim a full-run restart. If assembly remains absent after iOS succeeds, resolve with an explicitly supported safe path or record the specific dependency limitation while continuing all other checks."
+next_task: >-
+  Continue DEVELOPER on the same branch/PR and exact SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll the current PR iOS job 147721528408 and push iOS job 147713819620, inspect every step and precise conclusions, then verify whether the dependent assemble-release-candidate job appears and succeeds in both runs. A full candidate bundle must exist from each event before claiming bundle readiness. For each bundle, independently verify GitHub artifact digest against downloaded ZIP SHA-256, ZIP integrity, exact 20 payload paths plus SHA256SUMS.txt, every manifest hash, source_sha/package_version/provenance, nested XCFramework payloads, and PR-versus-push payload equivalence. If a single-job retry does not re-enable assembly, do not fabricate artifacts, merge, tag, publish, change rights gates, or claim DONE; find an authorized supported rerun path or record the precise action limitation and keep progressing on independent checks. Refresh the stale PR body only after exact-head full-bundle verification, then write and re-read a fresh exact-SHA Developer-to-Auditor handoff/report. Keep all four rights gates OPEN. Preserve historical counters and do not count the zero-step cancellation as a new infrastructure failure without evidence.
