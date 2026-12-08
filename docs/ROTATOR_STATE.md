@@ -20444,3 +20444,76 @@ background_worker: NONE
 next_role: DEVELOPER
 next_task: >-
   Query the exact run/job/step records above again. Require success on the exact head SHA 959b618e04a4ae3eb95268614bdcd92783e6f6eb for all required PR and branch-push jobs; only expected publish-guard skips are allowed. Inspect the SPDX installation and regression-test conclusions, the package generator and authorization tests, all parity verifiers, and Android/iOS/freeze results. If any failure appears, fetch full failing logs and remediate all known causes in one batch on this same branch/PR while preserving counters. Once exact-head CI is fully successful, download and independently verify the PR-run bundle for this SHA (exact source provenance, 20-path manifest and all SHA-256 payload checksums, nested archives and open license evidence), then persist a new exact-SHA developer handoff to AUDITOR. Keep all four rights/license gates OPEN. No merge, tag, release, publication, approval-file creation, rights-gate closure or DONE.
+
+---
+
+## Append-only Developer role-end checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-ROLE-END-959B618
+recorded_at_utc: "2026-12-08T23:52:30Z"
+role_at_checkpoint: DEVELOPER
+status: IMPLEMENTED_AWAITING_EXACT_HEAD_CI
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 3c3b4f1c2a9dd02b83538464905525a1d9f94de2
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+code_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+patch_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+document_shas:
+  .github/workflows/release.yml: 42f7ca15bb9cbf8f0d89600ecb787e0d3d247556
+  bindings/scripts/spdx_sbom.py: b58394bcec45ff722b3a5c7182381e9dd2290637
+  bindings/scripts/test-spdx-sbom.py: 52b2e5184e8d42eb9ad2b255baa3418361012a05
+  bindings/scripts/requirements-spdx-validation.txt: 788d5736e4d90b9c09dcbbb13f45377456d09971
+  docs/RELEASE_RIGHTS_INVENTORY.md: edbed85a8a539a0e261c89db2c049d3b5f0bbbc8
+exact_head_ci:
+  observed_candidate_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+  rust_fast_ci_pr: {run_id: 48190704341, job_id: 147917446201, status: COMPLETED_SUCCESS}
+  release_core_sdk_pr: {run_id: 48190704309, job_id: 147917445691, status: IN_PROGRESS_CURRENT_STEP_VERIFY_M1}
+  mobile_bindings_ci_pr:
+    run_id: 48190704302
+    android_job: {id: 147917605706, status: IN_PROGRESS_ANDROID_SDK_SETUP}
+    ios_job: {id: 147917606149, status: IN_PROGRESS_PINNED_HEADER_GENERATOR}
+  release_core_sdk_push: {run_id: 48190697053, job_id: 147917423077, status: IN_PROGRESS_CURRENT_STEP_VERIFY_M1}
+  expected_publish_job_status: SKIPPED_NON_PUBLISHING_GUARDS
+  failures_observed_at_checkpoint: NONE
+candidate_bundle:
+  current_candidate_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+  PR_run_artifact: PENDING_RELEASE_FREEZE_JOB
+  prior_candidate_artifacts_not_valid_for_current_sha: true
+audit:
+  latest_completed_audit: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-2119ab5.md
+  latest_completed_audit_sha: dfd29e16cfb4cf757905cdb438bccb6b1d16a139
+  latest_completed_audit_applies_only_to_sha: 2119ab5657eaee968cb2a77b18b4b11a568069c4
+  candidate_audit_sha: PENDING_FRESH_AUDIT_OF_959B618
+  candidate_reviewed_sha: NONE
+  candidate_review_report_path: NONE
+uncompleted_items:
+  - Exact-head Release Core SDK PR/push runs must finish and all required steps be success.
+  - Exact-head Mobile Bindings CI Android/iOS jobs must finish and pass.
+  - Inspect current-sha frozen PR bundle, manifest, all 20 payload hashes and nested archives.
+  - Create SHA-bound Developer-to-Auditor handoff after CI/artifact validation.
+  - Four external rights/license gates remain OPEN; retained RGL-001/RGL-002/RGL-004 remain open.
+failure_counters:
+  root_attempt_count: 219
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_release_tag_publication_done_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Re-fetch current live refs and exact-head CI for 959b618e04a4ae3eb95268614bdcd92783e6f6eb. Inspect all job/step conclusions and failed logs if applicable. The added SPDX dependency install was deliberately moved before the package-generator test because that test invokes the SBOM validator; verify this order in the run. Do not use any 0e6b1eec intermediate runs/artifacts for acceptance. On any current-head failure, remediate all known causes in one batch on the same branch and keep counters monotonic. When all exact-head CI passes, inspect the current PR frozen bundle and hand off exact SHA to independent AUDITOR. Keep all four external rights/license gates OPEN; no merge/tag/release/publication/approval/gate closure/DONE.
