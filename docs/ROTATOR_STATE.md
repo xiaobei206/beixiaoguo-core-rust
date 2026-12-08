@@ -20375,3 +20375,72 @@ developer_summary: >-
 next_role: DEVELOPER
 next_task: >-
   Re-fetch current main, rotator-state, branch, PR #9 and workflow runs for exact current head 959b618e04a4ae3eb95268614bdcd92783e6f6eb. Require all applicable PR and branch-push CI jobs/steps on this exact SHA, including the SPDX tests, package generator, release authorization tests, Rust M1-M8 verification, Android and iOS builds/tests, and frozen bundle job. If failure occurs, collect all failed jobs/steps/logs, group by root cause and remediate the complete known batch on this same branch/PR, preserving counters; never use superseded 0e6b1eec runs as acceptance evidence. Once exact-head CI is green, independently verify the new PR-run frozen bundle manifest, every payload SHA-256, provenance, nested archives and unresolved open license evidence, then persist a fresh SHA-bound Developer-to-Auditor handoff. Keep all external gates OPEN. No merge, tag, release, publication, approval-file creation, rights-gate closure or DONE.
+
+---
+
+## Append-only Developer CI refresh — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-CI-959B618
+recorded_at_utc: "2026-12-08T23:52:09Z"
+role_at_checkpoint: DEVELOPER
+status: CANDIDATE_COMMITTED_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 2d88e6e814c65a2fc8071632cd537ba244879b49
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+code_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+patch_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+exact_head_ci:
+  pull_request:
+    rust_fast_ci: {run_id: 48190704341, job_id: 147917446201, status: IN_PROGRESS, head_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb}
+    release_core_sdk: {run_id: 48190704309, job_id: 147917445691, status: IN_PROGRESS, head_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb}
+    mobile_bindings_ci:
+      run_id: 48190704302
+      android_job: {id: 147917605706, status: IN_PROGRESS}
+      ios_job: {id: 147917606149, status: IN_PROGRESS}
+      head_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+  branch_push:
+    release_core_sdk: {run_id: 48190697053, job_id: 147917423077, status: IN_PROGRESS, head_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb}
+  completed_steps_observed:
+    rust_fast_ci_pr: [setup, cargo-deny action, checkout, release policy, format, clippy]
+    release_sdk_pr: [setup, cargo-deny action, checkout, format, clippy]
+    release_sdk_push: [setup, cargo-deny action, checkout, format, clippy]
+    mobile_bindings_android: [setup, checkout, Rust, Java]
+    mobile_bindings_ios: [setup, checkout, Rust]
+  current_progress_observed:
+    rust_fast_build: IN_PROGRESS
+    release_sdk_build: IN_PROGRESS
+    android_sdk_setup: IN_PROGRESS
+    ios_header_generator: IN_PROGRESS
+  publishing_jobs:
+    pull_request: SKIPPED_EXPECTED_NON_PUBLISHING_GUARD
+    branch_push: SKIPPED_EXPECTED_NON_TAG_GUARD
+  observed_failures: NONE_AS_OF_2026-12-08T23:52:09Z
+bundle:
+  candidate_bundle_for_current_sha: NOT_YET_BUILT
+candidate_audit_sha: PENDING_FRESH_AUDIT_OF_959B618
+candidate_review_decision: NOT_ELIGIBLE_PENDING_FRESH_AUDIT
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+failure_counters:
+  root_attempt_count: 219
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Query the exact run/job/step records above again. Require success on the exact head SHA 959b618e04a4ae3eb95268614bdcd92783e6f6eb for all required PR and branch-push jobs; only expected publish-guard skips are allowed. Inspect the SPDX installation and regression-test conclusions, the package generator and authorization tests, all parity verifiers, and Android/iOS/freeze results. If any failure appears, fetch full failing logs and remediate all known causes in one batch on this same branch/PR while preserving counters. Once exact-head CI is fully successful, download and independently verify the PR-run bundle for this SHA (exact source provenance, 20-path manifest and all SHA-256 payload checksums, nested archives and open license evidence), then persist a new exact-SHA developer handoff to AUDITOR. Keep all four rights/license gates OPEN. No merge, tag, release, publication, approval-file creation, rights-gate closure or DONE.
