@@ -861,7 +861,9 @@ fn collect_m8_fixture_files(directory: &Path, files: &mut Vec<PathBuf>, total_by
 }
 
 fn fixture_urls_are_reserved(content: &str) -> bool {
-    for raw in content.split(|character: char| character.is_ascii_whitespace() || matches!(character,'" '|'\''|'\u{0060}'|'<'|'>')) {
+    for raw in content.split(|character: char| {
+        character.is_ascii_whitespace() || matches!(character, '"' | '\'' | '\u{0060}' | '<' | '>')
+    }) {
         let token=raw.trim_matches(|character: char|matches!(character,','|';'|'.'|')'|']'|'}'));
         let authority=if let Some(rest)=token.strip_prefix("https://"){rest.split(['/','?','#']).next().unwrap_or_default()}
             else if let Some(rest)=token.strip_prefix("http://"){rest.split(['/','?','#']).next().unwrap_or_default()}

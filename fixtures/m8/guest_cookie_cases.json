@@ -23,7 +23,7 @@
     },
     {
       "id": "control_characters_preserve_existing",
-      "value_sentinel": "bad\\u0001value",
+      "value_sentinel": "bad\u0001value",
       "description": "A value containing a control character is ignored without failing the response."
     },
     {

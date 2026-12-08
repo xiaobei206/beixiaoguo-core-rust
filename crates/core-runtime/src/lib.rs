@@ -1771,11 +1771,10 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn m8_guest_cookie_allowlist_is_case_insensitive_and_ignores_invalid_values(
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let fixture: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../fixtures/m8/guest_cookie_cases.json"
-        ))?;
+    fn m8_guest_cookie_allowlist_is_case_insensitive_and_ignores_invalid_values()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/m8/guest_cookie_cases.json"))?;
         let required_cases = [
             "mixed_case_allowlisted_names",
             "empty_values_preserve_existing",
@@ -1788,7 +1787,10 @@ mod tests {
             .as_array()
             .ok_or_else(|| std::io::Error::other("M8 guest-cookie cases are missing"))?;
         for required in required_cases {
-            if !cases.iter().any(|case| case["id"].as_str() == Some(required)) {
+            if !cases
+                .iter()
+                .any(|case| case["id"].as_str() == Some(required))
+            {
                 return Err(std::io::Error::other(format!(
                     "M8 guest-cookie fixture is missing case {required}"
                 ))
@@ -1804,16 +1806,28 @@ mod tests {
         profile.store_region = "old-region".to_owned();
         profile.store_region_src = "old-source".to_owned();
         let oversized = format!("STORE-REGION={}; Path=/", "x".repeat(4097));
-        let control = format!("store-region-src=bad\u{0001}value; Path=/");
+        let control = "store-region-src=bad\u{0001}value; Path=/".to_owned();
         let headers = vec![
-            ("sEt-CoOkIe".to_owned(), "TtReQ=fresh-ttreq; Path=/".to_owned()),
-            ("SET-COOKIE".to_owned(), "StOrE-ReGiOn=fresh-region; Path=/".to_owned()),
-            ("Set-Cookie".to_owned(), "STORE-REGION-SRC=fresh-source; Path=/".to_owned()),
+            (
+                "sEt-CoOkIe".to_owned(),
+                "TtReQ=fresh-ttreq; Path=/".to_owned(),
+            ),
+            (
+                "SET-COOKIE".to_owned(),
+                "StOrE-ReGiOn=fresh-region; Path=/".to_owned(),
+            ),
+            (
+                "Set-Cookie".to_owned(),
+                "STORE-REGION-SRC=fresh-source; Path=/".to_owned(),
+            ),
             ("Set-Cookie".to_owned(), "TTREQ=; Path=/".to_owned()),
             ("Set-Cookie".to_owned(), "STORE-REGION=; Path=/".to_owned()),
             ("Set-Cookie".to_owned(), oversized),
             ("Set-Cookie".to_owned(), control),
-            ("Set-Cookie".to_owned(), "session=synthetic-session; Path=/".to_owned()),
+            (
+                "Set-Cookie".to_owned(),
+                "session=synthetic-session; Path=/".to_owned(),
+            ),
         ];
 
         merge_allowlisted_guest_cookies(&mut profile, &headers)?;

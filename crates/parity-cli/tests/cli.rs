@@ -140,7 +140,12 @@ fn cli_rejects_unknown_commands() -> Result<(), Box<dyn Error>> {
 #[test]
 fn cli_verifies_default_m8_global_fixture_manifest() -> Result<(), Box<dyn Error>> {
     let output = cli().arg("verify-m8").output()?;
-    assert!(output.status.success(),"verify-m8 failed: stdout={} stderr={}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "verify-m8 failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert!(String::from_utf8_lossy(&output.stdout).contains("M8 verification passed"));
     Ok(())
 }
@@ -149,6 +154,11 @@ fn cli_verifies_default_m8_global_fixture_manifest() -> Result<(), Box<dyn Error
 fn cli_verifies_explicit_m8_fixture_directory() -> Result<(), Box<dyn Error>> {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m8");
     let output = cli().arg("verify-m8").arg(directory).output()?;
-    assert!(output.status.success(),"verify-m8 with explicit fixtures failed: stdout={} stderr={}",String::from_utf8_lossy(&output.stdout),String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "verify-m8 with explicit fixtures failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
     Ok(())
 }
