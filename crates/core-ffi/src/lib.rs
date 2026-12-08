@@ -20,7 +20,7 @@ pub mod verify;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -1197,6 +1197,7 @@ mod tests {
         validate_update_manifest, verify_update_asset,
     };
     use serde_json::{Value, json};
+    use std::sync::atomic::AtomicUsize;
     fn valid_device_json() -> &'static str {
         r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#
     }
