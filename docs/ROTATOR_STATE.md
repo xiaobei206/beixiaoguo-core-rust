@@ -18991,3 +18991,103 @@ next_task: >-
   If any job fails, fetch every failed job/step/log and remediate in one batch on the existing
   branch/PR, then rerun applicable exact-SHA CI. Keep PR #9 DRAFT and all four external
   rights/license gates OPEN. Do not merge, tag, publish, close gates, or mark DONE.
+
+## Developer progress checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — Mobile PR CI green; Release PR iOS build pending
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-RGL017-0D3293BE-MOBILE-GREEN-RELEASE-IOS-PENDING-20261208T2221Z
+recorded_at_utc: "2026-12-08T22:21Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 1e030018f8fd8d7698b6735174b418ed39ea75ca
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_branch: main
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_diff: 31_commits_ahead_0_behind_8_files_4065_additions_29_deletions
+candidate_paths:
+  - .github/workflows/release.yml
+  - bindings/scripts/collect-gradle-license-inventory.py
+  - bindings/scripts/package-headers-docs.sh
+  - bindings/scripts/test-gradle-license-inventory.py
+  - bindings/scripts/test-package-headers-docs.sh
+  - bindings/scripts/test-release-authorization.py
+  - bindings/scripts/validate-release-authorization.py
+  - docs/RELEASE_RIGHTS_INVENTORY.md
+exact_sha_ci:
+  head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  rust_fast_ci_pr:
+    run_id: 48172629356
+    workflow_status: completed
+    workflow_conclusion: success
+    job: {id: 147854288377, status: completed, conclusion: success, all_steps_success: true}
+  release_core_sdk_pr:
+    run_id: 48172629169
+    event: pull_request
+    workflow_status: in_progress
+    workflow_conclusion: null
+    verify_job: {id: 147854287312, status: completed, conclusion: success, all_steps_success: true}
+    android_job: {id: 147855915053, status: completed, conclusion: success, all_steps_success: true}
+    ios_job: {id: 147855915036, status: in_progress, conclusion: null, active_step: "Build and validate iOS 15 device/simulator XCFramework"}
+    publish_job: {id: 147854290133, status: completed, conclusion: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48172612466
+    event: push
+    workflow_status: completed
+    workflow_conclusion: success
+    verify_job: {id: 147854225729, status: completed, conclusion: success, all_steps_success: true}
+    android_job: {id: 147855793938, status: completed, conclusion: success, all_steps_success: true}
+    ios_job: {id: 147855794045, status: completed, conclusion: success, all_steps_success: true}
+    bundle_freeze_job: {id: 147858137229, status: completed, conclusion: success, all_steps_success: true}
+    publish_job: {id: 147854228709, status: completed, conclusion: skipped_by_non_tag_guard}
+  mobile_bindings_ci_pr:
+    run_id: 48172629310
+    event: pull_request
+    workflow_status: completed
+    workflow_conclusion: success
+    android_job: {id: 147854477637, status: completed, conclusion: success, all_steps_success: true}
+    ios_job: {id: 147854476992, status: completed, conclusion: success, all_steps_success: true}
+  candidate_bundle:
+    run_id: 48172612466
+    artifact_id: 16221949665
+    name: release-candidate-bundle
+    size_bytes: 36570373
+    digest: "sha256:c75b02143407ec34209342589b38f67d54f646bad00afc8eeb6f658c531a9d8b"
+    expired: false
+    expires_at: "2027-03-08T22:06:05Z"
+  candidate_audit_sha: PENDING_FRESH_AUDIT_OF_0D3293BE
+  previous_audit_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd_NOT_APPLICABLE_TO_CURRENT_CANDIDATE
+  reviewed_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd_NOT_APPLICABLE_TO_CURRENT_CANDIDATE
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+failure_counters:
+  root_attempt_count: 217
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: NO_CURRENT_SHA_CI_FAILURE_OBSERVED
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_RESULTS_CLAIMED
+background_worker: NONE
+next_task: >-
+  DEVELOPER: continue checking exact-SHA Release Core SDK PR run 48172629169 and job
+  147855915036 until the iOS 15 XCFramework build, Apple tool-version inventory and
+  artifact upload complete; then confirm the parent run's terminal conclusion and all
+  steps on the exact head. If successful, persist final Developer evidence and hand the
+  unchanged SHA to an independent AUDITOR, requiring review of artifact 16221949665 from
+  successful non-publishing push run 48172612466 and all eight PR diff files. If failed,
+  collect every failed step/log and batch-fix on this same branch/PR before new exact-SHA CI.
+  Keep PR #9 DRAFT and all four rights/license gates OPEN; do not approve, merge, tag,
+  publish, or mark DONE.

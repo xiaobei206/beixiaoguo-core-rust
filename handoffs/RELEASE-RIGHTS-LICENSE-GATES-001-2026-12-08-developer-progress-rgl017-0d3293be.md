@@ -101,3 +101,18 @@ The successful Release Core SDK push run produced, without public publication:
 The release-candidate bundle is a non-publishing Actions artifact, not a GitHub Release. The publish-only job was skipped by the expected non-tag guard. The independent Auditor should download and inspect artifact `16221949665` from run `48172612466` and bind findings to its digest along with the exact source SHA. It is not legal approval or publication.
 
 Remaining exact-SHA gates before Auditor handoff: finish Mobile Bindings CI iOS job `147854476992` and Release Core SDK PR iOS job `147855915036`; confirm the parent PR workflow reaches a terminal success and no failures emerge. Prior Audit/Review does not cover this candidate. All four external rights/license gates stay OPEN, PR #9 stays DRAFT, and no merge/tag/public release/DONE is authorized.
+
+## CI progress update — exact candidate 0d3293be — 2026-12-08T22:21Z
+
+The branch and PR are unchanged: rotator/release-pipeline-gates-20261208 / PR #9 OPEN-DRAFT, base main@8e713ab94963be450059e11098081e382c3ea08a, exact head 0d3293be122bae6d8369cc3aa294f97ee35ea8a1.
+
+Newly verified on that exact SHA:
+- Mobile Bindings CI PR run 48172629310 completed SUCCESS. Android job 147854477637 and iOS job 147854476992 both completed SUCCESS; all job steps succeeded, including Android emulator/minified Release AAR smoke and iOS simulator ABI/client-lifecycle smoke.
+- Release Core SDK PR run 48172629169: exact-source verification job 147854287312 SUCCESS, Android job 147855915053 SUCCESS, publish-only job 147854290133 skipped by the PR guard, and iOS job 147855915036 remains IN_PROGRESS at “Build and validate iOS 15 device/simulator XCFramework”. Parent workflow remains IN_PROGRESS.
+- Rust Fast CI PR run 48172629356 is SUCCESS; its Format, Clippy, Build, Test, M8/Android contract verifier, and dependency check steps all succeeded.
+- Release Core SDK push run 48172612466 is SUCCESS; verification, Android, iOS, and bundle-freeze jobs all completed SUCCESS. Its non-tag publish-only job was skipped by the expected guard.
+- The non-publishing release-candidate-bundle artifact 16221949665 remains available (36,570,373 bytes; digest sha256:c75b02143407ec34209342589b38f67d54f646bad00afc8eeb6f658c531a9d8b; expiry 2027-03-08T22:06:05Z). It is CI evidence, not publication or authorization.
+
+No current-head failure was observed. The independent audit must wait until the remaining Release PR iOS job and parent workflow are terminal-success. The previous audit/review of 97ec5cde... does not cover this head. All four external rights/license gates remain OPEN; no merge, tag, release, publication or DONE authorization exists. Local Rust/Cargo/Gradle/Xcode toolchains remain unavailable in this execution environment; no local command result is claimed.
+
+Next action: keep monitoring job 147855915036; if green, write the final Developer checkpoint and hand exact SHA 0d3293be... to independent AUDITOR. If it fails, fetch every failed step/log and fix in one batch on the same branch/PR, then rerun exact-SHA CI.
