@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_CANDIDATE_CI_PASS_AWAITING_INDEPENDENT_AUDIT
-role: AUDITOR
-mode: M7_INDEPENDENT_REAUDIT
+status: M7_AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+role: DEVELOPER
+mode: M7_SINGLE_BATCH_REMEDIATION
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -80,16 +80,19 @@ candidate_pr_added_paths: 35
 candidate_pr_modified_paths: 6
 candidate_pr_removed_paths: 0
 parity_matrix_changed: false
-candidate_audit_sha: null
+candidate_audit_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
 previous_candidate_audit_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
 candidate_reviewed_sha: null
-candidate_audit_decision: PENDING_INDEPENDENT_REAUDIT
+candidate_audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
 candidate_previous_audit_counts: {p0: 0, p1: 1, p2: 1}
 previous_candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
 previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-ff96244a.md
-candidate_audit_report_path: null
-candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-fbf94af0.md
-candidate_developer_handoff_blob_sha: PENDING_BLOB_CREATION
+candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+candidate_audit_counts: {p0: 0, p1: 1, p2: 2}
+candidate_audit_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_audit_handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
+candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
+candidate_developer_handoff_blob_sha: 0f4312ee72c9c84986dca430fbc70d194d3bdb0d
 merge_authorized: false
 release_authorized: false
 retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
@@ -100,21 +103,25 @@ historical_branches:
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  Independent AUDITOR must re-read live main, rotator-state, PR #7 metadata and the complete
-  41-path diff at exact PR head fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f. Independently verify the M7 KEEP rows PM-MOBILE-026,
-  PM-MOBILE-027 and PM-MOBILE-028; the Go API inventory; full M7 fixtures/provenance and verifier;
-  source/license boundaries; C ABI/JNI/Swift ownership and panic handling; bounded inputs/resources;
-  cancellation, callback context lifetime, host lifecycle worker ordering, close grace semantics,
-  same-client lifecycle re-entry behavior, and Android/iOS packaging and smoke evidence.
-  Specifically re-evaluate AUD-M7-013 (prior P1) and AUD-M7-014 (prior P2) against the new code
-  SHA 19cfd8abc2a3b01d32d03ac7323a22fd8406770a; the implementation claims and regressions are developer evidence only and are
-  not independently closed by this handoff. Re-fetch exact-head CI run/job steps and artifact
-  metadata. If P0/P1 remain, return one complete remediation batch to DEVELOPER on the same
-  branch/PR. If P0/P1=0, write a fresh audit report and hand off to an independent REVIEWER.
-  Do not self-approve, merge, tag, Release or create another branch/PR.
-handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-fbf94af0.md
-handoff_sha: PENDING_BLOB_CREATION
-handoff_parent_rotator_state_sha: b5ae14e927ca7d75cad9fe7c78060c66d2487d48
+  DEVELOPER: On the existing branch rotator/m7-ffi-mobile-bindings-20261207 and PR #7,
+  complete one consolidated remediation batch for AUD-M7-015 (P1), AUD-M7-016 (P2),
+  and AUD-M7-017 (P2). Preserve the independent closures of AUD-M7-013 and AUD-M7-014,
+  every M7 KEEP, existing tests, unchanged docs/PARITY_MATRIX.md, and all retained gates.
+  Add R8 consumer rules that preserve BeixiaoguoHostCallbacks and all five JNI-invoked
+  methods on app-owned implementations, plus an R8-minified release consumer test that
+  invokes exchange, sign, registrationEncode, cancelAll and close through the packaged
+  Release AAR. Change Kotlin and Swift Close wrappers to one monotonic end-to-end grace
+  deadline and test that only the remaining budget reaches native close. Distinguish
+  same-client callback re-entry from unrelated concurrent lifecycle callers by serializing
+  or single-flighting ordinary registration/activation/revalidation transitions; add
+  deterministic concurrent cold-start and revalidation tests while retaining the nested
+  re-entry rejection test. Run the full required Rust, verifier, dependency/license,
+  Android packaging/minified Release consumer + emulator smoke, and iOS 15 XCFramework +
+  simulator smoke checks. Update the acceptance ledger and hand off the new exact PR head
+  to a fresh independent AUDITOR. Do not merge, tag, release or mark DONE.
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
+handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
+handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
 
 ## M7 DEVELOPER handoff checkpoint — exact PR-head CI green; independent AUDITOR next
 
@@ -6931,3 +6938,97 @@ next_task: >-
   and iOS simulator/device checks; verify exact final PR-head CI and artifact metadata; then
   hand the exact candidate to an independent AUDITOR. No branch/PR duplication, self-review,
   merge, tag or Release.
+
+
+## M7 independent Auditor checkpoint — exact PR head returned to Developer
+
+checkpoint_kind: M7_AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+checked_after_utc: "2026-12-08T05:21:00Z"
+role: DEVELOPER
+previous_role: AUDITOR
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 19cfd8abc2a3b01d32d03ac7323a22fd8406770a
+candidate_pr_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_changed_files: 41
+candidate_added_paths: 35
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+parity_matrix_changed: false
+
+independent_audit:
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  report_blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
+  handoff_blob_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
+  audited_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  counts: {p0: 0, p1: 1, p2: 2}
+  p1_ids: [AUD-M7-015]
+  p2_ids: [AUD-M7-016, AUD-M7-017]
+  prior_findings_closed: [AUD-M7-013, AUD-M7-014]
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+exact_head_ci_reverified:
+  rust_fast:
+    run_id: 47990588091
+    job_id: 147221619509
+    head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+    status: completed
+    conclusion: success
+    steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    tests: 250_passed_0_failed
+  mobile_bindings:
+    run_id: 47990588277
+    head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+    status: completed
+    conclusion: success
+    android:
+      job_id: 147221620735
+      conclusion: success
+      smoke_step: "Boot Android emulator and execute exact Release AAR smoke tests"
+    ios:
+      job_id: 147221620267
+      conclusion: success
+      smoke_step: "Run iOS simulator ABI and client lifecycle smoke"
+  artifacts:
+    android:
+      id: 16137590353
+      size_bytes: 2026022
+      archive_sha256: e00de32362cef3bc211767dcdd4411e4b6979a7c964b2b2d98f29b4da675247e
+      expires_at: "2026-12-22T05:04:20Z"
+    ios:
+      id: 16137281152
+      size_bytes: 35085388
+      archive_sha256: 003777cb1dd75391ec6896abc49f2674fa5a3acc532839b3d38706490949370b
+      expires_at: "2026-12-22T05:04:03Z"
+
+review_notes:
+  - AUD-M7-015: consumer-rules.pro retains only NativeBridge and BeixiaoguoClient, while JNI GetMethodID resolves five host adapter methods by name; current emulator smoke is not an R8-minified release consumer.
+  - AUD-M7-016: Kotlin and Swift wrappers wait up to the supplied grace period, then pass the full original grace to native Close, restarting the budget.
+  - AUD-M7-017: try_lifecycle_lock rejects every mutex WouldBlock, including independent concurrent cold-start/revalidation callers; current API prose only describes recursive same-client callback re-entry.
+  - Full PR file listing reports 41 paths, no deletions, shared Cargo/acceptance files only within whitelist; docs/PARITY_MATRIX.md is unchanged.
+  - Root cause review adds no engineering/CI failure and no infrastructure failure. Counters remain monotonic and unchanged.
+
+counters_unchanged:
+  root_attempt_count: 166
+  strategy_switch_count: 24
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  last_deep_replan_at_root_attempt_count: 161
+
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  DEVELOPER: apply the combined AUD-M7-015/016/017 remediation on the existing M7 branch
+  and PR #7, then request a fresh independent audit of the new exact PR head.
