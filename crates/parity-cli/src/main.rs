@@ -1295,7 +1295,7 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         "empty_values_preserve_existing",
         "oversized_values_preserve_existing",
         "control_characters_preserve_existing",
-        "semicolon_value_rejected",
+        "semicolon_parsed_value_rejected_by_validator",
         "non_allowlisted_cookie_ignored",
     ] {
         if !cookie_cases
@@ -1397,12 +1397,12 @@ mod tests {
     #[test]
     fn m8_fixture_url_guard_rejects_hidden_or_malformed_external_urls() {
         for content in [
-            "HTTPS://unreserved.example.net/path",
-            r#"{"url":"https:\/\/unreserved.example.net/path"}"#,
-            "(https://unreserved.example.net/path)",
-            "https:/unreserved.example.net/path",
-            "https://unreserved.example.net:99999/path",
-            "https://unreserved.example.net:not-a-port/path",
+            "HTTPS://outside.example.net.evil/path",
+            r#"{"url":"https:\/\/outside.example.net.evil/path"}"#,
+            "(https://outside.example.net.evil/path)",
+            "https:/outside.example.net.evil/path",
+            "https://outside.example.net.evil:99999/path",
+            "https://outside.example.net.evil:not-a-port/path",
             "https://",
         ] {
             assert!(
