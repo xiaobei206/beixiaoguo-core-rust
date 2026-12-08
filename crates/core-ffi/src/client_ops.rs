@@ -127,7 +127,10 @@ impl Client {
         })?;
         // Catalog protocol timestamps encode the nonce as a signed 32-bit
         // query value. Keep generated entropy inside that representable range.
-        Ok((timestamp_ms, bounded_request_nonce(u32::from_be_bytes(nonce))))
+        Ok((
+            timestamp_ms,
+            bounded_request_nonce(u32::from_be_bytes(nonce)),
+        ))
     }
 
     fn timestamp_ms() -> ApiResult<i64> {
