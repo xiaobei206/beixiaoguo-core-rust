@@ -1376,7 +1376,7 @@ impl SeriesBatchDeviceLifecycleHost for Client {
     ) -> Result<DeviceProfile, CoreError> {
         candidate.validate()?;
         let _lifecycle = self
-            .try_lifecycle_lock()
+            .lock_lifecycle_transition()
             .map_err(|_| CoreError::new(ErrorCode::ConcurrencyLimit, "ffi.lifecycle.busy"))?;
         let mut active = lock_unpoison(&self.profile)
             .as_ref()
@@ -1438,7 +1438,7 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         register: &mut dyn FnMut(&DeviceProfile) -> Result<DeviceProfile, CoreError>,
     ) -> Result<DeviceProfile, CoreError> {
         let _lifecycle = self
-            .try_lifecycle_lock()
+            .lock_lifecycle_transition()
             .map_err(|_| CoreError::new(ErrorCode::ConcurrencyLimit, "ffi.lifecycle.busy"))?;
         let current = lock_unpoison(&self.profile)
             .as_ref()

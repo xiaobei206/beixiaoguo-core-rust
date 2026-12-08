@@ -355,7 +355,7 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
-                let _lifecycle = self.try_lifecycle_lock()?;
+                let _lifecycle = self.lock_lifecycle_transition()?;
                 self.cancel_active_playback();
                 self.runtime.runtime().cancel_all();
                 self.runtime.runtime().cancel_prefetch();
