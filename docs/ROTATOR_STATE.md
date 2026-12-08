@@ -18277,3 +18277,97 @@ next_task: >-
   AUDITOR. On failure, collect every failed step and log, then batch-fix on this
   same branch and PR. Do not self-audit, merge, tag, publish, close rights gates
   or mark DONE.
+
+
+## Developer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — ANDROID_PASS_IOS_CI_IN_PROGRESS — 2026-12-08
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-97EC5CDE-ANDROID-PASS-20261208
+recorded_at_utc: "2026-12-08T20:44:18.169Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+remediation_status: RGL_014_015_016_BATCH_COMMITTED_ANDROID_PASS_IOS_CI_IN_PROGRESS
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48155480481, job_id: 147793532027, head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48155480504
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793532756, conclusion: success}
+    android_job: {id: 147794918255, conclusion: success}
+    ios_job: {id: 147794918239, status: in_progress, active_step: "Build and validate iOS 15 device/simulator XCFramework"}
+    publish_job: {id: 147793535491, conclusion: skipped_by_pr_guard}
+  mobile_bindings_pr:
+    run_id: 48155480460
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    android_job: {id: 147793713214, conclusion: success}
+    ios_job: {id: 147793712695, status: in_progress, active_step: "Run iOS simulator ABI and client lifecycle smoke"}
+  release_core_sdk_push:
+    run_id: 48155466073
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793486081, conclusion: success}
+    android_job: {id: 147794867130, conclusion: success}
+    ios_job: {id: 147794867170, status: in_progress}
+    publish_job: {id: 147793489461, conclusion: skipped_by_non_tag_guard}
+android_release_asset:
+  artifact_id: 16212882031
+  artifact_sha256: be240f09a9674effdb813808029f5ec29d875df4b5ffe6511f5381e5582a2b72
+  aar_sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4
+  inventory_sha256: cf2e199d4aa940aaa7e77f7bd4492cc5f03a890e08976c854ec71c72077fe814
+  license_bundle_sha256: e587a3222fbcca5899e52888679a3bb1b337e8266c1f7f9f6e006e808d526d93
+  inventory_rows: 185
+  four_field_review_key_matches: 185
+  unresolved_review_keys: 125
+  unresolved_items: 115
+  review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  license_notice_texts_copied: 81
+  resolved_modules_without_copied_text: 111
+  noassertion_rows: 18
+  android_sdk_packages_found: 5
+  android_sdk_packages_missing: 0
+  unsafe_nonportable_license_zip_entries_observed: 0
+release_metadata_artifact:
+  run_id: 48155480504
+  artifact_id: 16214075061
+  sha256: 761276af428ce8f2be5ffbd031207e5a6ab4fc02ff35e281b3ba644d72ba0732
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  cargo_package_count: 44
+  copied_cargo_license_files: 73
+  unresolved_cargo_items: 40
+  spdx_package_count: 44
+  cargo_notice_zip_entries: 76
+  unsafe_nonportable_cargo_notice_entries_observed: 0
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: PRESERVED_FROM_PREVIOUS_VALID_CHECKPOINT; NO_INFRASTRUCTURE_FAILURE_ADDED
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+developer_progress_handoff: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-progress-android-pass-97ec5cde.md
+next_task: >-
+  DEVELOPER: continue exact-SHA iOS validation on Release Core SDK PR run
+  48155480504 job 147794918239, Mobile Bindings CI PR run 48155480460 job
+  147793712695, and Release Core SDK push run 48155466073 job 147794867170.
+  Rust Fast CI, Release Core SDK verify, and all three Android build/smoke jobs
+  are successful. Once all applicable iOS jobs pass, recheck PR #9 and hand the
+  exact SHA to an independent AUDITOR. If any fail, batch-fix on the same branch
+  and PR. Do not self-audit, merge, tag, publish or close rights gates.
