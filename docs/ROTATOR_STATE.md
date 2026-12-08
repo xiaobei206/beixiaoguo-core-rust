@@ -2755,3 +2755,64 @@ next_task: >-
   and request independent review of this exact code SHA. If any step fails, batch the
   remaining engineering fixes, preserve MSRV 1.85 and all KEEPs, and rerun exact-head CI.
   Do not merge, self-audit, or release.
+
+
+## M7 exact-head CI correction — Rust Fast green, platform workflow active (2026-12-07)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_RUST_FAST_PASS
+work_item_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+next_role: DEVELOPER
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+active_pr_number: 7
+pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47957524739
+    job_id: 147111166148
+    workflow: Rust Fast CI
+    head_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+    status: completed
+    conclusion: success
+    step_conclusions:
+      panic_unsafe_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_advisory: success
+  mobile_bindings:
+    run_id: 47957524758
+    workflow: Mobile Bindings CI
+    head_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+    status_at_checkpoint: in_progress
+    conclusion: null
+    android:
+      job_id: 147111301307
+      status_at_checkpoint: in_progress
+      active_step: Configure Android SDK_NDK_CMake
+      remaining: [header_generation_and_verification, M7_Rust_tests_verifier, AAR_build_inspection, emulator_JNI_runtime_smoke, artifact_upload]
+    ios:
+      job_id: 147111301758
+      status_at_checkpoint: in_progress
+      active_step: Install pinned header generator
+      remaining: [header_generation_and_verification, M7_Rust_tests_verifier, iOS15_XCFramework_build_inspection, simulator_runtime_smoke, artifact_upload]
+
+counter_update: none; Rust Fast success adds no failure count and no infrastructure count.
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+background_worker: NONE
+next_task: >-
+  DEVELOPER: Continue exact-head verification for Mobile Bindings CI run 47957524758,
+  including both Android and iOS job logs and all final steps. Rust Fast is green on
+  exactly 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9. Do not hand off to Auditor until
+  the mobile workflow also passes header verification, M7 tests/verifier, platform
+  package build and runtime smoke, and artifacts are present. If any mobile step fails,
+  collect all evidence and perform one consolidated remediation batch on the same PR.
