@@ -346,3 +346,32 @@ These digests identify GitHub's uploaded workflow ZIP archives only. They are no
 - `PM-FIXTURE-029_GLOBAL_AUDIT` remains open pending independent fixture-by-fixture source/origin and verifier review. `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains open; `docs/RELEASE_RIGHTS_INVENTORY.md` explicitly records upstream source/reuse, fixture-origin, dependency, NOTICE/attribution and maintainer authorization decisions as PENDING.
 - This evidence supports a fresh independent audit handoff only. It authorizes no merge, tag, public AAR/XCFramework, GitHub Release, or DONE status. A successful technical review can advance at most to `RELEASE_CANDIDATE`; rights and published-asset gates remain separate.
 
+
+
+### M8 documentation-bearing PR-head CI revalidation — 2026-12-08
+
+This developer evidence addendum records the completed workflows for the exact documentation-bearing PR head. It is not an independent audit, Reviewer decision, rights grant, merge authorization or release authorization.
+
+- Work item: `M8-FULL-AUDIT-RELEASE-GATES-001`.
+- PR #8 remains OPEN on `rotator/m8-full-audit-release-gates-20261208`, based on `main@5bf7a6325001b95307760f2cfc32022947fa1570`.
+- Implementation/code SHA remains `81d6043c01e09326491225afee6b2a04e29990b5`.
+- Documentation-bearing PR head SHA: `c2f6de7d5a885f76e593e698f23d051f1782b859`. The head commit adds only `docs/PARITY_ACCEPTANCE.md` to the implementation candidate; production code, tests, fixtures, dependencies and workflows are unchanged.
+
+#### Exact documentation-head CI
+
+| Workflow / job | Run / job | Exact run head SHA | Result |
+|---|---|---|---|
+| Rust Fast CI — Format, Clippy, Build, Test and License | Run [48041856327](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48041856327), job `147392927509` | `c2f6de7d5a885f76e593e698f23d051f1782b859` | Completed/success. Unsafe/panic policy, Format, Clippy, workspace Build, workspace Test, `parity-cli verify-m8` and cargo-deny dependency/advisory checks all succeeded. The workspace test step reports **260 passed / 0 failed**. |
+| Mobile Bindings CI — Android AAR (arm64-v8a + x86_64) | Run [48041856346](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48041856346), job `147392927346` | `c2f6de7d5a885f76e593e698f23d051f1782b859` | Completed/success. All job steps passed, including generated-header verification, native/M8 fixture tests, AAR build and package inspection, Android emulator smoke using the minified Release consumer, and artifact upload. |
+| Mobile Bindings CI — iOS 15 XCFramework (device + simulator) | Run [48041856346](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48041856346), job `147392927805` | `c2f6de7d5a885f76e593e698f23d051f1782b859` | Completed/success. All job steps passed, including generated-header verification, native/M8 fixture tests, iOS 15 device/simulator XCFramework build and inspection, simulator ABI/client-lifecycle smoke, and artifact upload. |
+
+#### Exact-run platform archive records
+
+Both artifacts are attached to Mobile Bindings run `48041856346` and its exact PR head `c2f6de7d5a885f76e593e698f23d051f1782b859`. The SHA-256 digests below identify GitHub workflow ZIP archives, not extracted package contents or published release assets.
+
+- Android AAR workflow archive: artifact `16160216109`, `beixiaoguo-core-android-aar`, **2,031,124 bytes**, archive digest `sha256:2d873264b515fe033c27e5a659e4835ed3970d9a60a82251f9d4ed771e755682`, created `2026-12-08T10:45:07Z`, expires `2026-12-22T10:45:06Z`.
+- iOS 15 XCFramework workflow archive: artifact `16159093356`, `beixiaoguo-core-ios15-xcframework`, **35,129,268 bytes**, archive digest `sha256:c7229835af93ff5f5058fc091d57f55d14bb29ef5796e1c0635dc179b15114dc`, created `2026-12-08T10:53:48Z`, expires `2026-12-22T10:53:33Z`.
+
+These workflows establish automated Rust tests, verifier/license checks and synthetic emulator/simulator smoke only. This Rotator API execution did not run local Cargo, Gradle or Xcode commands. CI artifacts do not establish physical-device operation, live-upstream parity, production credentials/signing, DRM behavior, production performance/RSS, publisher authentication, or redistribution rights.
+
+The preceding independent audit reviewed only code SHA `6ed2ff6c4b167315e3d8128f9245118a62d727c8` and returned one P1 plus two P2 findings. The remediation claims on code SHA `81d6043c01e09326491225afee6b2a04e29990b5` remain **pending fresh independent AUDITOR review**; this documentation-head CI record does not close them. `PM-FIXTURE-029_GLOBAL_AUDIT`, `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE`, `AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT`, and `AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT` remain open pending their authorized independent dispositions. No merge, tag, public Release, public SDK asset, or DONE status is authorized.
