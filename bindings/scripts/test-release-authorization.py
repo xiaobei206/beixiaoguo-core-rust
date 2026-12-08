@@ -253,7 +253,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 f"{field}: {replacement}" if line.startswith(f"{field}: ") else line
                 for line in lines
             ]
-            self.approval.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            self.approval.write_text("\n".join(lines) + "\n", encoding="utf-8")
             with self.subTest(field=field), self.assertRaisesRegex(
                 MODULE.ValidationError, expected_error
             ):
@@ -278,7 +278,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         original = json.loads(self.disposition.read_text(encoding="utf-8"))
         cases = (
             ("source_sha", "c" * 40, "exact source SHA"),
-            ("approved_tag", "v9.9.9", "approved_tag"),
+            ("approved_tag", "v9.9.9", "exact tag"),
         )
         for field, replacement, expected_error in cases:
             document = dict(original)
@@ -295,8 +295,8 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def test_cargo_missing_license_text_is_rejected(self):
         path = self.output / "cargo-license-inventory-missing-text.tsv"
         path.write_text(
-            "name\\tversion\\tlicense_declared\\tsource\\tlicense_files\\n"
-            "clear-cargo\\t1.0.0\\tMIT\\tregistry+https://example.invalid\\tNOT_FOUND\\n",
+            "name\tversion\tlicense_declared\tsource\tlicense_files\n"
+            "clear-cargo\t1.0.0\tMIT\tregistry+https://example.invalid\tNOT_FOUND\n",
             encoding="utf-8",
         )
         with self.assertRaisesRegex(MODULE.ValidationError, "license/NOTICE text missing"):
