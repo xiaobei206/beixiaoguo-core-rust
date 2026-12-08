@@ -10872,3 +10872,98 @@ next_task: >-
   exact-head evidence to docs/PARITY_ACCEPTANCE.md and revalidate that docs head's
   workflows/artifacts. Keep all audit, fixture-origin and source-rights gates
   open. No merge, tag, Release, or DONE. No background worker exists.
+
+
+## M8 DEVELOPER checkpoint — iOS exact-head workflow complete; Android smoke still running
+
+checkpoint_kind: M8_DEVELOPER_IOS_PASS_ANDROID_SMOKE_IN_PROGRESS
+checked_after_utc: "2026-12-08T12:33Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "1977097160a533bc397931817fb9e6af73fd87cc"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+candidate_pr_head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+current_audit_report_sha: null
+current_reviewed_sha: null
+prior_audit_report_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+prior_reviewed_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+
+exact_head_rust_fast_ci:
+  run_id: 48059799106
+  job_id: 147454621810
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  conclusion: success
+  tests: "268 passed / 0 failed aggregate"
+  required_steps: [release_panic_unsafe_policy, format, clippy, build, test, verify_m8, dependency_license_advisory]
+  m8_verifier: passed
+  cargo_deny: "advisories/bans/licenses/sources all ok"
+
+exact_head_mobile_bindings_ci:
+  run_id: 48059799145
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  android_job:
+    job_id: 147454776557
+    status: in_progress
+    active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+    completed_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests, aar_build_inspection, kvm_setup]
+    pending_steps: [emulator_smoke, artifact_upload]
+  ios_job:
+    job_id: 147454777313
+    status: completed
+    conclusion: success
+    completed_steps: [setup, checkout, rust_toolchain, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests, xcframework_build_inspection, simulator_abi_client_lifecycle_smoke, artifact_upload]
+    simulator_smoke_log: "PASS: iOS simulator executed the XCFramework ABI, ProfileJSON, Cancel, and close/drain smoke tests."
+    ffi_tests: "27 passed / 0 failed"
+    runtime_tests: "17 passed / 0 failed"
+    m8_verifier: passed
+  ios15_artifact:
+    run_id: 48059799145
+    artifact_id: 16167352558
+    name: beixiaoguo-core-ios15-xcframework
+    bytes: 35134482
+    archive_sha256: "9d817950b3a23f5080b0fcdd02310465362db4a40d5f90f6d90e6b5480fa12e0"
+    expired: false
+    expires_at: "2026-12-22T12:32:16Z"
+  android_artifact: NOT_YET_AVAILABLE
+  overall_mobile_run_status: IN_PROGRESS
+
+acceptance_ledger_update: PENDING_ANDROID_EXACT_HEAD_COMPLETION
+fresh_auditor_handoff: PENDING_ANDROID_EXACT_HEAD_COMPLETION
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_CORE_BUILD_TARGET_PENDING_AUDIT]
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_commands_claimed: NONE
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: continue exact-head Mobile Bindings run 48059799145 for 97ca3a392391449e572501e9412d7d97128b3a43.
+  iOS 15 XCFramework job 147454777313 has completed successfully, including
+  simulator ABI/ProfileJSON/Cancel/close-drain smoke and artifact upload
+  (artifact 16167352558, 35,134,482 bytes, archive digest
+  9d817950b3a23f5080b0fcdd02310465362db4a40d5f90f6d90e6b5480fa12e0).
+  Android job 147454776557 has built and inspected the Release AAR and passed
+  KVM setup, but the emulator + minified Release AAR smoke is still running.
+  Verify its final step, job and run conclusions and archive artifact metadata.
+  Then append the exact implementation-code and documentation-head evidence to
+  docs/PARITY_ACCEPTANCE.md, revalidate the docs-bearing head workflows/artifacts,
+  and only then create a fresh independent AUDITOR handoff. All findings and
+  release/provenance rights gates remain open pending independent review.
+  Do not merge, tag, publish or mark DONE. No background worker exists.
