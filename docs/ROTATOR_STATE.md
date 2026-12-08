@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS
-role: DEVELOPER
-mode: M7_REMEDIATION_CI_RECHECK
+status: M7_CANDIDATE_CI_PASS_AWAITING_INDEPENDENT_AUDIT
+role: AUDITOR
+mode: M7_INDEPENDENT_REAUDIT
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -11,8 +11,8 @@ execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
 same_root_failure_streak: 0
 
-# The full previous state ledger is preserved byte-for-byte in the archive below.
-# Earlier live checkpoints, the previous auditor checkpoint, and all prior counters remain below.
+# The full previous state ledger remains preserved byte-for-byte in the archive below.
+# Historical checkpoints and monotonic counters are retained; only this live summary advances.
 state_history_archive:
   path: docs/ROTATOR_STATE_HISTORY_2026-12-07.md
   preserved_previous_blob_sha: 80e1dd9fd3c7bec34a72f5f79aa68cb0660b230a
@@ -29,7 +29,7 @@ automation_policy:
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
 
-# Monotonic M7 remediation counters; eight failed Rust candidate runs were engineering failures.
+# Monotonic M7 remediation counters; no counter reset or infrastructure-failure reclassification.
 root_attempt_count: 166
 strategy_switch_count: 24
 infra_failure_count: 1
@@ -48,8 +48,8 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
 candidate_developer_code_sha: 19cfd8abc2a3b01d32d03ac7323a22fd8406770a
-candidate_developer_status: IMPLEMENTATION_COMPLETE_FINAL_MOBILE_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS
+candidate_developer_status: IMPLEMENTATION_COMPLETE_FINAL_PR_HEAD_CI_PASS_HANDOFF_TO_AUDITOR
+candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_PASS_ON_EXACT_PR_HEAD
 candidate_workflow_sha: dbf307759756924e66489bafa8b72ff249c5ab9f
 candidate_ci_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
 candidate_rust_fast_run_id: 47990588091
@@ -57,20 +57,22 @@ candidate_mobile_bindings_run_id: 47990588277
 candidate_rust_fast_job_id: 147221619509
 candidate_mobile_android_job_id: 147221620735
 candidate_mobile_ios_job_id: 147221620267
-candidate_mobile_android_artifact_id: null
-candidate_mobile_android_artifact_size_bytes: null
-candidate_mobile_android_artifact_sha256: null
-candidate_mobile_ios_artifact_id: null
-candidate_mobile_ios_artifact_size_bytes: null
-candidate_mobile_ios_artifact_sha256: null
+candidate_mobile_android_artifact_id: 16137590353
+candidate_mobile_android_artifact_size_bytes: 2026022
+candidate_mobile_android_artifact_sha256: e00de32362cef3bc211767dcdd4411e4b6979a7c964b2b2d98f29b4da675247e
+candidate_mobile_android_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
+candidate_mobile_ios_artifact_id: 16137281152
+candidate_mobile_ios_artifact_size_bytes: 35085388
+candidate_mobile_ios_artifact_sha256: 003777cb1dd75391ec6896abc49f2674fa5a3acc532839b3d38706490949370b
+candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
 candidate_rust_fast_conclusion: success
 candidate_rust_fast_tests: 250
 candidate_rust_fast_failed_tests: 0
-candidate_mobile_bindings_status: IN_PROGRESS
-candidate_mobile_android_smoke_status: IN_PROGRESS
-candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: RUST_FAST_PASS_MOBILE_PENDING
-candidate_final_pr_head_ci_verified_sha: null
+candidate_mobile_bindings_status: success
+candidate_mobile_android_smoke_status: success
+candidate_mobile_ios_smoke_status: success
+candidate_final_pr_head_ci_status: PASS
+candidate_final_pr_head_ci_verified_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
 candidate_pr_changed_files: 41
 candidate_pr_additions: 7600
 candidate_pr_deletions: 20
@@ -83,24 +85,121 @@ previous_candidate_audit_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
 candidate_reviewed_sha: null
 candidate_audit_decision: PENDING_INDEPENDENT_REAUDIT
 candidate_previous_audit_counts: {p0: 0, p1: 1, p2: 1}
-candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
-candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-ff96244a.md
+previous_candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
+previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-ff96244a.md
+candidate_audit_report_path: null
+candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-fbf94af0.md
+candidate_developer_handoff_blob_sha: PENDING_BLOB_CREATION
 merge_authorized: false
 release_authorized: false
 retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
 retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
 branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+historical_branches:
+  - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  Continue DEVELOPER validation of exact PR head fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f.
-  Rust Fast run 47990588091 is green (250 passed, 0 failed); Mobile Bindings run 47990588277
-  is still active in the Android Release AAR emulator smoke and iOS simulator lifecycle smoke.
-  Re-fetch the exact run/jobs until both platform jobs and artifact uploads complete; inspect
-  final logs and artifact IDs/sizes/SHA-256/head_sha. If all exact-head required checks pass,
-  write the developer-to-auditor handoff and persist role AUDITOR. If a job fails, collect
-  every failed step/log and repair one batch on the same branch/PR. Do not self-audit, approve,
-  merge, tag, Release or create another branch/PR.
+  Independent AUDITOR must re-read live main, rotator-state, PR #7 metadata and the complete
+  41-path diff at exact PR head fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f. Independently verify the M7 KEEP rows PM-MOBILE-026,
+  PM-MOBILE-027 and PM-MOBILE-028; the Go API inventory; full M7 fixtures/provenance and verifier;
+  source/license boundaries; C ABI/JNI/Swift ownership and panic handling; bounded inputs/resources;
+  cancellation, callback context lifetime, host lifecycle worker ordering, close grace semantics,
+  same-client lifecycle re-entry behavior, and Android/iOS packaging and smoke evidence.
+  Specifically re-evaluate AUD-M7-013 (prior P1) and AUD-M7-014 (prior P2) against the new code
+  SHA 19cfd8abc2a3b01d32d03ac7323a22fd8406770a; the implementation claims and regressions are developer evidence only and are
+  not independently closed by this handoff. Re-fetch exact-head CI run/job steps and artifact
+  metadata. If P0/P1 remain, return one complete remediation batch to DEVELOPER on the same
+  branch/PR. If P0/P1=0, write a fresh audit report and hand off to an independent REVIEWER.
+  Do not self-approve, merge, tag, Release or create another branch/PR.
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-fbf94af0.md
+handoff_sha: PENDING_BLOB_CREATION
+handoff_parent_rotator_state_sha: b5ae14e927ca7d75cad9fe7c78060c66d2487d48
+
+## M7 DEVELOPER handoff checkpoint — exact PR-head CI green; independent AUDITOR next
+
+checkpoint_kind: M7_DEVELOPER_TO_INDEPENDENT_AUDITOR
+checked_after_utc: "2026-12-08T05:05:17Z"
+role: AUDITOR
+previous_role: DEVELOPER
+next_role: AUDITOR
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: b5ae14e927ca7d75cad9fe7c78060c66d2487d48
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 19cfd8abc2a3b01d32d03ac7323a22fd8406770a
+candidate_pr_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_docs_only_commit_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_changed_files: 41
+candidate_added_paths: 35
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+parity_matrix_changed: false
+rust_fast:
+  run_id: 47990588091
+  job_id: 147221619509
+  head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  status: completed
+  conclusion: success
+  tests: 250_passed_0_failed
+  steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+mobile_bindings:
+  run_id: 47990588277
+  head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  status: completed
+  conclusion: success
+  android:
+    job_id: 147221620735
+    status: completed
+    conclusion: success
+    smoke_step: "Boot Android emulator and execute exact Release AAR smoke tests"
+    artifact_id: 16137590353
+    artifact_name: beixiaoguo-core-android-aar
+    artifact_archive_size_bytes: 2026022
+    artifact_archive_sha256: sha256:e00de32362cef3bc211767dcdd4411e4b6979a7c964b2b2d98f29b4da675247e
+    expires_at: "2026-12-22T05:04:20Z"
+  ios:
+    job_id: 147221620267
+    status: completed
+    conclusion: success
+    smoke_step: "Run iOS simulator ABI and client lifecycle smoke"
+    artifact_id: 16137281152
+    artifact_name: beixiaoguo-core-ios15-xcframework
+    artifact_archive_size_bytes: 35085388
+    artifact_archive_sha256: sha256:003777cb1dd75391ec6896abc49f2674fa5a3acc532839b3d38706490949370b
+    expires_at: "2026-12-22T05:04:03Z"
+previous_audit:
+  path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
+  report_blob_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
+  audited_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  counts: {p0: 0, p1: 1, p2: 1}
+developer_remediation_claims:
+  AUD-M7-013: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
+  AUD-M7-014: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
+  regressions:
+    - blocked_cancel_all_bounded_close_context_lifetime
+    - blocked_close_callback_bounded_timeout_exactly_once
+    - same_client_reentry_via_replace_profile_registration_encoder
+failure_counters:
+  root_attempt_count: 166
+  strategy_switch_count: 24
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Re-audit the exact full PR #7 candidate at fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f; independently validate all M7 KEEPs,
+  implementation paths, fixtures, source provenance/licenses, error semantics, ABI/FFI/JNI/Swift
+  lifecycle, resource limits, cancellation and close deadline, and current exact-head CI/artifacts.
+  Return to DEVELOPER for one batch if any P0/P1 remains; otherwise hand the exact reviewed SHA
+  to an independent REVIEWER. No merge/Release authorization is implied.
+
 
 
 previous_m6_code_ci:
