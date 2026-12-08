@@ -10517,3 +10517,125 @@ next_task: >-
   remain, return one remediation batch to DEVELOPER on the same PR. Only if audit
   passes, hand off to independent REVIEWER; no self-approval. Preserve gates and
   counters; do not tag/release/DONE.
+
+
+## M8 independent audit — fresh exact-head review returned to DEVELOPER
+
+checkpoint_kind: M8_AUDITOR_RETURN_TO_DEVELOPER_P1_BLOCKER
+checked_at_local: "2026-12-08T04:01 America/New_York"
+role: AUDITOR
+previous_role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "6332b8f922755d5e3b981c1c7d1de8f586b0c3fe"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+candidate_docs_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+candidate_pr_head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2164
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 17, behind_by: 0}
+
+audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+audit_counts: {p0: 0, p1: 2, p2: 1}
+reviewed_code_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+reviewed_docs_head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-f833c385.md
+audit_report_blob_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+auditor_to_developer_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-f833c385.md
+auditor_to_developer_handoff_blob_sha: "642a3c7e44872cdde93e6708ef42e8f95e309e36"
+
+findings:
+  P1:
+    - id: AUD-M8-001
+      severity: P1
+      status: REOPENED_RESIDUAL_BYPASS
+      summary: Nested JSON text inside a JSON string can carry a Unicode-escaped external URL through the one-layer scanner.
+      path: crates/parity-cli/src/main.rs
+      lines: "1203-1212, 1214-1242"
+    - id: AUD-M8-004
+      severity: P1
+      status: REOPENED_RESIDUAL_BYPASS
+      summary: Valid JSON Unicode-escaped PEM dashes reconstruct a private-key header after parsing but evade the raw-byte secret marker scan.
+      path: crates/parity-cli/src/main.rs
+      lines: "1245-1293, 1437-1442"
+  P2:
+    - id: AUD-M6-007
+      severity: P2
+      status: NOT_FULLY_REMEDIATED
+      summary: Manual Set-Cookie splitting/trim differs from pinned Go Response.Cookies for quoted cookie values.
+      path: crates/core-runtime/src/lib.rs
+      lines: "1275-1315"
+      go_reference: "xiaobei206/beixiaoguo-core@b4e4685d1f41246b2d418c68322853c4b88a3541 device.go:579-597"
+
+verified_closed_from_prior_audit:
+  - AUD-M8-002
+  - AUD-M8-003
+technical_remediation_verified_pending_reviewer:
+  - AUD-M7-018
+
+exact_docs_head_ci:
+  rust_fast: {run_id: 48052473169, job_id: 147429437586, head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94", status: completed, conclusion: success}
+  mobile_bindings:
+    run_id: 48052473156
+    head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+    android_job: {job_id: 147429438158, conclusion: success}
+    ios_job: {job_id: 147429438594, conclusion: success}
+  workspace_tests: "265 passed / 0 failed across 12 test-result summaries"
+  m8_verifier: "120 Git-blob-pinned files; M1-M7 semantic verifiers, provenance/secret/URL checks, guest-cookie cases and Android API-24 package contract passed"
+  dependency_checks: "cargo-deny advisories/bans/licenses/sources all ok"
+
+docs_head_platform_artifacts:
+  android: {artifact_id: 16164466412, bytes: 2031124, archive_sha256: "f6ad140b5f38169a60ab0bf435d281cfb91008f15edc17438147d5a85ce78a1a", run_id: 48052473156, head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"}
+  ios15: {artifact_id: 16164339123, bytes: 35129262, archive_sha256: "0cf3ea45626f58fae87191ce4cfd74145d324d685abb64298660ba262acf2a4c", run_id: 48052473156, head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"}
+artifact_digest_semantics: "Both SHA-256 values identify workflow ZIP archives, not extracted package hashes or published Release assets."
+
+fixture_manifest_audit:
+  schema_version: 2
+  manifest_entries: 120
+  inherited_base_entries: 116
+  inherited_blob_mismatches: 0
+  m8_authored_supplements: 4
+  supplements_absent_at_base: true
+  duplicate_paths: 0
+  rights_conclusion: "Identity verified; authorship and redistribution rights not proven."
+
+retained_open_gates:
+  - PM-FIXTURE-029_GLOBAL_AUDIT
+  - AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  - AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT
+  - AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT
+
+root_attempt_count: 205
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_commands_claimed: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: on the existing M8 branch/PR #8, complete one consolidated remediation
+  batch for residual AUD-M8-001 (bounded nested JSON-string URL scanning and tests),
+  residual AUD-M8-004 (bounded JSON-decoded PEM marker scanning and tests), and
+  AUD-M6-007 (Set-Cookie parsing parity with pinned Go Response.Cookies semantics,
+  including quoted values and whitespace). Preserve AUD-M8-002/AUD-M8-003 fixes,
+  all KEEPs and the 116 inherited fixture bytes. After the atomic batch, verify the
+  exact new PR head and all Rust Fast + Android/iOS Mobile Bindings jobs, steps,
+  logs and artifact metadata. Then request a fresh independent AUDITOR review.
+  Do not create a second branch/PR, merge, tag, publish, or mark DONE. Keep rights
+  and global fixture-origin gates open. Preserve all counters. No background worker
+  exists.
