@@ -18582,3 +18582,116 @@ next_task: >-
   under ROTATOR_AUTOMATION_POLICY.md and PARITY_ACCEPTANCE.md. Keep PR #9 DRAFT
   until that independent review is complete. All four external rights/license
   gates remain OPEN; no approval files, merge, tag, publication or DONE is authorized.
+
+
+## Independent Reviewer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — TECHNICAL_ACCEPT_WITH_P2_FOLLOW_UP_MERGE_BLOCKED
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-REVIEWER-97EC5CDE-ACCEPT-P2-BLOCKED-20261208
+recorded_at_utc: "2026-12-08T21:07:00Z"
+role_at_checkpoint: REVIEWER
+next_role: DEVELOPER
+status: BLOCKED_ON_RIGHTS
+mode: RELEASE_PIPELINE_REMEDIATION
+milestone: POST_M8_RELEASE
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+
+reviewed_main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 5a436fc677c588ee63257fe93d6f5d2256ffa5b2
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_branch: main
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_diff: 8_files_3812_additions_29_deletions_28_commits_ahead_0_behind
+reviewed_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+review_decision: TECHNICAL_REVIEW_ACCEPTED_WITH_P2_FOLLOW_UP; MERGE_BLOCKED_BY_EXTERNAL_RIGHTS_GATES
+candidate_findings:
+  P0: 0
+  P1: 0
+  P2: 1
+  RGL-014: CLOSED
+  RGL-015: CLOSED
+  RGL-016: CLOSED
+  RGL-017: ACCEPTED_AS_TRACKED_P2_FOLLOW_UP_NOT_FIXED
+RGL_017_follow_up:
+  owner: DEVELOPER
+  target: COMPLETE_ON_EXISTING_RELEASE_REMEDIATION_BRANCH_AND_PR_BEFORE_TECHNICAL_RELEASE_PIPELINE_CLOSURE
+  required: COMPRESSED_ARCHIVE_SIZE_CAP; ZIP_MEMBER_SCAN_CAP; EARLY_STOP_ON_CAP; TRUNCATED_INCOMPLETE_UNRESOLVED_STATUS; NO_FALSE_EXACT_OMISSION_COUNT; PRESERVE_512KIB_24_FILE_2MIB_16_SAMPLE_CAPS; SYNTHETIC_OVERSIZE_AND_MEMBER_LIMIT_TESTS
+  reaudit: REQUIRED_ON_NEW_EXACT_CODE_SHA
+external_findings:
+  RGL-001: OPEN_P1_SOURCE_AND_REDISTRIBUTION_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_ORIGIN_AUTHORSHIP_AND_REDISTRIBUTION_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_AND_NOTICE_ATTRIBUTION
+audit_report:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-97ec5cde.md
+  blob_sha: 51f3243d6b84c14b4bc85f875a63307bcd9df678
+review_report:
+  path: reviews/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-review-97ec5cde.md
+  blob_sha: 4b7f42bc66fb961e44f549e30c91a7bd6f385540
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48155480481, job_id: 147793532027, head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd, conclusion: success}
+  mobile_bindings_ci_pr:
+    run_id: 48155480460
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    android_job: {id: 147793713214, conclusion: success}
+    ios_job: {id: 147793712695, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48155480504
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793532756, conclusion: success}
+    android_job: {id: 147794918255, conclusion: success}
+    ios_job: {id: 147794918239, conclusion: success}
+    freeze_job: {id: 147800070453, conclusion: success}
+    publish_job: {id: 147793535491, conclusion: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48155466073
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793486081, conclusion: success}
+    android_job: {id: 147794867130, conclusion: success}
+    ios_job: {id: 147794867170, conclusion: success}
+    freeze_job: {id: 147800293228, conclusion: success}
+    publish_job: {id: 147793489461, conclusion: skipped_by_non_tag_guard}
+candidate_artifact:
+  run_id: 48155480504
+  artifact_id: 16213212204
+  size_bytes: 36591519
+  outer_sha256: 4096fdfa8e7c058f6cd5f1fb1274aa4f986150222768092bd055b464d25cfec0
+  payload_hashes: 20_of_20_PASS
+  provenance: PULL_REQUEST_EVENT_NON_PUBLISHING
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+branch_protection:
+  status: NOT_VERIFIED
+  last_live_api_result: 403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: PRESERVED_NO_NEW_CI_OR_INFRA_FAILURE
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: implement the accepted RGL-017 resource-boundary follow-up as one batch
+  on rotator/release-pipeline-gates-20261208 and existing PR #9. Add a compressed
+  archive-size cap and a bounded ZIP-member scan that stops early; emit explicit
+  incomplete/truncated unresolved status without claiming counts for uninspected
+  members. Preserve all existing collection limits and add synthetic oversized
+  archive and member-count-cap tests covering irrelevant and LICENSE/NOTICE entries.
+  Run applicable CI on the exact new SHA and hand the candidate to an independent
+  AUDITOR. Keep PR #9 DRAFT; all four rights/license gates remain OPEN. Do not merge,
+  tag, publish, create approval records, close gates or mark DONE.
