@@ -13068,3 +13068,122 @@ next_task: >-
   1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. Do not merge, tag, publish or mark DONE. Keep all four
   rights/fixture/license/NOTICE gates OPEN; do not claim branch protection or RELEASE_POLICY_TOKEN
   is configured. A queued runner is not an infrastructure failure. No background worker is active.
+
+
+# Latest DEVELOPER checkpoint — exact push Release bundle verified; PR Release iOS lane queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-1d2be4c-PUSH-BUNDLE-VERIFIED-PR-IOS-QUEUED-20261208T154150Z
+recorded_at_utc: "2026-12-08T15:41:50Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: PUSH_RELEASE_COMPLETE_AND_BUNDLE_VERIFIED; PR_RELEASE_IOS_JOB_QUEUED; MOBILE_BINDINGS_SUCCESS; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_docs_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_release_workflow_blob_sha: 79185fb972d8d52d662917d25649eafdc07a41c3
+candidate_rights_inventory_blob_sha: ad4074cb07977e7fd72920c572d9a900a774ce30
+exact_head_ci:
+  candidate_head_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  release_core_sdk_push:
+    run_id: 48095000781
+    conclusion: success
+    verify_job_id: 147578590959
+    android_job_id: 147580336690
+    ios_job_id: 147580337034
+    assemble_job_id: 147582902167
+    publish_job_id: 147583171953
+    publish_job_conclusion: skipped_non_tag_push
+  release_core_sdk_pr:
+    run_id: 48095020618
+    overall_status: queued
+    verify_job: {id: 147578659131, conclusion: success}
+    android_job: {id: 147580572823, conclusion: success}
+    ios_job: {id: 147580572731, status: queued, conclusion: null}
+    assembly: PENDING_IOS_JOB_COMPLETION
+  rust_fast_ci_pr:
+    run_id: 48095020479
+    conclusion: success
+    job_id: 147578755879
+  mobile_bindings_ci_pr:
+    run_id: 48095020502
+    conclusion: success
+    android_job_id: 147578882939
+    ios_job_id: 147578882402
+    note: Android AAR and iOS 15 device/simulator XCFramework plus simulator/client lifecycle smoke passed.
+push_bundle_independent_validation:
+  run_id: 48095000781
+  artifact_id: 16182373362
+  artifact_name: release-candidate-bundle
+  archive_path: /mnt/data/release-candidate-bundle-1d2be4c-push.zip
+  archive_size_bytes: 36591071
+  archive_sha256: f0ce188a50b96e48d1cc07cdf6fece6f8c3139e08793d4c52ab9d70a9aada4dc
+  zip_integrity: PASS
+  top_level_entries: 21
+  manifest_entries: 20
+  actual_non_manifest_files: 20
+  manifest_equals_actual_asset_set: true
+  manifest_all_hashes: 20_OF_20_PASS
+  manifest_equals_workflow_publish_asset_set: true
+  package_metadata_source_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  package_version: candidate-1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  android_license_inventory_rows: 185
+  android_license_summary_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  android_license_summary_inventory_hash_verified: true
+  embedded_aar_sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4
+  embedded_aar_equals_standalone_android_artifact: true
+  embedded_aar_integrity: PASS
+  android_native_abis: [arm64-v8a, x86_64]
+  android_native_libraries: [libbxg_jni.so, libcore_ffi.so]
+  embedded_xcframework_sha256: 81ba13f59f8039e4bd096cb439e5ae0be4110d5610f41f4ece90cd8920db4fbc
+  embedded_xcframework_equals_standalone_ios_artifact: true
+  xcframework_zip_integrity: PASS
+  xcframework_slices: [ios-arm64-device, ios-arm64_x86_64-simulator]
+  standalone_android_pr_artifact_id: 16183903515
+  standalone_android_push_artifact_id: 16184581010
+  pr_push_android_aar_identical: true
+  full_pr_bundle_validation: PENDING_PR_RELEASE_IOS_AND_ASSEMBLE
+pr_description:
+  updated_at_utc: "2026-12-08T15:41:28Z"
+  contains_exact_candidate_and_ci_status: true
+  contains_push_bundle_sha256: f0ce188a50b96e48d1cc07cdf6fece6f8c3139e08793d4c52ab9d70a9aada4dc
+prior_audit:
+  report_blob_sha: 7b34ffd156c163a1fb1d1324a1aada29766a16d0
+  reviewed_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1; P0=0; P1=4; P2=4
+  status: historical_candidate_only; fresh_audit_required_for_1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Resume the exact-head PR Release run 48095020618 and its queued iOS job 147580572731. Verify it
+  concludes success, then download its exact-source release-candidate-bundle artifact and independently
+  compare all 20 manifest entries and asset hashes against the already verified push bundle from run
+  48095000781. Confirm PR/push package metadata and every publish asset hash match; collect current exact
+  SHA CI evidence from Rust Fast PR run 48095020479 and Mobile Bindings PR run 48095020502 (both success).
+  Once both Release runs and both bundles agree, update the handoff and send exact SHA 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  to a fresh independent AUDITOR. Do not merge, tag, publish or mark DONE. Keep all four rights, fixture,
+  license and NOTICE gates OPEN; do not claim main branch protection or RELEASE_POLICY_TOKEN is
+  configured. No background worker exists.
