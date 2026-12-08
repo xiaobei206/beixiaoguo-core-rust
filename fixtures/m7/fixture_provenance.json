@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "fixture_policy": "hand-authored-synthetic-only",
+  "entries": [
+    {
+      "path": "abi_contract.json",
+      "origin": "hand-authored-synthetic",
+      "sha256": "02744ebe49ed22774c18ff9ef2eb5e43d6e43f5fa9e22bfb46ad6c7408ccc746",
+      "purpose": "Pins public mobile operation names and ABI input/timeout bounds without production identifiers or copied upstream test data.",
+      "authored_from": [
+        "docs/GO_API_INVENTORY.md §5",
+        "crates/core-ffi/src/lib.rs ABI constants and PUBLIC_OPERATIONS"
+      ]
+    },
+    {
+      "path": "version_manifest.json",
+      "origin": "hand-authored-synthetic",
+      "sha256": "ccdb33e8a00a71e4f486d360aa0a845ebb8ee14429f6746c99a190650cc29be8",
+      "purpose": "Exercises manifest schema, ABI range, unique platform/architecture targets, HTTPS URL, lowercase digest, and bounded nonzero asset size; URLs and digests are placeholders, not release artifacts.",
+      "authored_from": [
+        "crates/core-ffi/src/lib.rs validate_update_manifest",
+        "M7 synthetic manifest validation contract"
+      ]
+    }
+  ],
+  "non_claims": [
+    "No public upstream behavior is asserted by these fixture files.",
+    "No production credentials, real device identifiers, DRM KeyMaterial, Go implementation code, or Go test source is included.",
+    "The .invalid asset URLs and placeholder hashes must never be used for a release."
+  ]
+}

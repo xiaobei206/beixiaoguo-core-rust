@@ -1,10 +1,11 @@
-//! Fixture-driven M1-M6 compatibility verification.
+//! Fixture-driven M1-M7 compatibility verification.
 
 use std::error::Error;
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use core_ffi::verify::verify_m7;
 use core_media::{
     BoxInfo, CencReader, DecryptRequest, MediaError, MediaLimits, decrypt_range, parse_box_tree,
 };
@@ -809,6 +810,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let m4_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
     let m5_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
     let m6_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m6");
+    let m7_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m7");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
@@ -823,8 +825,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command] if command == "verify-m6" => verify_m6(&m6_directory),
         [command, directory] if command == "verify-m5" => verify_m5(Path::new(directory)),
         [command, directory] if command == "verify-m6" => verify_m6(Path::new(directory)),
+        [command] if command == "verify-m7" => verify_m7(&m7_directory),
+        [command, directory] if command == "verify-m7" => verify_m7(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6|verify-m7 [fixture-directory]",
         )
         .into()),
     }
@@ -832,7 +836,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6};
+    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7};
     use std::path::PathBuf;
 
     #[test]
@@ -903,6 +907,13 @@ mod tests {
     fn verifies_checked_in_m4_dynamic_dash_and_drm_fixtures() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m4");
         let result = verify_m4(&directory);
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[test]
+    fn verifies_checked_in_m7_abi_and_update_manifest_fixtures() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m7");
+        let result = verify_m7(&directory);
         assert!(result.is_ok(), "{result:?}");
     }
 }
