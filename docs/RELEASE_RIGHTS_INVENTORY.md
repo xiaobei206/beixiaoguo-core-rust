@@ -63,3 +63,18 @@ The release candidate pipeline now defines machine-generated evidence for the ex
 - The pipeline deliberately does not create `docs/RELEASE_RIGHTS_APPROVAL.md`, set an approval status, create a tag, or publish from a branch push, pull request or manual dispatch. Tag publication remains fail-closed unless a separately authorized approval document binds `status: APPROVED`, the exact code SHA, the exact tag, a substantive scope and reviewable authorization evidence.
 
 The retained gates are unchanged: `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION and `PM-FIXTURE-029_GLOBAL_AUDIT` remains OPEN until independent per-file origin/authorship/rights review is complete.
+
+
+## 7. Android/Gradle dependency and toolchain license evidence collector
+
+The release-pipeline remediation adds `bindings/scripts/collect-gradle-license-inventory.py` and a synthetic unit test. On the native Android release runner, after the actual Gradle reports and toolchain version inventory are produced, the collector:
+
+- Parses exact resolved coordinates from the Gradle build/plugin classpath, release runtime dependency graph, and Android test runtime graph, preserving the report filename, source line, and whole-report SHA-256 as evidence.
+- Reads matching cached Maven POM files, records the POM SHA-256, declared license names/URLs, and follows parent POM metadata where it is available. Missing POMs, missing license declarations, and unresolved parent metadata are surfaced as `NOASSERTION`; they are never guessed from the component name.
+- Copies available LICENSE/LICENCE/COPYING/NOTICE/PATENTS/COPYRIGHT and conventional license-directory files from the resolved cached JAR/AAR/ZIP artifacts into a timestamp-normalized evidence ZIP. The inventory records when no applicable text is found. Archive scanning is size- and count-limited.
+- Records the Android SDK package XML for the configured platform-tools, Android 35 platform, build-tools 35.0.0, NDK 27.2.12479018 and SDK CMake 3.22.1 packages. If a package XML references a local SDK license acceptance file, the collector records its SHA-256 as an **acceptance hash only**; that hash is not represented as the full license text.
+- Separates Gradle build/plugin classpath, production runtime dependency graph, test runtime dependency graph and CI-host tool/SDK rows. Graph membership is not used to assert a component is embedded in the AAR; the packaged AAR is inspected independently.
+- Writes `android-component-license-inventory.tsv`, `android-component-license-files.zip`, `android-component-license-report.md` and `android-component-license-summary.json`. The release candidate assembler requires these files, confirms they match the Cargo package metadata's exact source SHA, checks the review status is still OPEN, tests the license ZIP, and includes them in the final top-level SHA-256 manifest.
+- Runs synthetic tests offline for resolved-version selection, POM license parsing, license/NOTICE extraction, SDK package/license-hash mapping, scope attribution, ZIP normalization, and visible missing-metadata behavior.
+
+The collector is evidence generation, not a license validator or legal approval. It deliberately leaves its review status at `OPEN_PENDING_INDEPENDENT_REVIEW`. Vendor terms for the JDK, Gradle distribution/plugins, Android SDK/NDK/build tools, Xcode/Swift/Apple SDKs and GitHub Actions still require independent version-specific review; toolchain version output alone is not a license text. A clean Cargo `cargo-deny` result is not the cross-platform license audit. All four release gates above remain OPEN until independently reviewed and authorized.

@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Synthetic unit tests for the Android/Gradle license inventory collector."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+SCRIPT = Path(__file__).with_name("collect-gradle-license-inventory.py")
+SPEC = importlib.util.spec_from_file_location("gradle_license_inventory", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class GradleLicenseInventoryTests(unittest.TestCase):
+    def test_resolved_coordinate_uses_selected_version(self):
+        components = {}
+        with tempfile.TemporaryDirectory() as temp:
+            report = Path(temp) / "runtime.txt"
+            report.write_text(
+                "+--- org.example:demo-lib:1.0 -> 1.2.3\n"
+                "\\--- org.example:other:2.1 (c)\n",
+                encoding="utf-8",
+            )
+            MODULE.parse_report(report, "ANDROID_PRODUCTION_RUNTIME", components)
+        self.assertIn("org.example:demo-lib:1.2.3", components)
+        self.assertIn("org.example:other:2.1", components)
+        self.assertEqual(
+            components["org.example:demo-lib:1.2.3"]["scopes"],
+            {"ANDROID_PRODUCTION_RUNTIME"},
+        )
+
+    def test_pom_license_and_license_texts_are_collected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cache = root / "cache"
+            module_dir = cache / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            module_dir.mkdir(parents=True)
+            pom = module_dir / "demo-lib-1.2.3.pom"
+            pom.write_text(
+                '<?xml version="1.0"?>'
+                '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                '<modelVersion>4.0.0</modelVersion>'
+                '<groupId>org.example</groupId><artifactId>demo-lib</artifactId>'
+                '<version>1.2.3</version><licenses><license>'
+                '<name>MIT License</name><url>https://opensource.org/license/mit</url>'
+                '</license></licenses></project>',
+                encoding="utf-8",
+            )
+            archive_path = module_dir / "demo-lib-1.2.3.jar"
+            with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", "MIT license fixture text\n")
+                archive.writestr("META-INF/NOTICE.txt", "Demo notice fixture text\n")
+
+            declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                cache, "org.example", "demo-lib", "1.2.3"
+            )
+            texts, status = MODULE.collect_license_texts(cache, "org.example", "demo-lib", "1.2.3")
+            self.assertEqual(declared, "MIT License")
+            self.assertEqual(urls, "https://opensource.org/license/mit")
+            self.assertEqual(len(pom_hash), 64)
+            self.assertIn("demo-lib-1.2.3.pom", source)
+            self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT")
+            self.assertEqual(len(texts), 2)
+            self.assertTrue(any("LICENSE" in name for name, _ in texts))
+
+    def test_collector_separates_scopes_and_keeps_review_open(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cache = root / "cache"
+            sdk = root / "sdk"
+            out = root / "out"
+            module_dir = cache / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            module_dir.mkdir(parents=True)
+            (module_dir / "demo-lib-1.2.3.pom").write_text(
+                '<project><modelVersion>4.0.0</modelVersion>'
+                '<groupId>org.example</groupId><artifactId>demo-lib</artifactId>'
+                '<version>1.2.3</version><licenses><license><name>MIT</name></license>'
+                '</licenses></project>',
+                encoding="utf-8",
+            )
+            with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", "Synthetic license text\n")
+
+            sdk.mkdir()
+            (sdk / "licenses").mkdir()
+            (sdk / "licenses" / "android-sdk-license").write_text("accepted-license-hash\n", encoding="utf-8")
+            package_paths = (
+                ("platform-tools/package.xml", "platform-tools", "35.0.0"),
+                ("platforms/android-35/package.xml", "platforms;android-35", "35.0.0"),
+                ("build-tools/35.0.0/package.xml", "build-tools;35.0.0", "35.0.0"),
+                ("ndk/27.2.12479018/package.xml", "ndk;27.2.12479018", "27.2.12479018"),
+                ("cmake/3.22.1/package.xml", "cmake;3.22.1", "3.22.1"),
+            )
+            for relative, sdk_path, version in package_paths:
+                path = sdk / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(
+                    f'<repository><localPackage path="{sdk_path}"><type-details>'
+                    f'<revision><major>1</major><minor>2</minor><micro>3</micro></revision>'
+                    '</type-details><uses-license ref="android-sdk-license"/></localPackage></repository>',
+                    encoding="utf-8",
+                )
+
+            reports = {}
+            report_text = {
+                "build.txt": "classpath\n+--- org.example:demo-lib:1.2.3\n",
+                "runtime.txt": "releaseRuntimeClasspath\n\\--- org.example:demo-lib:1.2.3\n",
+                "test.txt": "debugAndroidTestRuntimeClasspath\n\\--- org.example:demo-lib:1.2.3 (c)\n",
+                "tools.txt": (
+                    "source_sha=" + "a" * 40 + "\n"
+                    "rustc 1.87.0\ncargo 1.87.0\n"
+                    'openjdk version "17.0.12"\nGradle 8.9\ncmake version 3.22.1\n'
+                    "ANDROID_NDK_VERSION=27.2.12479018\n"
+                    "ANDROID_PLATFORM=android-35\nANDROID_BUILD_TOOLS=35.0.0\n"
+                    "ANDROID_CMAKE=3.22.1\n"
+                ),
+            }
+            for filename, text in report_text.items():
+                path = root / filename
+                path.write_text(text, encoding="utf-8")
+                reports[filename] = path
+
+            summary = MODULE.collect(
+                cache,
+                sdk,
+                reports["build.txt"],
+                reports["runtime.txt"],
+                reports["test.txt"],
+                reports["tools.txt"],
+                out,
+            )
+            inventory_path = out / "android-component-license-inventory.tsv"
+            lines = inventory_path.read_text(encoding="utf-8").splitlines()
+            self.assertGreater(len(lines), 5)
+            self.assertEqual(summary["source_sha"], "a" * 40)
+            self.assertEqual(summary["review_status"], "OPEN_PENDING_INDEPENDENT_REVIEW")
+            self.assertEqual(summary["android_sdk_packages_found"], 5)
+            with ZipFile(out / "android-component-license-files.zip") as archive:
+                self.assertIsNone(archive.testzip())
+                self.assertTrue(any(name.endswith("META-INF/LICENSE") for name in archive.namelist()))
+                self.assertTrue(all(info.date_time == (1980, 1, 1, 0, 0, 0) for info in archive.infolist()))
+            metadata = json.loads((out / "android-component-license-summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(metadata["review_status"], "OPEN_PENDING_INDEPENDENT_REVIEW")
+            self.assertEqual(metadata["resolved_gradle_coordinates"], 1)
+            self.assertEqual(metadata["android_sdk_packages_missing"], [])
+
+    def test_missing_cache_metadata_is_recorded_not_hidden(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cache = Path(temp)
+            declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                cache, "absent.group", "missing-artifact", "9.9.9"
+            )
+            texts, status = MODULE.collect_license_texts(
+                cache, "absent.group", "missing-artifact", "9.9.9"
+            )
+        self.assertEqual(declared, "NOASSERTION")
+        self.assertEqual(source, "POM_NOT_FOUND")
+        self.assertEqual(texts, [])
+        self.assertEqual(status, "ARTIFACT_CACHE_DIRECTORY_NOT_FOUND")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

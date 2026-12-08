@@ -94,6 +94,8 @@ jobs:
         run: bash bindings/scripts/verify-headers.sh
       - name: Test release package generator
         run: bash bindings/scripts/test-package-headers-docs.sh
+      - name: Test Android/Gradle license inventory collector
+        run: python3 bindings/scripts/test-gradle-license-inventory.py
       - name: Generate SDK docs, resolved Cargo license inventory and SPDX SBOM
         env:
           PACKAGE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('candidate-{0}', github.sha) }}
@@ -212,6 +214,18 @@ jobs:
             SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
             "$SDKMANAGER" --list_installed 2>&1 || true
           } > release-output/android-toolchain-inventory.txt
+      - name: Collect exact Gradle/Maven component license evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 bindings/scripts/collect-gradle-license-inventory.py \
+            --cache-root "$HOME/.gradle/caches/modules-2/files-2.1" \
+            --sdk-root "$ANDROID_HOME" \
+            --build-report release-output/android-gradle-build-environment.txt \
+            --runtime-report release-output/android-runtime-dependencies.txt \
+            --test-report release-output/android-test-dependencies.txt \
+            --toolchain-report release-output/android-toolchain-inventory.txt \
+            --output-dir release-output
       - uses: actions/upload-artifact@v4
         with:
           name: release-android-assets
@@ -294,7 +308,11 @@ jobs:
             ios-toolchain-inventory.txt \
             android-gradle-build-environment.txt \
             android-runtime-dependencies.txt \
-            android-test-dependencies.txt; do
+            android-test-dependencies.txt \
+            android-component-license-inventory.tsv \
+            android-component-license-files.zip \
+            android-component-license-report.md \
+            android-component-license-summary.json; do
             test -s "release-output/$asset" || { echo "Missing/empty release output: $asset" >&2; exit 1; }
           done
           python3 - <<'PY'
@@ -311,6 +329,16 @@ jobs:
                   assert archive.namelist(), f"{filename} is empty"
           with (root / "cargo-license-inventory.tsv").open(encoding="utf-8") as inventory:
               assert "license_declared" in inventory.readline(), "Cargo license inventory header is invalid"
+          summary = json.loads((root / "android-component-license-summary.json").read_text(encoding="utf-8"))
+          package_metadata = json.loads((root / "release-package-metadata.json").read_text(encoding="utf-8"))
+          assert summary.get("source_sha") == package_metadata.get("source_sha"), "Android license inventory source SHA mismatch"
+          assert summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW", "Android license inventory must retain human review gate"
+          with (root / "android-component-license-inventory.tsv").open(encoding="utf-8") as inventory:
+              header = inventory.readline()
+              assert "license_declared" in header and "scope" in header and "review_status" in header, "Android component license inventory header is invalid"
+          with ZipFile(root / "android-component-license-files.zip") as archive:
+              assert archive.testzip() is None, "Android component license files ZIP is corrupt"
+              assert "README.txt" in archive.namelist(), "Android component license bundle has no scope note"
           PY
           python3 - <<'PY'
           import hashlib
