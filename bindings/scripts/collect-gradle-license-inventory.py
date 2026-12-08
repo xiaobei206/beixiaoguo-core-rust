@@ -10,6 +10,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 import struct
 import xml.etree.ElementTree as ET
@@ -28,6 +29,9 @@ MAX_LICENSE_OMISSION_SAMPLES = 16
 MAX_COMPRESSED_ARCHIVE_BYTES = 128 * 1024 * 1024
 MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES = 512 * 1024 * 1024
 MAX_ZIP_MEMBERS_PER_COMPONENT = 4096
+MAX_ARCHIVE_FILES_PER_COMPONENT = 256
+MAX_CACHE_ENTRIES_PER_COMPONENT = 16384
+MAX_ZIP_MEMBER_READ_CHUNK_BYTES = 64 * 1024
 _ZIP_EOCD_SIGNATURE = b"PK\x05\x06"
 _ZIP_CENTRAL_DIRECTORY_SIGNATURE = b"PK\x01\x02"
 _ZIP64_EOCD_LOCATOR_SIGNATURE = b"PK\x06\x07"
@@ -303,16 +307,94 @@ def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
 
 
 
+def iter_cached_archive_paths(version_dir: Path):
+    """Yield a bounded archive subset using depth-first native directory order.
+
+    The walk never materializes or globally sorts the cache tree. It visits at most
+    MAX_CACHE_ENTRIES_PER_COMPONENT entries and yields at most
+    MAX_ARCHIVE_FILES_PER_COMPONENT archive paths. The traversal policy is depth-first
+    using each directory's os.scandir iteration order; hitting either cap or an
+    enumeration error is reported as an incomplete scan by the caller.
+    """
+    pending_directories = [version_dir]
+    visited_entries = 0
+    archive_count = 0
+    archive_suffixes = {".jar", ".aar", ".zip"}
+
+    while pending_directories:
+        current_directory = pending_directories.pop()
+        try:
+            with os.scandir(current_directory) as entries:
+                for entry in entries:
+                    visited_entries += 1
+                    if visited_entries > MAX_CACHE_ENTRIES_PER_COMPONENT:
+                        yield (
+                            None,
+                            "cache path enumeration cap "
+                            f"{MAX_CACHE_ENTRIES_PER_COMPONENT} reached; remaining paths were not scanned",
+                        )
+                        return
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            pending_directories.append(Path(entry.path))
+                            continue
+                        if not entry.is_file(follow_symlinks=False):
+                            continue
+                        if Path(entry.name).suffix.lower() not in archive_suffixes:
+                            continue
+                        archive_count += 1
+                        if archive_count > MAX_ARCHIVE_FILES_PER_COMPONENT:
+                            yield (
+                                None,
+                                "cached archive-file scan cap "
+                                f"{MAX_ARCHIVE_FILES_PER_COMPONENT} reached; remaining archives were not scanned",
+                            )
+                            return
+                        yield Path(entry.path), None
+                    except OSError:
+                        yield (
+                            None,
+                            f"{entry.name}: cached artifact path could not be inspected; cache scan is incomplete",
+                        )
+                        return
+        except OSError:
+            yield (
+                None,
+                f"{current_directory.name}: cache directory could not be enumerated; cache scan is incomplete",
+            )
+            return
+
+
+def read_zip_member_bounded(archive: ZipFile, info: ZipInfo) -> bytes:
+    """Read untrusted ZIP output in fixed-size chunks with an actual-byte cap."""
+    chunks: list[bytes] = []
+    total_bytes = 0
+    with archive.open(info, "r") as member:
+        while True:
+            remaining_budget = MAX_LICENSE_FILE_BYTES + 1 - total_bytes
+            chunk_size = min(MAX_ZIP_MEMBER_READ_CHUNK_BYTES, remaining_budget)
+            chunk = member.read(chunk_size)
+            if not chunk:
+                break
+            total_bytes += len(chunk)
+            if total_bytes > MAX_LICENSE_FILE_BYTES:
+                raise ValueError(
+                    f"actual decompressed member size exceeds {MAX_LICENSE_FILE_BYTES} bytes"
+                )
+            chunks.append(chunk)
+    if total_bytes != info.file_size:
+        raise BadZipFile(
+            f"declared ZIP member size {info.file_size} differs from streamed size {total_bytes}"
+        )
+    return b"".join(chunks)
+
+
 def collect_license_texts(
     cache_root: Path, group: str, artifact: str, version: str
 ) -> tuple[list[tuple[str, bytes]], str, list[str]]:
     version_dir = coordinate_cache_dir(cache_root, group, artifact, version)
     if not version_dir.is_dir():
         return [], "ARTIFACT_CACHE_DIRECTORY_NOT_FOUND", []
-    artifacts = sorted(
-        path for path in version_dir.rglob("*")
-        if path.is_file() and path.suffix.lower() in {".jar", ".aar", ".zip"}
-    )
     prefix = safe_component(f"{group}_{artifact}-{version}")
     collected: list[tuple[str, bytes]] = []
     total_bytes = 0
@@ -336,7 +418,11 @@ def collect_license_texts(
         if len(cap_omissions) < MAX_LICENSE_OMISSION_SAMPLES:
             cap_omissions.append(detail)
 
-    for package in artifacts:
+    for package, enumeration_error in iter_cached_archive_paths(version_dir):
+        if package is None:
+            scan_truncated = True
+            record_scan_truncation(enumeration_error or "cache archive enumeration was incomplete")
+            break
         try:
             archive_size = package.stat().st_size
         except OSError:
@@ -426,9 +512,14 @@ def collect_license_texts(
                         )
                         continue
                     try:
-                        data = archive.read(info)
-                    except (OSError, KeyError, RuntimeError, ValueError):
-                        continue
+                        data = read_zip_member_bounded(archive, info)
+                    except (BadZipFile, EOFError, OSError, KeyError, RuntimeError, ValueError) as exc:
+                        scan_truncated = True
+                        record_scan_truncation(
+                            f"{package.name}!/{member_name}: candidate LICENSE/NOTICE member "
+                            f"could not be read safely ({type(exc).__name__}); archive scan is incomplete"
+                        )
+                        break
                     if b"\x00" in data[:2048]:
                         continue
                     archive_root = (

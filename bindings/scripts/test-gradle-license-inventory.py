@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipExtFile, ZipFile
 
 SCRIPT = Path(__file__).with_name("collect-gradle-license-inventory.py")
 SPEC = importlib.util.spec_from_file_location("gradle_license_inventory", SCRIPT)
@@ -340,6 +340,129 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertTrue(any("ZIP member scan cap 4" in item for item in omissions))
         self.assertTrue(any("exact uninspected LICENSE/NOTICE omission count is unknown" in item for item in omissions))
         self.assertFalse(any("file-count=" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_forged_small_uncompressed_size_cannot_expand_zip_member_unbounded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive_path = Path(temp) / "forged-size.jar"
+            with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", b"\\x00" * (8 * 1024 * 1024))
+
+            with archive_path.open("r+b") as handle:
+                contents = handle.read()
+                local_header = contents.find(b"PK\\x03\\x04")
+                central_header = contents.find(b"PK\\x01\\x02")
+                self.assertGreaterEqual(local_header, 0)
+                self.assertGreaterEqual(central_header, 0)
+                handle.seek(local_header + 22)
+                handle.write((1).to_bytes(4, "little"))
+                handle.seek(central_header + 24)
+                handle.write((1).to_bytes(4, "little"))
+
+            original_read = ZipExtFile.read
+            requested_sizes = []
+
+            def bounded_read(member, size=-1):
+                requested_sizes.append(size)
+                self.assertGreater(size, 0)
+                self.assertLessEqual(size, MODULE.MAX_ZIP_MEMBER_READ_CHUNK_BYTES)
+                return original_read(member, size)
+
+            module_dir = (
+                Path(temp) / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            )
+            module_dir.mkdir(parents=True)
+            cached_archive = module_dir / archive_path.name
+            cached_archive.write_bytes(archive_path.read_bytes())
+
+            with patch.object(ZipExtFile, "read", bounded_read):
+                texts, status, omissions = MODULE.collect_license_texts(
+                    Path(temp) / "cache", "org.example", "demo-lib", "1.2.3"
+                )
+
+        self.assertEqual(texts, [])
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(requested_sizes)
+        self.assertTrue(any("META-INF/LICENSE" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_unreadable_notice_after_license_keeps_component_unresolved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            module_dir = (
+                Path(temp) / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            )
+            module_dir.mkdir(parents=True)
+            archive_path = module_dir / "demo-lib-1.2.3.jar"
+            with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", b"readable synthetic license")
+                archive.writestr("META-INF/NOTICE.txt", b"encrypted synthetic notice")
+
+            with archive_path.open("r+b") as handle:
+                contents = handle.read()
+                local_headers = []
+                central_headers = []
+                position = 0
+                while True:
+                    position = contents.find(b"PK\\x03\\x04", position)
+                    if position < 0:
+                        break
+                    local_headers.append(position)
+                    position += 4
+                position = 0
+                while True:
+                    position = contents.find(b"PK\\x01\\x02", position)
+                    if position < 0:
+                        break
+                    central_headers.append(position)
+                    position += 4
+                self.assertEqual(len(local_headers), 2)
+                self.assertEqual(len(central_headers), 2)
+                handle.seek(local_headers[1] + 6)
+                local_flags = int.from_bytes(handle.read(2), "little")
+                handle.seek(local_headers[1] + 6)
+                handle.write((local_flags | 1).to_bytes(2, "little"))
+                handle.seek(central_headers[1] + 8)
+                central_flags = int.from_bytes(handle.read(2), "little")
+                handle.seek(central_headers[1] + 8)
+                handle.write((central_flags | 1).to_bytes(2, "little"))
+
+            texts, status, omissions = MODULE.collect_license_texts(
+                Path(temp) / "cache", "org.example", "demo-lib", "1.2.3"
+            )
+
+        self.assertEqual(len(texts), 1)
+        self.assertTrue(any(name.endswith("/META-INF/LICENSE") for name, _ in texts))
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(any("META-INF/NOTICE.txt" in item and "RuntimeError" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_cached_archive_file_count_cap_stops_and_marks_scan_unresolved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            module_dir = (
+                Path(temp) / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            )
+            module_dir.mkdir(parents=True)
+            for index in range(3):
+                (module_dir / f"empty-{index}.jar").write_bytes(b"")
+
+            with patch.object(MODULE, "MAX_ARCHIVE_FILES_PER_COMPONENT", 2):
+                texts, status, omissions = MODULE.collect_license_texts(
+                    Path(temp) / "cache", "org.example", "demo-lib", "1.2.3"
+                )
+
+        self.assertEqual(texts, [])
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(any("archive-file scan cap 2" in item for item in omissions))
+        self.assertTrue(any("exact uninspected LICENSE/NOTICE omission count is unknown" in item for item in omissions))
         self.assertTrue(MODULE.row_needs_independent_disposition({
             "license_declared": "MIT",
             "license_text_status": status,
