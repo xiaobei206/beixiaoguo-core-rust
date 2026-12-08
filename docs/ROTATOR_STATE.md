@@ -101,7 +101,8 @@ m7_branch_disposition: RETIRED_MERGED; remote ref retained is not a gate
 candidate_previous_audit_counts: {p0: 0, p1: 1, p2: 2}
 previous_candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
 previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
-candidate_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-ce07b83.md
+candidate_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-8e713ab.md
+candidate_audit_report_blob_sha: 9d6df3a7721c07c4a12434ed0ca6225d10a9c0dd
 candidate_audit_counts: {p0: 0, p1: 3, p2: 1}
 candidate_audit_reviewed_sha: 8e713ab94963be450059e11098081e382c3ea08a
 candidate_audit_reviewed_code_sha: 97ca3a392391449e572501e9412d7d97128b3a43
@@ -120,7 +121,7 @@ historical_branches:
   - rotator/m7-ffi-mobile-bindings-20261207: PR #7 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T13:30:38.059Z"
+last_status_refresh_utc: "2026-12-08T13:31:02.256Z"
 # Current M8 active work identity; M7 implementation remains in the M7 fields above.
 m7_merged_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 m7_merge_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
@@ -210,7 +211,7 @@ source_rights_gate: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
 fixture_origin_gate: OPEN_PM-FIXTURE-029_GLOBAL_AUDIT
 current_main_sha: 8e713ab94963be450059e11098081e382c3ea08a
 
-phase: RELEASE_RIGHTS_LICENSE_GATES
+phase: RELEASE_PIPELINE_REMEDIATION
 technical_status: RELEASE_CANDIDATE
 publication_status: BLOCKED_ON_RIGHTS
 active_milestone_branch: NONE
@@ -221,9 +222,9 @@ main_acceptance_ledger_blob_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
 m8_review_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-reviewer-6ff1653.md
 m8_review_report_blob_sha: 878720ba49a5634c7c1d6756b49d64b477acf86a
 m8_review_report_commit_sha: 9cb77282995909e913c78ca47d51a924f545cde2
-release_rights_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-reviewer-to-auditor-8b1805a.md
-release_rights_handoff_blob_sha: 2f20a83e4df21b4ce15a61e0b51aa326be969989
-release_rights_handoff_commit_sha: 66981db0a6e9743b4b89ef1bf7d29dc47cace73e
+release_rights_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-5201363.md
+release_rights_handoff_blob_sha: 7a68f27fb023a2925a6950c15a88481795a5f4de
+release_rights_handoff_commit_sha: dcea13cf3fdf9f3c3798b7d5f0bfd6dcd35b28c0
 m8_branch_disposition: RETIRED_MERGED_CLEANUP_DEFERRED_NOT_A_GATE
 m8_merge_sha_verified_against_pr_and_main_ref: true
 m8_aud_m8_005_disposition: CLOSED_FIX_VERIFIED
