@@ -227,13 +227,15 @@ jobs:
           # Kotlin call sites use the companion singleton field even with @JvmStatic APIs.
           grep -Fq -- 'BeixiaoguoClient$Companion' "$MERGED_RULES"
           grep -Fq -- 'BeixiaoguoClient$Companion -> ' "$MAPPING_FILE"
-          # Print the exact field/class mapping for CI diagnosis, then validate the companion
-          # singleton field in the mapping without assuming R8's qualified field-type spelling.
-          grep -n -F 'BeixiaoguoClient$Companion' "$MAPPING_FILE" || true
-          if ! grep -E -q 'BeixiaoguoClient\\$Companion .*Companion -> Companion
+          # Kotlin callers reference the public Companion field. R8 mapping files may omit
+          # identity-mapped members, so check the merged keep rule here and let the real
+          # instrumentation against the minified Release target prove the field is retained.
+          grep -Fq -- 'BeixiaoguoClient$Companion' "$MERGED_RULES"
+          grep -E -q -- 'public[[:space:]]+static[[:space:]]+final[[:space:]]+com\\.beixiaoguo\\.core\\.BeixiaoguoClient\\$Companion[[:space:]]+Companion;' "$MERGED_RULES"
+          grep -Fq -- 'BeixiaoguoClient$Companion -> ' "$MAPPING_FILE"
           grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
           grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
-
+          grep -n -A3 -B2 'BeixiaoguoClient$Companion' "$MERGED_RULES"
 
           INSTRUMENTATION_LINE="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list instrumentation | tr -d '\r' | grep 'target=com.beixiaoguo.core.releaseaar.smoke' | head -n 1)"
           if [[ -z "$INSTRUMENTATION_LINE" ]]; then
