@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_developer_code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_PENDING
+candidate_ci: RUST_FAST_PASS_SUCCESS_MOBILE_IN_PROGRESS
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
 candidate_ci_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_rust_fast_run_id: 47968673996
@@ -5429,3 +5429,103 @@ developer_checkpoint_2026_12_08_exact_head_rust_green:
     - Do not substitute evidence or artifacts from superseded SHA 0e60da89b5148a15fdcc5303bad88119e7b6cc4d.
 
 No background worker or future-session execution was started.
+
+
+## Live checkpoint — M7 remediation CI recheck (append-only, 2026-12-08)
+
+This checkpoint supersedes the earlier live `next_task` paragraph that said to create the first M7 candidate from `94bfada8`. M7 already has its sole active branch and PR; this call is continuing the existing `M7-FFI-MOBILE-001` remediation CI recheck, not opening another branch or PR.
+
+```yaml
+checkpoint_role: DEVELOPER
+checkpoint_status: M7_REMEDIATION_CI_IN_PROGRESS
+checkpoint_mode: M7_KVM_PERMISSION_REMEDIATION_CI_RECHECK
+repository: xiaobei206/beixiaoguo-core-rust
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: eb13b39789d633c2d177a42a43f5155dd1df0974
+rotator_state_blob_sha_before: 3a3142bd4985aaf576bcc8a8d018a817d8b5a8e7
+branch_inventory:
+  permanent: [main, rotator-state]
+  active_milestone: rotator/m7-ffi-mobile-bindings-20261207
+  retired_merged:
+    - branch: rotator/m6-runtime-rpc-20261207
+      pr: 6
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      cleanup: CLEANUP_DEFERRED
+  active_milestone_count: 1
+open_prs:
+  - number: 7
+    branch: rotator/m7-ffi-mobile-bindings-20261207
+    state: OPEN_DRAFT
+    base: main
+    base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+    head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+    commits: 40
+    changed_files: 38
+    reviews: 0
+    review_threads: 0
+    comments: 0
+    merge_authorized: false
+    release_authorized: false
+candidate:
+  work_item_id: M7-FFI-MOBILE-001
+  base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+  workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
+  diff_scope: AUTHORIZED
+  parity_matrix_changed: false
+ci:
+  rust_fast:
+    run_id: 47968673996
+    head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+    status: completed
+    conclusion: success
+    job_id: 147148861124
+    required_steps: [release-panic-unsafe-policy, format, clippy, build, test, dependency-license-advisory]
+    tests_passed: 242
+    tests_failed: 0
+    cargo_deny: advisories_ok_bans_ok_licenses_ok_sources_ok
+  mobile_bindings:
+    run_id: 47968673858
+    head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+    status: in_progress
+    conclusion: null
+    android_job_id: 147150065419
+    android_status: in_progress
+    android_completed_through: M7_RUST_TESTS_AND_FIXTURE_VERIFIER_SUCCESS
+    android_current_step: BUILD_AND_INSPECT_ANDROID_AAR
+    android_pending: [kvm-permission-check, emulator-ADB-registration-and-boot, packaged-JNI-instrumentation-smoke, AAR-artifact-upload]
+    ios_job_id: 147150065254
+    ios_status: in_progress
+    ios_completed_through: M7_RUST_TESTS_AND_FIXTURE_VERIFIER_SUCCESS
+    ios_current_step: BUILD_AND_INSPECT_IOS15_XCFRAMEWORK
+    ios_pending: [simulator-ABI-and-client-lifecycle-smoke, XCFramework-artifact-upload]
+    current_run_artifacts: []
+    artifact_verification: PENDING
+audit:
+  candidate_audit_sha: null
+  independent_auditor: PENDING
+  candidate_reviewed_sha: null
+  independent_reviewer: PENDING
+next_role: DEVELOPER
+unfinished:
+  - Re-fetch Mobile Bindings run 47968673858 until both platform jobs are complete; inspect every job/step and failure log if any.
+  - Verify uploaded Android AAR and iOS 15 XCFramework artifact IDs, sizes, digests and expiration dates on this exact candidate head.
+  - Do not hand off to AUDITOR until exact candidate platform CI and artifacts pass.
+  - Keep PR #7 draft; no merge, tag or release.
+historical_counters_preserved:
+  root_attempt_count: 153
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  last_deep_replan_at_root_attempt_count: 142
+  same_root_failure_streak: 1
+local_rust_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+```
+
+Evidence notes:
+- The workflow-run API confirms both run IDs have exact `head_sha=ab2659b4259813b39b16ac1db7bbe51e222d7eea` and `event=pull_request`; Rust Fast is completed/success. Its runner log checked out GitHub's PR merge ref `74cd8a09035ffbace48d27fcd0024f5e015999fd`, as expected for a `pull_request` event; the run metadata itself binds to the exact PR head above.
+- Rust Fast job #147148861124 completed all required steps and reports 242 passed / 0 failed. The M7 fixture verifier test passed; cargo-deny advisories, bans, licenses and sources all report ok.
+- Mobile Bindings CI has not yet reached the Android KVM remediation step; the Android AAR build is still running. iOS XCFramework build is still running. The artifact endpoint returned an empty artifact list; no current-head platform artifacts are verified.
+- The prior Android KVM permission failure on superseded SHA `0e60da89b5148a15fdcc5303bad88119e7b6cc4d` remains historical evidence only. The current workflow introduces a changed udev/chmod/permission-verbecheck path; do not treat the fix as validated until the exact current run reaches and passes the KVM, emulator and packaged JNI smoke steps.
+- The M6 branch ref is classified `RETIRED_MERGED`; it is not an active milestone and does not block M7. Ref deletion is deferred and was not attempted.
