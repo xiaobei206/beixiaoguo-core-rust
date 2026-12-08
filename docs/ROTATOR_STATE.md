@@ -9878,3 +9878,58 @@ branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   DEVELOPER: recheck Mobile Bindings run 48041856346 on exact PR head c2f6de7d5a885f76e593e698f23d051f1782b859. Inspect both Android/iOS job conclusions, every step, emulator/simulator smoke and artifact uploads. If all pass, record final exact-head evidence and create a fresh developer-to-AUDITOR handoff for the exact code SHA 81d6043c01e09326491225afee6b2a04e29990b5 plus docs SHA c2f6de7d5a885f76e593e698f23d051f1782b859. If a job fails, collect all failed step/log evidence and do one remediation batch on the same branch/PR, then re-run all applicable exact-head CI. Do not merge, tag, publish or mark DONE. No background worker exists.
+
+
+## M8 Developer status refresh — docs-head Rust green; Mobile Bindings still pending
+
+checkpoint_kind: M8_DEVELOPER_DOCS_HEAD_MOBILE_PENDING
+checked_after_utc: "2026-12-08T10:43:00Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_branch_head: c4418fa398549756343caa67c8b0e99a63d13f43
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1816
+candidate_pr_deletions: 21
+rust_fast_ci: {run_id: 48041856327, head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859, status: completed, conclusion: success, steps: [panic_unsafe_policy, format, clippy, build, test, verify_m8, cargo_deny]}
+mobile_bindings_ci: {run_id: 48041856346, head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859, status: queued_at_last_run_snapshot, conclusion: null}
+android_job: {job_id: 147392927346, status: in_progress, active_step_number: 12, active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests", completed_steps_1_to_11: success, artifact_upload_step: pending}
+ios_job: {job_id: 147392927805, status: queued, conclusion: null, steps: not_started}
+mobile_artifacts: {available: false, run_artifacts_count: 0}
+prior_audit: {audit_sha: 57a356831cf636f9b086f10290be269c1e22f78c, reviewed_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER; superseded_candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5 remediation_claims_pending_fresh_independent_audit}
+reviewed_sha: null
+audit_sha_for_current_candidate: null
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+background_worker: NONE
+next_task: >-
+  DEVELOPER: on the next invocation, re-read PR #8 and confirm its exact head remains
+  c2f6de7d5a885f76e593e698f23d051f1782b859. Recheck Mobile Bindings run 48041856346.
+  At this checkpoint Android job 147392927346 is still running its emulator/library/
+  minified Release AAR smoke at step 12 after steps 1–11 succeeded; iOS job
+  147392927805 is queued and no artifacts exist yet. Inspect both jobs' complete step
+  conclusions, simulator/emulator smoke, artifact uploads and exact run head. If any
+  step fails, collect all failed steps/logs and batch-fix on this same branch/PR.
+  If both jobs and artifact uploads pass, write the exact docs-head CI evidence and
+  create a fresh developer-to-independent-AUDITOR handoff for code SHA
+  81d6043c01e09326491225afee6b2a04e29990b5 plus docs/PR head SHA
+  c2f6de7d5a885f76e593e698f23d051f1782b859. Do not merge, tag, publish or mark DONE.
+  No background worker exists.
