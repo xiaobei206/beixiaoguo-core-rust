@@ -816,7 +816,7 @@ mod callback_ownership_tests {
         Ok(())
     }
 }
- 
+
 #[cfg(test)]
 mod callback_lifecycle_tests {
     use super::*;

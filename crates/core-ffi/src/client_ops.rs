@@ -957,23 +957,23 @@ impl Client {
         };
 
         let profile = self.ensure_active_profile(false)?;
-        let runtime_lease = self
-            .runtime
-            .runtime()
-            .begin_operation()
-            .map_err(|error| match error {
-                RuntimeError::Saturated => ApiError::new(
-                    "concurrency_limit",
-                    "The client operation concurrency limit has been reached.",
-                ),
-                RuntimeError::Closed => {
-                    ApiError::new("closed", "The client runtime is closed.")
-                }
-                _ => ApiError::new(
-                    "invalid_argument",
-                    "The client could not allocate a playback operation.",
-                ),
-            })?;
+        let runtime_lease =
+            self.runtime
+                .runtime()
+                .begin_operation()
+                .map_err(|error| match error {
+                    RuntimeError::Saturated => ApiError::new(
+                        "concurrency_limit",
+                        "The client operation concurrency limit has been reached.",
+                    ),
+                    RuntimeError::Closed => {
+                        ApiError::new("closed", "The client runtime is closed.")
+                    }
+                    _ => ApiError::new(
+                        "invalid_argument",
+                        "The client could not allocate a playback operation.",
+                    ),
+                })?;
         let runtime_context = runtime_lease.context();
         let host = self.require_host()?;
         let round_tripper = std::sync::Arc::new(super::CallbackRoundTripper::new(
