@@ -2051,18 +2051,18 @@ mod tests {
                 heartbeat_release,
             ) = create_concurrent_lifecycle_client()?;
 
-            // Establish a registered + activated synthetic profile before making its TTL stale.
-            assert!(
-                invoke_call(
-                    handle,
-                    "SearchCatalog",
-                    r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#
-                )
-                .is_ok()
-            );
-            crate::lookup_client(handle)?
-                .last_active_check_ms
-                .store(0, Ordering::Release);
+            // Establish a registered + activated synthetic profile, then make both
+            // the wrapper TTL and device heartbeat independently due.
+            assert!(invoke_call(handle, "EnsureActiveDevice", "{}").is_ok());
+            let client = crate::lookup_client(handle)?;
+            client.last_active_check_ms.store(0, Ordering::Release);
+            {
+                let mut profile = super::lock_unpoison(&client.profile);
+                profile
+                    .as_mut()
+                    .ok_or("missing registered profile after EnsureActiveDevice")?
+                    .last_device_heartbeat_at = 0;
+            }
             controls.block_heartbeat.store(true, Ordering::SeqCst);
 
             let first_handle = handle;
