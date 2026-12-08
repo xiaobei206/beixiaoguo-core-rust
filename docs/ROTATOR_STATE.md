@@ -65,9 +65,9 @@ candidate_mobile_ios_artifact_id: null
 candidate_mobile_ios_artifact_size_bytes: null
 candidate_mobile_ios_artifact_sha256: null
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_rust_fast_conclusion: IN_PROGRESS
-candidate_rust_fast_tests: null
-candidate_rust_fast_failed_tests: null
+candidate_rust_fast_conclusion: SUCCESS
+candidate_rust_fast_tests: 253
+candidate_rust_fast_failed_tests: 0
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
@@ -103,21 +103,19 @@ historical_branches:
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  DEVELOPER: verify Rust Fast run 48013908836/job 147298205925 and Mobile Bindings
-  run 48013909121 (Android job 147298422216; iOS job 147298421623) on exact PR #7
-  head e0e65c13b6bd820502573b92d02e2d597b617820. The previous exact-head Mobile run 48012695870 on 1fdb0fa passed
-  AAR build, all 3 library Debug tests, full Kotlin runtime R8 mapping checks and
-  launched the separate Debug instrumentation APK against the minified Release target.
-  Both Release AAR instrumentation tests ran but failed with NoSuchFieldError for
-  BeixiaoguoClient.Companion. The AAR's existing consumer keep for BeixiaoguoClient
-  did not preserve the nested companion singleton field/class as consumed by Kotlin
-  call sites. Current candidate adds explicit keep rules for BeixiaoguoClient$Companion
-  and the static Companion field, plus CI mapping/merged-rule assertions. Verify the
-  companion field/class remains in mapping, both tests pass, and all five JNI callback
-  names/counters are actually exercised; verify iOS and Rust exact-head CI. On green,
-  update PARITY_ACCEPTANCE.md and PR #7 body, rerun exact-head CI on the docs-bearing
-  head, and hand to independent AUDITOR. If failed, collect complete logs and batch-fix
-  on this same branch/PR. No merge, tag, Release or DONE.
+  DEVELOPER: Rust Fast run 48013908836/job 147298205925 is verified completed/success on exact
+  PR #7 head e0e65c13b6bd820502573b92d02e2d597b617820; its 12 Rust test suites total 253 passed and 0 failed, and cargo-deny
+  advisories/bans/licenses/sources all report ok. Continue verifying Mobile Bindings run 48013909121:
+  Android job 147298422216 and iOS 147298421623 are currently in progress on the same exact head.
+  Current code has explicit consumer R8 keep rules for BeixiaoguoClient$Companion and its static field,
+  with mapping and merged-rule assertions. The prior 1fdb0fa candidate's Android smoke failed with
+  NoSuchFieldError for Companion (engineering failure already retained; root_attempt_count=192,
+  strategy_switch_count=29, infra_failure_count=1, same_root_failure_streak=0 because current
+  candidate addresses that distinct failure root). If the current Mobile gates pass, append current
+  exact-head acceptance evidence, update PR #7 body and rerun both workflows for the docs-bearing
+  candidate before handing to independent AUDITOR. If failed, collect complete logs and batch-fix on
+  the same branch/PR. No merge, tag, Release or DONE.
+
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
 handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
 handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
