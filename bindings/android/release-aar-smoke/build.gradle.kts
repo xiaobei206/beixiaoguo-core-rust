@@ -10,7 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.beixiaoguo.core.releaseaar.smoke"
-        minSdk = 23
+        // The consumer must meet the minimum declared by the API-24 native AAR.
+        minSdk = 24
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

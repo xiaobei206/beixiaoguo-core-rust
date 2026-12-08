@@ -1,0 +1,762 @@
+{
+  "schema_version": 2,
+  "manifest_kind": "git-blob-pinned-synthetic-fixture-corpus",
+  "base_commit_sha": "5bf7a6325001b95307760f2cfc32022947fa1570",
+  "file_count": 120,
+  "scope": "All 116 regular files inherited from fixtures/m1 through fixtures/m7 at base_commit_sha, plus four M8-authored provenance supplements absent at that base and first added by the M8 bootstrap commit.",
+  "source_policy": "Offline synthetic fixtures only. Go Core is a behaviour reference; this manifest does not authorize source reuse or distribution.",
+  "digest_semantics": "git_blob_sha1 is the standard Git blob object ID for exact bytes; it detects drift but is not a signature or legal provenance proof.",
+  "entries": [
+    {
+      "path": "m1/catalog_item_empty_optionals_expected.json",
+      "git_blob_sha1": "79aff850e25fc6723b3994281f1cc5b249633a93",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_item_empty_optionals.json",
+      "git_blob_sha1": "5e81972bfe0898ac4a8d6d5c6d96ea31919654a1",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_empty_expected.json",
+      "git_blob_sha1": "87fb7836aa75f1c842611fce11a540b237dc259c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_empty.json",
+      "git_blob_sha1": "87fb7836aa75f1c842611fce11a540b237dc259c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_missing_items_expected.json",
+      "git_blob_sha1": "d5f31209d8e588aea9d576c74b7aba199ab81910",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_missing_items.json",
+      "git_blob_sha1": "a58a6210365577d0fdcac1bf4d4fa8668c49a755",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_null_expected.json",
+      "git_blob_sha1": "d5f31209d8e588aea9d576c74b7aba199ab81910",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_null.json",
+      "git_blob_sha1": "d5f31209d8e588aea9d576c74b7aba199ab81910",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_time_fractions_expected.json",
+      "git_blob_sha1": "d00bcf21bed59cc62dc0f43351f1f2d7e5d19b17",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_page_time_fractions.json",
+      "git_blob_sha1": "93920efc64ce7946987c40d6bcf8e71aaa5a9db9",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_search_options_expected.json",
+      "git_blob_sha1": "dc04b4a826be8b76e73a739d4d4c3c8d32054300",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/catalog_search_options.json",
+      "git_blob_sha1": "dc04b4a826be8b76e73a739d4d4c3c8d32054300",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/default_config_expected.json",
+      "git_blob_sha1": "37903675d58cb531bb96726c22527e5451ae42e5",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/device_descriptor_expected.json",
+      "git_blob_sha1": "253c6870f68eab5d982fb49c0eb1207be292c181",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/device_descriptor.json",
+      "git_blob_sha1": "8b793aead6ea3e19180b4473eeec58603ebf3110",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/device_profile_expected.json",
+      "git_blob_sha1": "a74c56dc240929dced99356ba1485dd098b9c9a8",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/device_profile_nulls_expected.json",
+      "git_blob_sha1": "a74c56dc240929dced99356ba1485dd098b9c9a8",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/device_profile_nulls.json",
+      "git_blob_sha1": "f51e717806fd16a091d5dfc8ad388be839998b86",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/device_profile.json",
+      "git_blob_sha1": "4abdca0cb5ce2d7d03aba95d488d50762ca09fe5",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/error_codes.json",
+      "git_blob_sha1": "df009eaeed2bc1e9c955995052b92bb8f85887d0",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/PROVENANCE.md",
+      "git_blob_sha1": "3b6b0350e59629f2205a93341d801b303719e34d",
+      "kind": "provenance_document",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/registration_result_expected.json",
+      "git_blob_sha1": "971f569c4abd7165a210a9269873a14f37c1334c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m1/registration_result.json",
+      "git_blob_sha1": "971f569c4abd7165a210a9269873a14f37c1334c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m1/PROVENANCE.md"
+    },
+    {
+      "path": "m2/device_rejections.json",
+      "git_blob_sha1": "0bf9787b50a74dc22f9e579732515af86220e834",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m2/PROVENANCE.md"
+    },
+    {
+      "path": "m2/PROVENANCE.md",
+      "git_blob_sha1": "bd94142cdd0028aa5be005ea074827e58854507d",
+      "kind": "provenance_document",
+      "provenance_document": "m2/PROVENANCE.md"
+    },
+    {
+      "path": "m2/registration_responses.json",
+      "git_blob_sha1": "f71a78a0fec7f9b6e3898d5c9a57b02a0a891177",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m2/PROVENANCE.md"
+    },
+    {
+      "path": "m2/signing_vectors.json",
+      "git_blob_sha1": "4b279ea0d0715f4fd8b1217d5d35f9aecb3adcd2",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m2/PROVENANCE.md"
+    },
+    {
+      "path": "m2/transport_defaults.json",
+      "git_blob_sha1": "6221dc7c465d3397d9af8d0b9ba8ab2ccead62a0",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m2/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_album_expected.json",
+      "git_blob_sha1": "01313c55468b6e746893a63a45f5bf97a4d67b9c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_album_fallback_response.json",
+      "git_blob_sha1": "5a4a4d5712fedd9e69e42b3d32e0fb14a43236b8",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_album_response.json",
+      "git_blob_sha1": "bb8382abcea8cfe4675cc322b479764b3c2e809f",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_search_expected.json",
+      "git_blob_sha1": "aa7d5a402a16f87639380bf200660ba9170c794b",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_search_numeric_id_expected.json",
+      "git_blob_sha1": "b73fc95dccad1b8b3beda0288c89709ea566cb01",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_search_numeric_id_response.json",
+      "git_blob_sha1": "cb29880df8fc99c95ebb5ef311218d48e9577354",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/catalog_search_response.json",
+      "git_blob_sha1": "6a6217140be30df2c846b54c9b5f83a4a8e950a3",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/category_front_expected.json",
+      "git_blob_sha1": "aff9387ab26955f4e976d3f641787230d8570dd8",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/category_front_response.json",
+      "git_blob_sha1": "8abbf894a2db78411b80eca2f0dca9246372e82e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/category_landing_expected.json",
+      "git_blob_sha1": "060d56bd82b5ebca97b61051ca3e707ba48c898d",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/category_landing_response.json",
+      "git_blob_sha1": "cb87d1021b0dcda68ecbd44f982f9f13251f2ae5",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_empty_expected.json",
+      "git_blob_sha1": "f39ea9c150942f1b117405f79cff0770c3df237e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_empty_response.json",
+      "git_blob_sha1": "b54d5d3e32d03305ddfdca153347bdd36bc17698",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_expected.json",
+      "git_blob_sha1": "1fa7998c3fcb04a5374d26b1a6590f27df7df547",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_common_response.json",
+      "git_blob_sha1": "b1d3d66b4e4bd434c1186b888e4fe8ca6fb5986f",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_content_response.json",
+      "git_blob_sha1": "c128bd5a2b9462c36c6d3046295b78c9459afd6e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_expand_response.json",
+      "git_blob_sha1": "1e7146fc0b6d59f155fe28925b5fefb278f8e26c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_id_expected.json",
+      "git_blob_sha1": "92a7f4180509c9857719367e10c0b0bfec0f1af0",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_id_response.json",
+      "git_blob_sha1": "449ab7b16d36fb3e576f2a758045a5914b5b2034",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_scalar_row_response.json",
+      "git_blob_sha1": "979b5bbeaaaeb9d7552f20d19db48b5bf5be72fb",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_stat_response.json",
+      "git_blob_sha1": "328c995a4efd37c501b3f0d9f547a99ef00753e0",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_malformed_text_response.json",
+      "git_blob_sha1": "c7e6d0c095fe4429b9199e16443df6ed7d8aa75e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_response.json",
+      "git_blob_sha1": "f5ccf96b97d7be9be7098c5fb3c4eb5b29c4309a",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/danmaku_service_error_response.json",
+      "git_blob_sha1": "7c7ce5b814dd6c726af7a6d3899dd5d8983a43ed",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/discover_change_expected.json",
+      "git_blob_sha1": "63b436a75991c0746e8d78276711fbdcbfa69eb5",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/discover_change_response.json",
+      "git_blob_sha1": "9969e645823d6e10f47787c8bfa60f59da217c3c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/discover_last_expected.json",
+      "git_blob_sha1": "f828d1f2cb6c7d0df2eb23083bec6cbe00620257",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/discover_last_response.json",
+      "git_blob_sha1": "5cf1d430564d2f91942bc1d17c793901d859d08d",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/discover_tab_expected.json",
+      "git_blob_sha1": "08a818368e17ee5d33c2d5771f3c9e495e0790b3",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/discover_tab_response.json",
+      "git_blob_sha1": "3370afdb9348d32c3ce59efed09cf745e84d79b5",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/hot_search_expected.json",
+      "git_blob_sha1": "a9c0b75100e782681f25d4b2640fe2fec1b58b41",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/hot_search_fake_server_response.json",
+      "git_blob_sha1": "8ea4f59007dc5d45fd83f906234515e3a8d37cc7",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/hot_search_response.json",
+      "git_blob_sha1": "83326674abe2158bf3efd45db994baabed0cfde5",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/new_releases_expected.json",
+      "git_blob_sha1": "5827a2e2fa03aba9973baacd67c125c72400dc72",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/new_releases_response.json",
+      "git_blob_sha1": "c5c8832b473dabf6123494cf04f03c5964cb6494",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/person_profile_expected.json",
+      "git_blob_sha1": "9b4639343bf938dfc22821a8c08902db1c8da0fb",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/person_profile_response.json",
+      "git_blob_sha1": "cf08c20682496d61378fc7fe1696946aa12d0d33",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/person_works_expected.json",
+      "git_blob_sha1": "7be10ed029e6535febf6724cac87c6ee3f0f92ad",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/person_works_response.json",
+      "git_blob_sha1": "ba21c69d6c26e2eb2cde49e1b69a29c11984725a",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/person_works_tabs_response.json",
+      "git_blob_sha1": "7469827889bbd78be2f8aa4cb0c2d5a57783816c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/PROVENANCE.md",
+      "git_blob_sha1": "d8d55bbf92410d4b2fee5de945a3f0f0e940b901",
+      "kind": "provenance_document",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_groups_expected.json",
+      "git_blob_sha1": "5fac9093d59555100c108ffa62c94c37f2d69c3d",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_groups_response.json",
+      "git_blob_sha1": "d3c1df49730c34a99fefddda036097cf99fbc671",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_rows_empty_expected.json",
+      "git_blob_sha1": "87fb7836aa75f1c842611fce11a540b237dc259c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_rows_empty_response.json",
+      "git_blob_sha1": "b9ca9a6de27fa975b4c75d0c2593a3b76dd13055",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_rows_expected.json",
+      "git_blob_sha1": "0a8558d761ee0649ac1f3bf129384e59ec2e8e46",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_rows_last_expected.json",
+      "git_blob_sha1": "4435e5dda44c5bdd42651ce87cf60570bb054176",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_rows_last_response.json",
+      "git_blob_sha1": "f76f4699b6bf52699c715372f280966f9d3052da",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/rank_rows_response.json",
+      "git_blob_sha1": "235dc36c86df5f3c777f8e8b5d0bf20deefa85ac",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/registered_device_profile.json",
+      "git_blob_sha1": "324d2fb8c9807558740c77a59f922fdbc323d7f1",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_cues_expected.json",
+      "git_blob_sha1": "f39edaab63f0a1c309edcea5d83627880350f6b0",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_cues_malformed_response.json",
+      "git_blob_sha1": "f59d5c72d1549e8feab46f29a6b5dcbde0cc5d7a",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_cues_response.json",
+      "git_blob_sha1": "123df8ae2e5d9e52589abeaa3c919d00ec00a4a4",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_service_error_response.json",
+      "git_blob_sha1": "6df852912630c6b34afd18ab62b58106b6067109",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_suggestions_expected.json",
+      "git_blob_sha1": "639e523e2fede6e312452b6ebe7abea352c853b4",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_suggestions_fallback_expected.json",
+      "git_blob_sha1": "47ab4185a4cf14918936892f35af12c970d88e42",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_suggestions_fallback_response.json",
+      "git_blob_sha1": "6b5d8c9c14feb7e7e33f9f5e2e096aa21819a754",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/search_suggestions_response.json",
+      "git_blob_sha1": "aba09c7434ab9f79cd6e1fe642aa03f007dca52c",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_batch_response.json",
+      "git_blob_sha1": "f51506da576909c7eef1458b4ad0d2fe77d1679e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_detail_expected.json",
+      "git_blob_sha1": "5d5a7d62fe82df7d05660eb54600a19899359a86",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_detail_response.json",
+      "git_blob_sha1": "b6b9bc31a4566110aacda9086481e23ce9d2ac5b",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_detail_unknown_playability_response.json",
+      "git_blob_sha1": "4db973597428ecfbb64d7cb9275dda38b3caf425",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_recommendations_expected.json",
+      "git_blob_sha1": "55629f3a9a3cc8a9c5ddf4a1d27d180d014bf081",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_recommendations_response.json",
+      "git_blob_sha1": "b5e6afb569ec165298f0a9d816e78d5ce6cb8946",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_seasons_expected.json",
+      "git_blob_sha1": "d560e92cb713386f8d2222c18677c5f79aa9da48",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/series_seasons_response.json",
+      "git_blob_sha1": "22939ae62461abe746cf591e5adcac5966f9b124",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_filter_expected.json",
+      "git_blob_sha1": "1447b3c7760865fc998a90d3e88d53eca4fe4da2",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_filter_panel_expected.json",
+      "git_blob_sha1": "b643098994806d5276d49b68b6344e90443ffc45",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_filter_panel_response.json",
+      "git_blob_sha1": "e3ff40a38371632d88307925e37aa25db54c988d",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_filter_response.json",
+      "git_blob_sha1": "67861f3aedaac4ce2d296c3a4228b378bb83d68e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_rank_actor_expected.json",
+      "git_blob_sha1": "90140b6130980823b98d74c7f7bdd75fcef99b1e",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_rank_actor_response.json",
+      "git_blob_sha1": "4b8fea051df6a0df3e68ecd3f80953e480ae9651",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_rank_work_expected.json",
+      "git_blob_sha1": "2893a18c368addce9e72e941b27f02f9f7f97819",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m3/short_rank_work_response.json",
+      "git_blob_sha1": "3a430d2caabbab61251f37f647f456f0906de60a",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m3/PROVENANCE.md"
+    },
+    {
+      "path": "m4/dynamic_dash_expected.json",
+      "git_blob_sha1": "7ce74096fbcaec2d9e6c1054e50eda902c37b79d",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/dynamic_dash_response.json",
+      "git_blob_sha1": "7aba39bf757ca6a95cf97761a9c356b1ae438ba7",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/playback_json_nulls_expected.json",
+      "git_blob_sha1": "555a7b9b09ceb6efb2489bc65af704b58f8a4ade",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/playback_json_nulls.json",
+      "git_blob_sha1": "4eb5052a7311dc2e9738d841175461f85174c362",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/playback_stream_json_nulls_expected.json",
+      "git_blob_sha1": "40e430cf0e8f5801ab9f287962dec7109b7cd927",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/playback_stream_json_nulls.json",
+      "git_blob_sha1": "644bf677d49dbd8dadb684363ce3bd39db4b9875",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/PROVENANCE.md",
+      "git_blob_sha1": "b7c1cc2f55b682e5d5e06e93ffbcf4f2c0799caf",
+      "kind": "provenance_document",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m4/spade_expected.json",
+      "git_blob_sha1": "ee51303dcb32978bd6d75cb101cec1c62dbb3715",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m4/PROVENANCE.md"
+    },
+    {
+      "path": "m5/cenc_8byte_iv.json",
+      "git_blob_sha1": "ff6e5c3cadfbe846403ee9ec584ec8b1fc937d92",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m5/PROVENANCE.md"
+    },
+    {
+      "path": "m5/encrypted_sample.json",
+      "git_blob_sha1": "aebf5aff11c0434cae23f2ded01f1bb66f5d249d",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m5/PROVENANCE.md"
+    },
+    {
+      "path": "m5/PROVENANCE.md",
+      "git_blob_sha1": "f646211ab28f3d0ab358d712b5233aa428e32f8e",
+      "kind": "provenance_document",
+      "provenance_document": "m5/PROVENANCE.md"
+    },
+    {
+      "path": "m6/PROVENANCE.md",
+      "git_blob_sha1": "b8ac45e1bd56157fe5916c0999f18fc7aeb83c40",
+      "kind": "provenance_document",
+      "provenance_document": "m6/PROVENANCE.md"
+    },
+    {
+      "path": "m6/range_cases.json",
+      "git_blob_sha1": "2db0cd9554c953a2233f6913f77bcf082d456dae",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m6/PROVENANCE.md"
+    },
+    {
+      "path": "m6/runtime_limits.json",
+      "git_blob_sha1": "803fe3c5c1457d04c76c0cc7b49845a040945356",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m6/PROVENANCE.md"
+    },
+    {
+      "path": "m7/abi_contract.json",
+      "git_blob_sha1": "bbe3d9ad297a5edc4d49a0088a82077f5d2248ec",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m7/PROVENANCE.md"
+    },
+    {
+      "path": "m7/fixture_provenance.json",
+      "git_blob_sha1": "b73c051fec2203705015c2d911bafb20bdd68a1e",
+      "kind": "provenance_document",
+      "provenance_document": "m7/PROVENANCE.md"
+    },
+    {
+      "path": "m7/PROVENANCE.md",
+      "git_blob_sha1": "382c52acd2168358e63a3871201d09bfdabe6dda",
+      "kind": "provenance_document",
+      "provenance_document": "m7/PROVENANCE.md"
+    },
+    {
+      "path": "m7/version_manifest.json",
+      "git_blob_sha1": "402602708339fdc767aa9663418982e012857e6a",
+      "kind": "synthetic_fixture",
+      "provenance_document": "m7/PROVENANCE.md"
+    }
+  ],
+  "source_map": {
+    "base_revision": "5bf7a6325001b95307760f2cfc32022947fa1570",
+    "inherited_entry_count": 116,
+    "m8_authored_supplements": [
+      {
+        "path": "m1/PROVENANCE.md",
+        "origin_revision": "1a2876b276c724b79175cd80b82055d9e4f52c24",
+        "origin_class": "m8_authored_supplement",
+        "present_at_base": false
+      },
+      {
+        "path": "m2/PROVENANCE.md",
+        "origin_revision": "1a2876b276c724b79175cd80b82055d9e4f52c24",
+        "origin_class": "m8_authored_supplement",
+        "present_at_base": false
+      },
+      {
+        "path": "m3/PROVENANCE.md",
+        "origin_revision": "1a2876b276c724b79175cd80b82055d9e4f52c24",
+        "origin_class": "m8_authored_supplement",
+        "present_at_base": false
+      },
+      {
+        "path": "m7/PROVENANCE.md",
+        "origin_revision": "1a2876b276c724b79175cd80b82055d9e4f52c24",
+        "origin_class": "m8_authored_supplement",
+        "present_at_base": false
+      }
+    ],
+    "mapping_limit": "The origin revision records when each supplement entered this repository and is not independent proof of authorship, copyright ownership, source rights or permission to redistribute."
+  }
+}

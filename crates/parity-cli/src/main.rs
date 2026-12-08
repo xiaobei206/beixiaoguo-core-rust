@@ -1,5 +1,6 @@
-//! Fixture-driven M1-M7 compatibility verification.
+//! Fixture-driven M1-M8 compatibility verification.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
@@ -802,6 +803,840 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn git_blob_sha1(contents: &[u8]) -> String {
+    let header = format!("blob {}\0", contents.len());
+    let mut input = Vec::with_capacity(header.len().saturating_add(contents.len()));
+    input.extend_from_slice(header.as_bytes());
+    input.extend_from_slice(contents);
+    sha1_hex(&input)
+}
+
+fn sha1_hex(contents: &[u8]) -> String {
+    let bit_length = (contents.len() as u64).wrapping_mul(8);
+    let mut padded = contents.to_vec();
+    padded.push(0x80);
+    while padded.len() % 64 != 56 {
+        padded.push(0);
+    }
+    padded.extend_from_slice(&bit_length.to_be_bytes());
+    let mut state = [
+        0x6745_2301_u32,
+        0xefcd_ab89,
+        0x98ba_dcfe,
+        0x1032_5476,
+        0xc3d2_e1f0,
+    ];
+    for block in padded.chunks_exact(64) {
+        let mut words = [0_u32; 80];
+        for (index, word) in words.iter_mut().take(16).enumerate() {
+            let offset = index * 4;
+            *word = u32::from_be_bytes([
+                block[offset],
+                block[offset + 1],
+                block[offset + 2],
+                block[offset + 3],
+            ]);
+        }
+        for index in 16..80 {
+            words[index] =
+                (words[index - 3] ^ words[index - 8] ^ words[index - 14] ^ words[index - 16])
+                    .rotate_left(1);
+        }
+        let mut a = state[0];
+        let mut b = state[1];
+        let mut c = state[2];
+        let mut d = state[3];
+        let mut e = state[4];
+        for (index, word) in words.iter().enumerate() {
+            let (function, constant) = match index {
+                0..=19 => ((b & c) | ((!b) & d), 0x5a82_7999_u32),
+                20..=39 => (b ^ c ^ d, 0x6ed9_eba1_u32),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8f1b_bcdc_u32),
+                _ => (b ^ c ^ d, 0xca62_c1d6_u32),
+            };
+            let next = a
+                .rotate_left(5)
+                .wrapping_add(function)
+                .wrapping_add(e)
+                .wrapping_add(constant)
+                .wrapping_add(*word);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = next;
+        }
+        state[0] = state[0].wrapping_add(a);
+        state[1] = state[1].wrapping_add(b);
+        state[2] = state[2].wrapping_add(c);
+        state[3] = state[3].wrapping_add(d);
+        state[4] = state[4].wrapping_add(e);
+    }
+    format!(
+        "{:08x}{:08x}{:08x}{:08x}{:08x}",
+        state[0], state[1], state[2], state[3], state[4]
+    )
+}
+
+fn collect_m8_fixture_files(
+    directory: &Path,
+    files: &mut Vec<PathBuf>,
+    total_bytes: &mut u64,
+) -> Result<(), Box<dyn Error>> {
+    for result in fs::read_dir(directory)? {
+        let entry = result?;
+        let file_type = entry.file_type()?;
+        let path = entry.path();
+        if file_type.is_symlink() {
+            return Err(io::Error::other("M8 fixture corpus must not contain symlinks").into());
+        }
+        if file_type.is_dir() {
+            collect_m8_fixture_files(&path, files, total_bytes)?;
+        } else if file_type.is_file() {
+            let size = entry.metadata()?.len();
+            if size > 1_048_576 {
+                return Err(io::Error::other("M8 fixture exceeds the 1 MiB per-file limit").into());
+            }
+            *total_bytes = (*total_bytes)
+                .checked_add(size)
+                .ok_or_else(|| io::Error::other("M8 fixture corpus size overflow"))?;
+            if *total_bytes > 8 * 1024 * 1024 {
+                return Err(
+                    io::Error::other("M8 fixture corpus exceeds the 8 MiB total limit").into(),
+                );
+            }
+            files.push(path);
+        } else {
+            return Err(io::Error::other("M8 fixture corpus contains a non-file entry").into());
+        }
+    }
+    Ok(())
+}
+
+fn fixture_http_port_is_valid(port: &str) -> bool {
+    !port.is_empty()
+        && port.bytes().all(|byte| byte.is_ascii_digit())
+        && port.parse::<u16>().is_ok()
+}
+
+fn fixture_http_authority_is_reserved(authority: &str) -> bool {
+    if authority.is_empty()
+        || authority
+            .bytes()
+            .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
+    {
+        return false;
+    }
+
+    let host_port = match authority.rsplit_once('@') {
+        Some((userinfo, host_port)) if !userinfo.is_empty() && !userinfo.contains('@') => host_port,
+        Some(_) => return false,
+        None => authority,
+    };
+    if host_port.is_empty() {
+        return false;
+    }
+
+    if let Some(bracketed) = host_port.strip_prefix('[') {
+        let Some(close) = bracketed.find(']') else {
+            return false;
+        };
+        let Ok(address) = bracketed[..close].parse::<std::net::IpAddr>() else {
+            return false;
+        };
+        if !matches!(address, std::net::IpAddr::V6(_)) || !address.is_loopback() {
+            return false;
+        }
+        let suffix = &bracketed[close + 1..];
+        return suffix.is_empty()
+            || suffix
+                .strip_prefix(':')
+                .is_some_and(fixture_http_port_is_valid);
+    }
+
+    if host_port.contains('[') || host_port.contains(']') {
+        return false;
+    }
+    let (host, port) = match host_port.split_once(':') {
+        Some((host, port)) => (host, Some(port)),
+        None => (host_port, None),
+    };
+    if port.is_some_and(|port| !fixture_http_port_is_valid(port)) || host.is_empty() {
+        return false;
+    }
+
+    let host = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+    if let Ok(address) = host.parse::<std::net::IpAddr>() {
+        return address.is_loopback();
+    }
+
+    let valid_dns_name = host.len() <= 253
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                && label
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label
+                    .as_bytes()
+                    .last()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric())
+        });
+    if !valid_dns_name {
+        return false;
+    }
+
+    host == "localhost"
+        || host == "example"
+        || host.ends_with(".example")
+        || host == "test"
+        || host.ends_with(".test")
+        || host == "example.com"
+        || host.ends_with(".example.com")
+        || host == "example.net"
+        || host.ends_with(".example.net")
+        || host == "example.org"
+        || host.ends_with(".example.org")
+        || host == "invalid"
+        || host.ends_with(".invalid")
+}
+
+fn fixture_url_text_is_reserved(content: &str) -> bool {
+    // JSON may escape URL slashes as \\/. Normalize only for scanning; fixture
+    // bytes and their Git-blob identities remain unchanged.
+    let normalized = content.replace("\\/", "/");
+    let bytes = normalized.as_bytes();
+    let mut cursor = 0;
+
+    while cursor + 4 <= bytes.len() {
+        let is_https = bytes
+            .get(cursor..cursor + 5)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"https"));
+        let is_http = bytes
+            .get(cursor..cursor + 4)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"http"));
+        if !is_https && !is_http {
+            cursor += 1;
+            continue;
+        }
+
+        let scheme_len = if is_https { 5 } else { 4 };
+        let colon = cursor + scheme_len;
+        if bytes.get(colon) != Some(&b':') {
+            cursor += scheme_len;
+            continue;
+        }
+        // An HTTP(S)-like scheme with malformed separators is not safe text.
+        if bytes.get(colon + 1) != Some(&b'/') || bytes.get(colon + 2) != Some(&b'/') {
+            return false;
+        }
+
+        let authority_start = colon + 3;
+        let mut end = authority_start;
+        let mut inside_ipv6_literal = false;
+        while end < bytes.len() {
+            let byte = bytes[end];
+            if end == authority_start && byte == b'[' {
+                inside_ipv6_literal = true;
+            } else if byte == b']' {
+                if inside_ipv6_literal {
+                    inside_ipv6_literal = false;
+                } else {
+                    break;
+                }
+            } else if byte.is_ascii_whitespace()
+                || matches!(
+                    byte,
+                    b'/' | b'?'
+                        | b'#'
+                        | b'"'
+                        | b'\''
+                        | 0x60
+                        | b'<'
+                        | b'>'
+                        | b'('
+                        | b')'
+                        | b'{'
+                        | b'}'
+                        | b','
+                        | b';'
+                )
+            {
+                break;
+            }
+            end += 1;
+        }
+
+        let authority = &normalized[authority_start..end];
+        if !fixture_http_authority_is_reserved(authority) {
+            return false;
+        }
+        cursor = end.max(authority_start + 1);
+    }
+    true
+}
+
+fn decode_json_escapes_for_url_scan(content: &str) -> (String, bool) {
+    let chars: Vec<char> = content.chars().collect();
+    let mut decoded = String::with_capacity(content.len());
+    let mut malformed_escape = false;
+    let mut cursor = 0;
+
+    while cursor < chars.len() {
+        if chars[cursor] != '\\' {
+            decoded.push(chars[cursor]);
+            cursor += 1;
+            continue;
+        }
+        if cursor + 1 >= chars.len() {
+            malformed_escape = true;
+            decoded.push('\\');
+            cursor += 1;
+            continue;
+        }
+
+        match chars[cursor + 1] {
+            '"' => {
+                decoded.push('"');
+                cursor += 2;
+            }
+            '\\' => {
+                decoded.push('\\');
+                cursor += 2;
+            }
+            '/' => {
+                decoded.push('/');
+                cursor += 2;
+            }
+            'b' => {
+                decoded.push('\u{0008}');
+                cursor += 2;
+            }
+            'f' => {
+                decoded.push('\u{000C}');
+                cursor += 2;
+            }
+            'n' => {
+                decoded.push('\n');
+                cursor += 2;
+            }
+            'r' => {
+                decoded.push('\r');
+                cursor += 2;
+            }
+            't' => {
+                decoded.push('\t');
+                cursor += 2;
+            }
+            'u' => {
+                if cursor + 5 >= chars.len() {
+                    malformed_escape = true;
+                    decoded.extend(chars[cursor..].iter());
+                    break;
+                }
+                let digits: String = chars[cursor + 2..cursor + 6].iter().collect();
+                match u16::from_str_radix(&digits, 16) {
+                    Ok(code_unit) if !(0xD800..=0xDFFF).contains(&code_unit) => {
+                        if let Some(character) = char::from_u32(u32::from(code_unit)) {
+                            decoded.push(character);
+                        } else {
+                            malformed_escape = true;
+                            decoded.extend(chars[cursor..cursor + 6].iter());
+                        }
+                        cursor += 6;
+                    }
+                    Ok(high) if (0xD800..=0xDBFF).contains(&high) => {
+                        let low_digits = if cursor + 11 < chars.len()
+                            && chars[cursor + 6] == '\\'
+                            && chars[cursor + 7] == 'u'
+                        {
+                            Some(chars[cursor + 8..cursor + 12].iter().collect::<String>())
+                        } else {
+                            None
+                        };
+                        if let Some(low_digits) = low_digits {
+                            if let Ok(low) = u16::from_str_radix(&low_digits, 16) {
+                                if (0xDC00..=0xDFFF).contains(&low) {
+                                    let scalar = 0x1_0000
+                                        + ((u32::from(high) - 0xD800) << 10)
+                                        + (u32::from(low) - 0xDC00);
+                                    if let Some(character) = char::from_u32(scalar) {
+                                        decoded.push(character);
+                                        cursor += 12;
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
+                        malformed_escape = true;
+                        decoded.extend(chars[cursor..cursor + 6].iter());
+                        cursor += 6;
+                    }
+                    Ok(_) => {
+                        malformed_escape = true;
+                        decoded.extend(chars[cursor..cursor + 6].iter());
+                        cursor += 6;
+                    }
+                    Err(_) => {
+                        malformed_escape = true;
+                        decoded.extend(chars[cursor..cursor + 6].iter());
+                        cursor += 6;
+                    }
+                }
+            }
+            escaped => {
+                malformed_escape = true;
+                decoded.push('\\');
+                decoded.push(escaped);
+                cursor += 2;
+            }
+        }
+    }
+
+    (decoded, malformed_escape)
+}
+
+const MAX_NESTED_JSON_SCAN_DEPTH: usize = 8;
+const MAX_NESTED_JSON_SCAN_BYTES: usize = 1_048_576;
+
+fn fixture_json_value_urls_are_reserved(value: &Value, remaining_depth: usize) -> bool {
+    match value {
+        Value::String(text) => fixture_json_text_urls_are_reserved(text, remaining_depth),
+        Value::Array(items) => items
+            .iter()
+            .all(|item| fixture_json_value_urls_are_reserved(item, remaining_depth)),
+        Value::Object(fields) => fields.iter().all(|(key, value)| {
+            fixture_json_text_urls_are_reserved(key, remaining_depth)
+                && fixture_json_value_urls_are_reserved(value, remaining_depth)
+        }),
+        _ => true,
+    }
+}
+
+fn fixture_json_text_urls_are_reserved(content: &str, remaining_depth: usize) -> bool {
+    // verify-m8 already caps every fixture file at 1 MiB. Keep the same bound
+    // here so nested JSON strings cannot amplify parser/scanner work.
+    if content.len() > MAX_NESTED_JSON_SCAN_BYTES || !fixture_url_text_is_reserved(content) {
+        return false;
+    }
+
+    // Decode one JSON-escape layer in every text value, not only the outer file.
+    // This catches escaped scheme letters and delimiters without changing bytes.
+    let (decoded, malformed_escape) = decode_json_escapes_for_url_scan(content);
+    if !fixture_url_text_is_reserved(&decoded) {
+        return false;
+    }
+    if malformed_escape {
+        let lower = decoded.to_ascii_lowercase();
+        // A malformed escape adjacent to URL-like text is ambiguous: fail closed.
+        if lower.contains("http")
+            || lower.contains("ttps")
+            || lower.contains("ttp")
+            || lower.contains("://")
+        {
+            return false;
+        }
+    }
+
+    // A fixture string may itself contain a serialized JSON document. Parse at
+    // most eight nested documents, scanning every decoded key and value. If the
+    // depth bound is exhausted while another JSON value is present, fail closed.
+    let parsed = match serde_json::from_str::<Value>(content) {
+        Ok(value) => Some(value),
+        Err(_) if decoded != content => serde_json::from_str::<Value>(&decoded).ok(),
+        Err(_) => None,
+    };
+    if let Some(value) = parsed {
+        if remaining_depth == 0 {
+            return false;
+        }
+        return fixture_json_value_urls_are_reserved(&value, remaining_depth - 1);
+    }
+
+    // Invalid JSON-looking text with escapes is ambiguous and must not become
+    // a way to hide a further encoded URL layer.
+    let trimmed = content.trim_start();
+    !((trimmed.starts_with('{') || trimmed.starts_with('[') || trimmed.starts_with('"'))
+        && content.contains('\\'))
+}
+
+fn fixture_urls_are_reserved(content: &str) -> bool {
+    fixture_json_text_urls_are_reserved(content, MAX_NESTED_JSON_SCAN_DEPTH)
+}
+
+fn fixture_contains_pem_private_key_header(lower: &str) -> bool {
+    const BEGIN_MARKER: &str = "-----begin ";
+    const MAX_LABEL_LENGTH: usize = 64;
+    let mut cursor = 0;
+
+    while cursor < lower.len() {
+        let Some(relative_start) = lower[cursor..].find(BEGIN_MARKER) else {
+            break;
+        };
+        let label_start = cursor + relative_start + BEGIN_MARKER.len();
+        let label_end = lower[label_start..]
+            .find("-----")
+            .map(|relative_end| label_start + relative_end)
+            .unwrap_or(lower.len());
+
+        if label_end.saturating_sub(label_start) <= MAX_LABEL_LENGTH {
+            let label = lower[label_start..label_end]
+                .split_ascii_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if matches!(
+                label.as_str(),
+                "private key"
+                    | "encrypted private key"
+                    | "rsa private key"
+                    | "ec private key"
+                    | "dsa private key"
+                    | "openssh private key"
+            ) {
+                return true;
+            }
+        }
+
+        if label_end == lower.len() {
+            break;
+        }
+        cursor = label_end + 5;
+    }
+    false
+}
+
+fn fixture_text_has_obvious_secret_marker(content: &str) -> bool {
+    let lower = content.to_ascii_lowercase();
+    fixture_contains_pem_private_key_header(&lower)
+        || lower.contains("authorization: bearer ")
+        || lower.contains("github_pat_")
+        || lower.contains("ghp_")
+        || content.contains("AKIA")
+}
+
+fn fixture_json_value_has_obvious_secret_marker(value: &Value, remaining_depth: usize) -> bool {
+    match value {
+        Value::String(text) => fixture_json_text_has_obvious_secret_marker(text, remaining_depth),
+        Value::Array(items) => items
+            .iter()
+            .any(|item| fixture_json_value_has_obvious_secret_marker(item, remaining_depth)),
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            fixture_json_text_has_obvious_secret_marker(key, remaining_depth)
+                || fixture_json_value_has_obvious_secret_marker(value, remaining_depth)
+        }),
+        _ => false,
+    }
+}
+
+fn fixture_json_text_has_obvious_secret_marker(content: &str, remaining_depth: usize) -> bool {
+    // Match the fixture verifier's existing 1 MiB per-file bound. Oversized
+    // nested text is rejected rather than silently omitted from the secret scan.
+    if content.len() > MAX_NESTED_JSON_SCAN_BYTES || fixture_text_has_obvious_secret_marker(content)
+    {
+        return true;
+    }
+
+    let (decoded, malformed_escape) = decode_json_escapes_for_url_scan(content);
+    if fixture_text_has_obvious_secret_marker(&decoded) {
+        return true;
+    }
+    if malformed_escape {
+        let lower = content.to_ascii_lowercase();
+        if lower.contains("\\u002d")
+            && (lower.contains("private key")
+                || lower.contains("rsa private")
+                || lower.contains("ec private")
+                || lower.contains("dsa private")
+                || lower.contains("openssh private"))
+        {
+            return true;
+        }
+    }
+
+    // Inspect JSON embedded in string values and keys with the same depth bound
+    // as URL scanning. At the bound, reject an unexamined JSON document.
+    let parsed = match serde_json::from_str::<Value>(content) {
+        Ok(value) => Some(value),
+        Err(_) if decoded != content => serde_json::from_str::<Value>(&decoded).ok(),
+        Err(_) => None,
+    };
+    if let Some(value) = parsed {
+        if remaining_depth == 0 {
+            return true;
+        }
+        return fixture_json_value_has_obvious_secret_marker(&value, remaining_depth - 1);
+    }
+    false
+}
+
+fn fixture_has_obvious_secret_marker(content: &str) -> bool {
+    fixture_json_text_has_obvious_secret_marker(content, MAX_NESTED_JSON_SCAN_DEPTH)
+}
+
+fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
+    if directory.file_name().and_then(|name| name.to_str()) != Some("m8") {
+        return Err(io::Error::other("verify-m8 expects the fixtures/m8 directory").into());
+    }
+    let fixture_root = directory
+        .parent()
+        .ok_or_else(|| io::Error::other("M8 fixture parent directory is missing"))?;
+    let repo_root = fixture_root
+        .parent()
+        .ok_or_else(|| io::Error::other("M8 repository root is missing"))?;
+    let manifest: Value = read_fixture(directory, "fixture_manifest.json")?;
+    if manifest["schema_version"].as_u64() != Some(2)
+        || manifest["manifest_kind"].as_str() != Some("git-blob-pinned-synthetic-fixture-corpus")
+        || manifest["base_commit_sha"].as_str() != Some("5bf7a6325001b95307760f2cfc32022947fa1570")
+    {
+        return Err(io::Error::other("M8 fixture manifest schema/base identity mismatch").into());
+    }
+    let entries = manifest["entries"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("M8 fixture manifest entries are missing"))?;
+    if manifest["file_count"].as_u64() != Some(entries.len() as u64) || entries.is_empty() {
+        return Err(io::Error::other("M8 fixture manifest file count mismatch").into());
+    }
+    let source_map = &manifest["source_map"];
+    let supplements = source_map["m8_authored_supplements"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("M8 provenance source map is missing"))?;
+    let required_supplements = [
+        "m1/PROVENANCE.md",
+        "m2/PROVENANCE.md",
+        "m3/PROVENANCE.md",
+        "m7/PROVENANCE.md",
+    ];
+    if source_map["base_revision"].as_str() != Some("5bf7a6325001b95307760f2cfc32022947fa1570")
+        || source_map["inherited_entry_count"].as_u64() != Some(116)
+        || source_map["mapping_limit"].as_str().is_none()
+        || supplements.len() != required_supplements.len()
+        || entries.len() != 116 + supplements.len()
+    {
+        return Err(
+            io::Error::other("M8 provenance source-map counts or base identity mismatch").into(),
+        );
+    }
+    let mut mapped_supplements = BTreeSet::new();
+    for (path, supplement) in required_supplements.iter().zip(supplements.iter()) {
+        if supplement["path"].as_str() != Some(*path)
+            || supplement["origin_revision"].as_str()
+                != Some("1a2876b276c724b79175cd80b82055d9e4f52c24")
+            || supplement["origin_class"].as_str() != Some("m8_authored_supplement")
+            || supplement["present_at_base"].as_bool() != Some(false)
+            || !mapped_supplements.insert((*path).to_owned())
+        {
+            return Err(io::Error::other("M8 provenance supplement origin map mismatch").into());
+        }
+        let entry_exists = entries.iter().any(|entry| {
+            entry["path"].as_str() == Some(*path)
+                && entry["kind"].as_str() == Some("provenance_document")
+        });
+        if !entry_exists {
+            return Err(
+                io::Error::other("M8 provenance supplement is missing from the manifest").into(),
+            );
+        }
+    }
+    if source_map["mapping_limit"]
+        .as_str()
+        .is_some_and(|limit| !limit.contains("not independent proof"))
+    {
+        return Err(io::Error::other("M8 provenance source-map limitation was weakened").into());
+    }
+    let mut expected = BTreeMap::<String, String>::new();
+    for entry in entries {
+        let path = entry["path"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("M8 fixture manifest path is missing"))?;
+        let milestone_dir = path.split('/').next().unwrap_or_default();
+        if !matches!(
+            milestone_dir,
+            "m1" | "m2" | "m3" | "m4" | "m5" | "m6" | "m7"
+        ) || path.starts_with('/')
+            || path.contains("..")
+            || path.contains('\\')
+        {
+            return Err(io::Error::other("M8 fixture manifest contains an unsafe path").into());
+        }
+        let expected_provenance = format!("{milestone_dir}/PROVENANCE.md");
+        if entry["provenance_document"].as_str() != Some(expected_provenance.as_str()) {
+            return Err(io::Error::other("M8 fixture manifest provenance link mismatch").into());
+        }
+        let is_provenance =
+            path.ends_with("/PROVENANCE.md") || path == "m7/fixture_provenance.json";
+        let expected_kind = if is_provenance {
+            "provenance_document"
+        } else {
+            "synthetic_fixture"
+        };
+        if entry["kind"].as_str() != Some(expected_kind) {
+            return Err(io::Error::other("M8 fixture manifest origin class mismatch").into());
+        }
+        let blob_sha = entry["git_blob_sha1"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("M8 fixture manifest blob ID is missing"))?;
+        if blob_sha.len() != 40
+            || !blob_sha
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        {
+            return Err(io::Error::other("M8 fixture manifest has an invalid Git blob ID").into());
+        }
+        if expected
+            .insert(path.to_owned(), blob_sha.to_owned())
+            .is_some()
+        {
+            return Err(io::Error::other("M8 fixture manifest contains a duplicate path").into());
+        }
+    }
+    let mut files = Vec::new();
+    let mut total_bytes = 0_u64;
+    for milestone in 1..=7 {
+        let root = fixture_root.join(format!("m{milestone}"));
+        if !root.is_dir() {
+            return Err(io::Error::other("M8 fixture corpus is missing an M1-M7 directory").into());
+        }
+        collect_m8_fixture_files(&root, &mut files, &mut total_bytes)?;
+    }
+    files.sort();
+    let mut actual_paths = BTreeSet::new();
+    for path in &files {
+        let relative = path
+            .strip_prefix(fixture_root)?
+            .to_string_lossy()
+            .replace('\\', "/");
+        let bytes = fs::read(path)?;
+        let actual_blob = git_blob_sha1(&bytes);
+        if expected.get(&relative) != Some(&actual_blob) {
+            return Err(io::Error::other(format!(
+                "M8 fixture bytes differ from the pinned Git blob: {relative}"
+            ))
+            .into());
+        }
+        actual_paths.insert(relative.clone());
+        let content = std::str::from_utf8(&bytes)?;
+        if fixture_has_obvious_secret_marker(content) {
+            return Err(io::Error::other(format!(
+                "M8 fixture contains an obvious credential/private-key marker: {relative}"
+            ))
+            .into());
+        }
+        if !fixture_urls_are_reserved(content) {
+            return Err(io::Error::other(format!(
+                "M8 fixture contains a non-reserved HTTP(S) URL: {relative}"
+            ))
+            .into());
+        }
+    }
+    let expected_paths: BTreeSet<String> = expected.keys().cloned().collect();
+    if actual_paths != expected_paths {
+        return Err(
+            io::Error::other("M8 fixture corpus path set differs from the manifest").into(),
+        );
+    }
+    for provenance in [
+        "m1/PROVENANCE.md",
+        "m2/PROVENANCE.md",
+        "m3/PROVENANCE.md",
+        "m4/PROVENANCE.md",
+        "m5/PROVENANCE.md",
+        "m6/PROVENANCE.md",
+        "m7/PROVENANCE.md",
+        "m7/fixture_provenance.json",
+    ] {
+        let text = fs::read_to_string(fixture_root.join(provenance))?;
+        if !text.to_ascii_lowercase().contains("synthetic") {
+            return Err(io::Error::other(format!(
+                "M8 provenance record does not state the synthetic boundary: {provenance}"
+            ))
+            .into());
+        }
+    }
+    let cookie_fixture: Value = read_fixture(directory, "guest_cookie_cases.json")?;
+    if cookie_fixture["schema_version"].as_u64() != Some(1)
+        || cookie_fixture["fixture_kind"].as_str() != Some("synthetic-guest-cookie-contract")
+        || cookie_fixture["max_value_bytes"].as_u64() != Some(4096)
+    {
+        return Err(io::Error::other("M8 guest-cookie fixture contract mismatch").into());
+    }
+    let allowlist = cookie_fixture["allowlist"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("M8 guest-cookie allowlist is missing"))?;
+    let expected_allowlist = ["ttreq", "store-region", "store-region-src"];
+    if allowlist.len() != expected_allowlist.len()
+        || !expected_allowlist.iter().all(|expected| {
+            allowlist
+                .iter()
+                .any(|actual| actual.as_str() == Some(*expected))
+        })
+    {
+        return Err(io::Error::other("M8 guest-cookie allowlist changed").into());
+    }
+    let cookie_cases = cookie_fixture["cases"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("M8 guest-cookie cases are missing"))?;
+    for required in [
+        "mixed_case_allowlisted_names",
+        "empty_values_preserve_existing",
+        "oversized_values_preserve_existing",
+        "control_characters_preserve_existing",
+        "semicolon_parsed_value_rejected_by_validator",
+        "non_allowlisted_cookie_ignored",
+        "quoted_set_cookie_value_is_unquoted",
+        "quoted_inner_whitespace_is_preserved",
+        "unquoted_leading_value_whitespace_is_preserved",
+        "unquoted_trailing_pair_whitespace_is_trimmed",
+        "set_cookie_attributes_are_not_part_of_value",
+        "invalid_cookie_octets_preserve_existing",
+    ] {
+        if !cookie_cases
+            .iter()
+            .any(|case| case["id"].as_str() == Some(required))
+        {
+            return Err(io::Error::other(format!(
+                "M8 guest-cookie fixture missing case {required}"
+            ))
+            .into());
+        }
+    }
+    let gradle =
+        fs::read_to_string(repo_root.join("bindings/android/beixiaoguo-core/build.gradle.kts"))?;
+    let build_script = fs::read_to_string(repo_root.join("bindings/android/build-aar.sh"))?;
+    let android_docs = fs::read_to_string(repo_root.join("bindings/android/README.md"))?;
+    let smoke_gradle =
+        fs::read_to_string(repo_root.join("bindings/android/release-aar-smoke/build.gradle.kts"))?;
+    if !gradle.contains("minSdk = 24")
+        || gradle.contains("minSdk = 23")
+        || !smoke_gradle.contains("minSdk = 24")
+        || smoke_gradle.contains("minSdk = 23")
+        || !build_script.contains("aarch64-linux-android24-clang")
+        || !build_script.contains("x86_64-linux-android24-clang")
+        || !android_docs.contains("minSdk = 24")
+        || !android_docs.contains("arm64-v8a")
+        || !android_docs.contains("x86_64")
+    {
+        return Err(
+            io::Error::other("M8 Android minimum SDK/linker/package contract mismatch").into(),
+        );
+    }
+    verify_m1(&fixture_root.join("m1"))?;
+    verify_m2(&fixture_root.join("m2"))?;
+    verify_m3(&fixture_root.join("m3"))?;
+    verify_m4(&fixture_root.join("m4"))?;
+    verify_m5(&fixture_root.join("m5"))?;
+    verify_m6(&fixture_root.join("m6"))?;
+    verify_m7(&fixture_root.join("m7"))?;
+    println!(
+        "M8 verification passed: M1-M7 semantic verifiers, {} Git-blob-pinned files, provenance/secret/URL scan, guest-cookie cases and Android API-24 package contract. Source-rights release gate remains separate.",
+        entries.len()
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
@@ -811,6 +1646,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let m5_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
     let m6_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m6");
     let m7_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m7");
+    let m8_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m8");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
@@ -827,8 +1663,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command, directory] if command == "verify-m6" => verify_m6(Path::new(directory)),
         [command] if command == "verify-m7" => verify_m7(&m7_directory),
         [command, directory] if command == "verify-m7" => verify_m7(Path::new(directory)),
+        [command] if command == "verify-m8" => verify_m8(&m8_directory),
+        [command, directory] if command == "verify-m8" => verify_m8(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6|verify-m7 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6|verify-m7|verify-m8 [fixture-directory]",
         )
         .into()),
     }
@@ -836,8 +1674,207 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7};
+    use super::{
+        MAX_NESTED_JSON_SCAN_DEPTH, fixture_has_obvious_secret_marker, fixture_urls_are_reserved,
+        git_blob_sha1, verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7,
+        verify_m8,
+    };
     use std::path::PathBuf;
+
+    #[test]
+    fn git_blob_sha1_matches_the_checked_in_fixture_object_id() {
+        let fixture = include_bytes!("../../../fixtures/m6/runtime_limits.json");
+        assert_eq!(
+            git_blob_sha1(fixture),
+            "803fe3c5c1457d04c76c0cc7b49845a040945356"
+        );
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_rejects_hidden_or_malformed_external_urls() {
+        for content in [
+            "HTTPS://outside.example.net.evil/path",
+            r#"{"url":"https:\/\/outside.example.net.evil/path"}"#,
+            "(https://outside.example.net.evil/path)",
+            "https:/outside.example.net.evil/path",
+            "https://outside.example.net.evil:99999/path",
+            "https://outside.example.net.evil:not-a-port/path",
+            "https://",
+        ] {
+            assert!(
+                !fixture_urls_are_reserved(content),
+                "non-reserved or malformed URL unexpectedly passed: {content}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_scans_nested_json_strings_and_keys()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let external_value =
+            r#"{"payload":"{\"url\":\"\\u0068ttps://outside.example.net.evil/path\"}"}"#;
+        assert!(!fixture_urls_are_reserved(external_value));
+
+        let external_key =
+            r#"{"payload":"{\"\\u0068ttps://outside.example.net.evil/path\":\"synthetic\"}"}"#;
+        assert!(!fixture_urls_are_reserved(external_key));
+
+        let reserved_value =
+            r#"{"payload":"{\"url\":\"\\u0068ttps://api.example.invalid/path\"}"}"#;
+        assert!(fixture_urls_are_reserved(reserved_value));
+
+        let mut over_depth = r#"{"url":"\\u0068ttps://outside.example.net.evil/path"}"#.to_owned();
+        for _ in 0..=MAX_NESTED_JSON_SCAN_DEPTH {
+            over_depth = serde_json::to_string(&over_depth)?;
+        }
+        assert!(!fixture_urls_are_reserved(&over_depth));
+        Ok(())
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_accepts_reserved_hosts_and_loopback_addresses() {
+        let content = [
+            "HTTPS://api.example.invalid/path",
+            r#"{"url":"https:\/\/api.example.test/path"}"#,
+            "(https://service.example.com/path)",
+            "http://sub.example.net:8080/path",
+            "https://example.org/",
+            "http://localhost:8080/",
+            "http://127.0.0.1:80/",
+            "http://127.255.255.254/",
+            "http://[::1]:8080/path",
+        ]
+        .join(" ");
+        assert!(fixture_urls_are_reserved(&content));
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_rejects_json_unicode_escaped_external_urls() {
+        for content in [
+            r#"{"url":"\u0068ttps://outside.example.net.evil/path"}"#,
+            r#"{"url":"https\u003a//outside.example.net.evil/path"}"#,
+            r#"{"nested":[{"url":"\u0068ttps\u003a//outside.example.net.evil/path"}]}"#,
+            r#"{"url":"https\u003x//outside.example.net.evil/path"}"#,
+            r#"{"url":"\u0068ttps://outside.example.net.evil/path"#,
+        ] {
+            assert!(
+                !fixture_urls_are_reserved(content),
+                "Unicode-escaped or ambiguous external URL unexpectedly passed: {content}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_accepts_unicode_escaped_reserved_hosts() {
+        for content in [
+            r#"{"url":"\u0068ttps://api.example.invalid/path"}"#,
+            r#"{"url":"https\u003a//api.example.test/path"}"#,
+            r#"{"nested":[{"url":"\u0068ttps\u003a//localhost/path"}]}"#,
+        ] {
+            assert!(
+                fixture_urls_are_reserved(content),
+                "Unicode-escaped reserved URL was unexpectedly rejected: {content}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_secret_guard_detects_common_pem_private_key_labels() {
+        for header in [
+            "-----BEGIN PRIVATE KEY-----",
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----",
+            "-----BEGIN RSA PRIVATE KEY-----",
+            "-----BEGIN EC PRIVATE KEY-----",
+            "-----BEGIN DSA PRIVATE KEY-----",
+            "-----BEGIN OPENSSH PRIVATE KEY-----",
+            "-----begin rsa private key-----",
+        ] {
+            assert!(
+                fixture_has_obvious_secret_marker(&format!("{header}\nsynthetic payload\n")),
+                "private-key armor header was not detected: {header}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_secret_guard_detects_unicode_escaped_pem_labels_in_json()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for label in [
+            "PRIVATE KEY",
+            "ENCRYPTED PRIVATE KEY",
+            "RSA PRIVATE KEY",
+            "EC PRIVATE KEY",
+            "DSA PRIVATE KEY",
+            "OPENSSH PRIVATE KEY",
+        ] {
+            let header = format!("-----BEGIN {label}-----");
+            let escaped_header = header.replace('-', r"\u002d");
+            let fixture = format!(r#"{{"key":"{}\nsynthetic-marker-only"}}"#, escaped_header);
+            assert!(
+                fixture_has_obvious_secret_marker(&fixture),
+                "JSON-escaped private-key label was not detected: {label}"
+            );
+
+            let nested_fixture = serde_json::to_string(&fixture)?;
+            assert!(
+                fixture_has_obvious_secret_marker(&nested_fixture),
+                "nested JSON-escaped private-key label was not detected: {label}"
+            );
+
+            let key_fixture = format!(r#"{{"{}":"synthetic-marker-only"}}"#, escaped_header);
+            assert!(
+                fixture_has_obvious_secret_marker(&key_fixture),
+                "JSON-escaped private-key object key was not detected: {label}"
+            );
+        }
+
+        for label in ["PUBLIC KEY", "CERTIFICATE"] {
+            let header = format!("-----BEGIN {label}-----");
+            let escaped_header = header.replace('-', r"\u002d");
+            let fixture = format!(r#"{{"key":"{}\\nsynthetic-control"}}"#, escaped_header);
+            assert!(
+                !fixture_has_obvious_secret_marker(&fixture),
+                "escaped non-private PEM control was unexpectedly rejected: {label}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn m8_secret_guard_does_not_reject_public_key_or_certificate_controls() {
+        for control in [
+            "-----BEGIN PUBLIC KEY-----\nsynthetic public key\n-----END PUBLIC KEY-----",
+            "-----BEGIN CERTIFICATE-----\nsynthetic certificate\n-----END CERTIFICATE-----",
+            "documentation mentions a private key without PEM armor",
+        ] {
+            assert!(
+                !fixture_has_obvious_secret_marker(control),
+                "non-private-key control was unexpectedly rejected: {control}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_secret_guard_preserves_existing_credential_marker_checks() {
+        for marker in [
+            "Authorization: Bearer synthetic-token",
+            "github_pat_synthetic-token",
+            "ghp_synthetic-token",
+            "AKIA1234567890123456",
+        ] {
+            assert!(
+                fixture_has_obvious_secret_marker(marker),
+                "existing credential marker was not detected: {marker}"
+            );
+        }
+    }
+
+    #[test]
+    fn verifies_checked_in_m8_global_fixture_manifest() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m8");
+        let result = verify_m8(&directory);
+        assert!(result.is_ok(), "M8 verification failed: {result:?}");
+    }
 
     #[test]
     fn verifies_checked_in_m1_golden_fixtures() {
