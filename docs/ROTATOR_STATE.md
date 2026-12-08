@@ -9,7 +9,7 @@ work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 1
+same_root_failure_streak: 2
 
 # The full previous state ledger is preserved byte-for-byte in the archive below.
 # Earlier live checkpoints and the previous auditor checkpoint are retained in this file.
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 150
-strategy_switch_count: 17
+root_attempt_count: 151
+strategy_switch_count: 18
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+code_sha: a2c257aee4e1916939759a5c3934438c69432963
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
-candidate_developer_code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+candidate_pr_head_sha: a2c257aee4e1916939759a5c3934438c69432963
+candidate_developer_code_sha: a2c257aee4e1916939759a5c3934438c69432963
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_BOTH_PLATFORM_RUNTIME_SMOKES_IN_PROGRESS
-candidate_workflow_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
-candidate_ci_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
-candidate_rust_fast_run_id: 47958375840
-candidate_mobile_bindings_run_id: 47958375370
+candidate_ci: EXACT_SHA_RUST_AND_MOBILE_CI_RUNNING_AFTER_BOUNDED_ADB_FIX
+candidate_workflow_sha: 819122f8a6fa40e635297895a7375783c4b1d6a8
+candidate_ci_head_sha: a2c257aee4e1916939759a5c3934438c69432963
+candidate_rust_fast_run_id: 47966562431
+candidate_mobile_bindings_run_id: 47966562449
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -4647,5 +4647,139 @@ next_task: >-
   confirm both platform artifacts belong to this exact candidate SHA, refresh the PR
   description/handoff, and hand off to independent AUDITOR. No self-audit, Reviewer
   handoff, merge, tag or Release before all evidence is complete.
+
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER remediation checkpoint — bounded Android emulator startup pushed; exact-SHA CI running (2026-12-08T01:55:40Z)
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_ADB_UNBOUNDED_WAIT_RCA_AND_BOUNDED_READINESS_REMEDIATION
+checked_at_utc: "2026-12-08T01:55:40Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+status: M7_REMEDIATION_CI_IN_PROGRESS
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: fbdb95aa624a19e41375f356c27f82f8fc4c839a
+previous_candidate_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: a2c257aee4e1916939759a5c3934438c69432963
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: a2c257aee4e1916939759a5c3934438c69432963
+pr_changed_files: 38
+candidate_changed_path_this_batch: .github/workflows/mobile-bindings-ci.yml
+candidate_workflow_blob_sha: 819122f8a6fa40e635297895a7375783c4b1d6a8
+candidate_remediation_commit: a2c257aee4e1916939759a5c3934438c69432963
+
+root_cause_analysis:
+  failed_exact_sha_run: 47958375370
+  failed_android_job: 147114175875
+  failed_step: "Boot Android emulator and execute packaged JNI smoke tests"
+  conclusion: cancelled_by_job_timeout
+  log_evidence:
+    - "The full job log reaches step 11, starts the background emulator, executes unbounded 'adb wait-for-device', and prints '* daemon started successfully' at 2026-12-08T01:02:00.894Z."
+    - "No device-registration output, boot poll, Gradle connectedDebugAndroidTest invocation, or test output follows; the next relevant line is 'The operation was canceled' at 2026-12-08T01:52:55.479Z."
+    - "Step 12 artifact upload is skipped. There is no Android AAR artifact for this run."
+    - "Prior superseded exact-head job 147111301307 (run 47957524758) shows the same unbounded adb wait and same last output ('daemon started successfully') before it was canceled when superseded. It is corroborating reproduction of the same non-progress path, not a successful smoke test."
+  engineering_root_cause: >-
+    The Android CI harness placed an unbounded adb wait before all bounded emulator
+    boot checks. If the emulator process did not register an ADB device, the workflow
+    could block indefinitely; the existing sys.boot_completed timeout and failure
+    diagnostics were unreachable. Emulator output was redirected, so the blocked path
+    provided no useful emulator startup diagnostics. This is a CI orchestration /
+    readiness-probe defect, not a confirmed GitHub-hosted runner or external service
+    outage. The actual packaged JNI instrumentation tests were never reached.
+  classification: ENGINEERING_CI_HARNESS_FAILURE_NOT_INFRASTRUCTURE
+  failure_group_id: M7-FFI-MOBILE-001
+
+remediation_batch:
+  commit_sha: a2c257aee4e1916939759a5c3934438c69432963
+  changed_path: .github/workflows/mobile-bindings-ci.yml
+  workflow_blob_sha: 819122f8a6fa40e635297895a7375783c4b1d6a8
+  strategy_change: >-
+    Start ADB explicitly before the emulator, pin the emulator to port 5554 and serial
+    emulator-5554, replace the indefinite wait with bounded ADB device polling and
+    explicit emulator-process liveness checks, add bounded sys.boot_completed probes,
+    emit emulator/ADB/logcat diagnostics on readiness failures, bound instrumentation
+    Gradle execution to 20 minutes, and retain the original JNI smoke tests unchanged.
+  test_assertions_changed: false
+  production_ffi_or_binding_code_changed: false
+  branch_or_pr_created: false
+  force_push_or_ref_retarget: false
+  local_validation: CI_ONLY_TOOLCHAIN_UNAVAILABLE
+
+failure_counters:
+  root_attempt_count: 151
+  strategy_switch_count: 18
+  infra_failure_count: 1
+  same_root_failure_streak: 2
+  delta_this_checkpoint: "root_attempt_count +1; strategy_switch_count +1; same_root_failure_streak +1; infra_failure_count unchanged."
+  rationale: >-
+    The prior same-root streak was one. The completed exact-head attempt now proves
+    the same Android emulator/ADB readiness non-progress path and was canceled by
+    the configured job timeout. A materially different bounded readiness/diagnostic
+    strategy has been committed. No verified infrastructure fault is present.
+
+exact_head_ci:
+  code_sha: a2c257aee4e1916939759a5c3934438c69432963
+  rust_fast:
+    run_id: 47966562431
+    status_at_checkpoint: in_progress
+    conclusion: null
+    head_sha: a2c257aee4e1916939759a5c3934438c69432963
+  mobile_bindings:
+    run_id: 47966562449
+    status_at_checkpoint: in_progress
+    conclusion: null
+    head_sha: a2c257aee4e1916939759a5c3934438c69432963
+    android_job:
+      job_id: 147141745158
+      status_at_checkpoint: in_progress
+      active_step: Configure Android SDK/NDK/CMake
+    ios_job:
+      job_id: 147141745549
+      status_at_checkpoint: in_progress
+      active_step: Run dtolnay/rust-toolchain@stable
+  combined_status_contexts: []
+  exact_head_ci_required_until_all_workflows_and_both_mobile_artifacts_succeed: true
+
+reviews_and_audit:
+  pr_reviews: []
+  review_threads: []
+  issue_comments: []
+  candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+branch_classification:
+  permanent: [main, rotator-state]
+  active_milestone: [rotator/m7-ffi-mobile-bindings-20261207]
+  historical_retired: [rotator/m6-runtime-rpc-20261207]
+  m6_pr_state: MERGED
+  m6_merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Re-fetch Rust Fast run 47966562431, Mobile Bindings run 47966562449,
+  Android job 147141745158 and iOS job 147141745549 on exact SHA
+  a2c257aee4e1916939759a5c3934438c69432963. Require all exact-SHA CI workflows/jobs
+  to complete successfully. Inspect the full Android job log to confirm ADB
+  registration, emulator boot, connectedDebugAndroidTest packaged JNI smoke,
+  completion and Android AAR artifact upload. Verify Android AAR and iOS XCFramework
+  artifact IDs, sizes, SHA-256 digests, expiry, and workflow_run.head_sha all bind
+  to this exact SHA. If another genuine failure occurs, collect the complete log
+  and remediate on this same M7 branch/PR in one batch. Do not self-audit, hand off
+  to Reviewer, merge, tag or release. Hand off to independent AUDITOR only after
+  all required exact-head evidence and both platform artifacts pass.
 
 No background worker or future-session execution was started.
