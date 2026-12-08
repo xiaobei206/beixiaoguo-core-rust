@@ -76,8 +76,8 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             module_dir = root / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
             module_dir.mkdir(parents=True)
             with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
-                archive.writestr("META-INF/LICENSE", "safe license text\\n")
-                archive.writestr("licenses/NOTICE.txt", "safe notice text\\n")
+                archive.writestr("META-INF/LICENSE", "safe license text\n")
+                archive.writestr("licenses/NOTICE.txt", "safe notice text\n")
                 archive.writestr(r"META-INF\LICENSE\..\..\..\..\..\escaped.txt", "backslash traversal")
                 archive.writestr("../NOTICE", "forward traversal")
                 archive.writestr("/META-INF/NOTICE", "absolute path")
@@ -86,7 +86,6 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 archive.writestr("META-INF//NOTICE", "empty path segment")
                 archive.writestr("META-INF/./NOTICE", "dot path segment")
                 archive.writestr("META-INF/NOTICE" + chr(1) + ".txt", "control character")
-                archive.writestr("META-INF/NOTICE\\x01.txt", "control character")
 
             texts, status = MODULE.collect_license_texts(
                 root / "cache", "org.example", "demo-lib", "1.2.3"
@@ -105,7 +104,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             report = Path(temp) / "runtime.txt"
             report.write_text(
-                "+--- org.example:demo-lib:1.2.3\\nBUILD SUCCESSFUL in 7s\\n",
+                "+--- org.example:demo-lib:1.2.3\nBUILD SUCCESSFUL in 7s\n",
                 encoding="utf-8",
             )
             first_components = {}
@@ -123,7 +122,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             first_key = MODULE.review_key_for_row(first_row)
 
             report.write_text(
-                "+--- org.example:demo-lib:1.2.3\\nBUILD SUCCESSFUL in 11s; unrelated footer changed\\n",
+                "+--- org.example:demo-lib:1.2.3\nBUILD SUCCESSFUL in 11s; unrelated footer changed\n",
                 encoding="utf-8",
             )
             second_components = {}
