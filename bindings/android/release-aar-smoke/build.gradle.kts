@@ -45,6 +45,9 @@ android {
 dependencies {
     // This is the exact Release AAR produced by build-aar.sh in the same workflow job.
     implementation(files("../beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar"))
+    // The consuming application itself is Kotlin: keep its runtime in the target APK.
+    // androidTestImplementation alone only packages stdlib in the separate test APK.
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     // AndroidX Test's runner is executed from the separate Debug instrumentation APK.
