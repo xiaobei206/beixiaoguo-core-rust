@@ -939,7 +939,7 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         ||cookie_fixture["max_value_bytes"].as_u64()!=Some(4096){return Err(io::Error::other("M8 guest-cookie fixture contract mismatch").into())}
     let allowlist=cookie_fixture["allowlist"].as_array().ok_or_else(||io::Error::other("M8 guest-cookie allowlist is missing"))?;
     let expected_allowlist=["ttreq","store-region","store-region-src"];
-    if allowlist.len()!=expected_allowlist.len()||!expected_allowlist.iter().all(|expected|allowlist.iter().any(|actual|actual.as_str()==Some(expected))){
+    if allowlist.len()!=expected_allowlist.len()||!expected_allowlist.iter().all(|expected|allowlist.iter().any(|actual|actual.as_str()==Some(*expected))){
         return Err(io::Error::other("M8 guest-cookie allowlist changed").into())
     }
     let cookie_cases=cookie_fixture["cases"].as_array().ok_or_else(||io::Error::other("M8 guest-cookie cases are missing"))?;
