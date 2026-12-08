@@ -15539,3 +15539,28 @@ next_task: >-
   If any run fails, capture all failed steps/logs and use one consolidated remediation batch on this branch.
   If all applicable checks pass, write a fresh exact-SHA Developer-to-Auditor handoff. Do not merge, tag,
   publish, close rights gates or mark DONE.
+
+
+# Developer CI step poll — latest exact-head step observations
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f573935-CI-STEP-POLL-202612081815
+recorded_at_utc: "2026-12-08T18:15:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+candidate_branch_head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+exact_head_runs:
+  rust_fast_ci_pr: {run_id: 48127402170, status: completed, conclusion: success, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6}
+  mobile_bindings_pr: {run_id: 48127402749, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, active_android_step: Run gradle/actions/setup-gradle@v4, active_ios_step: Build and inspect iOS 15 XCFramework}
+  release_core_sdk_pr: {run_id: 48127402346, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, active_step: Install pinned C header generator}
+  release_core_sdk_push: {run_id: 48127385860, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, active_step: Install pinned C header generator}
+observed_failed_steps: NONE
+all_four_rights_gates: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+failure_counters_preserved: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2, same_root_failure_streak: 1}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+next_task: >-
+  Continue exact-SHA Developer verification. The Rust Fast CI PR run is green; the three Mobile/Release runs
+  remain in progress and have no observed failed steps. Inspect the exact run/job/step conclusions again.
+  Once every applicable job for this SHA succeeds, hand off this exact candidate SHA to an independent Auditor.
+  If any run fails, collect all failed step logs and remediate in one batch on the same branch and PR.
