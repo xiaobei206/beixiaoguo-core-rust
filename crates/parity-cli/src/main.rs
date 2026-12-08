@@ -1005,7 +1005,7 @@ fn fixture_http_authority_is_reserved(authority: &str) -> bool {
         || host.ends_with(".invalid")
 }
 
-fn fixture_urls_are_reserved(content: &str) -> bool {
+fn fixture_url_text_is_reserved(content: &str) -> bool {
     // JSON may escape URL slashes as \\/. Normalize only for scanning; fixture
     // bytes and their Git-blob identities remain unchanged.
     let normalized = content.replace("\\/", "/");
@@ -1079,9 +1079,213 @@ fn fixture_urls_are_reserved(content: &str) -> bool {
     }
     true
 }
+
+fn decode_json_escapes_for_url_scan(content: &str) -> (String, bool) {
+    let chars: Vec<char> = content.chars().collect();
+    let mut decoded = String::with_capacity(content.len());
+    let mut malformed_escape = false;
+    let mut cursor = 0;
+
+    while cursor < chars.len() {
+        if chars[cursor] != '\\' {
+            decoded.push(chars[cursor]);
+            cursor += 1;
+            continue;
+        }
+        if cursor + 1 >= chars.len() {
+            malformed_escape = true;
+            decoded.push('\\');
+            cursor += 1;
+            continue;
+        }
+
+        match chars[cursor + 1] {
+            '"' => {
+                decoded.push('"');
+                cursor += 2;
+            }
+            '\\' => {
+                decoded.push('\\');
+                cursor += 2;
+            }
+            '/' => {
+                decoded.push('/');
+                cursor += 2;
+            }
+            'b' => {
+                decoded.push('\u{0008}');
+                cursor += 2;
+            }
+            'f' => {
+                decoded.push('\u{000C}');
+                cursor += 2;
+            }
+            'n' => {
+                decoded.push('\n');
+                cursor += 2;
+            }
+            'r' => {
+                decoded.push('\r');
+                cursor += 2;
+            }
+            't' => {
+                decoded.push('\t');
+                cursor += 2;
+            }
+            'u' => {
+                if cursor + 5 >= chars.len() {
+                    malformed_escape = true;
+                    decoded.extend(chars[cursor..].iter());
+                    break;
+                }
+                let digits: String = chars[cursor + 2..cursor + 6].iter().collect();
+                match u16::from_str_radix(&digits, 16) {
+                    Ok(code_unit) if !(0xD800..=0xDFFF).contains(&code_unit) => {
+                        if let Some(character) = char::from_u32(u32::from(code_unit)) {
+                            decoded.push(character);
+                        } else {
+                            malformed_escape = true;
+                            decoded.extend(chars[cursor..cursor + 6].iter());
+                        }
+                        cursor += 6;
+                    }
+                    Ok(high) if (0xD800..=0xDBFF).contains(&high) => {
+                        let low_digits = if cursor + 11 < chars.len()
+                            && chars[cursor + 6] == '\\'
+                            && chars[cursor + 7] == 'u'
+                        {
+                            Some(chars[cursor + 8..cursor + 12].iter().collect::<String>())
+                        } else {
+                            None
+                        };
+                        if let Some(low_digits) = low_digits {
+                            if let Ok(low) = u16::from_str_radix(&low_digits, 16) {
+                                if (0xDC00..=0xDFFF).contains(&low) {
+                                    let scalar = 0x1_0000
+                                        + ((u32::from(high) - 0xD800) << 10)
+                                        + (u32::from(low) - 0xDC00);
+                                    if let Some(character) = char::from_u32(scalar) {
+                                        decoded.push(character);
+                                        cursor += 12;
+                                        continue;
+                                    }
+                                }
+                            }
+                        }
+                        malformed_escape = true;
+                        decoded.extend(chars[cursor..cursor + 6].iter());
+                        cursor += 6;
+                    }
+                    Ok(_) => {
+                        malformed_escape = true;
+                        decoded.extend(chars[cursor..cursor + 6].iter());
+                        cursor += 6;
+                    }
+                    Err(_) => {
+                        malformed_escape = true;
+                        decoded.extend(chars[cursor..cursor + 6].iter());
+                        cursor += 6;
+                    }
+                }
+            }
+            escaped => {
+                malformed_escape = true;
+                decoded.push('\\');
+                decoded.push(escaped);
+                cursor += 2;
+            }
+        }
+    }
+
+    (decoded, malformed_escape)
+}
+
+fn fixture_json_strings_are_reserved(value: &Value) -> bool {
+    match value {
+        Value::String(text) => fixture_url_text_is_reserved(text),
+        Value::Array(items) => items.iter().all(fixture_json_strings_are_reserved),
+        Value::Object(fields) => fields.iter().all(|(key, value)| {
+            fixture_url_text_is_reserved(key) && fixture_json_strings_are_reserved(value)
+        }),
+        _ => true,
+    }
+}
+
+fn fixture_urls_are_reserved(content: &str) -> bool {
+    if !fixture_url_text_is_reserved(content) {
+        return false;
+    }
+
+    // Decode one JSON-escape layer even for malformed JSON/text. This catches
+    // escaped scheme letters and delimiters without changing fixture bytes.
+    let (decoded, malformed_escape) = decode_json_escapes_for_url_scan(content);
+    if !fixture_url_text_is_reserved(&decoded) {
+        return false;
+    }
+    if malformed_escape {
+        let lower = decoded.to_ascii_lowercase();
+        // A malformed escape adjacent to URL-like text is ambiguous: fail closed.
+        if lower.contains("http")
+            || lower.contains("ttps")
+            || lower.contains("ttp")
+            || lower.contains("://")
+        {
+            return false;
+        }
+    }
+
+    // Parsing valid JSON recursively checks decoded string values and object keys.
+    // Raw and one-layer scans above also cover Markdown and malformed JSON files.
+    match serde_json::from_str::<Value>(content) {
+        Ok(value) => fixture_json_strings_are_reserved(&value),
+        Err(_) => true,
+    }
+}
+
+fn fixture_contains_pem_private_key_header(lower: &str) -> bool {
+    const BEGIN_MARKER: &str = "-----begin ";
+    const MAX_LABEL_LENGTH: usize = 64;
+    let mut cursor = 0;
+
+    while cursor < lower.len() {
+        let Some(relative_start) = lower[cursor..].find(BEGIN_MARKER) else {
+            break;
+        };
+        let label_start = cursor + relative_start + BEGIN_MARKER.len();
+        let label_end = lower[label_start..]
+            .find("-----")
+            .map(|relative_end| label_start + relative_end)
+            .unwrap_or(lower.len());
+
+        if label_end.saturating_sub(label_start) <= MAX_LABEL_LENGTH {
+            let label = lower[label_start..label_end]
+                .split_ascii_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            if matches!(
+                label.as_str(),
+                "private key"
+                    | "encrypted private key"
+                    | "rsa private key"
+                    | "ec private key"
+                    | "dsa private key"
+                    | "openssh private key"
+            ) {
+                return true;
+            }
+        }
+
+        if label_end == lower.len() {
+            break;
+        }
+        cursor = label_end + 5;
+    }
+    false
+}
+
 fn fixture_has_obvious_secret_marker(content: &str) -> bool {
     let lower = content.to_ascii_lowercase();
-    lower.contains("-----begin private key")
+    fixture_contains_pem_private_key_header(&lower)
         || lower.contains("authorization: bearer ")
         || lower.contains("github_pat_")
         || lower.contains("ghp_")
@@ -1380,8 +1584,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::{
-        fixture_urls_are_reserved, git_blob_sha1, verify_m1, verify_m2, verify_m3, verify_m4,
-        verify_m5, verify_m6, verify_m7, verify_m8,
+        fixture_has_obvious_secret_marker, fixture_urls_are_reserved, git_blob_sha1, verify_m1,
+        verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7, verify_m8,
     };
     use std::path::PathBuf;
 
@@ -1427,6 +1631,83 @@ mod tests {
         ]
         .join(" ");
         assert!(fixture_urls_are_reserved(&content));
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_rejects_json_unicode_escaped_external_urls() {
+        for content in [
+            r#"{"url":"\u0068ttps://outside.example.net/path"}"#,
+            r#"{"url":"https\u003a//outside.example.net/path"}"#,
+            r#"{"nested":[{"url":"\u0068ttps\u003a//outside.example.net/path"}]}"#,
+            r#"{"url":"https\u003x//outside.example.net/path"}"#,
+            r#"{"url":"\u0068ttps://outside.example.net/path"#,
+        ] {
+            assert!(
+                !fixture_urls_are_reserved(content),
+                "Unicode-escaped or ambiguous external URL unexpectedly passed: {content}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_accepts_unicode_escaped_reserved_hosts() {
+        for content in [
+            r#"{"url":"\u0068ttps://api.example.invalid/path"}"#,
+            r#"{"url":"https\u003a//api.example.test/path"}"#,
+            r#"{"nested":[{"url":"\u0068ttps\u003a//localhost/path"}]}"#,
+        ] {
+            assert!(
+                fixture_urls_are_reserved(content),
+                "Unicode-escaped reserved URL was unexpectedly rejected: {content}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_secret_guard_detects_common_pem_private_key_labels() {
+        for header in [
+            "-----BEGIN PRIVATE KEY-----",
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----",
+            "-----BEGIN RSA PRIVATE KEY-----",
+            "-----BEGIN EC PRIVATE KEY-----",
+            "-----BEGIN DSA PRIVATE KEY-----",
+            "-----BEGIN OPENSSH PRIVATE KEY-----",
+            "-----begin rsa private key-----",
+        ] {
+            assert!(
+                fixture_has_obvious_secret_marker(&format!("{header}\nsynthetic payload\n")),
+                "private-key armor header was not detected: {header}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_secret_guard_does_not_reject_public_key_or_certificate_controls() {
+        for control in [
+            "-----BEGIN PUBLIC KEY-----\nsynthetic public key\n-----END PUBLIC KEY-----",
+            "-----BEGIN CERTIFICATE-----\nsynthetic certificate\n-----END CERTIFICATE-----",
+            "documentation mentions a private key without PEM armor",
+        ] {
+            assert!(
+                !fixture_has_obvious_secret_marker(control),
+                "non-private-key control was unexpectedly rejected: {control}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_secret_guard_preserves_existing_credential_marker_checks() {
+        for marker in [
+            "Authorization: Bearer synthetic-token",
+            "github_pat_synthetic-token",
+            "ghp_synthetic-token",
+            "AKIA1234567890123456",
+        ] {
+            assert!(
+                fixture_has_obvious_secret_marker(marker),
+                "existing credential marker was not detected: {marker}"
+            );
+        }
     }
 
     #[test]
