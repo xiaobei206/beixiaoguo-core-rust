@@ -12977,3 +12977,94 @@ next_task: >-
   AUDITOR handoff for this exact SHA. Do not merge, tag, publish or mark DONE. Keep all four rights,
   fixture, license and NOTICE gates OPEN; do not claim main protection or RELEASE_POLICY_TOKEN is
   configured. A cancelled run caused by a new PR head and a queued/running runner are not infra failures.
+
+
+# Latest DEVELOPER checkpoint — both exact-head release verifiers and 15 fail-closed tests pass
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-1d2be4c-VERIFY-GREEN-NATIVE-BUILDS-RUNNING-20261208T153808Z
+recorded_at_utc: "2026-12-08T15:38:08Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: EXACT_HEAD_VERIFY_JOBS_SUCCESS; NATIVE_BUILDS_IN_PROGRESS; RELEASE_BUNDLE_NOT_YET_ASSEMBLED; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_docs_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_release_workflow_blob_sha: 79185fb972d8d52d662917d25649eafdc07a41c3
+candidate_rights_inventory_blob_sha: ad4074cb07977e7fd72920c572d9a900a774ce30
+latest_exact_head_ci:
+  candidate_head_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  release_core_sdk_pr:
+    run_id: 48095020618
+    overall_status: queued
+    verify_job: {id: 147578659131, conclusion: success}
+    android_job: {id: 147580572823, status: in_progress}
+    ios_job: {id: 147580572731, status: queued}
+  release_core_sdk_push:
+    run_id: 48095000781
+    overall_status: in_progress
+    verify_job: {id: 147578590959, conclusion: success}
+    android_job: {id: 147580336690, status: in_progress}
+    ios_job: {id: 147580337034, status: in_progress}
+  rust_fast_ci_pr:
+    run_id: 48095020479
+    conclusion: success
+    job_id: 147578755879
+  mobile_bindings_ci_pr:
+    run_id: 48095020502
+    status: in_progress
+    android_job: {id: 147578882939, status: in_progress}
+    ios_job: {id: 147578882402, status: in_progress, last_active_step: IOS_SIMULATOR_ABI_AND_CLIENT_LIFECYCLE_SMOKE}
+  exact_head_authorization_test_logs:
+    pr_verify_job_id: 147578659131
+    push_verify_job_id: 147578590959
+    result: BOTH_RAN_15_TESTS_OK
+    test_case_coverage_includes: [WRONG_CODE_SHA, WRONG_TAG, PLACEHOLDER_APPROVAL, MISSING_LICENSE_DISPOSITION, WRONG_DISPOSITION_SOURCE_SHA_TAG, ALL_FOUR_OPEN_GATES, INCOMPLETE_REVIEW_KEYS, MISSING_EXCEPTION, CARGO_NOASSERTION, CARGO_LICENSE_TEXT_MISSING, STALE_EVIDENCE_SHA, TAMPERED_ASSET_CHECKSUM]
+  exact_head_metadata_artifacts:
+    push_artifact_id: 16182943196
+    pr_artifact_id: 16183822546
+    push_zip_integrity: PASS
+    pr_zip_integrity: PASS
+    both_source_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+    both_package_version: candidate-1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  full_release_bundle_artifacts: NOT_YET_AVAILABLE_PENDING_NATIVE_BUILDS_AND_ASSEMBLY
+current_pr_description: UPDATED_WITH_EXACT_HEAD_RUNS_TEST_RESULTS_AND_SUPERSEDED_SHA_RCA
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counter_note: >-
+    Exact SHA 748a produced the same test-root failure on PR and push verifier runs and was counted as one
+    candidate attempt; current exact SHA 1d2be has corrected the root and its PR/push authorization test
+    suites both pass. No infrastructure failure was evidenced. Earlier counters remain preserved.
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue monitoring exact candidate SHA 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6 runs 48095020618,
+  48095000781 and 48095020502 until all Release and Mobile Bindings native jobs and both release-bundle
+  assembly jobs finish. Rust Fast PR run 48095020479 is already green. Inspect every failure log if any.
+  Download the exact-head PR and push release-candidate-bundle artifacts; verify ZIP integrity, exact
+  20-file manifest set, every SHA256SUMS entry, metadata source SHA/package version, and the exact
+  publish asset list. Only then create the developer-to-independent-AUDITOR handoff for SHA
+  1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. Do not merge, tag, publish or mark DONE. Keep all four
+  rights/fixture/license/NOTICE gates OPEN; do not claim branch protection or RELEASE_POLICY_TOKEN
+  is configured. A queued runner is not an infrastructure failure. No background worker is active.
