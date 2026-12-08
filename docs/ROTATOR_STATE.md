@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_AWAITING_INDEPENDENT_AUDIT
-role: AUDITOR
-mode: M7_SINGLE_BRANCH_INDEPENDENT_AUDIT
+status: M7_AWAITING_INDEPENDENT_REVIEW
+role: REVIEWER
+mode: M7_SINGLE_BRANCH_INDEPENDENT_REVIEW
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -49,7 +49,7 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_developer_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
-candidate_developer_status: READY_FOR_FRESH_INDEPENDENT_AUDIT
+candidate_developer_status: INDEPENDENT_AUDIT_COMPLETE_P2_FOLLOW_UP_FOR_REVIEWER
 candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_COMPLETED_SUCCESS_ON_EXACT_FINAL_DOCUMENTED_HEAD
 candidate_workflow_sha: f4d5b6878e47cd880a80aea2aacffdea16ae2b3c
 candidate_ci_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
@@ -85,18 +85,18 @@ candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
 candidate_pr_removed_paths: 0
 parity_matrix_changed: false
-candidate_audit_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+candidate_audit_sha: 61a5e2169a3f9c8ce5a361b52f48a17024d36971
 previous_candidate_audit_sha: 98f91741f1d3f5269523cfea50d94da0cc8891e1
 candidate_reviewed_sha: null
-candidate_audit_decision: PENDING_FRESH_INDEPENDENT_REAUDIT_ON_FINAL_DOCUMENTED_HEAD
+candidate_audit_decision: AUDIT_PASS_TO_REVIEWER_WITH_P2_FOLLOW_UP
 candidate_previous_audit_counts: {p0: 0, p1: 1, p2: 2}
 previous_candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
 previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
-candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
-candidate_audit_counts: {p0: 0, p1: 1, p2: 2}
-candidate_audit_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
-candidate_audit_handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
-candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
+candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ae2677bf.md
+candidate_audit_counts: {p0: 0, p1: 0, p2: 1}
+candidate_audit_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+candidate_audit_handoff_sha: 13f639f3bfd13d4592fcfba1200e7c0bdde12273
+candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-reviewer-ae2677bf.md
 candidate_developer_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
 candidate_developer_handoff_blob_sha: a13432bed6b1a5c36044516cd80f7eedc1e0d096
 candidate_developer_handoff_commit_sha: f16a3ab020103aa02dec5bea367fafe87c8c1c6e
@@ -109,23 +109,17 @@ historical_branches:
   - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T08:21:30Z"
+last_status_refresh_utc: "2026-12-08T08:32:47.195Z"
 next_task: >-
-  AUDITOR: Independently re-read the current exact candidate diff and evidence before making
-  any decision. Current PR #7 is OPEN_DRAFT, base main 94bfada8ee78ce58521bb6b51f028b1546f7f006, exact head ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb.
-  Rust Fast run 48017469454/job 147309937985 and Mobile Bindings run 48017469462
-  (Android job 147309937952, iOS job 147309937421) are completed/success on that exact head.
-  GitHub artifact metadata confirms Android 16148112893 (2030917 bytes,
-  sha256:3d7e052ad6252b82033a95047da8e8c8e980fafce4cae3ea9bb797ec3bb21c1d) and iOS 16148607889 (35128326 bytes, sha256:345bfeefa9525b3d69982e2aaf51457492150172def1e858639139b3324e801a)
-  belong to Mobile run 48017469462 and exact head ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb. Re-read complete diff, all
-  KEEPs, workflow logs, fixtures/provenance/licensing, ABI/FFI/JNI/R8/Swift ownership,
-  concurrency/cancellation/close budget/resource/error handling, and both platform artifacts.
-  Previous audit fbf94af0 was on an older head and reported P0=0, P1=1, P2=2; it is historical,
-  not approval for this candidate. If P0/P1 remain, return a combined remediation batch to
-  DEVELOPER on this same branch/PR; if P0/P1 are zero and all gates pass, write a fresh
-  independent audit report and hand off to REVIEWER. Never self-approve or merge.
-  The source-rights gate AUD-M0-002 remains required before public Release; PM-FIXTURE-029
-  global audit and AUD-M6-007 M8 follow-up remain open. No merge, tag, Release, or DONE.
+  REVIEWER: independently re-read live main, rotator-state, full PR #7 diff/head,
+  exact-head Rust Fast and Mobile Bindings jobs/logs, the fresh independent audit report,
+  all KEEPs, acceptance and retained gates. Reviewed candidate head ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb.
+  Audit counts are P0=0, P1=0, P2=1. Explicitly accept AUD-M7-018 with owner,
+  deadline and verification condition, or return one consolidated batch to DEVELOPER.
+  Do not merge/tag/release until the independent review and all required M7 gates pass.
+  Keep PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE and
+  AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED open; no Release/DONE.
+
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
 handoff_sha: a13432bed6b1a5c36044516cd80f7eedc1e0d096
 handoff_commit_sha: f16a3ab020103aa02dec5bea367fafe87c8c1c6e
@@ -9269,3 +9263,44 @@ next_task: >-
   are reconciled to GitHub's live 43 files / +8409 / -21. All exact-head required CI and artifacts
   are green. No production code or tests were changed in this metadata correction. No merge, tag,
   Release or DONE.
+
+
+## M7 AUDITOR → REVIEWER checkpoint — exact documented head independently audited
+
+checkpoint_kind: M7_AUDITOR_TO_REVIEWER_HANDOFF
+checked_after_utc: "2026-12-08T08:32:47.195Z"
+role: AUDITOR
+previous_role: DEVELOPER
+next_role: REVIEWER
+state_parent_sha: 8c3fa2c91d519bd0a3a1d77a40d61a6ba1339802
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_implementation_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+candidate_pr_changed_files: 43
+candidate_pr_additions: 8409
+candidate_pr_deletions: 21
+parity_matrix_changed: false
+audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ae2677bf.md
+audit_report_blob_sha: 61a5e2169a3f9c8ce5a361b52f48a17024d36971
+audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-reviewer-ae2677bf.md
+audit_handoff_blob_sha: 13f639f3bfd13d4592fcfba1200e7c0bdde12273
+audit_decision: AUDIT_PASS_TO_REVIEWER_WITH_P2_FOLLOW_UP
+audit_counts: {p0: 0, p1: 0, p2: 1}
+closed_previous_findings: [AUD-M7-015_P1, AUD-M7-016_P2, AUD-M7-017_P2]
+open_p2: AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET
+exact_head_rust_fast: {run_id: 48017469454, job_id: 147309937985, conclusion: success, tests: 253_passed_0_failed, head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb}
+exact_head_mobile_bindings: {run_id: 48017469462, android_job_id: 147309937952, ios_job_id: 147309937421, conclusion: success, head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb}
+android_artifact: {id: 16148112893, size_bytes: 2030917, archive_sha256: sha256:3d7e052ad6252b82033a95047da8e8c8e980fafce4cae3ea9bb797ec3bb21c1d, expires_at: "2026-12-22T08:19:31Z"}
+ios_artifact: {id: 16148607889, size_bytes: 35128326, archive_sha256: sha256:345bfeefa9525b3d69982e2aaf51457492150172def1e858639139b3324e801a, expires_at: "2026-12-22T08:20:43Z"}
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED]
+merge_authorized: false
+release_authorized: false
+background_worker: NONE
+next_task: >-
+  REVIEWER independently verifies the live candidate and this report, explicitly accepts
+  AUD-M7-018 with owner/deadline/verification condition or returns one consolidated batch.
+  No merge, tag, Release or DONE is authorized by this audit.
