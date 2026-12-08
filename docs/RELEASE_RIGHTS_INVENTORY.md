@@ -78,3 +78,12 @@ The release-pipeline remediation adds `bindings/scripts/collect-gradle-license-i
 - Runs synthetic tests offline for resolved-version selection, POM license parsing, license/NOTICE extraction, SDK package/license-hash mapping, scope attribution, ZIP normalization, and visible missing-metadata behavior.
 
 The collector is evidence generation, not a license validator or legal approval. It deliberately leaves its review status at `OPEN_PENDING_INDEPENDENT_REVIEW`. Vendor terms for the JDK, Gradle distribution/plugins, Android SDK/NDK/build tools, Xcode/Swift/Apple SDKs and GitHub Actions still require independent version-specific review; toolchain version output alone is not a license text. A clean Cargo `cargo-deny` result is not the cross-platform license audit. All four release gates above remain OPEN until independently reviewed and authorized.
+
+
+## 8. Release approval provenance is intentionally separate from the tagged source commit
+
+The release workflow checks the exact tagged source tree for the four CLOSED gate fields, but it retrieves `docs/RELEASE_RIGHTS_APPROVAL.md` from the protected `main` branch at tag-build time. It does not expect that approval file inside the tagged commit.
+
+This separation avoids an impossible self-reference: a file inside a commit cannot contain that same commit's final SHA as `approved_code_sha`, because changing the file changes the commit SHA. The external approval record must instead be committed to protected `main` after the exact release code SHA and tag are known, and must explicitly bind both `approved_code_sha` and `approved_tag`. The tag workflow records the approval-source commit SHA and approval-file SHA-256 in `release-approval-provenance.txt`, which is included in the candidate manifest and public release assets after successful authorization.
+
+The current release work item must not create that approval file or populate the CLOSED values. The source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates remain OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION until an independent review and authorized maintainer decision establishes the required evidence.

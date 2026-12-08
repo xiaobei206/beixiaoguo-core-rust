@@ -38,10 +38,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          approval="docs/RELEASE_RIGHTS_APPROVAL.md"
           test -f LICENSE
           grep -q '^MIT License$' LICENSE
-          test -f "$approval"
+          # Fetch approval from protected main after the release code SHA is known;
+          # the approval file cannot be embedded in the tag commit and contain its own SHA.
+          if ! git fetch --no-tags origin main:refs/remotes/origin/release-approval; then
+            echo "Unable to fetch main for release authorization review." >&2
+            exit 1
+          fi
+          approval_source_sha="$(git rev-parse refs/remotes/origin/release-approval)"
+          approval="$RUNNER_TEMP/RELEASE_RIGHTS_APPROVAL.md"
+          if ! git show "$approval_source_sha:docs/RELEASE_RIGHTS_APPROVAL.md" > "$approval"; then
+            echo "No separately committed docs/RELEASE_RIGHTS_APPROVAL.md exists on main." >&2
+            exit 1
+          fi
           grep -Fxq 'status: APPROVED' "$approval"
           grep -Fxq "approved_code_sha: $GITHUB_SHA" "$approval"
           grep -Fxq "approved_tag: $GITHUB_REF_NAME" "$approval"
@@ -51,6 +61,14 @@ jobs:
             echo "Release authorization contains unresolved placeholder/pending language." >&2
             exit 1
           fi
+          {
+            echo "status=APPROVED_FOR_EXACT_TAG"
+            echo "approval_ref=refs/heads/main"
+            echo "approval_source_sha=$approval_source_sha"
+            echo "approval_file_sha256=$(sha256sum "$approval" | awk '{print $1}')"
+            echo "approved_code_sha=$GITHUB_SHA"
+            echo "approved_tag=$GITHUB_REF_NAME"
+          } > "$RUNNER_TEMP/release-approval-provenance.txt"
           inventory="docs/RELEASE_RIGHTS_INVENTORY.md"
           test -f "$inventory"
           grep -Fxq 'AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED' "$inventory"
@@ -112,6 +130,11 @@ jobs:
           cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.md" release-output/
           cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.zip" release-output/
           cp "$PACKAGE_OUT/release-package-metadata.json" release-output/
+          if [[ -s "$RUNNER_TEMP/release-approval-provenance.txt" ]]; then
+            cp "$RUNNER_TEMP/release-approval-provenance.txt" release-output/release-approval-provenance.txt
+          else
+            printf 'status=NOT_APPLICABLE_NON_TAG_CANDIDATE\n' > release-output/release-approval-provenance.txt
+          fi
           {
             echo "source_sha=$(git rev-parse HEAD)"
             echo "package_version=$PACKAGE_VERSION"
@@ -303,6 +326,7 @@ jobs:
             THIRD_PARTY_LICENSES_AND_NOTICES.md \
             cargo-license-inventory.tsv \
             release-package-metadata.json \
+            release-approval-provenance.txt \
             rust-toolchain-inventory.txt \
             android-toolchain-inventory.txt \
             ios-toolchain-inventory.txt \
@@ -395,6 +419,7 @@ jobs:
             release-output/THIRD_PARTY_LICENSES_AND_NOTICES.md
             release-output/cargo-license-inventory.tsv
             release-output/release-package-metadata.json
+            release-output/release-approval-provenance.txt
             release-output/rust-toolchain-inventory.txt
             release-output/android-toolchain-inventory.txt
             release-output/ios-toolchain-inventory.txt
