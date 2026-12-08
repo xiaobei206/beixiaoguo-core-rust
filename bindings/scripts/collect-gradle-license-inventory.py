@@ -197,11 +197,17 @@ def collect_license_texts(
         try:
             with ZipFile(package) as archive:
                 for info in sorted(archive.infolist(), key=lambda item: item.filename.lower()):
-                    member_path = safe_archive_member_path(info.filename)
+                    is_directory = info.is_dir()
+                    member_name = (
+                        info.filename[:-1]
+                        if is_directory and info.filename.endswith("/")
+                        else info.filename
+                    )
+                    member_path = safe_archive_member_path(member_name)
                     if member_path is None:
                         unsafe_member_count += 1
                         continue
-                    if info.is_dir() or not is_license_notice_path(info.filename):
+                    if is_directory or not is_license_notice_path(member_name):
                         continue
                     if info.file_size <= 0 or info.file_size > MAX_LICENSE_FILE_BYTES:
                         continue

@@ -53,8 +53,10 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             )
             archive_path = module_dir / "demo-lib-1.2.3.jar"
             with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/", "")
                 archive.writestr("META-INF/LICENSE", "MIT license fixture text\n")
                 archive.writestr("META-INF/NOTICE.txt", "Demo notice fixture text\n")
+                archive.writestr("licenses/", "")
 
             declared, urls, pom_hash, source = MODULE.pom_license_metadata(
                 cache, "org.example", "demo-lib", "1.2.3"
@@ -83,6 +85,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 archive.writestr("C:NOTICE", "drive-relative path")
                 archive.writestr("META-INF//NOTICE", "empty path segment")
                 archive.writestr("META-INF/./NOTICE", "dot path segment")
+                archive.writestr("META-INF/NOTICE" + chr(1) + ".txt", "control character")
                 archive.writestr("META-INF/NOTICE\\x01.txt", "control character")
 
             texts, status = MODULE.collect_license_texts(
