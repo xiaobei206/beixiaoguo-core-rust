@@ -4872,3 +4872,79 @@ next_task: >-
   or Release.
 
 No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER role-end checkpoint — exact-head platform builds still active (2026-12-08T01:58:04Z)
+
+checkpoint_kind: ROLE_END_DEVELOPER_EXACT_SHA_PLATFORM_CI_ACTIVE
+checked_at_utc: "2026-12-08T01:58:04Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: a2c257aee4e1916939759a5c3934438c69432963
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: a2c257aee4e1916939759a5c3934438c69432963
+
+exact_head_ci:
+  rust_fast: {run_id: 47966562431, job_id: 147141745090, status: completed, conclusion: success, test_count: 242, failed_tests: 0}
+  mobile_bindings:
+    run_id: 47966562449
+    status: in_progress
+    conclusion: null
+    head_sha: a2c257aee4e1916939759a5c3934438c69432963
+    android:
+      job_id: 147141745158
+      status: in_progress
+      conclusion: null
+      completed_success_steps: [setup, checkout, rust_toolchain, java17, android_sdk_ndk_cmake, gradle_setup, pinned_cbindgen_install, generated_header_symbol_verification, verify_m7]
+      active_step: "Build and inspect Android AAR"
+      required_next_step: "Boot Android emulator and execute packaged JNI smoke tests"
+      artifact: NOT_YET_PRESENT
+    ios:
+      job_id: 147141745549
+      status: in_progress
+      conclusion: null
+      completed_success_steps: [setup, checkout, rust_toolchain, pinned_cbindgen_install, generated_header_symbol_verification, verify_m7]
+      active_step: "Build and inspect iOS 15 XCFramework"
+      required_next_step: "Run iOS simulator ABI and client lifecycle smoke"
+      artifact: NOT_YET_PRESENT
+  artifacts: []
+
+candidate_scope:
+  compare_previous_candidate: "869cb48973b7c4c1b3ce0da3ee1df054a135eb9c...a2c257aee4e1916939759a5c3934438c69432963"
+  commits: 1
+  changed_paths: [.github/workflows/mobile-bindings-ci.yml]
+  code_test_assertions_unchanged: true
+  active_pr_total_diff: 38 files; +6388 / -21
+  docs/PARITY_MATRIX.md_changed: false
+
+counters:
+  root_attempt_count: 151
+  strategy_switch_count: 18
+  infra_failure_count: 1
+  same_root_failure_streak: 2
+
+reviews_and_audit:
+  current_candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+next_task: >-
+  DEVELOPER: Resume by polling exact-head Mobile Bindings run 47966562449.
+  Inspect all Android and iOS job steps/logs. The Android job must get through the
+  new bounded ADB/device-registration and boot probes, execute the packaged JNI
+  connectedDebugAndroidTest, and upload the AAR. The iOS job must execute the
+  simulator lifecycle smoke with the exact XCFramework and upload that artifact.
+  Verify each artifact's ID, size, SHA-256 digest, expiry, and workflow_run.head_sha.
+  If successful, refresh the PR description and hand off to independent AUDITOR
+  for a new audit of exact SHA a2c257aee4e1916939759a5c3934438c69432963. If a
+  genuine failure appears, collect complete evidence and remediate in one batch
+  on this branch/PR. No self-audit, Reviewer handoff, merge, tag, or Release.
+
+No background worker or future-session execution was started.
