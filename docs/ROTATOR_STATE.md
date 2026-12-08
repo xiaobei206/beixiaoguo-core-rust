@@ -174,7 +174,7 @@ m8_code_sha: 97ca3a392391449e572501e9412d7d97128b3a43
 m8_docs_and_exact_ci_head_sha: 6ff165347233b5b135d9977a50781e4444526770
 m8_rust_fast: {run_id: 48066887146, job_id: 147479122218, conclusion: success}
 m8_mobile_bindings: {run_id: 48066887169, android_job: 147479121873, ios_job: 147479122335, conclusion: success}
-m8_current_audit: AUDIT_PASS_WITH_P2_FOLLOW_UP; P0=0; P1=0; P2=1; documentation correction committed; focused Reviewer recheck pending
+m8_current_audit: AUDIT_PASS_WITH_P2_FOLLOW_UP; historical Auditor counts P0=0/P1=0/P2=1; AUD-M8-005 CLOSED_BY_REVIEWER
 m8_audit_counts: {p0: 0, p1: 0, p2: 1}
 m8_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-ce07b83.md
 m8_audit_report_blob_sha: 743dfc23cb5d079dde17009b577d1d60b3f86970
@@ -11781,7 +11781,7 @@ reviewed_incremental_docs_delta:
   deletions: 2
   inventory_blob_sha: "96a1b563c071eaf02b4efcdc8221db0891980359"
 reviewer_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-reviewer-6ff1653.md
-reviewer_report_blob_sha: "878720ba49a5634c7c1d6756b49d64b477acf86a
+reviewer_report_blob_sha: "878720ba49a5634c7c1d6756b49d64b477acf86a"
 reviewer_report_commit_sha: "9cb77282995909e913c78ca47d51a924f545cde2"
 reviewer_decision: ACCEPT_M8_TECHNICAL_AND_MERGE
 technical_status: RELEASE_CANDIDATE
