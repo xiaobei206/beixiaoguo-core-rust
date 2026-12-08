@@ -12498,3 +12498,105 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Verify exact-head CI for 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf across Release Core SDK push/PR, Rust Fast CI and Mobile Bindings CI. Confirm all required native platform builds succeed, the new candidate bundle includes the four newly published license-evidence files, exact SHA256SUMS.txt lines pass, and the tag publish list equals every manifest item except SHA256SUMS.txt. Inspect failures and repair on this same PR in one batch. Even after CI passes, keep all source-rights, fixture-origin, toolchain licensing and NOTICE gates OPEN; no merge/tag/public release/DONE before independent audit and review.
+
+
+# Latest live checkpoint — release candidate exact-head CI and bundle checks complete; ready for independent audit
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-8a2b4a7-AUDITOR-HANDOFF-20261208T142442Z
+recorded_at_utc: 2026-12-08T14:24:42.624Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: READY_FOR_INDEPENDENT_AUDIT; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: f1f86bdd88f342da473b5799a92867e9c2f02c5a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+candidate_docs_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+candidate_release_workflow_blob_sha: aa595f9a512cfbc374f6e11a040474d1694dedf8
+candidate_diff: {commits: 8, files: 6, additions: 1501, deletions: 23, behind_by: 0}
+p1_remediation_rel_publish_001:
+  prior_candidate_sha: 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e
+  severity: P1
+  defect: "Published files list omitted four Android component-license evidence files that were in the bundle SHA256SUMS.txt."
+  fix_commit_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+  fix: "Added android-component-license-inventory.tsv, android-component-license-files.zip, android-component-license-report.md and android-component-license-summary.json to the publish-release files list before SHA256SUMS.txt."
+  verified_workflow_blob_sha: aa595f9a512cfbc374f6e11a040474d1694dedf8
+  verified_publish_list_count: 21
+  verified_attached_asset_count: 20
+  publish_manifest_set_equality: PASS; PUBLISH_LIST_MINUS_SHA256SUMS_EQUALS_MANIFEST_ENTRIES
+current_exact_head_ci:
+  release_core_sdk_push:
+    run_id: 48078955547
+    head_sha: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    jobs: [{"id":147521427647,"name":"Exact-source checks, parity, headers, docs and SBOM","status":"completed","conclusion":"success"},{"id":147522610331,"name":"Build Android AAR (arm64-v8a and x86_64)","status":"completed","conclusion":"success"},{"id":147522610386,"name":"Build iOS 15 XCFramework","status":"completed","conclusion":"success"},{"id":147527942432,"name":"Hash and validate the complete non-publishing release bundle","status":"completed","conclusion":"success"},{"id":147528056830,"name":"Publish approved tag and attach verified assets","status":"completed","conclusion":"skipped"}]
+    artifacts: [{"id":16177301083,"name":"release-ios-assets","created_at":"2026-12-08T14:23:09Z","expired":false},{"id":16176576800,"name":"release-candidate-bundle","created_at":"2026-12-08T14:23:21Z","expired":false},{"id":16176347734,"name":"release-android-assets","created_at":"2026-12-08T14:17:58Z","expired":false},{"id":16175262584,"name":"release-metadata","created_at":"2026-12-08T14:15:31Z","expired":false}]
+  release_core_sdk_pr:
+    run_id: 48078971894
+    head_sha: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    jobs: [{"id":147521484560,"name":"Exact-source checks, parity, headers, docs and SBOM","status":"completed","conclusion":"success"},{"id":147523055443,"name":"Build iOS 15 XCFramework","status":"completed","conclusion":"success"},{"id":147523055754,"name":"Build Android AAR (arm64-v8a and x86_64)","status":"completed","conclusion":"success"},{"id":147525979671,"name":"Hash and validate the complete non-publishing release bundle","status":"completed","conclusion":"success"},{"id":147526107012,"name":"Publish approved tag and attach verified assets","status":"completed","conclusion":"skipped"}]
+    artifacts: [{"id":16176827443,"name":"release-ios-assets","created_at":"2026-12-08T14:20:21Z","expired":false},{"id":16176308063,"name":"release-candidate-bundle","created_at":"2026-12-08T14:20:35Z","expired":false},{"id":16175682832,"name":"release-android-assets","created_at":"2026-12-08T14:18:44Z","expired":false},{"id":16175632787,"name":"release-metadata","created_at":"2026-12-08T14:16:08Z","expired":false}]
+  rust_fast_pr:
+    run_id: 48078971949
+    head_sha: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    jobs: [{"id":147521485632,"name":"Format, Clippy, Build, Test and License","status":"completed","conclusion":"success"}]
+  mobile_bindings_pr:
+    run_id: 48078971872
+    head_sha: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    jobs: [{"id":147522238644,"name":"Android AAR (arm64-v8a + x86_64)","status":"completed","conclusion":"success"},{"id":147522239234,"name":"iOS 15 XCFramework (device + simulator)","status":"completed","conclusion":"success"}]
+    artifacts: [{"id":16175982572,"name":"beixiaoguo-core-ios15-xcframework","created_at":"2026-12-08T14:20:00Z","expired":false},{"id":16175093511,"name":"beixiaoguo-core-android-aar","created_at":"2026-12-08T14:20:24Z","expired":false}]
+candidate_bundle_artifact_validation:
+  pr_bundle:
+    artifact_id: 16176308063
+    path: 8a2b-pr-release-candidate-bundle.zip
+    downloaded_archive_sha256: b39f18bc95b68ff3913c08a357ba447f31a4c86309410764b1997606c26396d8
+    bytes: 36568068
+    exact_source_sha_verified: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    manifest_entries: 20
+    manifest_sha256_checks: 20/20_PASS
+    expected_assets_present: true
+    unexpected_or_missing_files: false
+    publish_asset_set_matches_manifest: true
+  push_bundle:
+    artifact_id: 16176576800
+    path: 8a2b-push-release-candidate-bundle.zip
+    downloaded_archive_sha256: e653f7609a1b940b5a82bf903ee7bcf85c0bfb70f370d208ed10621e07affa6d
+    bytes: 36567911
+    exact_source_sha_verified: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    manifest_entries: 20
+    manifest_sha256_checks: 20/20_PASS
+    expected_assets_present: true
+    unexpected_or_missing_files: false
+    publish_asset_set_matches_manifest: true
+  source_metadata: {cargo_package_count: 44, spdx_package_count: 44, package_metadata_source_sha: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf", rust_android_ios_toolchain_source_shas: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"}
+  android_gradle_license_evidence:
+    resolved_gradle_coordinates: 171
+    inventory_rows: 185
+    cached_license_notice_texts_copied: 83
+    rows_with_noassertion_license_metadata: 185
+    resolved_modules_without_copied_license_text: 109
+    sdk_packages_found: 5
+    sdk_packages_expected: 5
+    review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+    interpretation: "Collection is transparent but the Gradle cache had no resolvable POM metadata for the 171 modules; many license texts also remain absent. Do not interpret successful collector execution or Cargo/SPDX result as the Android/toolchain license gate being closed."
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  candidate_release_approval_provenance: NOT_APPLICABLE_NON_TAG_CANDIDATE
+candidate_review_status: READY_FOR_INDEPENDENT_AUDIT
+audit_sha: NOT_YET_CREATED
+reviewed_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 211
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: AUDITOR
+next_task: Independently review the exact PR #9 diff at 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf against base 8e713ab94963be450059e11098081e382c3ea08a. Verify all KEEP/contracts, workflow trigger/permissions, tagged-build authorization from protected main, branch/PR fail-closed behavior, Android/iOS ABI packaging, toolchain and dependency inventories, checksum/publication set parity, source/fixture rights provenance, license/NOTICE sufficiency, and exact-head CI/artifact hashes. Return P0/P1/P2 with reproducible evidence. The release asset-set P1 was fixed and verified but must be reviewed independently. All four rights/fixture/toolchain/NOTICE gates remain OPEN; do not merge, create tag, publish or mark DONE without independent approval and separate maintainer authorization.
