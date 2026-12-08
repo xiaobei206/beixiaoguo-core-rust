@@ -9795,3 +9795,40 @@ tag_authorized: false
 done_authorized: false
 next_task: >-
   DEVELOPER: recheck exact-head Mobile Bindings run 48039832726 on 81d6043c01e09326491225afee6b2a04e29990b5; wait only through a later Rotator invocation, not a claimed background worker. Verify Android emulator + minified Release consumer instrumentation, iOS simulator ABI/client lifecycle smoke, artifact uploads, exact job conclusions and logs. If both jobs pass, append final exact-head evidence to docs/PARITY_ACCEPTANCE.md, create fresh developer-to-AUDITOR handoff for the new code SHA, and append/re-read the final state handoff checkpoint. If a job fails, perform one root-cause remediation batch on the same M8 branch/PR and re-run exact-head CI. Previous audit only reviewed 6ed2ff6; no audit approval applies to this candidate. Do not merge, tag, publish, or mark DONE.
+
+
+## M8 Developer status refresh — exact-head Rust and Android green; iOS simulator smoke still running
+
+checkpoint_kind: M8_DEVELOPER_CI_REVALIDATION_PROGRESS
+checked_after_utc: "2026-12-08T10:33Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+previous_audit: {decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, p0: 0, p1: 1, p2: 2, reviewed_code_sha: "6ed2ff6c4b167315e3d8128f9245118a62d727c8", report_blob_sha: "57a356831cf636f9b086f10290be269c1e22f78c", handoff_blob_sha: "fbddb69e32b28d1ea5fd36b382f56489516aa80d"}
+current_remediation_claims: {AUD-M8-001: IMPLEMENTED_UNDER_EXACT_HEAD_CI, AUD-M8-002: IMPLEMENTED_UNDER_EXACT_HEAD_CI, AUD-M8-003: IMPLEMENTED_UNDER_EXACT_HEAD_CI}
+rust_fast: {run_id: 48039832670, job_id: 147385922964, head_sha: "81d6043c01e09326491225afee6b2a04e29990b5", status: completed, conclusion: success, steps: [panic_unsafe_policy, format, clippy, build, test, verify_m8, cargo_deny]}
+mobile_bindings: {run_id: 48039832726, head_sha: "81d6043c01e09326491225afee6b2a04e29990b5", status: in_progress}
+android_job: {job_id: 147385968971, status: completed, conclusion: success, header_check: success, native_and_m8_fixture_tests: success, aar_build_inspection: success, emulator_and_minified_release_consumer_smoke: success, artifact_upload: success}
+ios_job: {job_id: 147385969466, status: in_progress, active_step: "Run iOS simulator ABI and client lifecycle smoke", header_check: success, native_and_m8_fixture_tests: success, xcframework_build_inspection: success, artifact_upload: pending}
+latest_step_snapshot: {android_all_steps: success, ios_step_8: in_progress, ios_step_9_artifact_upload: pending}
+log_access: "No failure logs are applicable while the iOS job is still running; prior in-progress log fetch had returned BlobNotFound and was not classified as an infrastructure failure."
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: on the next Rotator invocation, recheck Mobile Bindings run 48039832726 for exact head 81d6043c01e09326491225afee6b2a04e29990b5. Android job 147385968971 and every step/artifact upload are completed/success. iOS job 147385969466 has completed header verification, native/M8 tests and XCFramework build/inspection; simulator ABI/client lifecycle smoke is still running and artifact upload is pending. Do not wait in a background process or claim one exists. When iOS finishes, inspect every step and uploaded artifact, fetch complete logs if any failure, then either remediate on this same branch/PR or append final exact-head evidence to docs/PARITY_ACCEPTANCE.md and create a fresh developer-to-AUDITOR handoff. The prior independent audit reviewed only 6ed2ff6; it does not approve 81d6043. Do not merge, tag, publish or mark DONE.
