@@ -224,6 +224,10 @@ jobs:
           grep -Fq -- 'kotlin.**' "$MERGED_RULES"
           grep -Fq -- 'kotlin.jvm.internal.Intrinsics -> kotlin.jvm.internal.Intrinsics:' "$MAPPING_FILE"
           grep -Fq -- 'kotlin.LazyKt -> kotlin.LazyKt:' "$MAPPING_FILE"
+          # Kotlin call sites use the companion singleton field even with @JvmStatic APIs.
+          grep -Fq -- 'BeixiaoguoClient$Companion' "$MERGED_RULES"
+          grep -Fq -- 'BeixiaoguoClient$Companion -> ' "$MAPPING_FILE"
+          grep -Fq -- 'BeixiaoguoClient$Companion Companion -> Companion' "$MAPPING_FILE"
           grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
           grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
 
