@@ -1200,24 +1200,32 @@ fn decode_json_escapes_for_url_scan(content: &str) -> (String, bool) {
     (decoded, malformed_escape)
 }
 
-fn fixture_json_strings_are_reserved(value: &Value) -> bool {
+const MAX_NESTED_JSON_SCAN_DEPTH: usize = 8;
+const MAX_NESTED_JSON_SCAN_BYTES: usize = 1_048_576;
+
+fn fixture_json_value_urls_are_reserved(value: &Value, remaining_depth: usize) -> bool {
     match value {
-        Value::String(text) => fixture_url_text_is_reserved(text),
-        Value::Array(items) => items.iter().all(fixture_json_strings_are_reserved),
+        Value::String(text) => fixture_json_text_urls_are_reserved(text, remaining_depth),
+        Value::Array(items) => items
+            .iter()
+            .all(|item| fixture_json_value_urls_are_reserved(item, remaining_depth)),
         Value::Object(fields) => fields.iter().all(|(key, value)| {
-            fixture_url_text_is_reserved(key) && fixture_json_strings_are_reserved(value)
+            fixture_json_text_urls_are_reserved(key, remaining_depth)
+                && fixture_json_value_urls_are_reserved(value, remaining_depth)
         }),
         _ => true,
     }
 }
 
-fn fixture_urls_are_reserved(content: &str) -> bool {
-    if !fixture_url_text_is_reserved(content) {
+fn fixture_json_text_urls_are_reserved(content: &str, remaining_depth: usize) -> bool {
+    // verify-m8 already caps every fixture file at 1 MiB. Keep the same bound
+    // here so nested JSON strings cannot amplify parser/scanner work.
+    if content.len() > MAX_NESTED_JSON_SCAN_BYTES || !fixture_url_text_is_reserved(content) {
         return false;
     }
 
-    // Decode one JSON-escape layer even for malformed JSON/text. This catches
-    // escaped scheme letters and delimiters without changing fixture bytes.
+    // Decode one JSON-escape layer in every text value, not only the outer file.
+    // This catches escaped scheme letters and delimiters without changing bytes.
     let (decoded, malformed_escape) = decode_json_escapes_for_url_scan(content);
     if !fixture_url_text_is_reserved(&decoded) {
         return false;
@@ -1234,12 +1242,34 @@ fn fixture_urls_are_reserved(content: &str) -> bool {
         }
     }
 
-    // Parsing valid JSON recursively checks decoded string values and object keys.
-    // Raw and one-layer scans above also cover Markdown and malformed JSON files.
-    match serde_json::from_str::<Value>(content) {
-        Ok(value) => fixture_json_strings_are_reserved(&value),
-        Err(_) => true,
+    // A fixture string may itself contain a serialized JSON document. Parse at
+    // most eight nested documents, scanning every decoded key and value. If the
+    // depth bound is exhausted while another JSON value is present, fail closed.
+    let parsed = match serde_json::from_str::<Value>(content) {
+        Ok(value) => Some(value),
+        Err(_) if decoded != content => serde_json::from_str::<Value>(&decoded).ok(),
+        Err(_) => None,
+    };
+    if let Some(value) = parsed {
+        if remaining_depth == 0 {
+            return false;
+        }
+        return fixture_json_value_urls_are_reserved(&value, remaining_depth - 1);
     }
+
+    // Invalid JSON-looking text with escapes is ambiguous and must not become
+    // a way to hide a further encoded URL layer.
+    let trimmed = content.trim_start();
+    if (trimmed.starts_with('{') || trimmed.starts_with('[') || trimmed.starts_with('"'))
+        && content.contains('\\')
+    {
+        return false;
+    }
+    true
+}
+
+fn fixture_urls_are_reserved(content: &str) -> bool {
+    fixture_json_text_urls_are_reserved(content, MAX_NESTED_JSON_SCAN_DEPTH)
 }
 
 fn fixture_contains_pem_private_key_header(lower: &str) -> bool {
@@ -1283,13 +1313,75 @@ fn fixture_contains_pem_private_key_header(lower: &str) -> bool {
     false
 }
 
-fn fixture_has_obvious_secret_marker(content: &str) -> bool {
+fn fixture_text_has_obvious_secret_marker(content: &str) -> bool {
     let lower = content.to_ascii_lowercase();
     fixture_contains_pem_private_key_header(&lower)
         || lower.contains("authorization: bearer ")
         || lower.contains("github_pat_")
         || lower.contains("ghp_")
         || content.contains("AKIA")
+}
+
+fn fixture_json_value_has_obvious_secret_marker(value: &Value, remaining_depth: usize) -> bool {
+    match value {
+        Value::String(text) => {
+            fixture_json_text_has_obvious_secret_marker(text, remaining_depth)
+        }
+        Value::Array(items) => items
+            .iter()
+            .any(|item| fixture_json_value_has_obvious_secret_marker(item, remaining_depth)),
+        Value::Object(fields) => fields.iter().any(|(key, value)| {
+            fixture_json_text_has_obvious_secret_marker(key, remaining_depth)
+                || fixture_json_value_has_obvious_secret_marker(value, remaining_depth)
+        }),
+        _ => false,
+    }
+}
+
+fn fixture_json_text_has_obvious_secret_marker(content: &str, remaining_depth: usize) -> bool {
+    // Match the fixture verifier's existing 1 MiB per-file bound. Oversized
+    // nested text is rejected rather than silently omitted from the secret scan.
+    if content.len() > MAX_NESTED_JSON_SCAN_BYTES
+        || fixture_text_has_obvious_secret_marker(content)
+    {
+        return true;
+    }
+
+    let (decoded, malformed_escape) = decode_json_escapes_for_url_scan(content);
+    if fixture_text_has_obvious_secret_marker(&decoded) {
+        return true;
+    }
+    if malformed_escape {
+        let lower = content.to_ascii_lowercase();
+        if lower.contains("\\u002d")
+            && (lower.contains("private key")
+                || lower.contains("rsa private")
+                || lower.contains("ec private")
+                || lower.contains("dsa private")
+                || lower.contains("openssh private"))
+        {
+            return true;
+        }
+    }
+
+    // Inspect JSON embedded in string values and keys with the same depth bound
+    // as URL scanning. At the bound, reject an unexamined JSON document.
+    let parsed = match serde_json::from_str::<Value>(content) {
+        Ok(value) => Some(value),
+        Err(_) if decoded != content => serde_json::from_str::<Value>(&decoded).ok(),
+        Err(_) => None,
+    };
+    if let Some(value) = parsed {
+        if remaining_depth == 0 {
+            return true;
+        }
+        return fixture_json_value_has_obvious_secret_marker(&value, remaining_depth - 1);
+    }
+    false
+}
+
+fn fixture_has_obvious_secret_marker(content: &str) -> bool {
+    fixture_json_text_has_obvious_secret_marker(content, MAX_NESTED_JSON_SCAN_DEPTH)
 }
 
 fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
@@ -1501,6 +1593,12 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         "control_characters_preserve_existing",
         "semicolon_parsed_value_rejected_by_validator",
         "non_allowlisted_cookie_ignored",
+        "quoted_set_cookie_value_is_unquoted",
+        "quoted_inner_whitespace_is_preserved",
+        "unquoted_leading_value_whitespace_is_preserved",
+        "unquoted_trailing_pair_whitespace_is_trimmed",
+        "set_cookie_attributes_are_not_part_of_value",
+        "invalid_cookie_octets_preserve_existing",
     ] {
         if !cookie_cases
             .iter()
@@ -1586,6 +1684,7 @@ mod tests {
     use super::{
         fixture_has_obvious_secret_marker, fixture_urls_are_reserved, git_blob_sha1, verify_m1,
         verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7, verify_m8,
+        MAX_NESTED_JSON_SCAN_DEPTH,
     };
     use std::path::PathBuf;
 
@@ -1614,6 +1713,28 @@ mod tests {
                 "non-reserved or malformed URL unexpectedly passed: {content}"
             );
         }
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_scans_nested_json_strings_and_keys() -> Result<(), Box<dyn std::error::Error>> {
+        let external_value =
+            r#"{"payload":"{\"url\":\"\\u0068ttps://outside.example.net.evil/path\"}"}"#;
+        assert!(!fixture_urls_are_reserved(external_value));
+
+        let external_key =
+            r#"{"payload":"{\"\\u0068ttps://outside.example.net.evil/path\":\"synthetic\"}"}"#;
+        assert!(!fixture_urls_are_reserved(external_key));
+
+        let reserved_value =
+            r#"{"payload":"{\"url\":\"\\u0068ttps://api.example.invalid/path\"}"}"#;
+        assert!(fixture_urls_are_reserved(reserved_value));
+
+        let mut over_depth = r#"{"url":"\\u0068ttps://outside.example.net.evil/path"}"#.to_owned();
+        for _ in 0..=MAX_NESTED_JSON_SCAN_DEPTH {
+            over_depth = serde_json::to_string(&over_depth)?;
+        }
+        assert!(!fixture_urls_are_reserved(&over_depth));
+        Ok(())
     }
 
     #[test]
@@ -1679,6 +1800,49 @@ mod tests {
                 "private-key armor header was not detected: {header}"
             );
         }
+    }
+
+    #[test]
+    fn m8_secret_guard_detects_unicode_escaped_pem_labels_in_json() -> Result<(), Box<dyn std::error::Error>> {
+        for label in [
+            "PRIVATE KEY",
+            "ENCRYPTED PRIVATE KEY",
+            "RSA PRIVATE KEY",
+            "EC PRIVATE KEY",
+            "DSA PRIVATE KEY",
+            "OPENSSH PRIVATE KEY",
+        ] {
+            let header = format!("-----BEGIN {label}-----");
+            let escaped_header = header.replace('-', r"\u002d");
+            let fixture = format!(r#"{{"key":"{}\nsynthetic-marker-only"}}"#, escaped_header);
+            assert!(
+                fixture_has_obvious_secret_marker(&fixture),
+                "JSON-escaped private-key label was not detected: {label}"
+            );
+
+            let nested_fixture = serde_json::to_string(&fixture)?;
+            assert!(
+                fixture_has_obvious_secret_marker(&nested_fixture),
+                "nested JSON-escaped private-key label was not detected: {label}"
+            );
+
+            let key_fixture = format!(r#"{{"{}":"synthetic-marker-only"}}"#, escaped_header);
+            assert!(
+                fixture_has_obvious_secret_marker(&key_fixture),
+                "JSON-escaped private-key object key was not detected: {label}"
+            );
+        }
+
+        for label in ["PUBLIC KEY", "CERTIFICATE"] {
+            let header = format!("-----BEGIN {label}-----");
+            let escaped_header = header.replace('-', r"\u002d");
+            let fixture = format!(r#"{{"key":"{}\\nsynthetic-control"}}"#, escaped_header);
+            assert!(
+                !fixture_has_obvious_secret_marker(&fixture),
+                "escaped non-private PEM control was unexpectedly rejected: {label}"
+            );
+        }
+        Ok(())
     }
 
     #[test]

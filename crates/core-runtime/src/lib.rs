@@ -1265,11 +1265,37 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
     }
 }
 
+fn trim_go_http_whitespace(value: &str) -> &str {
+    value.trim_matches(|character| matches!(character, ' ' | '\t' | '\r' | '\n'))
+}
+
+fn parse_go_set_cookie_pair(header_value: &str) -> Option<(&str, &str)> {
+    // Go net/http ParseSetCookie trims the complete first pair, but does not
+    // trim whitespace immediately after '='. It also removes matching quote
+    // delimiters before exposing Cookie.Value through Response.Cookies().
+    let line = trim_go_http_whitespace(header_value);
+    let pair = trim_go_http_whitespace(line.split(';').next()?);
+    let (cookie_name, raw_value) = pair.split_once('=')?;
+    let cookie_name = trim_go_http_whitespace(cookie_name);
+    let cookie_value = if raw_value.len() > 1
+        && raw_value.starts_with('"')
+        && raw_value.ends_with('"')
+    {
+        &raw_value[1..raw_value.len() - 1]
+    } else {
+        raw_value
+    };
+    Some((cookie_name, cookie_value))
+}
+
 fn valid_guest_cookie_value(cookie_value: &str) -> bool {
     !cookie_value.is_empty()
         && cookie_value.len() <= 4096
-        && !cookie_value.chars().any(char::is_control)
-        && !cookie_value.contains(';')
+        // net/http's parsed Cookie.Value permits visible ASCII and spaces, but
+        // rejects quote, semicolon, backslash, control and non-ASCII bytes.
+        && cookie_value.bytes().all(|byte| {
+            (0x20..=0x7e).contains(&byte) && !matches!(byte, b'"' | b';' | b'\\')
+        })
 }
 
 fn merge_allowlisted_guest_cookies(
@@ -1280,10 +1306,9 @@ fn merge_allowlisted_guest_cookies(
         if !header_name.eq_ignore_ascii_case("set-cookie") {
             continue;
         }
-        let Some((cookie_name, raw_cookie_value)) = header_value.split_once('=') else {
+        let Some((cookie_name, cookie_value)) = parse_go_set_cookie_pair(header_value) else {
             continue;
         };
-        let cookie_name = cookie_name.trim();
         let canonical_cookie_name = if cookie_name.eq_ignore_ascii_case("ttreq") {
             "ttreq"
         } else if cookie_name.eq_ignore_ascii_case("store-region") {
@@ -1293,14 +1318,8 @@ fn merge_allowlisted_guest_cookies(
         } else {
             continue;
         };
-        // Set-Cookie attributes are separated from the cookie value by the first
-        // semicolon. Validate only the parsed value, matching net/http's Cookie.Value
-        // semantics; malformed/empty guest values are ignored, never fatal.
-        let cookie_value = raw_cookie_value
-            .split(';')
-            .next()
-            .unwrap_or_default()
-            .trim();
+        // Match Go's parsed Cookie.Value before applying the guest allowlist,
+        // byte cap and invalid-value preservation rules.
         if !valid_guest_cookie_value(cookie_value) {
             continue;
         }
@@ -1782,6 +1801,12 @@ mod tests {
             "control_characters_preserve_existing",
             "semicolon_parsed_value_rejected_by_validator",
             "non_allowlisted_cookie_ignored",
+            "quoted_set_cookie_value_is_unquoted",
+            "quoted_inner_whitespace_is_preserved",
+            "unquoted_leading_value_whitespace_is_preserved",
+            "unquoted_trailing_pair_whitespace_is_trimmed",
+            "set_cookie_attributes_are_not_part_of_value",
+            "invalid_cookie_octets_preserve_existing",
         ];
         let cases = fixture["cases"]
             .as_array()
@@ -1841,6 +1866,93 @@ mod tests {
         // semicolons are parsed as attribute delimiters upstream.
         assert!(!valid_guest_cookie_value("bad;value"));
         assert!(valid_guest_cookie_value("synthetic-valid-value"));
+        Ok(())
+    }
+
+    #[test]
+    fn m8_guest_cookie_parser_matches_go_response_cookies_semantics()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../fixtures/m8/guest_cookie_cases.json"))?;
+        let cases = fixture["cases"]
+            .as_array()
+            .ok_or_else(|| std::io::Error::other("M8 guest-cookie cases are missing"))?;
+
+        let vectors = [
+            (
+                "quoted_set_cookie_value_is_unquoted",
+                "ttreq",
+                r#"ttreq="quoted-value"; Path=/; Secure"#,
+                Some("quoted-value"),
+            ),
+            (
+                "quoted_inner_whitespace_is_preserved",
+                "ttreq",
+                r#"ttreq=" value with spaces "; Path=/"#,
+                Some(" value with spaces "),
+            ),
+            (
+                "unquoted_leading_value_whitespace_is_preserved",
+                "store-region",
+                "store-region= leading-region ; Path=/",
+                Some(" leading-region"),
+            ),
+            (
+                "unquoted_trailing_pair_whitespace_is_trimmed",
+                "store-region-src",
+                "store-region-src=trailing-region   ; Path=/",
+                Some("trailing-region"),
+            ),
+            (
+                "set_cookie_attributes_are_not_part_of_value",
+                "ttreq",
+                "ttreq=attribute-value; Path=/; HttpOnly",
+                Some("attribute-value"),
+            ),
+            (
+                "invalid_cookie_octets_preserve_existing",
+                "ttreq",
+                r"ttreq=bad\value; Path=/",
+                None,
+            ),
+        ];
+
+        for (case_id, field, header, expected_value) in vectors {
+            let case = cases
+                .iter()
+                .find(|case| case["id"].as_str() == Some(case_id))
+                .ok_or_else(|| std::io::Error::other(format!("missing fixture case {case_id}")))?;
+            assert_eq!(case["field"].as_str(), Some(field));
+            assert_eq!(case["input_header"].as_str(), Some(header));
+            assert_eq!(case["expected_value"].as_str(), expected_value);
+
+            let mut profile = super::series_batch_test_profile(false)?;
+            profile.ttreq = "old-ttreq".to_owned();
+            profile.store_region = "old-region".to_owned();
+            profile.store_region_src = "old-source".to_owned();
+            merge_allowlisted_guest_cookies(
+                &mut profile,
+                &[("Set-Cookie".to_owned(), header.to_owned())],
+            )?;
+
+            let actual = match field {
+                "ttreq" => profile.ttreq.as_str(),
+                "store-region" => profile.store_region.as_str(),
+                "store-region-src" => profile.store_region_src.as_str(),
+                _ => return Err(std::io::Error::other("unknown fixture cookie field").into()),
+            };
+            let prior = match field {
+                "ttreq" => "old-ttreq",
+                "store-region" => "old-region",
+                "store-region-src" => "old-source",
+                _ => "",
+            };
+            assert_eq!(actual, expected_value.unwrap_or(prior));
+        }
+
+        assert!(valid_guest_cookie_value("value with spaces"));
+        assert!(!valid_guest_cookie_value(r"value\with-backslash"));
+        assert!(!valid_guest_cookie_value("non-ascii-é"));
         Ok(())
     }
 
