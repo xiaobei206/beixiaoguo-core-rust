@@ -47,7 +47,7 @@ The M8 verifier's size bounds (1 MiB/file, 8 MiB total), symlink/non-file reject
 
 ### AUD-M8-001 — P1 — Fixture URL guard fails open for common URL representations
 
-**Affected code:** `crates/parity-cli/src/main.rs:916-950` (`fixture_urls_are_reserved`), called by `verify_m8` around lines 1035-1045.
+**Affected code:** `crates/parity-cli/src/main.rs:916-950` (`fixture_urls_are_reserved`), called by `verify_m8` at line 1066.
 
 **Evidence.** The scanner recognizes a URL only when a token starts with the literal lowercase prefixes `https://` or `http://` using case-sensitive `strip_prefix`. If it does not recognize a token as a URL, it continues and ultimately returns `true`. The token splitter also does not normalize escaped slashes or remove all leading wrappers before checking the scheme. Consequently:
 - `HTTPS://unreserved.example.net/path` (uppercase scheme) is ignored;
