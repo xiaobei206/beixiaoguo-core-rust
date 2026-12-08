@@ -18071,3 +18071,104 @@ next_task: >-
   and retained RGL-005 through RGL-010, report P0/P1/P2 with evidence and closure criteria,
   and preserve all four external rights/license gates OPEN. Do not modify production code/tests
   or merge, tag, publish, create approval records or mark DONE.
+
+
+## Independent Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — RETURN_TO_DEVELOPER — 2026-12-08
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUD-9977ed-RETURN-TO-DEVELOPER-20261208
+recorded_at_utc: "2026-12-08T20:19:06.499Z"
+role_at_checkpoint: AUDITOR
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_before_audit: 14b7c74247414edbe78b80e9e7f1be079a8fb8df
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_review_submissions: []
+candidate_diff_files: 8
+candidate_diff_additions: 3491
+candidate_diff_deletions: 29
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-9977ed.md
+audit_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-9977ed.md
+audit_decision: RETURN_TO_DEVELOPER
+new_candidate_findings:
+  P0: 0
+  P1: 2
+  P2: 1
+  RGL-014: P1_CARGO_NOTICE_ZIP_BACKSLASH_ANCESTOR_PATH_TRAVERSAL
+  RGL-015: P1_GRADLE_COLLECTOR_VALIDATOR_REVIEW_KEY_MISMATCH
+  RGL-016: P2_GRADLE_LICENSE_CAP_OMISSION_NOT_REPORTED
+retained_external_findings:
+  RGL-001: P1_OPEN_SOURCE_REUSE_AND_REDISTRIBUTION_RIGHTS
+  RGL-002: P1_OPEN_FIXTURE_PROVENANCE_AND_REDISTRIBUTION_RIGHTS
+  RGL-004: P2_OPEN_TOOLCHAIN_LICENSE_AND_NOTICE_DISPOSITION
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48145351936, job_id: 147757727990, conclusion: success}
+  mobile_bindings_pr:
+    run_id: 48145351825
+    android_job: {id: 147757904315, conclusion: success}
+    ios_job: {id: 147757905277, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48145351745
+    run_attempt: 2
+    verify_job: {id: 147771701581, conclusion: success}
+    android_job: {id: 147771703697, conclusion: success}
+    ios_job: {id: 147771698692, conclusion: success}
+    freeze_job: {id: 147773795213, conclusion: success}
+    publish_job: {id: 147771821955, conclusion: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48145337598
+    verify_job: {id: 147757677884, conclusion: success}
+    android_job: {id: 147759391325, conclusion: success}
+    ios_job: {id: 147759391253, conclusion: success}
+    freeze_job: {id: 147762367777, conclusion: success}
+    publish_job: {id: 147757681377, conclusion: skipped_by_non_tag_guard}
+pr_bundle:
+  artifact_id: 16211210696
+  size_bytes: 36591546
+  github_digest: sha256:a823cadb1e92e047e8f3d4adb26ad9b460bec9415eac87a5199c3ad9c39d317d
+  recomputed_outer_sha256: a823cadb1e92e047e8f3d4adb26ad9b460bec9415eac87a5199c3ad9c39d317d
+  payloads: 20
+  manifest_hashes: 20_of_20_PASS
+  nested_archives: ALL_FIVE_PASS
+  inventory_rows: 185
+  producer_review_key_matches: 185
+  validator_review_key_matches: 0
+  unresolved_cargo_items: 40
+  publishable: false
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+branch_protection:
+  api_endpoint: 403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  branch_listing_protected_field: false
+  status: NOT_VERIFIED
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: remediate RGL-014, RGL-015 and RGL-016 as one batch on the existing
+  rotator/release-pipeline-gates-20261208 branch and PR #9. Preserve KEEP entries,
+  resource limits and fail-closed rights gates; add the required synthetic and
+  cross-tool integration tests. Verify the new exact SHA CI, then hand it to a
+  fresh independent AUDITOR. Do not create a second branch or PR. Do not merge,
+  tag, publish, create source-rights approvals, close external gates or mark DONE.
