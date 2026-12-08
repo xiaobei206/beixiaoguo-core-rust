@@ -7861,3 +7861,70 @@ next_task: >-
   Only after those exact-head runs pass, hand the candidate to a fresh independent
   AUDITOR. If a run fails, collect all failed jobs/steps/logs and apply one
   batch on this same branch/PR. Do not merge, tag, Release, or mark DONE.
+
+
+## M7 exact-head CI dispatch checkpoint — unsigned smoke APK fix is under verification
+
+checkpoint_kind: M7_DEVELOPER_NEW_CANDIDATE_CI_DISPATCHED
+checked_at_utc: "2026-12-08T06:38:20Z"
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+rotator_state_parent_sha: 0d4cb0770ad9b0cf266c265d8d1c8f86e2dad036
+
+exact_head_ci:
+  rust_fast:
+    run_id: 48003842883
+    job_id: 147265170612
+    head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: in_progress
+    conclusion: null
+    active_step: Build
+  mobile_bindings:
+    run_id: 48003842913
+    head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: in_progress
+    conclusion: null
+    android:
+      job_id: 147265171052
+      status: in_progress
+      active_step: Configure Android SDK/NDK/CMake
+    ios:
+      job_id: 147265171440
+      status: in_progress
+      active_step: Install pinned header generator
+ci_run_head_sha_verified: true
+candidate_ref_verified: true
+candidate_pr_state: OPEN_DRAFT
+
+racing_checkpoint_correction: >-
+  The previous 06:35 checkpoint saw the Mobile Bindings run still in progress.
+  After it reached a terminal state, the Android job log was fetched and inspected:
+  library debug instrumentation passed 3 tests, minified consumer R8 compile/package
+  succeeded, but installation of release-aar-smoke-release-unsigned.apk failed
+  with INSTALL_PARSE_FAILED_NO_CERTIFICATES before any Release consumer test ran.
+  The root cause and debug-signing-only smoke-fixture fix are documented in the
+  immediately preceding RCA checkpoint; this new code SHA is now under fresh exact-head CI.
+
+failure_counters: {root_attempt_count: 185, strategy_switch_count: 26, infra_failure_count: 1, same_root_failure_streak: 1, last_deep_replan_at_root_attempt_count: 181}
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+merge_authorized: false
+release_authorized: false
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: verify exact-head runs 48003842883 and 48003842913 on SHA
+  80cd24023b8eb7aaec5d8689500aaae339683fc3. Confirm the Android release consumer target
+  APK is now signed and installable, then verify all callbacks and JNI method names
+  under R8 from the instrumentation logs and mapping/merged rules. Confirm iOS and Rust
+  CI, collect exact artifacts, and update the acceptance ledger plus PR body only after
+  these runs all pass. Re-run both required workflows for the final docs-bearing PR head,
+  then hand that exact fully green head to a fresh independent AUDITOR. No merge or Release.
