@@ -18695,3 +18695,95 @@ next_task: >-
   Run applicable CI on the exact new SHA and hand the candidate to an independent
   AUDITOR. Keep PR #9 DRAFT; all four rights/license gates remain OPEN. Do not merge,
   tag, publish, create approval records, close gates or mark DONE.
+
+
+## Developer progress checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — RGL-017 IMPLEMENTED; EXACT SHA CI IN PROGRESS
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-RGL017-0D3293BE-CI-IN-PROGRESS-20261208
+recorded_at_utc: "2026-12-08T22:10Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 9616bf4f79bbee0ec3457e09169adba81520e7d3
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+candidate_diff: 31_commits_ahead_0_behind_8_files_4065_additions_29_deletions
+changed_candidate_paths:
+  - bindings/scripts/collect-gradle-license-inventory.py
+  - bindings/scripts/test-gradle-license-inventory.py
+candidate_blobs:
+  bindings/scripts/collect-gradle-license-inventory.py: d243e5e6a63ac35a7cd4d34634bd77f986d3a8e1
+  bindings/scripts/test-gradle-license-inventory.py: 57bd2da291a86f0d65f058d205a9f2470260d89e
+remediation_status: RGL-017_IMPLEMENTED_EXACT_SHA_CI_IN_PROGRESS_NOT_READY_FOR_AUDITOR
+remediation_details:
+  per_archive_compressed_size_cap: 134217728
+  per_component_compressed_archive_budget: 536870912
+  per_component_zip_member_scan_cap: 4096
+  bounded_raw_central_directory_preflight: true
+  early_stop_after_remaining_member_budget_plus_one: true
+  truncated_status_marks_component_unresolved: true
+  exact_uninspected_license_notice_omission_count: UNKNOWN_NOT_FABRICATED
+  preserved_caps: MAX_LICENSE_FILE_BYTES_524288; MAX_LICENSE_FILES_PER_COMPONENT_24; MAX_COMPONENT_LICENSE_BYTES_2097152; MAX_LICENSE_OMISSION_SAMPLES_16
+  synthetic_tests_added: OVERSIZED_COMPRESSED_ARCHIVE; ZIP_MEMBER_CAP_WITH_LICENSE_AND_NOTICE_BEYOND_IRRELEVANT_ENTRIES; FORGED_LOW_EOCD_COUNT
+exact_sha_ci:
+  head_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  rust_fast_ci_pr:
+    run_id: 48172629356
+    job_id: 147854288377
+    status: completed
+    conclusion: success
+  release_core_sdk_pr:
+    run_id: 48172629169
+    verify_job: {id: 147854287312, status: completed, conclusion: success}
+    android_job: {id: 147855915053, status: in_progress}
+    ios_job: {id: 147855915036, status: queued}
+    publish_job: {id: 147854290133, status: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48172612466
+    verify_job: {id: 147854225729, status: completed, conclusion: success}
+    android_job: {id: 147855793938, status: in_progress}
+    ios_job: {id: 147855794045, status: in_progress}
+    publish_job: {id: 147854228709, status: skipped_by_non_tag_guard}
+  mobile_bindings_ci_pr:
+    run_id: 48172629310
+    android_job: {id: 147854477637, status: in_progress}
+    ios_job: {id: 147854476992, status: in_progress}
+  candidate_audit_sha: PENDING_FRESH_AUDIT_OF_0D3293BE
+  previous_audit_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd_NOT_APPLICABLE_TO_NEW_CANDIDATE
+  previous_reviewed_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd_NOT_APPLICABLE_TO_NEW_CANDIDATE
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+failure_counters:
+  root_attempt_count: 217
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: PRESERVED_NO_CURRENT_SHA_CI_OR_INFRA_FAILURE_OBSERVED
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+background_worker: NONE
+developer_progress_handoff: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-progress-rgl017-0d3293be.md
+developer_progress_handoff_status: APPENDED_TO_ROTATOR_STATE_IN_SAME_STATE_COMMIT
+next_task: >-
+  DEVELOPER: continue polling the exact SHA 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  workflow runs 48172629310 (Mobile Bindings CI PR), 48172629169 (Release Core SDK PR),
+  and 48172612466 (Release Core SDK push). Rust Fast CI PR run 48172629356 and both
+  Release Core SDK verification jobs 147854287312/147854225729 are already successful.
+  Confirm all remaining Android/iOS build and smoke jobs finish successfully, including
+  job/step conclusions on the exact SHA. If green, persist a final Developer checkpoint
+  and hand off to an independent AUDITOR; if any fail, fetch all failed logs and batch-fix
+  on the existing branch/PR, then revalidate the new exact SHA. Keep PR #9 DRAFT and all
+  four rights/license gates OPEN; do not merge, approve, tag, publish or mark DONE.
