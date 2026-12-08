@@ -85,7 +85,7 @@ candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
 candidate_pr_removed_paths: 0
 parity_matrix_changed: false
-candidate_audit_sha: 61a5e2169a3f9c8ce5a361b52f48a17024d36971
+candidate_audit_sha: c401460bc270270c54d7cc04e67458fd6fa14f70
 previous_candidate_audit_sha: 98f91741f1d3f5269523cfea50d94da0cc8891e1
 candidate_reviewed_sha: null
 candidate_audit_decision: AUDIT_PASS_TO_REVIEWER_WITH_P2_FOLLOW_UP
@@ -95,7 +95,7 @@ previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-aud
 candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ae2677bf.md
 candidate_audit_counts: {p0: 0, p1: 0, p2: 1}
 candidate_audit_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
-candidate_audit_handoff_sha: 13f639f3bfd13d4592fcfba1200e7c0bdde12273
+candidate_audit_handoff_sha: b1d156ae298874bd8bc381f4fa9a3244d74c78be
 candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-reviewer-ae2677bf.md
 candidate_developer_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
 candidate_developer_handoff_blob_sha: a13432bed6b1a5c36044516cd80f7eedc1e0d096
@@ -109,7 +109,7 @@ historical_branches:
   - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T08:32:47.195Z"
+last_status_refresh_utc: "2026-12-08T08:34:16.425Z"
 next_task: >-
   REVIEWER: independently re-read live main, rotator-state, full PR #7 diff/head,
   exact-head Rust Fast and Mobile Bindings jobs/logs, the fresh independent audit report,
@@ -9304,3 +9304,26 @@ next_task: >-
   REVIEWER independently verifies the live candidate and this report, explicitly accepts
   AUD-M7-018 with owner/deadline/verification condition or returns one consolidated batch.
   No merge, tag, Release or DONE is authorized by this audit.
+
+
+## M7 audit evidence precision correction — API floor source made explicit
+
+checkpoint_kind: M7_AUDITOR_EVIDENCE_CORRECTION
+checked_after_utc: "2026-12-08T08:34:16.425Z"
+role: AUDITOR
+next_role: REVIEWER
+state_parent_sha: 5f70459bc43dd707143e723eb1f289ef803753a5
+reviewed_candidate_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ae2677bf.md
+audit_report_blob_sha: c401460bc270270c54d7cc04e67458fd6fa14f70
+audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-reviewer-ae2677bf.md
+audit_handoff_blob_sha: b1d156ae298874bd8bc381f4fa9a3244d74c78be
+correction: >-
+  Corrected an evidence wording error: the downloaded ELF .note.android.ident records show
+  NDK r27c / revision 27.2.12479018, not an explicit Android API-level field. The API-24
+  build floor is evidenced by the repository's explicit aarch64-linux-android24-clang and
+  x86_64-linux-android24-clang target linker configuration. No current API-23 runtime crash
+  or API-24-only strong import was established; AUD-M7-018 remains a P2 compatibility-validation gap.
+audit_decision_unchanged: AUDIT_PASS_TO_REVIEWER_WITH_P2_FOLLOW_UP
+audit_counts: {p0: 0, p1: 0, p2: 1}
+next_role: REVIEWER

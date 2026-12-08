@@ -33,7 +33,7 @@ Independent audit rechecked and closed:
 
 ## Explicit P2 to decide
 
-`AUD-M7-018` — Android minSdk 23 is declared, but the Rust Core is built with API-24 target linkers and no API-23 emulator load/smoke currently exists. The artifact ELF metadata says Android 24; CI smoke uses Android 35. The auditor did **not** demonstrate a present API-23 crash, so this is recorded P2 rather than a blocker.
+`AUD-M7-018` — Android minSdk 23 is declared, but the Rust Core is built with API-24 target linkers and no API-23 emulator load/smoke currently exists. The build script explicitly uses `aarch64-linux-android24-clang` and `x86_64-linux-android24-clang`; the downloaded ELF notes identify NDK r27c / 27.2.12479018, not a separate API-level field. CI smoke uses Android 35. The auditor did **not** demonstrate a present API-23 crash, so this is recorded P2 rather than a blocker.
 
 Required owner: DEVELOPER. Required deadline: before any public distribution/release of an AAR that continues to claim minSdk 23. Verification condition: either build Core for API 23 and run a bounded API-23 smoke for both arm64-v8a and x86_64, including an injected-host callback path, or raise/document the package minimum to API 24 and validate that contract. Reviewer must explicitly accept this as a follow-up with owner, milestone/deadline and validation condition, or send one consolidated batch back to DEVELOPER.
 
