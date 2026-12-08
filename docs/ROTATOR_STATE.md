@@ -12431,3 +12431,70 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Re-poll exact-head b419242dd43e85458dea5219a03d4b60d3a426c4 workflow runs for completion? These are superseded; do not use them as final proof. Focus current 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e runs: Release Core SDK push/PR Android+iOS jobs and Mobile Bindings Android+iOS jobs. Verify the previous lipo -version failure is cleared by success of the new Apple toolchain inventory step; then inspect Android Gradle license collector artifacts and verify the full assembled candidate bundle plus every SHA256SUMS.txt line. Only after all exact-current-head evidence passes may the candidate go to independent AUDITOR. Keep all four gates OPEN; no merge, tag, public Release or DONE.
+
+
+# Latest live checkpoint — checksum manifest/publish asset set mismatch fixed; exact-head CI restarted
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-8a2b4a7-PUBLISH-ASSET-SET-20261208T141417Z
+recorded_at_utc: 2026-12-08T14:14:17.716Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: EXACT_HEAD_CI_RUNNING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: fdf7171709b9f7f43b6a6309fdbc526ad03905e6
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+candidate_docs_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+candidate_release_workflow_blob_sha: aa595f9a512cfbc374f6e11a040474d1694dedf8
+candidate_diff: {commits: 8, files: 6, additions: 1501, deletions: 23, behind_by: 0}
+latest_p1_finding_and_fix:
+  finding_id: REL-PUBLISH-001
+  severity: P1
+  description: "The final checksum manifest contained four Android component license evidence files that the GitHub Release files list omitted. The publish step re-verified SHA256SUMS.txt but would attach a different asset set, so the published checksum manifest would refer to four non-attached files."
+  evidence_previous_candidate_sha: 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e
+  evidence_artifacts: {push_bundle_id: 16174439598, pr_bundle_id: 16176216547}
+  fix_commit_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+  fixed_paths:
+    - release-output/android-component-license-inventory.tsv
+    - release-output/android-component-license-files.zip
+    - release-output/android-component-license-report.md
+    - release-output/android-component-license-summary.json
+  verified_live_publish_list: all_four_paths_present
+  verification_method: "Re-read workflow from current branch; exact publish-release files list now contains all four entries before SHA256SUMS.txt."
+  post_fix_exact_head_ci: PENDING
+prior_lipo_workflow_remediation:
+  fix_commit_sha: c0e2a0150fceb23e4bbc490efb02a311c3cb5b89
+  fix: "lipo -version replaced with xcrun --find lipo path inventory; current candidate's push iOS build passed on preceding SHA 334cf..."
+  current_head_requires_reverification: true
+current_exact_head_ci:
+  release_core_sdk_push:
+    run_id: 48078955547
+    head_sha: "8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf"
+    jobs: [{"id":147521427647,"name":"Exact-source checks, parity, headers, docs and SBOM","status":"in_progress","conclusion":null}]
+  pull_request_runs_for_exact_head: [{"id":48078971949,"name":"Rust Fast CI","status":"in_progress","conclusion":null},{"id":48078971894,"name":"Release Core SDK","status":"in_progress","conclusion":null},{"id":48078971872,"name":"Mobile Bindings CI","status":"pending","conclusion":null}]
+  known_run_ids: {release_core_sdk_push: 48078955547, release_core_sdk_pr: 48078971894, mobile_bindings_pr: 48078971872, rust_fast_pr: 48078971949}
+previous_candidate_334cf_evidence_not_final_for_new_head:
+  rust_fast_pr: {run_id: 48077463627, conclusion: SUCCESS}
+  release_push: {run_id: 48077442873, verify: SUCCESS, android: SUCCESS, ios: SUCCESS, assemble_bundle: SUCCESS}
+  release_pr: {run_id: 48077464111, verify: SUCCESS, android: SUCCESS, ios: SUCCESS, assemble_bundle: SUCCESS}
+  mobile_bindings: {run_id: 48077463662, android: SUCCESS, ios: IN_PROGRESS_AT_LAST_CHECK}
+  bundle_checks: "Both previous-head candidate bundles independently checked locally: all 20 SHA256SUMS entries pass, every listed asset exists, source_sha metadata exact, four new Android license evidence files included. This validates the manifest-vs-publish discrepancy and old head only."
+current_head_complete_bundle_status: NOT_YET_AVAILABLE
+candidate_review_status: NOT_YET_AUDITED
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 211
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Verify exact-head CI for 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf across Release Core SDK push/PR, Rust Fast CI and Mobile Bindings CI. Confirm all required native platform builds succeed, the new candidate bundle includes the four newly published license-evidence files, exact SHA256SUMS.txt lines pass, and the tag publish list equals every manifest item except SHA256SUMS.txt. Inspect failures and repair on this same PR in one batch. Even after CI passes, keep all source-rights, fixture-origin, toolchain licensing and NOTICE gates OPEN; no merge/tag/public release/DONE before independent audit and review.
