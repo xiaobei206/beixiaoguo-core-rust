@@ -3823,3 +3823,108 @@ next_task: >-
   on this existing branch/PR. No self-audit, Reviewer handoff, merge, tag or Release.
 
 No background worker or future-session execution was started.
+
+
+
+## M7 DEVELOPER exact-head CI recheck — Android emulator packaged-JNI smoke still in progress (2026-12-08 UTC)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_ANDROID_EMULATOR_SMOKE_IN_PROGRESS
+checked_at_utc: "2026-12-08T01:26:00Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: a9cca25c58b3537201df53489db28259956b402b
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_compare: ahead_by_35; behind_by_0; changed_files=38; additions=6335; deletions=21
+scope: 38 changed files are within the M7 allowed paths and shared allowlist; docs/PARITY_MATRIX.md is not changed.
+
+exact_head_ci:
+  rust_fast:
+    workflow: Rust Fast CI
+    run_id: 47958375840
+    job_id: 147114053043
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+    passed_tests: 242
+    failed_tests: 0
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    dependency_license_advisory: "advisories=ok; bans=ok; licenses=ok; sources=ok"
+    skipped_steps: [M0_seed_report_not_applicable]
+  mobile_bindings:
+    workflow: Mobile Bindings CI
+    run_id: 47958375370
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    conclusion: null
+    ios:
+      job_id: 147114176651
+      status: completed
+      conclusion: success
+      simulator_smoke: "PASS — exact XCFramework ABI, ProfileJSON, concurrent Cancel, and close/drain"
+      artifact:
+        id: 16122961583
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 34736100
+        sha256: d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8
+        workflow_run_id: 47958375370
+        workflow_run_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+        expired: false
+    android:
+      job_id: 147114175875
+      status: in_progress
+      conclusion: null
+      successful_steps: [setup, checkout, Rust_toolchain, Java, Android_SDK_NDK_CMake, Gradle, pinned_cbindgen, generated_header_verification, M7_tests_and_verify_m7, AAR_build_and_archive_inspection]
+      active_step: "Boot Android emulator and execute packaged JNI smoke tests"
+      active_step_number: 11
+      upload_artifact_step_number: 12
+      upload_artifact_status: pending
+      artifact: NOT_YET_PRESENT
+    exact_head_required_ci: INCOMPLETE_UNTIL_ANDROID_JOB_AND_WORKFLOW_COMPLETE
+
+candidate_acceptance_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+main_parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+candidate_audit_sha: null
+historical_prior_audit:
+  audited_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  findings: {P0: 0, P1: 4, P2: 4}
+  disposition: HISTORICAL_ONLY_NOT_AN_AUDIT_OF_CURRENT_SHA
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+  rationale: "No failed step is present. Rust Fast and iOS platform CI are green on the exact candidate SHA. Android packaged JNI emulator smoke remains active; upload is pending. No infrastructure failure or engineering failure is confirmed."
+
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Re-fetch Mobile Bindings run 47958375370 and Android job 147114175875
+  on exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. Once step 11 completes,
+  fetch and inspect the completed Android job log, require the Android job and entire
+  Mobile Bindings workflow to conclude success, and verify the uploaded Android AAR
+  artifact ID, size, SHA-256 and workflow_run.head_sha. Confirm both iOS and Android
+  artifacts are bound to the same exact SHA. Only then refresh the PR description and
+  Developer-to-AUDITOR handoff, persist the role transition, and request independent
+  AUDITOR review. If a real step fails, gather all failed step/log evidence and fix one
+  remediation batch on the same branch/PR. Do not self-audit, hand off to REVIEWER,
+  merge, tag, or release.
+
+No background worker or future-session execution was started.
