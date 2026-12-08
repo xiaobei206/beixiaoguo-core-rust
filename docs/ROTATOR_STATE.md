@@ -16855,3 +16855,72 @@ push_attempt4_jobs: [{"id":147724637606,"name":"Build iOS 15 XCFramework","statu
 correction_to_prior_checkpoint: "Any illustrative assembly job ID in the preceding checkpoint is not a real ID and must not be used. On continuation, enumerate the current run's jobs and dynamically use the exact assembly job ID returned by the live GitHub API; until then, record assembly as NOT_YET_PRESENT."
 next_task: >-
   Continue DEVELOPER for exact SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll Release Core SDK push run 48128435831 / attempt 4 and its exact live iOS job 147724637606. If it completes successfully, query that run's current jobs collection, locate assemble-release-candidate by name rather than assuming an ID, and verify the full push bundle with the same SHA256/ZIP/nested checks as the PR bundle. If the queued job again ends cancelled with runner_id null, runner_name empty/null and zero steps, capture that exact attempt evidence; keep failure counters unchanged unless a concrete infrastructure root cause is established. Keep all rights gates OPEN and do not merge, tag, publish, or mark DONE.
+
+
+---
+
+# Developer live checkpoint — branch-push iOS attempt 4 remains queued without steps
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PUSH-IOS-RETRY4-LIVE-POLL-20261208T1858Z
+recorded_at_utc: "2026-12-08T18:58:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: a680f92c7b586f20ed3753a6dbf0af81d0880581
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, attempt: 1, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success, job_id: 147697787415, all_executed_steps_success: true}
+  mobile_bindings_ci_pr: {run_id: 48128453211, attempt: 1, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success, android_job: [147699701104, success], ios_job: [147699701671, success]}
+  release_core_sdk_pr: {run_id: 48128453238, attempt: 3, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success, verify: [147721530124, success], android_aar: [147721531235, success], ios_xcframework: [147721528408, success], assemble_release_candidate: [147723757391, success], publish: [147721531364, skipped_non_publishing_pr]}
+  release_core_sdk_push:
+    run_id: 48128435831
+    event: push
+    attempt: 4
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    updated_at_utc: "2026-12-08T18:55:49Z"
+    jobs:
+      verify: {id: 147724639851, status: completed, conclusion: success, executed_steps: 27, all_executed_steps_success: true}
+      android_aar: {id: 147724640435, status: completed, conclusion: success, executed_steps: 14, all_executed_steps_success: true}
+      ios_xcframework: {id: 147724637606, status: queued, conclusion: null, runner_id: null, runner_name: null, executed_steps: 0}
+      publish: {id: 147724641045, status: completed, conclusion: skipped_non_tag_push}
+      assemble_release_candidate: NOT_YET_PRESENT
+    live_artifacts: [release-android-assets: 16199084057, release-metadata: 16198054433]
+    full_release_candidate_bundle: NOT_YET_ASSEMBLED
+    retry_reason: "Prior push iOS attempt was cancelled in queue without steps; current attempt 4 still queued. No proven root cause."
+verified_pr_bundle:
+  artifact_id: 16201713296
+  run_id: 48128453238
+  digest: sha256:d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+  downloaded_archive_sha256_matches_digest: true
+  zip_integrity: PASS
+  payloads: 20
+  manifest_hashes: 20_of_20_pass
+  source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on exact candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Re-poll Release Core SDK push run 48128435831 / attempt 4 and exact live iOS job 147724637606. It is still queued with no runner and zero steps, so do not retry while queued and do not infer a failure. If it completes successfully, query the current run jobs and locate assemble-release-candidate by job name, then independently verify the full push bundle digest against downloaded ZIP SHA-256, ZIP integrity, exact 20 payload paths plus SHA256SUMS.txt, all manifest hashes, source SHA/package version/provenance, and nested XCFramework contents; compare all payloads with the already verified PR artifact 16201713296 and classify run-scoped differences. If another queued zero-step cancellation occurs, preserve exact raw evidence and try an allowed exact-job retry only after the job is cancelled; do not increment infra_failure_count without a confirmed cause. Only after full push bundle verification and cross-run comparison should the PR body and fresh Developer-to-Auditor handoff be refreshed. Keep all four rights/license gates OPEN; no merge, tag, publication, rights approval or DONE.
