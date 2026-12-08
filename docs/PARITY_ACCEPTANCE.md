@@ -449,3 +449,23 @@ These digests identify the downloaded GitHub workflow ZIP archives only. They ar
 #### Independent review and retained gates
 
 This is developer evidence only. `AUD-M8-001` and `AUD-M8-004` remain reopened P1 findings pending fresh independent AUDITOR review of this exact candidate. The prior fixes for `AUD-M8-002` and `AUD-M8-003` are retained. `AUD-M6-007` remediation remains pending independent verification; `AUD-M7-018` remains pending independent audit/Reviewer disposition. `PM-FIXTURE-029_GLOBAL_AUDIT` and `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remain open. The provenance supplements and Git-blob identities do not establish authorship or redistribution permission. No merge, tag, public AAR/XCFramework, GitHub Release, public SDK asset or DONE status is authorized. A technical acceptance may advance at most to `RELEASE_CANDIDATE`; rights and published-asset gates remain separate.
+
+
+### M8 final technical acceptance — independent Reviewer recheck and merge
+
+- Work item / failure group: `M8-FULL-AUDIT-RELEASE-GATES-001`.
+- Base main SHA before merge: `5bf7a6325001b95307760f2cfc32022947fa1570`.
+- Accepted implementation/code SHA: `97ca3a392391449e572501e9412d7d97128b3a43`.
+- Final documentation-bearing PR head reviewed: `6ff165347233b5b135d9977a50781e4444526770`.
+- PR #8 merge SHA (verified as the immediate post-merge `main` HEAD): `8b1805a2a188476d87bc29cfab76491b77c0c921`.
+- Candidate diff: 17 files, +2,519 / -28. The Go compatibility matrix is unchanged at `docs/PARITY_MATRIX.md` blob `27354bd84ee3c1fc9a62dee9c90d01c86593638d`.
+- Independent Auditor report: `audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-ce07b83.md`, blob `743dfc23cb5d079dde17009b577d1d60b3f86970`, original decision `AUDIT_PASS_WITH_P2_FOLLOW_UP` (P0=0, P1=0, P2=1).
+- Final independent Reviewer report and focused recheck: `audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-reviewer-6ff1653.md`, blob `878720ba49a5634c7c1d6756b49d64b477acf86a`.
+- The prior Reviewer return item `AUD-M8-005` was closed after confirming that the only delta from the prior docs head `ce07b83ea9eb59d271527229a5d1999ba1322518` was the two-line status correction in `docs/RELEASE_RIGHTS_INVENTORY.md` (current blob `96a1b563c071eaf02b4efcdc8221db0891980359)). No production/test/fixture/manifest/KEEP/workflow change occurred in that correction.
+- Formal technical dispositions: `AUD-M8-001` and `AUD-M8-004` CLOSED / FIX VERIFIED; `AUD-M6-007` technically remediated and Reviewer-accepted; `AUD-M7-018` API-24 package alternative Reviewer-accepted; `AUD-M8-005` CLOSED / FIX VERIFIED. No open P0/P1 remains.
+- Exact documentation-bearing PR-head CI: Rust Fast run `48066887146`, job `147479122218`; Mobile Bindings run `48066887169`, Android job `147479121873`, iOS job `147479122335`. All runs/jobs completed successfully on exact PR head `6ff165347233b5b135d9977a50781e4444526770`, including Format/Clippy/Build/Test/`parity-cli verify-m8`/license-advisory checks and Android/iOS header, ABI, native contract, package build and emulator/simulator smoke steps.
+- Exact-run workflow ZIP artifacts: Android artifact `16171390229`, 2,031,172 bytes, archive SHA-256 `90f40201882a3a226cb624c445e29dfc517cd022ec8aa142fc28c659976970ba`; iOS 15 artifact `16170107993`, 35,134,482 bytes, archive SHA-256 `6ce7064aef2a69df97f34881baa92ac164f654b8a9b8cbf7c264d2df161f407e`. These identify workflow ZIP archives only, not extracted or published assets.
+- Verification limits: no local Rust/Gradle/Xcode toolchains were run by this Rotator node. CI/synthetic fixtures/emulator/simulator checks do not establish live-upstream parity, physical-device support, production signing/credentials, DRM behavior, production performance/RSS or redistribution rights.
+- **Decision: M8 TECHNICAL ACCEPTANCE; PR #8 MERGED; technical status `RELEASE_CANDIDATE`.**
+- **Release remains `BLOCKED_ON_RIGHTS`.** `PM-FIXTURE-029_GLOBAL_AUDIT` remains OPEN pending independent fixture-by-fixture origin/provenance acceptance. `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION. Resolved production/build/test dependency licenses, NOTICE/attribution, valid maintainer/source-rights authorization, release workflow, and SHA-256 verification of the actual published AAR, XCFramework, C header, SDK docs and SBOM are still required.
+- No tag, public Release, public SDK asset, source-rights approval or DONE status is authorized by this technical acceptance. The next work item is a separate release-rights/license gate review; no new Milestone branch is authorized by this record.
