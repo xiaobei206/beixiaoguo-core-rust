@@ -12386,3 +12386,48 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Verify all exact-current-head workflows for 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e: Release Core SDK push and PR, Rust Fast CI, and Mobile Bindings CI. Inspect failures and fix in one batch on PR #9. Once all current-head CI passes, inspect both release Android and iOS artifact jobs, then validate the complete non-publishing candidate bundle, its exact source SHA and all SHA256SUMS.txt entries. Only then pass to independent AUDITOR. Keep all four release gates OPEN; do not merge, tag, publish or mark DONE.
+
+
+# Latest live checkpoint — exact-head static/release checks green; platform builds still running
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-334cfdf-PLATFORM-BUILDS-20261208T141044Z
+recorded_at_utc: 2026-12-08T14:10:44.505Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; PLATFORM_BUILDS_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 168e39b78d3fca04001cb3e0c7b8f915e7948c82
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e
+candidate_docs_sha: 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e
+candidate_release_workflow_blob_sha: 9ad4b3aeb820cab119e30e860bfde68611be4d77
+candidate_diff: {commits: 7, files: 6, additions: 1497, deletions: 23, behind_by: 0}
+current_exact_head_ci:
+  release_core_sdk_push: {run_id: 48077442873, head_sha: "334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e", verify_job: {id: 147516054389, conclusion: SUCCESS}, android_job: {id: 147517602322, status: IN_PROGRESS}, ios_job: {id: 147517602185, status: IN_PROGRESS}}
+  release_core_sdk_pr: {run_id: 48077464111, head_sha: "334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e", verify_job: {id: 147516135400, conclusion: SUCCESS}, android_job: {id: 147517484677, status: IN_PROGRESS}, ios_job: {id: 147517484661, status: IN_PROGRESS}}
+  rust_fast_pr: {run_id: 48077463627, job_id: 147516131761, head_sha: "334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e", conclusion: SUCCESS}
+  mobile_bindings_pr: {run_id: 48077463662, head_sha: "334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e", android_job: {id: 147516309863, status: IN_PROGRESS}, ios_job: {id: 147516309243, status: IN_PROGRESS}}
+available_artifacts_exact_or_historical:
+  current_push_metadata: {artifact_id: 16175283708, source_sha: "334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e", scope: METADATA_ONLY}
+  current_pr_metadata: {artifact_id: 16175760581, source_sha: "334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e", scope: METADATA_ONLY}
+  prior_b419_push_metadata: {artifact_id: 16175755114, source_sha: b419242dd43e85458dea5219a03d4b60d3a426c4, archive_sha256: "2ed1ca2dd20eb777f039167c976e66edc10438f1f4fce1407382f7558a9da284", scope: METADATA_ONLY}
+  prior_b419_pr_metadata: {artifact_id: 16174863933, source_sha: b419242dd43e85458dea5219a03d4b60d3a426c4, archive_sha256: "d98e63e7a1234f030aae4fd8601206653469584d9d30c732deda83cb14b195ea", cargo_packages: 44, cargo_noassertion_rows: 0, cargo_license_text_missing_rows: 0, sbom_packages: 44, sbom_version: SPDX-2.3, scope: METADATA_ONLY}
+candidate_complete_bundle_status: NOT_YET_AVAILABLE
+candidate_review_status: NOT_YET_AUDITED
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 210
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Re-poll exact-head b419242dd43e85458dea5219a03d4b60d3a426c4 workflow runs for completion? These are superseded; do not use them as final proof. Focus current 334cfdf29e0242ea9c456ed3edba46a3ddf9ee1e runs: Release Core SDK push/PR Android+iOS jobs and Mobile Bindings Android+iOS jobs. Verify the previous lipo -version failure is cleared by success of the new Apple toolchain inventory step; then inspect Android Gradle license collector artifacts and verify the full assembled candidate bundle plus every SHA256SUMS.txt line. Only after all exact-current-head evidence passes may the candidate go to independent AUDITOR. Keep all four gates OPEN; no merge, tag, public Release or DONE.
