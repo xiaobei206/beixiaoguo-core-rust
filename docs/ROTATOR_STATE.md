@@ -8883,3 +8883,73 @@ next_task: >-
   an independent AUDITOR. If it fails, fetch the completed Android job logs, classify the actual
   failing step/root cause, and batch-fix on the same branch/PR without resetting counters. No
   merge, tag, Release or DONE.
+
+
+## M7 DEVELOPER checkpoint — repair Android Companion assertion and restore valid Mobile Bindings workflow
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_COMPANION_SMOKE_WORKFLOW_REPAIR
+checked_after_utc: "2026-12-08T08:03:30Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 515cc05376e6a97b06e3d6359eebe0856e41057a
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_implementation_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_pr_head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+candidate_workflow_blob_sha: f4d5b6878e47cd880a80aea2aacffdea16ae2b3c
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+parity_matrix_changed: false
+local_toolchain: UNAVAILABLE_CI_ONLY
+
+prior_exact_head_evidence:
+  head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+  rust_fast: {run_id: 48013908836, conclusion: success, tests: "253 passed / 0 failed"}
+  mobile_bindings: {run_id: 48013909121, conclusion: failure}
+  android_job: {job_id: 147298422216, conclusion: failure, failed_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"}
+  android_failure: "Build, install, header verification, M7 tests/verifier, AAR inspection and 3 library instrumentation tests succeeded. The smoke script exited at the R8 mapping assertion requiring an identity-mapped BeixiaoguoClient$Companion field to appear literally in mapping.txt. Because it failed before manual am instrument, this run does not establish whether the field survives at runtime."
+  ios: {job_id: 147298421623, conclusion: success, artifact_id: 16146608153, archive_size_bytes: 35128326, archive_sha256: "a6383becc8c4871d92137214e9c592cdd82e631202f17385c335c3cb27c311fe"}
+
+subsequent_workflow_definition_failures:
+  - {run_id: 48015380353, head_sha: ae390b2a8415addbad408e63495d9ea87b3f13cb, event: push, conclusion: failure, jobs: 0}
+  - {run_id: 48015471553, head_sha: c5bbec77015852e9e364f524252a6706005cce28, event: push, conclusion: failure, jobs: 0}
+  - {run_id: 48015577054, head_sha: 15334871dba0b6d4c394e8630ae55c0dc45ab77d, event: push, conclusion: failure, jobs: 0}
+  root_cause: "An earlier block replacement left the tail of the old conditional and a duplicate artifact/iOS job outside the correct workflow structure. The file content at 153348... visibly had orphaned top-level shell lines after the first valid iOS job; GitHub created failed workflow-path runs with no jobs."
+  remediation: "On the same M7 branch/PR, retain the merged consumer keep-rule assertion and runtime instrumentation, and truncate the malformed duplicate tail after the first complete iOS artifact step. Current workflow blob is f4d5b6878e47cd880a80aea2aacffdea16ae2b3c; one iOS job remains and the orphaned tail is absent."
+
+latest_exact_head_ci:
+  head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+  rust_fast: {run_id: 48015950110, status: queued, conclusion: null}
+  mobile_bindings: {run_id: 48015949953, status: queued, conclusion: null}
+  current_pr: {number: 7, state: open, draft: true, base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006, head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11}
+  current_workflow_contract: "Release consumer stays minified, androidTest APK stays Debug/unminified, the merged ProGuard config must retain the public Companion field and runtime instrumentation must execute both Release smoke tests. No test is removed or weakened."
+
+failure_group_id: M7-FFI-MOBILE-001
+root_attempt_count: 196
+strategy_switch_count: 30
+infra_failure_count: 1
+same_root_failure_streak: 3
+last_deep_replan_at_root_attempt_count: 181
+retained_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+candidate_audit_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_audit_decision: PENDING_FRESH_INDEPENDENT_REAUDIT_ON_FINAL_DOCUMENTED_HEAD
+candidate_audit_counts_last_independent_review: {p0: 0, p1: 1, p2: 2}
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the existing M7 branch/PR #7. Verify the exact-head Rust Fast CI
+  run 48015950110 and Mobile Bindings CI run 48015949953 on SHA
+  12d1f4f69835a3a10340a5daaba7d022575d0b11. In Android, confirm the corrected workflow
+  reaches manual instrumentation on the R8-minified Release target and both smoke tests plus
+  JNI callback counters pass; inspect iOS artifact and exact-head results. If any step fails,
+  fetch all failing jobs/steps/logs and batch-fix on the same branch without resetting counters.
+  When both workflows pass, append precise acceptance/artifact evidence, correct PR #7 body,
+  verify the resulting docs-bearing head and applicable CI, then hand the exact final diff to
+  independent AUDITOR. No merge, tag, Release or DONE.
