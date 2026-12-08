@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZIP_DEFLATED, ZipFile
 
 SCRIPT = Path(__file__).with_name("collect-gradle-license-inventory.py")
@@ -289,6 +290,41 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertEqual(sum(len(data) for _, data in texts), MODULE.MAX_COMPONENT_LICENSE_BYTES)
         self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS")
         self.assertTrue(any("META-INF/NOTICE.txt" in item and "aggregate-byte cap" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_oversized_compressed_archive_is_skipped_and_unresolved(self):
+        with patch.object(MODULE, "MAX_COMPRESSED_ARCHIVE_BYTES", 64):
+            texts, status, omissions = self._collect_fixture_members([
+                ("META-INF/LICENSE", b"synthetic license text"),
+            ])
+        self.assertEqual(texts, [])
+        self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_ARCHIVE_SCAN_TRUNCATED")
+        self.assertTrue(any("compressed archive size cap 64 bytes exceeded" in item for item in omissions))
+        self.assertTrue(any("exact uninspected LICENSE/NOTICE omission count is unknown" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_member_scan_cap_skips_archive_with_license_and_notice_beyond_irrelevant_entries(self):
+        members = [
+            (f"META-INF/INDEX-{index:02d}.txt", b"irrelevant metadata")
+            for index in range(4)
+        ]
+        members.extend([
+            ("META-INF/LICENSE", b"license beyond scan cap"),
+            ("META-INF/NOTICE.txt", b"notice beyond scan cap"),
+        ])
+        with patch.object(MODULE, "MAX_ZIP_MEMBERS_PER_COMPONENT", 4):
+            texts, status, omissions = self._collect_fixture_members(members)
+        self.assertEqual(texts, [])
+        self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_ARCHIVE_SCAN_TRUNCATED")
+        self.assertTrue(any("ZIP member scan cap 4" in item for item in omissions))
+        self.assertTrue(any("exact uninspected LICENSE/NOTICE omission count is unknown" in item for item in omissions))
+        self.assertFalse(any("file-count=" in item for item in omissions))
         self.assertTrue(MODULE.row_needs_independent_disposition({
             "license_declared": "MIT",
             "license_text_status": status,

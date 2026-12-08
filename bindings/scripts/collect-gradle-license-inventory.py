@@ -11,9 +11,10 @@ import csv
 import hashlib
 import json
 import re
+import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 COORD_RE = re.compile(
@@ -24,6 +25,15 @@ MAX_LICENSE_FILE_BYTES = 512 * 1024
 MAX_COMPONENT_LICENSE_BYTES = 2 * 1024 * 1024
 MAX_LICENSE_FILES_PER_COMPONENT = 24
 MAX_LICENSE_OMISSION_SAMPLES = 16
+MAX_COMPRESSED_ARCHIVE_BYTES = 128 * 1024 * 1024
+MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES = 512 * 1024 * 1024
+MAX_ZIP_MEMBERS_PER_COMPONENT = 4096
+_ZIP_EOCD_SIGNATURE = b"PK\x05\x06"
+_ZIP64_EOCD_LOCATOR_SIGNATURE = b"PK\x06\x07"
+_ZIP64_EOCD_SIGNATURE = b"PK\x06\x06"
+_ZIP_EOCD_RECORD = struct.Struct("<4s4H2LH")
+_ZIP64_EOCD_LOCATOR_RECORD = struct.Struct("<4sLQL")
+_ZIP64_EOCD_RECORD = struct.Struct("<4sQ2H2L4Q")
 SDK_PACKAGES = (
     "platform-tools/package.xml",
     "platforms/android-35/package.xml",
@@ -180,6 +190,61 @@ def safe_component(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
 
 
+def zip_archive_member_count(path: Path) -> int | None:
+    """Read ZIP member count from the bounded end records without opening the archive."""
+    try:
+        file_size = path.stat().st_size
+        if file_size < _ZIP_EOCD_RECORD.size:
+            return None
+        tail_size = min(
+            file_size,
+            _ZIP_EOCD_RECORD.size + 65535 + _ZIP64_EOCD_LOCATOR_RECORD.size,
+        )
+        with path.open("rb") as handle:
+            handle.seek(file_size - tail_size)
+            tail = handle.read(tail_size)
+            search_end = len(tail)
+            while True:
+                eocd_position = tail.rfind(_ZIP_EOCD_SIGNATURE, 0, search_end)
+                if eocd_position < 0:
+                    return None
+                if eocd_position + _ZIP_EOCD_RECORD.size <= len(tail):
+                    record = _ZIP_EOCD_RECORD.unpack_from(tail, eocd_position)
+                    comment_length = record[7]
+                    if eocd_position + _ZIP_EOCD_RECORD.size + comment_length == len(tail):
+                        _, disk_number, directory_disk, entries_on_disk, entries_total, _, _, _ = record
+                        if disk_number != 0 or directory_disk != 0:
+                            return None
+                        if entries_total != 0xFFFF:
+                            return entries_total if entries_on_disk == entries_total else None
+
+                        locator_position = eocd_position - _ZIP64_EOCD_LOCATOR_RECORD.size
+                        if locator_position < 0:
+                            return None
+                        locator = _ZIP64_EOCD_LOCATOR_RECORD.unpack_from(tail, locator_position)
+                        if (
+                            locator[0] != _ZIP64_EOCD_LOCATOR_SIGNATURE
+                            or locator[1] != 0
+                            or locator[3] != 1
+                        ):
+                            return None
+                        handle.seek(locator[2])
+                        zip64_record = handle.read(_ZIP64_EOCD_RECORD.size)
+                        zip64 = _ZIP64_EOCD_RECORD.unpack(zip64_record)
+                        if (
+                            zip64[0] != _ZIP64_EOCD_SIGNATURE
+                            or zip64[1] < 44
+                            or zip64[4] != 0
+                            or zip64[5] != 0
+                            or zip64[6] != zip64[7]
+                        ):
+                            return None
+                        return zip64[7]
+                search_end = eocd_position
+    except (OSError, OverflowError, struct.error, ValueError):
+        return None
+
+
 def collect_license_texts(
     cache_root: Path, group: str, artifact: str, version: str
 ) -> tuple[list[tuple[str, bytes]], str, list[str]]:
@@ -194,6 +259,9 @@ def collect_license_texts(
     collected: list[tuple[str, bytes]] = []
     total_bytes = 0
     unsafe_member_count = 0
+    scanned_archive_bytes = 0
+    scanned_zip_members = 0
+    scan_truncated = False
     cap_omissions: list[str] = []
     cap_omission_counts = {
         "per-file": 0,
@@ -206,10 +274,64 @@ def collect_license_texts(
         if len(cap_omissions) < MAX_LICENSE_OMISSION_SAMPLES:
             cap_omissions.append(detail)
 
+    def record_scan_truncation(detail: str) -> None:
+        if len(cap_omissions) < MAX_LICENSE_OMISSION_SAMPLES:
+            cap_omissions.append(detail)
+
     for package in artifacts:
         try:
+            archive_size = package.stat().st_size
+        except OSError:
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: archive size could not be checked; ZIP scan skipped"
+            )
+            continue
+        if archive_size > MAX_COMPRESSED_ARCHIVE_BYTES:
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: compressed archive size cap "
+                f"{MAX_COMPRESSED_ARCHIVE_BYTES} bytes exceeded ({archive_size} bytes); ZIP scan skipped"
+            )
+            continue
+        if scanned_archive_bytes + archive_size > MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES:
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: component compressed-archive budget "
+                f"{MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES} bytes would be exceeded; "
+                "this and later archives were not scanned"
+            )
+            break
+        scanned_archive_bytes += archive_size
+
+        member_count = zip_archive_member_count(package)
+        if member_count is None:
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: ZIP central-directory member count could not be safely verified; archive scan skipped"
+            )
+            continue
+        remaining_members = MAX_ZIP_MEMBERS_PER_COMPONENT - scanned_zip_members
+        if member_count > remaining_members:
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: ZIP member scan cap {MAX_ZIP_MEMBERS_PER_COMPONENT} "
+                "would be exceeded; archive not opened and remaining archives not scanned"
+            )
+            break
+
+        try:
             with ZipFile(package) as archive:
-                for info in sorted(archive.infolist(), key=lambda item: item.filename.lower()):
+                members = archive.infolist()
+                if len(members) != member_count:
+                    scan_truncated = True
+                    record_scan_truncation(
+                        f"{package.name}: ZIP member count changed during bounded preflight; "
+                        "archive and later archives were not scanned"
+                    )
+                    break
+                scanned_zip_members += member_count
+                for info in sorted(members, key=lambda item: item.filename.lower()):
                     is_directory = info.is_dir()
                     member_name = (
                         info.filename[:-1]
@@ -267,24 +389,40 @@ def collect_license_texts(
                         continue
                     collected.append((arcname, data))
                     total_bytes += len(data)
-        except (OSError, ValueError):
+        except (BadZipFile, OSError, RuntimeError, ValueError):
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: ZIP archive could not be read safely; archive scan is incomplete"
+            )
             continue
 
     omitted_total = sum(cap_omission_counts.values())
-    if omitted_total:
-        if collected:
+    if omitted_total or scan_truncated:
+        if scan_truncated:
+            if collected:
+                status = "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_ARCHIVE_SCAN_TRUNCATED"
+            else:
+                status = "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_ARCHIVE_SCAN_TRUNCATED"
+            if omitted_total:
+                status += "_WITH_LIMIT_OMISSIONS"
+        elif collected:
             status = "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS"
         else:
             status = "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_LIMITS"
         if unsafe_member_count:
             status += "_AND_UNSAFE_ARCHIVE_MEMBERS_OMITTED"
-        summary = "; ".join(
-            f"{kind}={count}" for kind, count in cap_omission_counts.items() if count
-        )
-        cap_omissions.append(
-            f"bounded omission summary: {summary}; "
-            f"path samples capped at {MAX_LICENSE_OMISSION_SAMPLES}"
-        )
+        if omitted_total:
+            summary = "; ".join(
+                f"{kind}={count}" for kind, count in cap_omission_counts.items() if count
+            )
+            cap_omissions.append(
+                f"bounded omission summary: {summary}; "
+                f"path samples capped at {MAX_LICENSE_OMISSION_SAMPLES}"
+            )
+        if scan_truncated:
+            cap_omissions.append(
+                "archive scan incomplete: exact uninspected LICENSE/NOTICE omission count is unknown"
+            )
         return collected, status, cap_omissions
     if unsafe_member_count:
         if collected:
@@ -293,6 +431,7 @@ def collect_license_texts(
     if collected:
         return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT", []
     return [], "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS", []
+
 
 
 def parse_sdk_package(package_xml: Path, sdk_root: Path) -> dict | None:
@@ -403,6 +542,11 @@ def collect(
             unresolved.append(f"{coordinate}: no license/NOTICE text found in cached resolved artifacts")
         elif "UNSAFE_ARCHIVE_MEMBERS_OMITTED" in text_status:
             unresolved.append(f"{coordinate}: unsafe ZIP member paths omitted from collected license evidence")
+        elif "ARCHIVE_SCAN_TRUNCATED" in text_status:
+            unresolved.append(
+                f"{coordinate}: license/NOTICE archive scan was truncated; "
+                f"exact uninspected omissions are unknown ({text_status})"
+            )
         elif text_status in {
             "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS",
             "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_LIMITS",
