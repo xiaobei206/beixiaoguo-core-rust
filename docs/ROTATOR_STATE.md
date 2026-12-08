@@ -2816,3 +2816,145 @@ next_task: >-
   the mobile workflow also passes header verification, M7 tests/verifier, platform
   package build and runtime smoke, and artifacts are present. If any mobile step fails,
   collect all evidence and perform one consolidated remediation batch on the same PR.
+
+
+## M7 developer checkpoint — iOS simulator smoke import correction; exact-head CI restarted (2026-12-07)
+
+checkpoint_kind: ROLE_END_DEVELOPER_M7_IOS_SMOKE_IMPORT_FIX_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+next_role: DEVELOPER
+mode: M7_SINGLE_BATCH_REMEDIATION_CI_RECHECK
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: c433b2ad7811051ea0d73bb0b55752b9989b8af4
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_changed_files: 38
+pr_additions: 6335
+pr_deletions: 21
+
+previous_candidate_exact_head_ci:
+  code_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+  rust_fast:
+    run_id: 47957524739
+    job_id: 147111166148
+    status: completed
+    conclusion: success
+    steps: [panic_unsafe_policy: success, format: success, clippy: success, build: success, test: success, dependency_license_advisory: success]
+  mobile_bindings:
+    run_id: 47957524758
+    status: completed
+    conclusion: cancelled
+    ios:
+      job_id: 147111301758
+      status: completed
+      conclusion: failure
+      completed_before_failure: [checkout, rust_toolchain, pinned_header_generator, generated_header_validation, core_ffi_tests, verify_m7, ios15_device_and_simulator_xcframework_build_and_inspection]
+      failed_step: iOS simulator ABI and client lifecycle smoke
+      failed_diagnostic: "SimulatorSmokeApp.swift:166: cannot find bxg_abi_version in scope"
+      root_cause: >-
+        SimulatorSmokeApp.swift referenced a C ABI function but did not import
+        BeixiaoguoCoreC in that source file. Swift import scope is file-local;
+        Client.swift's module import does not make its symbols visible in a second
+        Swift source file.
+      failed_step_log_evidence: >-
+        The exact job log for run 47957524758 shows XCFramework generation and
+        architecture inspection succeeded, then swiftc failed at SimulatorSmokeApp.swift
+        line 166 on bxg_abi_version. iOS artifact upload was skipped.
+    android:
+      job_id: 147111301307
+      status: completed
+      conclusion: cancelled
+      completed_before_cancellation: [checkout, rust_toolchain, java17, android_sdk_ndk_cmake, gradle_setup, pinned_header_generator, generated_header_validation, core_ffi_tests, verify_m7, aar_build_and_archive_inspection]
+      cancelled_step: Boot Android emulator and execute packaged JNI smoke tests
+      interpretation: No Android runtime-smoke pass is claimed; this job was superseded by the new candidate.
+  exact_head_mobile_artifacts: []
+
+remediation:
+  commit_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+  changed_path: bindings/ios/SimulatorSmokeApp.swift
+  change: Added file-local import BeixiaoguoCoreC.
+  classification: ENGINEERING_CI_FAILURE_AND_SOURCE_FIX
+  no_production_logic_changed: true
+  no_tests_or_assertions_weakened: true
+  no_force_push_or_branch_retarget: true
+
+latest_exact_head_ci:
+  code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+  rust_fast:
+    run_id: 47958375840
+    job_id: 147114053043
+    status_at_checkpoint: in_progress
+    conclusion: null
+    steps:
+      - {name: verify_release_panic_and_unsafe_policy, conclusion: success}
+      - {name: format, conclusion: success}
+      - {name: clippy, conclusion: success}
+      - {name: build, status: in_progress}
+      - {name: test, status: pending}
+      - {name: dependency_license_advisory, status: pending}
+  mobile_bindings:
+    run_id: 47958375370
+    status_at_checkpoint: in_progress
+    conclusion: null
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    android:
+      job_id: 147114175875
+      status_at_checkpoint: in_progress
+      completed_steps: [setup, checkout, rust_toolchain, java17]
+      active_step: Configure Android SDK/NDK/CMake
+      pending_steps: [gradle_setup, pinned_header_generator, generated_header_validation, core_ffi_tests, verify_m7, aar_build_and_inspection, emulator_jni_runtime_smoke, artifact_upload]
+    ios:
+      job_id: 147114176651
+      status_at_checkpoint: in_progress
+      completed_steps: [setup, checkout, rust_toolchain]
+      active_step: Install pinned header generator
+      pending_steps: [generated_header_validation, core_ffi_tests, verify_m7, ios15_device_and_simulator_xcframework_build, simulator_runtime_smoke, artifact_upload]
+    artifacts: []
+
+failure_recovery_and_RCA_update:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  counter_update: >-
+    Incremented root_attempt_count from 149 to 150 for the one engineering failure
+    on candidate 4459e6fb (iOS simulator smoke compile). The new root cause is the
+    missing file-local Swift C-module import; same-root streak is 1. No strategy
+    switch or infrastructure failure is added. Earlier historical counters remain.
+  counters_not_reset: true
+  local_preflight: NOT_RUN; no local Rust, Android SDK, or Xcode validation is claimed.
+
+required_KEEP: [PM-MOBILE-026, PM-MOBILE-027, PM-MOBILE-028, PM-CLIENT-001, PM-CLIENT-002, PM-CATALOG-017, PM-DEVICE-004, PM-DEVICE-005, PM-PLAYBACK-023, PM-PLAYBACK-024, PM-PLAYBACK-030, PM-DANMAKU-022]
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+prior_audit:
+  audited_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  findings: {P0: 0, P1: 4, P2: 4}
+  current_candidate_reaudit_required: true
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-progress-869cb489.md
+next_task: >-
+  DEVELOPER: Re-fetch Rust Fast CI run 47958375840 and Mobile Bindings CI run
+  47958375370 for exact current head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c.
+  Inspect all job/step/log conclusions and both final artifacts, including Android
+  emulator JNI smoke and iOS simulator ABI/client lifecycle smoke. Do not hand off
+  to the independent AUDITOR until Rust Fast and both platform jobs, smoke steps and
+  uploads succeed on this exact SHA. If anything fails, collect the complete failing
+  logs and remediate the known batch on this existing branch/PR. Do not merge or release.
+
+No background worker or future-session execution was started.
