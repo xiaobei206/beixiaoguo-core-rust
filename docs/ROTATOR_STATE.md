@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_REMEDIATION_CI_IN_PROGRESS
+status: M7_ANDROIDX_REMEDIATION_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M7_KVM_PERMISSION_REMEDIATION_CI_RECHECK
+mode: M7_ANDROIDX_REMEDIATION_CI_RECHECK
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 153
+root_attempt_count: 154
 strategy_switch_count: 19
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+code_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
-candidate_developer_code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
-candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
+candidate_pr_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+candidate_developer_code_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+candidate_developer_status: M7_ANDROIDX_REMEDIATION_CI_IN_PROGRESS
 candidate_ci: RUST_FAST_PASS_SUCCESS_MOBILE_IN_PROGRESS
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
-candidate_ci_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
-candidate_rust_fast_run_id: 47968673996
-candidate_mobile_bindings_run_id: 47968673858
+candidate_ci_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+candidate_rust_fast_run_id: 47970234618
+candidate_mobile_bindings_run_id: 47970234650
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -5736,3 +5736,113 @@ next_task: >-
   is completed/success with 242 passed/0 failed; Mobile run remains queued.
   Keep PR #7 draft. No self-audit, self-approval, merge, tag, or release.
 
+
+
+## M7 DEVELOPER live checkpoint — AndroidX remediation CI poll (2026-12-08T02:28:13.811Z)
+
+```yaml
+checkpoint_kind: M7_ANDROIDX_REMEDIATION_CI_RECHECK
+checked_at_utc: "2026-12-08T02:28:13.811Z"
+role: DEVELOPER
+next_role: DEVELOPER
+verified_main_sha: "94bfada8ee78ce58521bb6b51f028b1546f7f006"
+verified_rotator_state_parent_sha: "c7c15af820ad9333f7860d8e8fb8127892535bac"
+verified_state_blob_sha_before: "622c27de2f255e779151f6f75197427e726ebefa"
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+pr_changed_files: 38
+pr_additions: 6444
+pr_deletions: 20
+parity_matrix_changed: false
+allowed_scope_check: PASS — all 38 changed paths fall within crates/core-ffi/**, bindings/**, crates/parity-cli/**, fixtures/m7/**, .github/workflows/mobile-bindings-ci.yml, shared Cargo.toml/Cargo.lock and docs/PARITY_ACCEPTANCE.md
+workflow_blob_sha: "d0482e4f90b486dc53579777de5f429ab8dc02e4"
+candidate:
+  code_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+  parent_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  remediation_commit: b71807ac23fb43ec53dbe1875745b1476d0d8570
+  changed_paths:
+    - bindings/android/beixiaoguo-core/build.gradle.kts
+    - bindings/android/beixiaoguo-core/src/androidTest/java/com/beixiaoguo/core/BeixiaoguoClientSmokeTest.kt
+  production_rust_ffi_jni_swift_changed_by_remediation: false
+  existing_three_android_instrumentation_tests_retained: true
+ci:
+  rust_fast:
+    run_id: 47970234618
+    job_id: 147154174377
+    head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+    status: completed
+    conclusion: success
+    required_steps:
+      panic_unsafe_policy: success
+      format: success
+      clippy: success
+      build: success
+      test: success
+      dependency_license_advisory: success
+    test_count: 242
+    failed_tests: 0
+    cargo_deny: advisories_ok_bans_ok_licenses_ok_sources_ok
+  mobile_bindings:
+    run_id: 47970234650
+    event: pull_request
+    run_api_status: queued
+    conclusion: null
+    head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+    android:
+      job_id: 147154303639
+      status: in_progress
+      conclusion: null
+      completed_successful_steps: ["Set up job","Run actions/checkout@v4","Run dtolnay/rust-toolchain@stable","Run actions/setup-java@v4","Configure Android SDK/NDK/CMake","Run gradle/actions/setup-gradle@v4","Install pinned header generator","Verify generated C header symbols","Run M7 Rust tests and fixture verifier","Build and inspect Android AAR","Enable KVM access for Android emulator"]
+      current_steps: ["Boot Android emulator and execute packaged JNI smoke tests"]
+      pending_steps: ["Run actions/upload-artifact@v4","Post Run gradle/actions/setup-gradle@v4","Post Run actions/setup-java@v4","Post Run actions/checkout@v4"]
+      failed_steps: []
+    ios:
+      job_id: 147154303014
+      status: queued
+      conclusion: null
+      completed_successful_steps: []
+      current_steps: []
+      pending_steps: []
+      failed_steps: []
+  artifacts:
+    current_run_count: 0
+    status: NOT_YET_AVAILABLE
+    verified_ids: []
+    sha_substitution: PROHIBITED
+failure_counters:
+  root_attempt_count: 154
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 142
+  note: "No new candidate failure observed on b71807ac; counters unchanged."
+audit:
+  candidate_audit_sha: null
+  independent_auditor: PENDING
+  candidate_reviewed_sha: null
+  independent_reviewer: PENDING
+  reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Continue polling exact-head Mobile Bindings run 47970234650. Android has passed
+  cbindgen/header validation, the M7 Rust tests/verifier, AAR build/inspection and KVM
+  access; packaged Android emulator JNI instrumentation smoke remains in progress.
+  iOS device/simulator XCFramework build and lifecycle smoke remain queued. Verify both
+  jobs complete successfully, then verify exact-head workflow_run metadata and each
+  artifact's ID, name, size, digest and expiry. If any current-head job fails, collect
+  every failed job/step/log, classify the root cause, and batch remediation on the same
+  branch/PR. Do not hand off to AUDITOR until all platform gates and artifact evidence pass.
+  Keep PR #7 draft; no self-audit, self-approval, merge, tag or Release.
+```
+
+No background worker or future-session execution was started.
