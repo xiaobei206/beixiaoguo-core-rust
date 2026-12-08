@@ -19311,3 +19311,164 @@ next_task: >-
   PR evidence, then return the new exact SHA to an independent AUDITOR. Keep PR #9
   DRAFT. The four external rights/license gates and retained RGL-001/RGL-002/RGL-004
   remain open; no merge, tag, publish or DONE transition is authorized.
+
+
+---
+
+## Append-only Developer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08T22:48:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-639F642-CI-IN-PROGRESS-20261208T2248Z
+recorded_at_utc: "2026-12-08T22:48:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+status: DEVELOPER_BATCH_COMMITTED_EXACT_SHA_CORE_AND_RELEASE_VERIFY_GREEN_PLATFORM_CI_IN_PROGRESS
+mode: RELEASE_PIPELINE_REMEDIATION
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: d15fd165908ca3e5eef4e62836c4829e1734f95e
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 639f642cea9a6720233ab85fce6c5bc8565f4110
+candidate_code_sha: 639f642cea9a6720233ab85fce6c5bc8565f4110
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 639f642cea9a6720233ab85fce6c5bc8565f4110
+candidate_diff: 36_commits_ahead_0_behind_8_files_4059_changes_by_compare; only the two authorized Gradle collector/test files were updated in this remediation batch
+candidate_file_blobs:
+  .github/workflows/release.yml: 6daced485023a0609a4dd11f136376f533b6b15e
+  bindings/scripts/collect-gradle-license-inventory.py: fe94eb5e4d83c3af69a507e8ce628a1f4c2855dc
+  bindings/scripts/test-gradle-license-inventory.py: 24b54b6d468bad6ea66733bbe9d73723ad08b9a1
+  docs/RELEASE_RIGHTS_INVENTORY.md: 8f18290c4c5e4b52f0c6f27839a5d04f21cc1580
+remediation:
+  RGL-017: CLOSED_BY_PRIOR_INDEPENDENT_AUDIT_AND_RETAINED
+  RGL-018: IMPLEMENTED_STREAMED_64_KIB_CHUNKS_ACTUAL_OUTPUT_CAP_512_KIB_PLUS_ONE_SIZE_AND_CRC_VERIFIED
+  RGL-019: IMPLEMENTED_CANDIDATE_READ_ERRORS_BOUNDED_DIAGNOSTIC_SCAN_INCOMPLETE_FAIL_CLOSED
+  RGL-020: IMPLEMENTED_DETERMINISTIC_DEPTH_FIRST_ENUMERATION_16384_PATHS_256_ARCHIVES_CAPS
+  new_regressions:
+    - test_forged_small_uncompressed_size_cannot_expand_zip_member_unbounded
+    - test_unreadable_notice_after_license_keeps_component_unresolved
+    - test_cached_archive_file_count_cap_stops_and_marks_scan_unresolved
+  preserved_limits: RGL-017_128_MIB_ARCHIVE_512_MIB_COMPONENT_4096_MEMBERS; 512_KIB_PER_FILE; 2_MIB_AGGREGATE; 24_FILES; 16_DIAGNOSTIC_SAMPLES
+failure_rca:
+  superseded_sha: 62c357b8bbc965ed43483182c136ca78e4e62cb3
+  failed_runs:
+    - run_id: 48178082403
+      event: pull_request
+      job_id: 147873368875
+      failed_step: 22_Test_Android_Gradle_license_inventory_collector
+    - run_id: 48178071098
+      event: push
+      job_id: 147873334481
+      failed_step: 22_Test_Android_Gradle_license_inventory_collector
+  single_root_cause: OVER_ESCAPED_ZIP_SIGNATURE_BYTE_LITERALS_IN_TEST_FIXTURE_OFFSET_SEARCH
+  strategy_switch: ZIPINFO_HEADER_OFFSET_ZIPFILE_START_DIR_AND_PARSED_CENTRAL_DIRECTORY_LENGTHS
+  failed_runs_are_superseded_not_current_sha: true
+exact_sha_ci:
+  head_sha: 639f642cea9a6720233ab85fce6c5bc8565f4110
+  rust_fast_ci_pr:
+    run_id: 48179344617
+    workflow_status: completed
+    workflow_conclusion: success
+    job_id: 147877792413
+    job_status: completed
+    job_conclusion: success
+    required_steps: panic_unsafe_policy_format_clippy_build_test_m8_fixture_verifier_dependency_license_advisory
+  release_core_sdk_pr:
+    run_id: 48179344683
+    verify_job_id: 147877792640
+    verify_job_status: completed
+    verify_job_conclusion: success
+    android_job_id: 147879392947
+    android_job_status: in_progress
+    ios_job_id: 147879392966
+    ios_job_status: queued
+    publish_job_id: 147877796238
+    publish_job_conclusion: skipped_by_pr_guard
+  release_core_sdk_push:
+    run_id: 48179332126
+    verify_job_id: 147877748873
+    verify_job_status: completed
+    verify_job_conclusion: success
+    android_job_id: 147879100379
+    android_job_status: in_progress
+    ios_job_id: 147879100454
+    ios_job_status: in_progress
+    publish_job_id: 147877751026
+    publish_job_conclusion: skipped_by_non_tag_guard
+  mobile_bindings_ci_pr:
+    run_id: 48179344408
+    android_job_id: 147877984753
+    android_job_status: in_progress
+    ios_job_id: 147877984290
+    ios_job_status: in_progress
+  verification_details:
+    M1_M8_verifiers: success
+    generated_headers_abi: success
+    release_package_generator_tests: success
+    gradle_license_inventory_collector_tests: success
+    fail_closed_authorization_tests: success
+    sdk_docs_cargo_license_inventory_spdx_sbom: success
+    gradle_collector_log: run_48179332126_job_147877748873
+    gradle_collector_result: three_new_regressions_ok; 15_tests_ok; authorization_suite_29_tests_ok
+  current_sha_failure_observed: false
+candidate_metadata_artifacts:
+  pr_run:
+    run_id: 48179344683
+    artifact_id: 16224399941
+    name: release-metadata
+    size_bytes: 93415
+    digest: sha256:c7627fcee92ac934db31851b2bcbbaaac4da533540ee42d16d328e512446c374
+    publishable_bundle: false
+  push_run:
+    run_id: 48179332126
+    artifact_id: 16226383832
+    name: release-metadata
+    size_bytes: 93406
+    digest: sha256:bbbf044091fffb13e8ccc3392584171eae2f860952a6a76b313d4c8974a3aa0a
+    publishable_bundle: false
+audit_status:
+  previous_audit_sha: 0d3293be122bae6d8369cc3aa294f97ee35ea8a1
+  previous_audit_report_blob: f50aecdd088ac4da1b35143244445e3954e3cf47
+  previous_audit_applicable_to_current_candidate: false
+  candidate_audit_sha: PENDING_FRESH_AUDIT_AFTER_ALL_EXACT_HEAD_CI_PASSES
+  audit_report_sha: NOT_YET_CREATED_FOR_CURRENT_SHA
+reviewed_sha: NOT_YET_REVIEWED
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_RETIRED_M6_M7_M8_REFS_REMAIN_NOT_A_GATE
+failure_counters:
+  root_attempt_count: 218
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: ONE_ROOT_CAUSE_MANIFESTED_IN_TWO_RELEASE_EVENT_RUNS_ON_SUPERSEDED_SHA; COUNTED_ONE_ROOT_ATTEMPT_AND_ONE_SUBSTANTIVE_STRATEGY_SWITCH; NO_INFRASTRUCTURE_FAILURE; SWITCHED_FIXTURE_APPROACH_PASSED_CURRENT_EXACT_SHA_COLLECTOR_AND_AUTHORIZATION_TESTS
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_RESULTS_CLAIMED
+background_worker: NONE
+developer_handoff:
+  handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-developer-639f642.md
+  status: CI_IN_PROGRESS_PLATFORM_JOBS_REMAIN
+  handoff_blob_sha: TO_BE_VERIFIED_AFTER_STATE_COMMIT
+next_task: >-
+  DEVELOPER: continue checking the four platform job paths against exact candidate SHA 639f642cea9a6720233ab85fce6c5bc8565f4110:
+  Release Core SDK PR run 48179344683 (Android job 147879392947, iOS job 147879392966),
+  Release Core SDK push run 48179332126 (Android job 147879100379, iOS job 147879100454),
+  and Mobile Bindings PR run 48179344408 (Android job 147877984753, iOS job 147877984290).
+  Verify every final job/step conclusion and exact head_sha; if all pass, append a final Developer checkpoint
+  with next_role AUDITOR and request a fresh independent audit of 639f642cea9a6720233ab85fce6c5bc8565f4110. If any fail, collect all
+  failing jobs/steps/logs and remediate in one batch on the same branch/PR. Keep PR #9 DRAFT; do not merge,
+  publish or tag. The previous audit of 0d3293be122bae6d8369cc3aa294f97ee35ea8a1 does not apply.
