@@ -17673,3 +17673,71 @@ next_task: >-
   exact 20-path manifest set and all payload hashes. Then create a fresh SHA-bound
   Developer-to-Auditor handoff on rotator-state and transition to AUDITOR. Preserve all
   four rights/license gates OPEN; no merge, release, tag or DONE.
+
+
+---
+
+## Developer checkpoint — current PR iOS simulator smoke is the remaining active check
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-9977ed-PR-IOS-SMOKE-PENDING-20261208
+recorded_at_utc: "2026-12-08T19:52:39.927Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+previous_rotator_state_head: 79b77af62390d2db8675b576030969bb97d31757
+previous_rotator_state_file_blob: d382cbb6aa97beae389ceb798e439d90ff5ecf49
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr: {number: 9, state: OPEN, draft: true, base_sha: 8e713ab94963be450059e11098081e382c3ea08a, head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc}
+current_exact_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+
+latest_pr_platform_status:
+  release_core_sdk_verify_job: {run_id: 48145351745, job_id: 147757727564, conclusion: success}
+  release_core_sdk_android_job: {job_id: 147759443915, conclusion: success}
+  release_core_sdk_ios_job: {job_id: 147759444017, status: queued}
+  mobile_android_job: {run_id: 48145351825, job_id: 147757904315, conclusion: success, aar_and_emulator_minified_release_smoke: success}
+  mobile_ios_job:
+    job_id: 147757905277
+    status: in_progress
+    completed_steps: [Install pinned header generator, Verify generated C header symbols, Run native and M8 fixture contract tests, Build and inspect iOS 15 XCFramework]
+    active_step: "Run iOS simulator ABI and client lifecycle smoke"
+    failed_steps: []
+  release_core_sdk_push_jobs: [verify_success, android_success, ios_success, frozen_bundle_success]
+  current_head_failed_steps: NONE_OBSERVED
+
+verified_nonpublishing_push_bundle:
+  artifact_id: 16208249949
+  sha256: 1616e98f0facbc4aca8c342bfd4c0d256419c2f00c0da1aa8351298cd5445001
+  zip_integrity: PASS
+  manifest_payload_paths: 20
+  exact_path_set: true
+  payload_hashes: 20_of_20_PASS
+  source_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+  provenance: BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW
+  not_publicly_released: true
+
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings: [RGL-001_P1_SOURCE_RIGHTS_OPEN, RGL-002_P1_FIXTURE_PROVENANCE_OPEN, RGL-004_P2_BUILD_TOOL_LICENSE_NOTICE_OPEN]
+reviewed_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+current_candidate_audit: PENDING_FRESH_AUDIT
+failure_counters: {root_attempt_count: 216, strategy_switch_count: 35, infra_failure_count: 3, same_root_failure_streak: 0}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue as DEVELOPER: poll exact-head Mobile Bindings iOS job 147757905277 through its simulator
+  ABI/client lifecycle smoke and upload steps, and Release Core SDK PR iOS job 147759444017 once
+  scheduled. If either fails, collect all failed logs and fix as one batch on this same PR. When
+  both are green, verify the PR Release Core SDK final frozen bundle's exact source SHA, all
+  20 manifest paths and all payload SHA-256 values against the push bundle; create the new
+  exact-SHA Developer-to-Auditor handoff and persist next role AUDITOR. Keep all rights gates
+  OPEN and do not merge, tag, publish or mark DONE.
