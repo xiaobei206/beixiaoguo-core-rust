@@ -1068,7 +1068,9 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
     }
     let expected_paths: BTreeSet<String> = expected.keys().cloned().collect();
     if actual_paths != expected_paths {
-        return Err(io::Error::other("M8 fixture corpus path set differs from the manifest").into());
+        return Err(
+            io::Error::other("M8 fixture corpus path set differs from the manifest").into(),
+        );
     }
     for provenance in [
         "m1/PROVENANCE.md",
