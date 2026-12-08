@@ -65,13 +65,13 @@ candidate_mobile_ios_artifact_id: null
 candidate_mobile_ios_artifact_size_bytes: null
 candidate_mobile_ios_artifact_sha256: null
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_rust_fast_conclusion: null
-candidate_rust_fast_tests: null
+candidate_rust_fast_conclusion: success
+candidate_rust_fast_tests: 253
 candidate_rust_fast_failed_tests: 0
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: PENDING_EXACT_HEAD_RUST_AND_MOBILE_CI
+candidate_final_pr_head_ci_status: PENDING_MOBILE_BINDINGS_ON_EXACT_HEAD
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
 candidate_pr_additions: 8281
@@ -8216,3 +8216,66 @@ next_task: >-
   workflows are green on the final candidate head. Then append full AUD-M7-015/016/017
   evidence, update PR metadata, rerun both workflows on the docs-bearing exact head,
   and provide a fresh independent AUDITOR handoff. No merge, tag, Release or DONE.
+
+
+## M7 Developer CI refresh — exact-head Rust Fast passed; Android/iOS platform jobs continue
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_RUST_FAST_PASS_MOBILE_PENDING
+checked_at_utc: "2026-12-08T06:50:12Z"
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_ANDROID_KOTLIN_STDLIB_FIX_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_ref_verified: true
+candidate_pr_head_verified: true
+
+exact_head_ci:
+  rust_fast:
+    run_id: 48005375527
+    job_id: 147270225924
+    head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+    status: completed
+    conclusion: success
+    steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    test_binaries:
+      results: [0, 27, 7, 17, 69, 74, 10, 4, 15, 8, 11, 11]
+      passed_total: 253
+      failed_total: 0
+    cargo_deny: {advisories: ok, bans: ok, licenses: ok, sources: ok}
+    local_cargo_claimed: false
+  mobile_bindings:
+    run_id: 48005375536
+    head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+    status: in_progress
+    android:
+      job_id: 147270226164
+      status: in_progress
+      active_step: "Install pinned header generator"
+    ios:
+      job_id: 147270226608
+      status: in_progress
+      active_step: "Build and inspect iOS 15 XCFramework"
+
+failure_counters: {root_attempt_count: 186, strategy_switch_count: 26, infra_failure_count: 1, same_root_failure_streak: 1, last_deep_replan_at_root_attempt_count: 181}
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+merge_authorized: false
+release_authorized: false
+background_worker: NONE
+
+next_task: >-
+  Continue the current DEVELOPER role by inspecting terminal results for Mobile Bindings
+  run 48005375536 on exact SHA b60a8beff480449e8dbd3c160533d1a48eac93d9. Specifically
+  verify the release-smoke Android instrumentation runner resolves Kotlin Lambda and
+  actually executes both tests, inspect the five JNI callbacks and minified R8 mapping/
+  merged rules, and verify the exact-head iOS simulator smoke plus XCFramework artifact.
+  Rust Fast is already green on this exact SHA. Do not revise acceptance/PR metadata or
+  hand off until Mobile Bindings succeeds. If it fails, collect the full failure evidence
+  and batch-remediate the root cause on this same branch/PR. No merge, tag, Release or DONE.
