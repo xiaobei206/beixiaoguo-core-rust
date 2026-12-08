@@ -159,7 +159,11 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         )
 
         self.rights.write_text(
-            "\n".join(f"{gate}: CLOSED" for gate in MODULE.GATES) + "\n",
+            "# Synthetic release-rights inventory\n"
+            "\n"
+            "Status: **CLOSED / SYNTHETIC TEST ONLY**\n"
+            + "\n".join(f"{gate}: CLOSED" for gate in MODULE.GATES)
+            + "\nWork item: synthetic authorization test\n",
             encoding="utf-8",
         )
         self.approval.write_text(
@@ -379,6 +383,61 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             with self.subTest(gate=gate), self.assertRaises(MODULE.ValidationError):
                 self.validate()
         self.rights.write_text(original, encoding="utf-8")
+
+    def test_conflicting_duplicate_gate_status_is_rejected(self):
+        original = self.rights.read_text(encoding="utf-8")
+        for gate in MODULE.GATES:
+            open_inventory = original.replace(f"{gate}: CLOSED", f"{gate}: OPEN", 1)
+            self.rights.write_text(
+                open_inventory + f"{gate}: CLOSED\n",
+                encoding="utf-8",
+            )
+            with self.subTest(gate=gate), self.assertRaises(MODULE.ValidationError):
+                MODULE.check_rights_inventory(self.rights)
+        self.rights.write_text(original, encoding="utf-8")
+
+    def test_duplicate_maintainer_approval_key_is_rejected(self):
+        original = self.approval.read_text(encoding="utf-8")
+        self.approval.write_text(original + "status: APPROVED\n", encoding="utf-8")
+        with self.assertRaises(MODULE.ValidationError):
+            MODULE.validate_main_approval(self.approval, CODE_SHA, TAG, MAIN_SHA)
+        self.approval.write_text(original, encoding="utf-8")
+
+    def test_build_artifact_must_belong_to_exact_release_workflow(self):
+        run = {
+            "id": int(BUILD_RUN_ID),
+            "event": "workflow_dispatch",
+            "path": MODULE.RELEASE_WORKFLOW_PATH,
+            "workflow_id": MODULE.RELEASE_WORKFLOW_ID,
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": CODE_SHA,
+        }
+        artifacts = {
+            "artifacts": [{
+                "id": int(ARTIFACT_ID),
+                "name": "release-candidate-bundle",
+                "expired": False,
+                "digest": ARTIFACT_DIGEST,
+            }]
+        }
+        self.assertEqual(
+            MODULE.validate_build_run_artifact(
+                run, artifacts, CODE_SHA, BUILD_RUN_ID, ARTIFACT_ID
+            ),
+            ARTIFACT_DIGEST,
+        )
+        for field, replacement in (
+            ("path", ".github/workflows/other.yml"),
+            ("workflow_id", MODULE.RELEASE_WORKFLOW_ID + 1),
+        ):
+            changed = dict(run)
+            changed[field] = replacement
+            with self.subTest(field=field), self.assertRaises(MODULE.ValidationError):
+                MODULE.validate_build_run_artifact(
+                    changed, artifacts, CODE_SHA, BUILD_RUN_ID, ARTIFACT_ID
+                )
 
     def test_missing_unresolved_exception_is_rejected(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))

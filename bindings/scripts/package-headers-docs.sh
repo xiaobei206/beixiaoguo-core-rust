@@ -26,12 +26,46 @@ for required in \
   fi
 done
 
-mkdir -p "$OUT_DIR"
-OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 ROOT_REAL="$(cd "$ROOT" && pwd -P)"
-if [[ "$OUT_DIR" == "/" || "$OUT_DIR" == "$ROOT_REAL" ]]; then
-  echo "Refusing to use the filesystem root or repository root as the package output directory." >&2
+SAFE_OUTPUT_ROOT="${BXG_PACKAGE_OUTPUT_ROOT:-$ROOT/dist}"
+if [[ "$SAFE_OUTPUT_ROOT" != /* ]]; then
+  SAFE_OUTPUT_ROOT="$ROOT/$SAFE_OUTPUT_ROOT"
+fi
+mkdir -p "$SAFE_OUTPUT_ROOT"
+SAFE_OUTPUT_ROOT="$(cd "$SAFE_OUTPUT_ROOT" && pwd -P)"
+if [[ "$SAFE_OUTPUT_ROOT" == "/" || "$SAFE_OUTPUT_ROOT" == "$ROOT_REAL" ]]; then
+  echo "Refusing an unsafe package output root." >&2
   exit 2
+fi
+
+if [[ "$OUT_DIR" != /* ]]; then
+  OUT_DIR="$ROOT/$OUT_DIR"
+fi
+OUT_PARENT="$(dirname -- "$OUT_DIR")"
+OUT_NAME="$(basename -- "$OUT_DIR")"
+if [[ ! -d "$OUT_PARENT" ]]; then
+  echo "Package output parent must already exist beneath the configured safe root." >&2
+  exit 2
+fi
+OUT_PARENT_REAL="$(cd "$OUT_PARENT" && pwd -P)"
+if [[ "$OUT_PARENT_REAL" != "$SAFE_OUTPUT_ROOT" || "$OUT_NAME" == "." || "$OUT_NAME" == ".." ]]; then
+  echo "Package output must be a dedicated direct child of BXG_PACKAGE_OUTPUT_ROOT." >&2
+  exit 2
+fi
+OUT_DIR="$SAFE_OUTPUT_ROOT/$OUT_NAME"
+if [[ -L "$OUT_DIR" ]]; then
+  echo "Refusing a symlink package output directory." >&2
+  exit 2
+fi
+OWNERSHIP_MARKER="$OUT_DIR/.bxg-sdk-package-output"
+if [[ -e "$OUT_DIR" ]]; then
+  if [[ ! -d "$OUT_DIR" || ! -f "$OWNERSHIP_MARKER" || "$(cat "$OWNERSHIP_MARKER")" != "bxg-sdk-package-output-v1" ]]; then
+    echo "Refusing to reuse an existing package output directory not created by this packager." >&2
+    exit 2
+  fi
+else
+  mkdir "$OUT_DIR"
+  printf '%s\n' "bxg-sdk-package-output-v1" > "$OWNERSHIP_MARKER"
 fi
 
 rm -rf \

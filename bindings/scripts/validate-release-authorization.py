@@ -21,6 +21,9 @@ GATES = (
     "resolved_build_tool_license_gate",
     "NOTICE_ATTRIBUTION_GATE",
 )
+RELEASE_WORKFLOW_PATH = ".github/workflows/release.yml"
+# GitHub's immutable workflow ID for this repository's designated Release workflow.
+RELEASE_WORKFLOW_ID = 442972753
 
 BUNDLE_FILES = (
     "beixiaoguo-core-android.aar",
@@ -103,6 +106,53 @@ def require(condition: bool, message: str) -> None:
         raise ValidationError(message)
 
 
+def validate_build_run_artifact(
+    run: dict[str, Any],
+    artifacts_doc: dict[str, Any],
+    source_sha: str,
+    build_run_id: str,
+    build_artifact_id: str,
+) -> str:
+    require(re.fullmatch(r"[0-9a-f]{40}", source_sha) is not None,
+            "Selected bundle source SHA is malformed")
+    require(build_run_id.isdigit() and int(build_run_id) > 0,
+            "Selected bundle build run ID is invalid")
+    require(build_artifact_id.isdigit() and int(build_artifact_id) > 0,
+            "Selected bundle artifact ID is invalid")
+    require(str(run.get("id")) == build_run_id,
+            "Selected run ID does not match the requested build run.")
+    require(run.get("event") == "workflow_dispatch",
+            "Selected run is not a workflow_dispatch build.")
+    require(run.get("path") == RELEASE_WORKFLOW_PATH,
+            "Selected run did not execute the designated Release workflow path.")
+    require(str(run.get("workflow_id")) == str(RELEASE_WORKFLOW_ID),
+            "Selected run did not execute the designated immutable Release workflow ID.")
+    require(run.get("status") == "completed" and run.get("conclusion") == "success",
+            "Selected bundle build run did not complete successfully.")
+    require(run.get("head_branch") == "main" and run.get("head_sha") == source_sha,
+            "Selected bundle build run is not bound to the exact main source SHA.")
+
+    artifacts = artifacts_doc.get("artifacts")
+    require(isinstance(artifacts, list), "Selected build run artifact listing is malformed.")
+    matches = [
+        item for item in artifacts
+        if isinstance(item, dict) and str(item.get("id")) == build_artifact_id
+    ]
+    require(len(matches) == 1,
+            "The supplied artifact ID is not present exactly once in the selected build run.")
+    artifact = matches[0]
+    require(
+        artifact.get("name") == "release-candidate-bundle" and artifact.get("expired") is False,
+        "The selected artifact is not the live release-candidate-bundle.",
+    )
+    digest = artifact.get("digest", "")
+    require(
+        isinstance(digest, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is not None,
+        "GitHub did not return a valid immutable artifact SHA-256 digest.",
+    )
+    return digest
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -131,7 +181,9 @@ def parse_flat_document(path: Path, label: str) -> dict[str, str]:
     for line in lines:
         match = re.match(r"^([A-Za-z0-9_]+):\s*(.*?)\s*$", line)
         if match:
-            values[match.group(1)] = match.group(2).strip().strip("\"'")
+            key = match.group(1)
+            require(key not in values, f"{label} contains a duplicate key: {key}")
+            values[key] = match.group(2).strip().strip("\"'")
     return values
 
 
@@ -146,7 +198,9 @@ def parse_key_value_file(path: Path, label: str) -> dict[str, str]:
         if "=" not in line:
             continue
         key, value = line.split("=", 1)
-        values[key.strip()] = value.strip()
+        key = key.strip()
+        require(key not in values, f"{label} contains a duplicate key: {key}")
+        values[key] = value.strip()
     return values
 
 
@@ -422,11 +476,34 @@ def check_rights_inventory(rights_inventory: Path) -> str:
         rights_text = rights_inventory.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
         raise ValidationError(f"Cannot read release-rights inventory: {error}") from error
-    for gate in GATES:
+
+    lines = rights_text.splitlines()
+    require(len(lines) >= len(GATES) + 4, "Release-rights inventory is missing its canonical gate block.")
+    require(lines[0].startswith("# ") and lines[1] == "", "Release-rights inventory title separator is malformed.")
+    status_lines = [
+        index for index, line in enumerate(lines)
+        if re.fullmatch(r"Status:\s*.+", line) is not None
+    ]
+    require(status_lines == [2], "Release-rights inventory must have exactly one top-level Status field.")
+
+    gate_values: dict[str, str] = {}
+    for position, gate in enumerate(GATES, start=3):
+        assignment = re.compile(rf"^\s*(?:-\s*)?{re.escape(gate)}\s*:")
+        occurrences = [index for index, line in enumerate(lines) if assignment.match(line)]
         require(
-            re.search(rf"^{re.escape(gate)}:\s*CLOSED\s*$", rights_text, re.MULTILINE) is not None,
-            f"Release-rights inventory gate is not CLOSED: {gate}",
+            len(occurrences) == 1,
+            f"Release-rights inventory must declare gate exactly once: {gate}",
         )
+        require(
+            occurrences[0] == position,
+            f"Release-rights inventory gate is outside the canonical top-level block: {gate}",
+        )
+        match = re.fullmatch(rf"{re.escape(gate)}:\s*(OPEN|CLOSED)\s*", lines[position])
+        require(match is not None, f"Release-rights inventory gate status is malformed: {gate}")
+        gate_values[gate] = match.group(1)
+
+    for gate, value in gate_values.items():
+        require(value == "CLOSED", f"Release-rights inventory gate is not CLOSED: {gate}")
     return rights_text
 
 

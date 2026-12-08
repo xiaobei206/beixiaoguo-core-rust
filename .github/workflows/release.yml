@@ -123,6 +123,7 @@ jobs:
         env:
           RELEASE_MODE: ${{ inputs.mode }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          BXG_PACKAGE_OUTPUT_ROOT: ${{ runner.temp }}
         shell: bash
         run: |
           set -euo pipefail
@@ -482,31 +483,27 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > "$RUNNER_TEMP/build-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/build-artifacts.json"
           python3 - "$RUNNER_TEMP/build-run.json" "$RUNNER_TEMP/build-artifacts.json" "$SOURCE_SHA" "$BUILD_RUN_ID" "$BUILD_ARTIFACT_ID" >> "$GITHUB_OUTPUT" <<'PY'
+          import importlib.util
           import json
-          import re
           import sys
           from pathlib import Path
+
+          validator_path = Path("source/bindings/scripts/validate-release-authorization.py")
+          spec = importlib.util.spec_from_file_location("release_authorization", validator_path)
+          if spec is None or spec.loader is None:
+              raise SystemExit("Cannot load the exact-source release authorization validator.")
+          validator = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(validator)
+
           run = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
           artifacts_doc = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
           source_sha, run_id, artifact_id = sys.argv[3:6]
-          if str(run.get("id")) != run_id or run.get("event") != "workflow_dispatch":
-              raise SystemExit("Selected run is not the requested workflow_dispatch build.")
-          if run.get("status") != "completed" or run.get("conclusion") != "success":
-              raise SystemExit("Selected bundle build run did not complete successfully.")
-          if run.get("head_branch") != "main" or run.get("head_sha") != source_sha:
-              raise SystemExit("Selected bundle build run is not bound to the exact main source SHA.")
-          matches = [
-              item for item in artifacts_doc.get("artifacts", [])
-              if str(item.get("id")) == artifact_id
-          ]
-          if len(matches) != 1:
-              raise SystemExit("The supplied artifact ID is not present in the selected build run.")
-          artifact = matches[0]
-          if artifact.get("name") != "release-candidate-bundle" or artifact.get("expired") is not False:
-              raise SystemExit("The selected artifact is not the live release-candidate-bundle.")
-          digest = artifact.get("digest", "")
-          if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-              raise SystemExit("GitHub did not return a valid immutable artifact SHA-256 digest.")
+          try:
+              digest = validator.validate_build_run_artifact(
+                  run, artifacts_doc, source_sha, run_id, artifact_id
+              )
+          except validator.ValidationError as error:
+              raise SystemExit(f"Selected build run/artifact rejected: {error}") from error
           print(f"artifact_digest={digest}")
           PY
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
