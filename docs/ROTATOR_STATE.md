@@ -15882,3 +15882,81 @@ next_task: >-
   SHA-bound Developer-to-Auditor handoff/report on rotator-state. Keep four rights gates OPEN; no merge,
   tag, publication, gate closure, or DONE.
 
+
+
+---
+
+# Developer latest live CI poll — platform builds still running
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-LIVE-CI-POLL-20261208-182354Z
+recorded_at_utc: "2026-12-08T18:23:54Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 5991946fbe903394445ef4692a974d4cde921a46
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+docs_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success, job_id: 147697787415}
+  mobile_bindings_ci_pr:
+    run_id: 48128453211
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: in_progress
+    conclusion: null
+    android_job: {id: 147699701104, status: in_progress, current_step: Build and inspect Android AAR}
+    ios_job: {id: 147699701671, status: in_progress, current_step: Build and inspect iOS 15 XCFramework}
+  release_core_sdk_pr:
+    run_id: 48128453238
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    verify_job: {id: 147697787780, status: completed, conclusion: success}
+    android_job: {id: 147699513578, status: in_progress, current_step: Record resolved Android build dependencies and tool versions}
+    ios_job: {id: 147699513772, status: queued}
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+  release_core_sdk_push:
+    run_id: 48128435831
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    verify_job: {id: 147697727050, status: completed, conclusion: success}
+    android_job: {id: 147699436305, status: in_progress, current_step: Build and inspect release AAR}
+    ios_job: {id: 147699436332, status: queued}
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+ci_failure_observation: NONE_IN_LATEST_JOB_AND_STEP_SNAPSHOT
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the same branch and PR. Poll exact-head runs 48128453211,
+  48128453238 and 48128435831; all current run head_sha values must remain
+  f09a80131b9778493b4859e40b8c0a3bc7662e51. Rust Fast CI and both Release Core SDK
+  verify jobs passed, but Mobile Bindings Android/iOS packaging and smoke checks
+  and the Release Core SDK Android/iOS asset and dependency-license evidence jobs
+  are still active or queued. The latest snapshot has no failed job or step.
+  Inspect all final job/step conclusions and failure logs if any appear. Once all
+  applicable exact-head CI checks pass, create a fresh SHA-bound Developer-to-Auditor
+  report on rotator-state and re-read it for verification. Keep all four rights gates
+  OPEN; do not merge, tag, publish, close rights gates, or mark DONE.
