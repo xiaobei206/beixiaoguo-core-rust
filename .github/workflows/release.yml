@@ -113,12 +113,12 @@ jobs:
         run: cargo install cbindgen --version 0.28.0 --locked
       - name: Verify generated C header and ABI layout
         run: bash bindings/scripts/verify-headers.sh
-      - name: Test release package generator
-        run: bash bindings/scripts/test-package-headers-docs.sh
       - name: Install pinned SPDX 2.3 validator and identifier data
         run: python3 -m pip install --disable-pip-version-check --no-input --requirement bindings/scripts/requirements-spdx-validation.txt
       - name: Test SPDX 2.3 expression and document validation
         run: python3 bindings/scripts/test-spdx-sbom.py
+      - name: Test release package generator
+        run: bash bindings/scripts/test-package-headers-docs.sh
       - name: Test Android/Gradle license inventory collector
         run: python3 bindings/scripts/test-gradle-license-inventory.py
       - name: Test fail-closed release authorization gates
