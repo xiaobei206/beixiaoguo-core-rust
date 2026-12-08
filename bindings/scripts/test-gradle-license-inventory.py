@@ -264,12 +264,15 @@ class GradleLicenseInventoryTests(unittest.TestCase):
     def test_file_count_cap_records_omitted_license_members(self):
         members = [
             (f"META-INF/LICENSE-{index:02d}.txt", b"x")
-            for index in range(MODULE.MAX_LICENSE_FILES_PER_COMPONENT + 1)
+            for index in range(MODULE.MAX_LICENSE_FILES_PER_COMPONENT + 40)
         ]
         texts, status, omissions = self._collect_fixture_members(members)
         self.assertEqual(len(texts), MODULE.MAX_LICENSE_FILES_PER_COMPONENT)
         self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS")
         self.assertTrue(any("LICENSE-24.txt" in item and "file-count cap" in item for item in omissions))
+        self.assertEqual(len(omissions), MODULE.MAX_LICENSE_OMISSION_SAMPLES + 1)
+        self.assertIn("file-count=40", omissions[-1])
+        self.assertIn("path samples capped at 16", omissions[-1])
         self.assertTrue(MODULE.row_needs_independent_disposition({
             "license_declared": "MIT",
             "license_text_status": status,

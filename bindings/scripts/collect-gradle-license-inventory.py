@@ -23,6 +23,7 @@ COORD_RE = re.compile(
 MAX_LICENSE_FILE_BYTES = 512 * 1024
 MAX_COMPONENT_LICENSE_BYTES = 2 * 1024 * 1024
 MAX_LICENSE_FILES_PER_COMPONENT = 24
+MAX_LICENSE_OMISSION_SAMPLES = 16
 SDK_PACKAGES = (
     "platform-tools/package.xml",
     "platforms/android-35/package.xml",
@@ -194,6 +195,17 @@ def collect_license_texts(
     total_bytes = 0
     unsafe_member_count = 0
     cap_omissions: list[str] = []
+    cap_omission_counts = {
+        "per-file": 0,
+        "file-count": 0,
+        "aggregate-byte": 0,
+    }
+
+    def record_cap_omission(kind: str, detail: str) -> None:
+        cap_omission_counts[kind] += 1
+        if len(cap_omissions) < MAX_LICENSE_OMISSION_SAMPLES:
+            cap_omissions.append(detail)
+
     for package in artifacts:
         try:
             with ZipFile(package) as archive:
@@ -213,21 +225,24 @@ def collect_license_texts(
                     if info.file_size <= 0:
                         continue
                     if info.file_size > MAX_LICENSE_FILE_BYTES:
-                        cap_omissions.append(
+                        record_cap_omission(
+                            "per-file",
                             f"{package.name}!/{member_name}: per-file size cap "
-                            f"{MAX_LICENSE_FILE_BYTES} bytes exceeded ({info.file_size} bytes)"
+                            f"{MAX_LICENSE_FILE_BYTES} bytes exceeded ({info.file_size} bytes)",
                         )
                         continue
                     if len(collected) >= MAX_LICENSE_FILES_PER_COMPONENT:
-                        cap_omissions.append(
+                        record_cap_omission(
+                            "file-count",
                             f"{package.name}!/{member_name}: file-count cap "
-                            f"{MAX_LICENSE_FILES_PER_COMPONENT} reached"
+                            f"{MAX_LICENSE_FILES_PER_COMPONENT} reached",
                         )
                         continue
                     if total_bytes + info.file_size > MAX_COMPONENT_LICENSE_BYTES:
-                        cap_omissions.append(
+                        record_cap_omission(
+                            "aggregate-byte",
                             f"{package.name}!/{member_name}: aggregate-byte cap "
-                            f"{MAX_COMPONENT_LICENSE_BYTES} bytes would be exceeded"
+                            f"{MAX_COMPONENT_LICENSE_BYTES} bytes would be exceeded",
                         )
                         continue
                     try:
@@ -254,13 +269,22 @@ def collect_license_texts(
                     total_bytes += len(data)
         except (OSError, ValueError):
             continue
-    if cap_omissions:
+
+    omitted_total = sum(cap_omission_counts.values())
+    if omitted_total:
         if collected:
             status = "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS"
         else:
             status = "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_LIMITS"
         if unsafe_member_count:
             status += "_AND_UNSAFE_ARCHIVE_MEMBERS_OMITTED"
+        summary = "; ".join(
+            f"{kind}={count}" for kind, count in cap_omission_counts.items() if count
+        )
+        cap_omissions.append(
+            f"bounded omission summary: {summary}; "
+            f"path samples capped at {MAX_LICENSE_OMISSION_SAMPLES}"
+        )
         return collected, status, cap_omissions
     if unsafe_member_count:
         if collected:
