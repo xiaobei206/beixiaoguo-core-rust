@@ -1197,7 +1197,6 @@ mod tests {
         validate_update_manifest, verify_update_asset,
     };
     use serde_json::{Value, json};
-    use std::sync::atomic::AtomicUsize;
     fn valid_device_json() -> &'static str {
         r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#
     }
@@ -2057,7 +2056,10 @@ mod tests {
             let client = crate::lookup_client(handle)?;
             client.last_active_check_ms.store(0, Ordering::Release);
             {
-                let mut profile = super::lock_unpoison(&client.profile);
+                let mut profile = match client.profile.lock() {
+                    Ok(guard) => guard,
+                    Err(poisoned) => poisoned.into_inner(),
+                };
                 profile
                     .as_mut()
                     .ok_or("missing registered profile after EnsureActiveDevice")?
