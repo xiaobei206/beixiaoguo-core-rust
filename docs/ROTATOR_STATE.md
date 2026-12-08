@@ -3,13 +3,13 @@
 state_version: 2
 status: M7_REMEDIATION_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M7_SINGLE_BATCH_REMEDIATION_CI_RECHECK
+mode: M7_AVD_HOME_REMEDIATION_CI_RECHECK
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 2
+same_root_failure_streak: 1
 
 # The full previous state ledger is preserved byte-for-byte in the archive below.
 # Earlier live checkpoints and the previous auditor checkpoint are retained in this file.
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 151
-strategy_switch_count: 18
+root_attempt_count: 152
+strategy_switch_count: 19
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: a2c257aee4e1916939759a5c3934438c69432963
+code_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: a2c257aee4e1916939759a5c3934438c69432963
-candidate_developer_code_sha: a2c257aee4e1916939759a5c3934438c69432963
+candidate_pr_head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+candidate_developer_code_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_CI_IN_PROGRESS
-candidate_workflow_sha: 819122f8a6fa40e635297895a7375783c4b1d6a8
-candidate_ci_head_sha: a2c257aee4e1916939759a5c3934438c69432963
-candidate_rust_fast_run_id: 47966562431
-candidate_mobile_bindings_run_id: 47966562449
+candidate_ci: RUST_FAST_AND_MOBILE_PLATFORM_CI_IN_PROGRESS
+candidate_workflow_sha: d8079767e1432538ae39f53f41723a448b597000
+candidate_ci_head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+candidate_rust_fast_run_id: 47967636262
+candidate_mobile_bindings_run_id: 47967636235
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -4947,4 +4947,160 @@ next_task: >-
   genuine failure appears, collect complete evidence and remediate in one batch
   on this branch/PR. No self-audit, Reviewer handoff, merge, tag, or Release.
 
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER remediation checkpoint — explicit Android AVD home and exact-SHA CI recheck (2026-12-08T02:04:15.565Z)
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_AVD_HOME_DISCOVERY_REMEDIATION_CI_RECHECK
+checked_at_utc: "2026-12-08T02:04:15.565Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: c4bd207524c2d1a170c35c1dd8c4931aa8c476c5
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+pr_changed_files: 38
+candidate_workflow_blob_sha: d8079767e1432538ae39f53f41723a448b597000
+candidate_code_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+candidate_commits_this_remediation_batch:
+  - be977dfdaf744351c0f2880a8bc0cfb98195c9c2
+  - e8e4ee4778b1d9282b32de3c5a16668248a279b0
+candidate_ci:
+  rust_fast:
+    run_id: 47967636262
+    head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+    status_at_checkpoint: in_progress
+    conclusion: null
+  mobile_bindings:
+    run_id: 47967636235
+    head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+    status_at_checkpoint: in_progress
+    conclusion: null
+    android:
+      job_id: 147145484646
+      status_at_checkpoint: queued
+      conclusion: null
+      required_steps: [verify_m7, build_and_inspect_aar, AVD_creation_and_file_verification, bounded_ADB_registration, bounded_boot, packaged_JNI_connectedDebugAndroidTest, AAR_artifact_upload]
+    ios:
+      job_id: 147145485107
+      status_at_checkpoint: queued
+      conclusion: null
+      required_steps: [verify_m7, iOS_15_device_simulator_XCFramework, simulator_ABI_lifecycle_smoke, XCFramework_artifact_upload]
+  artifacts_for_current_sha: NONE_AT_CHECKPOINT
+  prior_sha_artifacts_are_not_current_candidate_evidence: true
+
+previous_exact_sha_failure:
+  run_id: 47966562449
+  candidate_sha: a2c257aee4e1916939759a5c3934438c69432963
+  android_job_id: 147141745158
+  android_job_conclusion: failure
+  failed_step: "Boot Android emulator and execute packaged JNI smoke tests"
+  step_12_artifact_upload: skipped
+  log_evidence:
+    - "The AAR build and inspection completed successfully, then the emulator readiness step started."
+    - "avdmanager output showed repository loading at 25% and Auto-selecting single ABI x86_64, but no discoverable AVD was present."
+    - "ADB daemon started; emulator exited immediately with 'Unknown AVD name [bxg-m7-smoke]' and 'HOME is defined but there is no file bxg-m7-smoke.ini in $HOME/.android/avd'."
+    - "No ADB device registration, emulator boot, Gradle connectedDebugAndroidTest, or Android artifact upload occurred."
+  classification: ENGINEERING_ANDROID_AVD_PROVISIONING_DISCOVERY_FAILURE_NOT_INFRASTRUCTURE
+  root_cause: >-
+    The workflow did not pin avdmanager creation and emulator discovery to the same
+    explicit AVD home/path, and did not verify the AVD .ini/config.ini files before
+    starting the emulator. The previous bounded-ADB remediation correctly exposed the
+    emulator process exit, but this separate AVD provisioning/discovery condition
+    remained. The Android JNI instrumentation tests were not reached.
+  rust_fast_same_sha:
+    run_id: 47966562431
+    head_sha: a2c257aee4e1916939759a5c3934438c69432963
+    status: completed
+    conclusion: success
+    tests: 242_passed_0_failed
+  mobile_workflow_final_state_after_superseding_push:
+    run_id: 47966562449
+    status: cancelled
+    reason: "Android job failed; remaining iOS job was cancelled when the subsequent candidate update triggered concurrency cancellation."
+    ios_job_id: 147141745549
+    last_observed_step: "Run iOS simulator ABI and client lifecycle smoke"
+    last_observed_status_before_cancellation: in_progress
+    ios_artifact_for_a2c: NOT_UPLOADED_OR_VERIFIED
+
+remediation_batch:
+  classification: WORKFLOW_ONLY_ENGINEERING_FIX
+  changed_path: .github/workflows/mobile-bindings-ci.yml
+  production_code_changed: false
+  test_assertions_changed: false
+  parity_matrix_changed: false
+  commits:
+    - sha: be977dfdaf744351c0f2880a8bc0cfb98195c9c2
+      purpose: "Pin ANDROID_AVD_HOME under RUNNER_TEMP, pass an explicit AVD --path, and require the AVD ini/config files before emulator launch."
+      workflow_run:
+        rust_fast: 47967576392
+        mobile_bindings: 47967576427
+      disposition: "Rust Fast completed/success on this superseded SHA; Mobile Bindings was cancelled by the following push before producing platform evidence."
+    - sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+      purpose: "Correct the AVD-manager stdin prompt to send an actual newline (printf 'no\\n' in this ledger denotes shell printf format no-backslash-n), retaining explicit AVD_HOME/path and file checks."
+      disposition: "Current exact candidate SHA; exact-head CI started."
+  strategy:
+    - "Export ANDROID_AVD_HOME=$RUNNER_TEMP/bxg-android-avd before invoking avdmanager and retain it for the emulator process."
+    - "Create the named AVD with --path $AVD_DIR."
+    - "Fail early with avdmanager list/find diagnostics if the expected .ini or config.ini is absent."
+    - "Keep bounded ADB registration/boot probes, emulator liveness checks, and the 20-minute bound on connectedDebugAndroidTest."
+  failure_assertions_or_product_behavior_relaxed: false
+
+failure_counters:
+  root_attempt_count: 152
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: "root_attempt_count +1; strategy_switch_count +1; infra_failure_count unchanged; new direct failure root classified as AVD provision/discovery (prior unbounded ADB wait workaround remains in place)."
+  rationale: >-
+    The exact-head Android job failure is an engineering workflow defect, not a proven
+    runner/GitHub/network outage. The cancelled be977df Mobile workflow is superseded
+    and does not add a failure count. The current failure exposes an AVD provisioning
+    root distinct from the prior unbounded ADB wait; its remediation is a materially
+    different explicit-path strategy.
+
+local_validation:
+  rust_toolchain: UNAVAILABLE_CI_ONLY
+  cargo_commands_claimed: NONE
+  android_sdk_claimed: NONE
+  xcode_claimed: NONE
+  physical_device_claimed: NONE
+
+reviews_and_audit:
+  current_candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  pr_reviews: []
+  review_threads: []
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Poll exact-head Rust Fast run 47967636262 and Mobile Bindings run
+  47967636235 on SHA e8e4ee4778b1d9282b32de3c5a16668248a279b0. Require Rust Fast
+  panic/unsafe, Format, Clippy, Build, Test and dependency/license/advisory steps to
+  complete successfully. Require the Android log to show avdmanager creating the
+  AVD inside the same exported ANDROID_AVD_HOME, the .ini and config.ini existence
+  checks passing, ADB device registration, sys.boot_completed, packaged
+  connectedDebugAndroidTest passing, and Android AAR upload. Require iOS 15
+  XCFramework build, simulator ABI/client lifecycle smoke, and artifact upload.
+  Verify both artifacts' IDs, byte sizes, SHA-256 digests, expiry, and
+  workflow_run.head_sha against this exact candidate SHA. If any real failure occurs,
+  inspect every failed job/step/log and remediate as one batch on this same branch/PR.
+  Do not self-audit, hand off to Reviewer, merge, tag or release. Only after all
+  exact-head CI and artifact requirements pass should the PR/handoff be refreshed
+  and the candidate handed to independent AUDITOR.
+  
 No background worker or future-session execution was started.
