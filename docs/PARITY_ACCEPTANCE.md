@@ -248,3 +248,41 @@ After the third failed candidate, an RCA/replan was performed. The new validatio
 ### Remaining boundaries
 
 This evidence establishes the recorded CI builds, synthetic emulator/simulator smoke tests and fixture verifier only. It does not establish physical-device operation, live-upstream parity, production credentials/signing, DRM behavior, publisher authentication, or production performance/RSS. The independent AUDITOR must re-check the entire current PR diff, all KEEPs, source/provenance and license rights, ABI/FFI/JNI/Swift ownership, concurrency/cancellation/resource limits and error semantics. `PM-FIXTURE-029_GLOBAL_AUDIT`, `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` and `AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED` remain open. No merge, tag, Release or DONE status is authorized.
+
+
+## M7 R8-minified Android consumer and platform smoke — exact PR head 12d1f4f6 (append-only, 2026-12-08)
+
+This is developer-owned candidate evidence for the M7 remediation batch, not an independent audit or merge/release decision.
+
+### Candidate identity and scope
+
+- Work item: `M7-FFI-MOBILE-001`; PR #7 remains OPEN/DRAFT on `rotator/m7-ffi-mobile-bindings-20261207`.
+- Base/main SHA: `94bfada8ee78ce58521bb6b51f028b1546f7f006`.
+- Implementation/code SHA: `e0e65c13b6bd820502573b92d02e2d597b617820`.
+- Exact PR head exercised by the workflow and both artifacts: `12d1f4f69835a3a10340a5daaba7d022575d0b11`. The latest head includes the Mobile Bindings workflow repair that retains the merged R8 consumer-rule assertions and runs the minified Release consumer smoke instead of stopping at a brittle identity-mapping-file assertion.
+- Live PR reports 43 changed paths (37 added, 6 modified, 0 removed); `docs/PARITY_MATRIX.md` is unchanged. Work stayed on the existing M7 branch and PR.
+- The local Rust toolchain is unavailable on this execution node. No local Cargo, Xcode or Gradle result is claimed.
+
+### Exact-head CI
+
+| Workflow / job | Exact run / job | Exact head SHA | Result |
+|---|---|---|---|
+| Rust Fast CI | Run [48015950110](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48015950110), job `147304915369` | `12d1f4f69835a3a10340a5daaba7d022575d0b11` | Completed/success. Release panic/unsafe policy, Format, Clippy, workspace Build, workspace Test and dependency license/advisory steps all succeeded. Workspace tests: **253 passed / 0 failed**. cargo-deny reports advisories, bans, licenses and sources all `ok`. |
+| Mobile Bindings CI — Android AAR (arm64-v8a + x86_64) | Run [48015949953](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48015949953), job `147304914885` | `12d1f4f69835a3a10340a5daaba7d022575d0b11` | Completed/success. Header verification, M7 Rust tests and `parity-cli verify-m7`, AAR build/inspection, KVM and emulator smoke all succeeded. The separately installed Debug instrumentation APK executed the two smoke tests against the R8-minified Release consumer; output contains `OK (2 tests)` and `INSTRUMENTATION_CODE: -1`. Both callback-path assertions and callback counters passed. |
+| Mobile Bindings CI — iOS 15 XCFramework (device + simulator) | Run [48015949953](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48015949953), job `147304914468` | `12d1f4f69835a3a10340a5daaba7d022575d0b11` | Completed/success. Header verification, M7 Rust tests and `verify-m7`, device/simulator XCFramework build/inspection, and simulator ABI/client lifecycle smoke all succeeded. Simulator log reports PASS for ABI, ProfileJSON, Cancel and close/drain. |
+
+### Exact-head platform artifacts
+
+Both artifact records are workflow-upload archive metadata and bind to run `48015949953`, branch `rotator/m7-ffi-mobile-bindings-20261207`, and exact head SHA `12d1f4f69835a3a10340a5daaba7d022575d0b11`.
+
+- Android Release AAR: artifact `16148415815`, `beixiaoguo-core-android-aar`, **2,030,917 bytes**, archive digest `sha256:099836e12f3f701b73d153e46dadc733bde965927b7e532190e6de9bf7469c34`, expires `2026-12-22T08:11:05Z`.
+- iOS 15 XCFramework: artifact `16147577415`, `beixiaoguo-core-ios15-xcframework`, **35,128,332 bytes**, archive digest `sha256:e562e169b962f2b68e1ad62dc74853f026f8552faf22e8621fccb48e03e2653b`, expires `2026-12-22T08:11:21Z`.
+
+These SHA-256 values identify the uploaded workflow archives; they are not claims about the digest of the extracted AAR or XCFramework directory.
+
+### Audit status and boundaries
+
+- `AUD-M7-015`, `AUD-M7-016` and `AUD-M7-017` remain developer-remediated claims pending a fresh independent audit of the final documented PR head. The previous audit reviewed the older head `fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f` and cannot be treated as acceptance of this candidate.
+- Required retained gates remain `PM-FIXTURE-029_GLOBAL_AUDIT`, `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` and `AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED`.
+- Evidence is limited to automated CI, synthetic fixtures and emulator/simulator smoke. It does not prove physical-device operation, live-upstream parity, production signing/credentials, DRM behavior, publisher authentication or production performance/RSS.
+- This entry records developer evidence only. No self-approval, merge, tag, Release or DONE is authorized. Both workflows must be checked again on the next docs-bearing PR head before handing to the independent AUDITOR.
