@@ -10639,3 +10639,157 @@ next_task: >-
   Do not create a second branch/PR, merge, tag, publish, or mark DONE. Keep rights
   and global fixture-origin gates open. Preserve all counters. No background worker
   exists.
+
+
+## M8 DEVELOPER checkpoint — Rust Fast exact-head pass; Android/iOS package builds in progress
+
+checkpoint_kind: M8_DEVELOPER_RUST_FAST_PASS_MOBILE_BUILDS_IN_PROGRESS
+checked_after_utc: "2026-12-08T12:30Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "b989ad0d825dceb8c65152aa478ea70fb11bedc5"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+candidate_pr_head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2483
+candidate_pr_deletions: 28
+candidate_compare_main: {status: ahead, ahead_by: 22, behind_by: 0}
+
+remediation_batch_commits:
+  - "bf5e64ba820968ed3494a1d98de7de467b4dcfbc"
+  - "a57c29a2c96ce19b07e599064b969e2090cd5a54"
+  - "391dc6e6dc3c2b3e3ecc284f7f7d365950b63cea"
+  - "651e5e9d6ed976d59d0a809beb72f6fd92eb1fb1"
+  - "97ca3a392391449e572501e9412d7d97128b3a43"
+remediated_for_fresh_independent_review: [AUD-M8-001, AUD-M8-004, AUD-M6-007]
+preserved_prior_fixes: [AUD-M8-002, AUD-M8-003]
+inherited_fixture_bytes_changed: false
+m8_fixture_manifest_changed: false
+new_or_updated_paths:
+  - crates/parity-cli/src/main.rs
+  - crates/core-runtime/src/lib.rs
+  - fixtures/m8/guest_cookie_cases.json
+
+remediation_summary:
+  AUD-M8-001: "URL scanner now scans raw and decoded text, recursively inspects nested serialized JSON strings, object keys and values, caps nested JSON depth at 8 and text scan bytes at 1 MiB, and fails closed for ambiguous escaped JSON-looking text. Regression coverage includes nested external URL values/keys, reserved-host positive controls, and depth overflow."
+  AUD-M8-004: "Secret scanner retains raw PEM/bearer/GitHub/AWS marker checks, decodes one JSON escape layer in nested strings and keys/values, and performs bounded recursive JSON inspection. Regression coverage includes PRIVATE, ENCRYPTED, RSA, EC, DSA and OPENSSH private-key labels in nested values and keys, plus PUBLIC KEY/CERTIFICATE negative controls."
+  AUD-M6-007: "Guest Set-Cookie parsing now follows the pinned Go 1.26.0 net/http ParseSetCookie/Response.Cookies first-pair trimming, name trimming, matching quote removal, value byte validation and attribute separation before the guest allowlist/cap/preservation rules. Added fixture-backed vectors for quoted values, quoted inner whitespace, leading whitespace after '=', trailing pair whitespace, attributes and invalid backslash octets. Pinned source is golang/go src/net/http/cookie.go at go1.26.0; ParseSetCookie/parseCookieValue/validCookieValueByte were inspected."
+  behavior_preservation: "The exact three-cookie allowlist and 4096-byte limit remain. Empty/invalid values are ignored and prior profile values preserved; account/session cookies remain outside the allowlist. No live cookies, account values or responses were added."
+
+exact_head_rust_fast_ci:
+  run_id: 48059799106
+  job_id: 147454621810
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  status: completed
+  conclusion: success
+  successful_steps: [release_panic_unsafe_policy, format, clippy, build, test, verify_m8, dependency_license_advisory]
+  workspace_tests: "268 passed / 0 failed aggregate across 11 non-empty test-result summaries"
+  m8_verifier: "passed M1-M7 semantic checks, 120 Git-blob-pinned fixture files, provenance/URL/secret scan, guest-cookie vectors and Android API-24 package contract"
+  dependency_checks: "cargo-deny advisories, bans, licenses and sources all ok"
+
+exact_head_mobile_bindings_ci:
+  run_id: 48059799145
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  status_at_checkpoint: in_progress
+  android_job:
+    job_id: 147454776557
+    status: in_progress
+    completed_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests]
+    active_step: "Build and inspect Android AAR"
+    pending_steps: [kvm_setup, emulator_minified_release_consumer_smoke, artifact_upload]
+  ios_job:
+    job_id: 147454777313
+    status: in_progress
+    completed_steps: [setup, checkout, rust_toolchain, cbindgen_install, header_symbol_verification, native_and_m8_fixture_contract_tests]
+    active_step: "Build and inspect iOS 15 XCFramework"
+    pending_steps: [ios_simulator_abi_client_lifecycle_smoke, artifact_upload]
+  artifacts: NOT_YET_AVAILABLE_AT_CHECKPOINT
+  interpretation: "Both platform jobs are on the exact current PR head. No platform build, smoke or artifact is marked passed until the run completes."
+
+candidate_failure_rCA:
+  failed_candidate_ci_attempts:
+    - head_sha: "bf5e64ba820968ed3494a1d98de7de467b4dcfbc"
+      failed_step: Format
+      root_cause: "Exact rustfmt layout differences in the new cookie parser and nested scanner tests."
+      disposition: "Applied the formatter's reported source layout on the same branch."
+      failure_class: ENGINEERING_NOT_INFRASTRUCTURE
+    - head_sha: "a57c29a2c96ce19b07e599064b969e2090cd5a54"
+      failed_steps: [Format, native_and_m8_fixture_contract_tests]
+      root_causes:
+        - "One remaining conditional-brace rustfmt layout mismatch."
+        - "New test referenced series_batch_test_profile through super although helper is defined in the same tests module."
+      disposition: "Applied exact rustfmt output; changed the test to call the module-local helper."
+      failure_class: ENGINEERING_NOT_INFRASTRUCTURE
+    - head_sha: "391dc6e6dc3c2b3e3ecc284f7f7d365950b63cea"
+      failed_step: Clippy
+      root_causes:
+        - "The module-local test helper was still referenced incorrectly at this intermediate SHA."
+        - "Clippy needless_bool on malformed JSON fail-closed return."
+      disposition: "Corrected the helper call; replaced if/return boilerplate with the boolean expression."
+      failure_class: ENGINEERING_NOT_INFRASTRUCTURE
+    - head_sha: "651e5e9d6ed976d59d0a809beb72f6fd92eb1fb1"
+      failed_step: Clippy
+      root_cause: "Clippy needless_bool remained after the independent helper fix."
+      disposition: "Rewrote the condition as a direct boolean expression, then reran exact-head Rust Fast CI."
+      failure_class: ENGINEERING_NOT_INFRASTRUCTURE
+  corrective_strategy: "After three failed candidate CI attempts, RCA and verification strategy were replanned against exact GitHub step logs. Repeated Format failure was addressed using rustfmt's exact diff; repeated Clippy failure by eliminating the lint pattern, not suppressing a lint or changing the gate. Test fixtures/assertions and existing KEEP rows were retained."
+  local_commands: NOT_RUN_LOCAL_TOOLCHAIN_UNAVAILABLE
+
+prior_ci_failure_evidence:
+  - {run_id: 48058992252, job_id: 147451834650, head_sha: "bf5e64ba820968ed3494a1d98de7de467b4dcfbc", failed_step: Format}
+  - {run_id: 48059249979, job_id: 147452716333, head_sha: "a57c29a2c96ce19b07e599064b969e2090cd5a54", failed_step: Format}
+  - {run_id: 48059249839, job_id: 147452749766, head_sha: "a57c29a2c96ce19b07e599064b969e2090cd5a54", failed_step: native_and_m8_fixture_contract_tests}
+  - {run_id: 48059519148, job_id: 147453634963, head_sha: "391dc6e6dc3c2b3e3ecc284f7f7d365950b63cea", failed_step: Clippy}
+  - {run_id: 48059623038, job_id: 147453997226, head_sha: "651e5e9d6ed976d59d0a809beb72f6fd92eb1fb1", failed_step: Clippy}
+  - {run_id: 48059249839, head_sha: "a57c29a2c96ce19b07e599064b969e2090cd5a54", canceled_or_superseded_workflows: true}
+  - {run_id: 48059519155, head_sha: "391dc6e6dc3c2b3e3ecc284f7f7d365950b63cea", canceled_or_superseded_workflows: true}
+  - {run_id: 48059622827, head_sha: "651e5e9d6ed976d59d0a809beb72f6fd92eb1fb1", canceled_or_superseded_workflows: true}
+
+current_candidate_audit: PENDING_FRESH_INDEPENDENT_AUDIT
+audit_sha_for_current_candidate: null
+current_audit_counts: null
+reviewed_sha: null
+review_decision: PENDING
+retained_open_gates:
+  - PM-FIXTURE-029_GLOBAL_AUDIT
+  - AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  - AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT
+  - AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT
+retained_release_rights_inventory: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_commands_claimed: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: continue exact-head Mobile Bindings run 48059799145 for PR #8
+  head 97ca3a392391449e572501e9412d7d97128b3a43. Verify Android job 147454776557 and iOS job 147454777313
+  through final conclusion, every step and logs. Collect exact-run Android/iOS
+  archive metadata only after successful upload. Do not update acceptance ledger
+  or request independent audit while mandatory mobile jobs are still running.
+  After exact-head Rust Fast and both mobile jobs succeed, append the developer
+  evidence to docs/PARITY_ACCEPTANCE.md, then validate any new documentation
+  PR-head workflows and artifacts. Finally write a fresh independent Auditor
+  handoff on rotator-state, preserving findings and rights gates. If a job fails,
+  read all failed logs and complete one remediation batch on this branch/PR.
+  Do not merge, tag, publish or mark DONE. No background worker exists.
