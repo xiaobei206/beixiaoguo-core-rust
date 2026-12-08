@@ -11,6 +11,70 @@ execution_profile: SINGLE_POST_M8_RELEASE_REMEDIATION_BRANCH
 authorization_to_resume: true
 same_root_failure_streak: 1
 
+latest_live_observation:
+  observed_at_utc: "2026-12-08T16:42:16.712Z"
+  main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+  rotator_state_head_before_checkpoint: a566ed95db69b5567d4da15c94cf1e1256107db9
+  active_release_branch: rotator/release-pipeline-gates-20261208
+  candidate_branch_head_sha: d9f176334dffa7699ccf828e258d785097301e71
+  active_pr:
+    number: 9
+    state: OPEN_DRAFT
+    base: main
+    base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+    head: rotator/release-pipeline-gates-20261208
+    head_sha: d9f176334dffa7699ccf828e258d785097301e71
+    changed_files: 8
+    additions: 2815
+    deletions: 29
+    mergeable: true
+    body_current_head_reference: STALE_PREVIOUS_SHA_1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  exact_head_ci:
+    rust_fast_ci_pr:
+      run_id: 48107785425
+      head_sha: d9f176334dffa7699ccf828e258d785097301e71
+      status: completed
+      conclusion: success
+      job_id: 147624166471
+      all_reported_steps_success_or_expected_skip: true
+    mobile_bindings_ci_pr:
+      run_id: 48107785228
+      head_sha: d9f176334dffa7699ccf828e258d785097301e71
+      status: queued
+      android_job: {id: 147624345957, status: in_progress}
+      ios_job: {id: 147624346294, status: queued}
+    release_core_sdk_pr:
+      run_id: 48107785233
+      head_sha: d9f176334dffa7699ccf828e258d785097301e71
+      status: queued
+      verify_job: {id: 147624151983, job_status: completed, conclusion: success}
+      publish_job: {id: 147624155427, job_status: completed, conclusion: skipped}
+      android_job: {id: 147625669590, status: in_progress}
+      ios_job: {id: 147625669665, status: queued}
+      verify_job_step_detail: INCONSISTENT_WITH_JOB_SUMMARY_REQUIRES_RECHECK
+    release_core_sdk_push:
+      run_id: 48107772965
+      head_sha: d9f176334dffa7699ccf828e258d785097301e71
+      status: queued
+      verify_job: {id: 147624111977, job_status: completed, conclusion: success}
+      publish_job: {id: 147624114378, job_status: completed, conclusion: skipped}
+      android_job: {id: 147625851962, status: completed, conclusion: success}
+      ios_job: {id: 147625852210, status: queued}
+  observed_ci_failures: NONE
+  external_rights_license_gates: ALL_FOUR_OPEN_NOT_APPROVED
+  merge_release_tag_done_authorized: false
+  counters_preserved: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2}
+  next_role: DEVELOPER
+  next_task: >-
+    Continue exact-head CI polling for candidate SHA d9f176334dffa7699ccf828e258d785097301e71.
+    Recheck all remaining queued/in-progress Mobile Bindings PR, Release Core SDK PR,
+    and Release Core SDK push jobs/steps; resolve the verify-job step-detail inconsistency.
+    On complete exact-head success, refresh PR #9 body to name the current head and exact CI,
+    then write Developer-to-Auditor handoff and transition role. On failure, collect every
+    failed step/log and prepare one consolidated remediation batch on the same branch/PR.
+    Do not merge, tag, publish, create approval records, close rights/license gates, or mark DONE.
+  background_worker: NONE
+
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 state_history_archive:
   path: docs/ROTATOR_STATE_HISTORY_2026-12-07.md
