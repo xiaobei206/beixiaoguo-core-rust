@@ -104,7 +104,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             report = Path(temp) / "runtime.txt"
             report.write_text(
-                "+--- org.example:demo-lib:1.2.3\nBUILD SUCCESSFUL in 7s\n",
+                "+--- org.example:demo-lib:1.2.3" + chr(10) + "BUILD SUCCESSFUL in 7s" + chr(10),
                 encoding="utf-8",
             )
             first_components = {}
@@ -122,7 +122,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             first_key = MODULE.review_key_for_row(first_row)
 
             report.write_text(
-                "+--- org.example:demo-lib:1.2.3\nBUILD SUCCESSFUL in 11s; unrelated footer changed\n",
+                "+--- org.example:demo-lib:1.2.3" + chr(10) + "BUILD SUCCESSFUL in 11s; unrelated footer changed" + chr(10),
                 encoding="utf-8",
             )
             second_components = {}
