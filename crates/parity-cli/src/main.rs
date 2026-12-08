@@ -1339,7 +1339,8 @@ fn fixture_json_value_has_obvious_secret_marker(value: &Value, remaining_depth: 
 fn fixture_json_text_has_obvious_secret_marker(content: &str, remaining_depth: usize) -> bool {
     // Match the fixture verifier's existing 1 MiB per-file bound. Oversized
     // nested text is rejected rather than silently omitted from the secret scan.
-    if content.len() > MAX_NESTED_JSON_SCAN_BYTES || fixture_text_has_obvious_secret_marker(content) {
+    if content.len() > MAX_NESTED_JSON_SCAN_BYTES || fixture_text_has_obvious_secret_marker(content)
+    {
         return true;
     }
 
