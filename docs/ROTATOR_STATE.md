@@ -15600,3 +15600,114 @@ next_task: >-
   failures. Do not use the previous SHA's successful CI as evidence for this candidate. When every required
   current-SHA run passes, create the SHA-bound handoff and transition to an independent Auditor. If any run
   fails, collect all failed steps/logs and fix in one batch on the same branch and PR.
+
+
+---
+
+# Developer checkpoint — package-test heredoc fix committed; exact-head CI pending
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-HEREDOC-FIX-EXACT-HEAD-CI-202612081820
+recorded_at_utc: "2026-12-08T18:20:00Z"
+role_at_checkpoint: DEVELOPER
+previous_role: AUDITOR
+next_role: DEVELOPER
+status_at_checkpoint: RELEASE_PACKAGE_TEST_SYNTAX_FAILURE_FIXED_CI_PENDING
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 7ad87943be4f7f2d99f196e1005ceaaedd32a14b
+rotator_state_file_blob_before_append: 4c854cdad02596e8716a60ab62d508218f2a7336
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+docs_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+patch_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_change:
+  path: bindings/scripts/test-package-headers-docs.sh
+  previous_blob: c3856fb0d42cd026506061d843011601c3c6f422
+  new_blob: ef8aa20ae119b4bfad31a39879a4258a94e75bf3
+  change: Added the missing closing PY marker before the shell success echo; terminates the synthetic fixture Python heredoc.
+ci_exact_sha:
+  rust_fast_ci_pr:
+    run_id: 48128453218
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: completed
+    conclusion: success
+    job_id: 147697787415
+    all_required_steps_success: true
+  mobile_bindings_ci_pr:
+    run_id: 48128453211
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: pending
+    conclusion: null
+    jobs_started: false
+  release_core_sdk_pr:
+    run_id: 48128453238
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: in_progress
+    conclusion: null
+    job_id: 147697787780
+    last_verified_progress: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_AND_CARGO_DENY_SUCCESS; C_HEADER_GENERATOR_INSTALL_IN_PROGRESS
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+  release_core_sdk_push:
+    run_id: 48128435831
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: in_progress
+    conclusion: null
+    job_id: 147697727050
+    last_verified_progress: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_AND_CARGO_DENY_SUCCESS; C_HEADER_GENERATOR_INSTALL_IN_PROGRESS
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+prior_exact_sha_failure:
+  sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+  runs: [48127402346, 48127385860]
+  failed_step: Test release package generator
+  evidence: Both run logs show the missing PY heredoc terminator, bash EOF warning and Python SyntaxError at the shell echo.
+  classification: ENGINEERING_TEST_SCRIPT_FAILURE_NOT_INFRASTRUCTURE
+  remediation_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_audit:
+  prior_report: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f420fc7.md
+  prior_audited_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+  reusable_for_current_sha: false
+  current_candidate_audit_sha: PENDING
+candidate_review:
+  reviewed_sha: NONE_FOR_CURRENT_CANDIDATE
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED_HTTP_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN: NOT_READABLE_BY_CURRENT_CONNECTOR
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: true
+  counter_reason: The same engineering test-script root cause failed the package-generator step in two workflows; count one root cause once. No infrastructure failure increment.
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_COMMANDS_CLAIMED
+branch_lifecycle:
+  rotator/m6-runtime-rpc-20261207: RETIRED_MERGED_CLEANUP_DEFERRED_NOT_A_GATE
+  rotator/m7-ffi-mobile-bindings-20261207: RETIRED_MERGED_CLEANUP_DEFERRED_NOT_A_GATE
+  rotator/m8-full-audit-release-gates-20261208: RETIRED_MERGED_CLEANUP_DEFERRED_NOT_A_GATE
+  rotator/release-pipeline-gates-20261208: ACTIVE_RELEASE_REMEDIATION_BRANCH
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the same branch and PR. Poll exact-head runs 48128453218, 48128453211,
+  48128453238 and 48128435831 and inspect every applicable job, step, conclusion and available failure log.
+  Rust Fast CI has succeeded; Mobile Bindings CI is pending and the two Release Core SDK checks are still
+  progressing through header generation, release package-generator tests, inventory tests, and bundle
+  generation. If a current-SHA step fails, collect all relevant failures and fix in one consolidated batch
+  on this same branch/PR. When all applicable exact-SHA checks succeed, refresh PR metadata if needed,
+  create a new exact-SHA Developer-to-Auditor handoff/report on rotator-state, re-read it for verification,
+  then hand off to the independent Auditor. Keep all four rights gates OPEN. Do not merge, tag, publish,
+  close rights gates, or mark DONE.
+
