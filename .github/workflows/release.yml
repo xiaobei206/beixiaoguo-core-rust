@@ -459,12 +459,11 @@ jobs:
             .github/workflows/release.yml \
             bindings/scripts/validate-release-authorization.py \
             bindings/scripts/package-headers-docs.sh \
-            bindings/scripts/collect-gradle-license-inventory.py \
-            docs/RELEASE_RIGHTS_INVENTORY.md; do
+            bindings/scripts/collect-gradle-license-inventory.py; do
             source_blob="$(git -C source rev-parse "HEAD:$path")"
             main_blob="$(git -C authorization rev-parse "HEAD:$path")"
             test "$source_blob" = "$main_blob" || {
-              echo "Release code or rights inventory changed after the bundle was built: $path" >&2
+              echo "Release code or build inputs changed after the bundle was built: $path" >&2
               exit 1
             }
           done
@@ -540,7 +539,7 @@ jobs:
             --tag "$RELEASE_TAG" \
             --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
             --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
-            --rights-inventory source/docs/RELEASE_RIGHTS_INVENTORY.md \
+            --rights-inventory authorization/docs/RELEASE_RIGHTS_INVENTORY.md \
             --main-protection-file "$RUNNER_TEMP/main-protection.json" \
             --main-source-sha "$MAIN_SHA" \
             --build-run-id "$BUILD_RUN_ID" \
@@ -553,7 +552,7 @@ jobs:
             --tag "$RELEASE_TAG" \
             --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
             --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
-            --rights-inventory source/docs/RELEASE_RIGHTS_INVENTORY.md \
+            --rights-inventory authorization/docs/RELEASE_RIGHTS_INVENTORY.md \
             --main-protection-file "$RUNNER_TEMP/main-protection.json" \
             --main-source-sha "$MAIN_SHA" \
             --authorization-provenance-file "$RUNNER_TEMP/release-authorization-provenance.txt" \
