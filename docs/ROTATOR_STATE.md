@@ -12155,3 +12155,47 @@ background_worker: NONE
 
 next_role: DEVELOPER
 next_task: Continue checking exact-head Mobile Bindings and Release Core SDK Android/iOS jobs for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; inspect failures if any. Once both platform builders finish, verify the assembled non-publishing release-candidate bundle has all required files and each SHA256, and bind the evidence to this exact SHA. Do not hand off to AUDITOR until the whole required CI and bundle validation succeeds. Keep all source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN pending independent evidence; no merge, tag, public Release or DONE.
+
+
+# Latest live checkpoint — developer session end, current candidate CI remains in progress
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-dd44ab-SESSION-END-20261208T135415573Z
+recorded_at_utc: 2026-12-08T13:54:15.573Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; PLATFORM_BUILDS_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_docs_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_release_workflow_blob_sha: 2439f21a3d34865048c57ab5c3542784436c2fdc
+candidate_diff: {commits: 4, files: 4, additions: 738, deletions: 23, behind_by: 0}
+current_exact_head_ci_snapshot:
+  rust_fast: {run_id: 48074627681, jobs: [{"id":147506209158,"name":"Format, Clippy, Build, Test and License","status":"completed","conclusion":"success","active":[]}]}
+  release_core_sdk_push: {run_id: 48074614116, jobs: [{"id":147506165107,"name":"Exact-source checks, parity, headers, docs and SBOM","status":"completed","conclusion":"success","active":[]},{"id":147507514836,"name":"Build Android AAR (arm64-v8a and x86_64)","status":"in_progress","conclusion":null,"active":["Build and inspect release AAR"]},{"id":147507514938,"name":"Build iOS 15 XCFramework","status":"queued","conclusion":null,"active":[]}]}
+  release_core_sdk_pr: {run_id: 48074627899, jobs: [{"id":147506210420,"name":"Exact-source checks, parity, headers, docs and SBOM","status":"completed","conclusion":"success","active":[]},{"id":147507759316,"name":"Build iOS 15 XCFramework","status":"queued","conclusion":null,"active":[]},{"id":147507759373,"name":"Build Android AAR (arm64-v8a and x86_64)","status":"in_progress","conclusion":null,"active":["Run gradle/actions/setup-gradle@v4"]}]}
+  mobile_bindings: {run_id: 48074627603, jobs: [{"id":147506421924,"name":"Android AAR (arm64-v8a + x86_64)","status":"in_progress","conclusion":null,"active":["Build and inspect Android AAR"]},{"id":147506422382,"name":"iOS 15 XCFramework (device + simulator)","status":"queued","conclusion":null,"active":[]}]}
+metadata_artifact_pr: {run_id: 48074627899, artifact_id: 16173749194, artifact_name: release-metadata, bytes: 92575, archive_sha256: "13b771240d2e2197b5d4fff7707617e4653ea472861bae9917f62a9bd3adedd8", verified_source_sha: "dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2", cargo_package_count: 44, unresolved_cargo_items: 0}
+metadata_artifact_push: {run_id: 48074614116, artifact_id: 16174362335, artifact_name: release-metadata, bytes: 92416, expired: false}
+metadata_artifact_scope: "METADATA_ONLY; NOT THE COMPLETE AAR/XCFRAMEWORK RELEASE BUNDLE"
+candidate_artifact_bundle: NOT_YET_AVAILABLE
+current_candidate_audit_sha: NONE_CURRENT_HEAD_NOT_YET_AUDITED
+prior_audit_sha: 9d6df3a7721c07c4a12434ed0ca6225d10a9c0dd
+reviewed_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 207
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+
+next_role: DEVELOPER
+next_task: Resume by rereading live PR #9 and state. Poll exact-head runs for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; Rust Fast and both Release Core SDK verification jobs have completed successfully, while Android/iOS platform jobs and Mobile Bindings are still running/queued with no observed failures. Validate completion of all four current exact-head CI runs, verify the completed release-candidate bundle and its SHA256 list, and inspect any failed job/step/log. Only after every required exact-head check and bundle validation passes may work be handed to an independent AUDITOR. Keep source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN until independently accepted. Do not merge, tag, publish or mark DONE.
