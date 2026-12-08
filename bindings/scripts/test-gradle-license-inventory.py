@@ -349,12 +349,12 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             archive_path = Path(temp) / "forged-size.jar"
             with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
-                archive.writestr("META-INF/LICENSE", b"\\x00" * (8 * 1024 * 1024))
+                archive.writestr("META-INF/LICENSE", b"\x00" * (8 * 1024 * 1024))
 
             with archive_path.open("r+b") as handle:
                 contents = handle.read()
-                local_header = contents.find(b"PK\\x03\\x04")
-                central_header = contents.find(b"PK\\x01\\x02")
+                local_header = contents.find(b"PK\x03\x04")
+                central_header = contents.find(b"PK\x01\x02")
                 self.assertGreaterEqual(local_header, 0)
                 self.assertGreaterEqual(central_header, 0)
                 handle.seek(local_header + 22)
@@ -409,14 +409,14 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 central_headers = []
                 position = 0
                 while True:
-                    position = contents.find(b"PK\\x03\\x04", position)
+                    position = contents.find(b"PK\x03\x04", position)
                     if position < 0:
                         break
                     local_headers.append(position)
                     position += 4
                 position = 0
                 while True:
-                    position = contents.find(b"PK\\x01\\x02", position)
+                    position = contents.find(b"PK\x01\x02", position)
                     if position < 0:
                         break
                     central_headers.append(position)
