@@ -126,21 +126,33 @@ impl Client {
         &self,
         cancellation: PlaybackCancellationToken,
     ) -> ApiResult<PlaybackCancellationGuard<'_>> {
-        let operation_id = self
-            .next_playback_operation_id
-            .try_update(Ordering::AcqRel, Ordering::Acquire, |current| {
-                if current == 0 {
-                    None
-                } else {
-                    current.checked_add(1)
-                }
-            })
-            .map_err(|_| {
-                ApiError::new(
+        // Use a compare-exchange loop instead of AtomicU64::fetch_update. The latter
+        // is deprecated by newer toolchains, while try_update exceeds this crate's
+        // Rust 1.85 MSRV.
+        let mut current = self.next_playback_operation_id.load(Ordering::Acquire);
+        let operation_id = loop {
+            if current == 0 {
+                return Err(ApiError::new(
                     "operation_id_exhausted",
                     "No additional playback operation identifiers can be allocated.",
-                )
-            })?;
+                ));
+            }
+            let Some(next) = current.checked_add(1) else {
+                return Err(ApiError::new(
+                    "operation_id_exhausted",
+                    "No additional playback operation identifiers can be allocated.",
+                ));
+            };
+            match self.next_playback_operation_id.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => break current,
+                Err(actual) => current = actual,
+            }
+        };
         {
             let mut active = lock_unpoison(&self.active_playback);
             if active.contains_key(&operation_id) {
