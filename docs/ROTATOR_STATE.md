@@ -7032,3 +7032,109 @@ background_worker: NONE
 next_task: >-
   DEVELOPER: apply the combined AUD-M7-015/016/017 remediation on the existing M7 branch
   and PR #7, then request a fresh independent audit of the new exact PR head.
+
+
+## M7 Developer checkpoint — AUD-M7-015/016/017 remediation committed; exact-head Mobile Bindings CI running (2026-12-08)
+
+checkpoint_kind: M7_DEVELOPER_RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS
+checked_at_utc: "2026-12-08T06:00:00Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status: M7_RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 631874155f14f555471df4150be367ff81bfa2b9
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: e66b0efdbd8c6b99d2bd61ee7e5f93fd9d615ba8
+candidate_pr_head_sha: e66b0efdbd8c6b99d2bd61ee7e5f93fd9d615ba8
+candidate_docs_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_changed_files: 43
+candidate_added_paths: 37
+candidate_modified_paths: 6
+candidate_removed_paths: 0
+parity_matrix_changed: false
+
+developer_remediation:
+  AUD-M7-015: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
+  AUD-M7-016: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
+  AUD-M7-017: IMPLEMENTED_PENDING_INDEPENDENT_REAUDIT
+  supporting_fix: CATALOG_REQUEST_NONCE_BOUNDED_TO_SIGNED_32_BIT_RANGE
+  preserved_prior_findings: [AUD-M7-013, AUD-M7-014]
+
+rust_fast:
+  run_id: 47998255428
+  job_id: 147246816425
+  head_sha: e66b0efdbd8c6b99d2bd61ee7e5f93fd9d615ba8
+  status: completed
+  conclusion: success
+  steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  tests: 264_passed_0_failed
+  cargo_deny: advisories_bans_licenses_sources_ok
+
+mobile_bindings:
+  run_id: 47998255398
+  head_sha: e66b0efdbd8c6b99d2bd61ee7e5f93fd9d615ba8
+  status: IN_PROGRESS
+  conclusion: pending
+  android:
+    job_id: 147246931626
+    status: IN_PROGRESS
+    active_step: "Build and inspect Android AAR"
+    header_symbols: success
+    m7_rust_tests_and_fixture_verifier: success
+    aar_elf_package_smoke: pending
+    minified_release_aar_emulator_smoke: pending
+    artifact_metadata: pending
+  ios:
+    job_id: 147246931956
+    status: IN_PROGRESS
+    active_step: "Build and inspect iOS 15 XCFramework"
+    header_symbols: success
+    m7_rust_tests_and_fixture_verifier: success
+    xcframework_build_inspection: in_progress
+    simulator_lifecycle_smoke: pending
+    artifact_metadata: pending
+
+candidate_audit:
+  path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  audited_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  counts: {p0: 0, p1: 1, p2: 2}
+  new_head_reaudit: pending
+
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+failure_counters:
+  prior_root_attempt_count: 166
+  current_batch_failed_rust_attempts: 16
+  root_attempt_count: 182
+  prior_strategy_switch_count: 24
+  strategy_switches_added: 2
+  strategy_switch_count: 26
+  infra_failure_count: 1
+  last_deep_replan_at_root_attempt_count: 181
+  same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-ci-pending-e66b0ef.md
+handoff_sha: pending_in_atomic_commit
+next_task: >-
+  DEVELOPER: continue verifying Mobile Bindings run 47998255398 for exact head
+  e66b0efdbd8c6b99d2bd61ee7e5f93fd9d615ba8. Verify Android AAR/ELF, minified
+  Release AAR instrumentation and iOS 15 XCFramework/simulator smoke plus artifact
+  metadata. After all checks pass, append exact candidate acceptance evidence,
+  rerun required CI on the docs-bearing exact PR head, then hand that head to a
+  fresh independent AUDITOR. If a CI check fails, collect all failure logs and
+  fix one batch on this same branch and PR.
+background_worker: NONE
