@@ -1,8 +1,8 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M8_READY_FOR_INDEPENDENT_AUDITOR
-role: AUDITOR
+status: M8_AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+role: DEVELOPER
 mode: M8_FULL_AUDIT_RELEASE_GATES
 milestone: M8
 work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
@@ -49,7 +49,7 @@ candidate_pr_state: OPEN
 candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
 candidate_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 candidate_developer_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
-candidate_developer_status: M8_BATCH_COMPLETE; EXACT_HEAD_RUST_AND_MOBILE_CI_GREEN; AUDITOR_NEXT
+candidate_developer_status: M8_REMEDIATION_BATCH_REQUIRED; AUDITOR_RETURNED_TWO_P1_BLOCKERS
 candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_SUCCESS_EXACT_HEAD
 candidate_workflow_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
 candidate_ci_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
@@ -85,10 +85,10 @@ candidate_pr_added_paths: unknown_exact_breakdown_not_needed
 candidate_pr_modified_paths: unknown_exact_breakdown_not_needed
 candidate_pr_removed_paths: 0
 parity_matrix_changed: false
-candidate_audit_sha: c401460bc270270c54d7cc04e67458fd6fa14f70
+candidate_audit_sha: 565c9294f79948a0799d0005aa397ebd8a292a8b
 previous_candidate_audit_sha: 98f91741f1d3f5269523cfea50d94da0cc8891e1
 candidate_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
-candidate_audit_decision: PENDING_FRESH_INDEPENDENT_AUDITOR_ON_CURRENT_EXACT_HEAD
+candidate_audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
 candidate_review_decision: REVIEW_PASS_MERGE_M7_WITH_ACCEPTED_P2_FOLLOW_UP
 candidate_reviewed_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_review_report_path: reviews/M7-FFI-MOBILE-001-2026-12-08-reviewer-ae2677bf.md
@@ -100,18 +100,19 @@ m7_branch_disposition: RETIRED_MERGED; remote ref retained is not a gate
 candidate_previous_audit_counts: {p0: 0, p1: 1, p2: 2}
 previous_candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
 previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
-candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ae2677bf.md
-candidate_audit_counts: {p0: null, p1: null, p2: null}
-candidate_audit_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
-candidate_audit_handoff_sha: b1d156ae298874bd8bc381f4fa9a3244d74c78be
-candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-reviewer-ae2677bf.md
-candidate_developer_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
-candidate_developer_handoff_blob_sha: a13432bed6b1a5c36044516cd80f7eedc1e0d096
+candidate_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-618a884d.md
+candidate_audit_counts: {p0: 0, p1: 2, p2: 0}
+candidate_audit_reviewed_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_audit_reviewed_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_audit_handoff_sha: 447b28bc4dca8e636c4b4a2f77140eaedb351d92
+candidate_audit_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-618a884d.md
+candidate_developer_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-618a884d.md
+candidate_developer_handoff_blob_sha: c8bbca7f65c8219c40f7e5f721b6f5ac0a5ad8a3
 candidate_developer_handoff_commit_sha: f16a3ab020103aa02dec5bea367fafe87c8c1c6e
 merge_authorized: false
 release_authorized: false
-retained_follow_up: AUD-M6-007_REMEDIATION_PENDING_INDEPENDENT_REAUDIT
-retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+retained_follow_up: AUD-M6-007_TECHNICALLY_REMEDIATED_PENDING_REVIEWER_DISPOSITION
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_PENDING_REVIEWER_DISPOSITION, AUD-M7-018_PENDING_REVIEWER_DISPOSITION, AUD-M8-001_URL_UNICODE_ESCAPE_P1, AUD-M8-004_PEM_PRIVATE_KEY_MARKER_P1]
 branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_AND_M7_REFS; neither is a gate
 historical_branches:
   - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
@@ -148,17 +149,7 @@ m8_open_pr_exists: true
 m8_role: AUDITOR
 
 next_task: >-
-  AUDITOR: review current M8 implementation SHA 81d6043c01e09326491225afee6b2a04e29990b5 and exact PR/docs head
-  618a884dbe1d19a6fac43fd9ed362e8115e58796; exact-head Rust Fast run 48044643406 and Mobile Bindings run
-  48044643429 both completed success. Android job 147402527266 and iOS job
-  147402527468 completed all steps successfully; workflow artifacts 16160499124
-  and 16161380417 are bound to the exact Mobile run/head. Freshly re-review prior
-  findings AUD-M8-001/002/003 and all KEEP, global fixture source evidence, M6 Go
-  cookie compatibility, Android API-24 package contract, FFI/security/license rights.
-  Persist independent report. If any P0/P1 remains, batch-return to DEVELOPER on this
-  same M8 branch/PR; if P0/P1 are zero, hand off to independent REVIEWER. No merge,
-  tag, public Release or DONE. Counters remain root_attempt_count=204,
-  strategy_switch_count=34, infra_failure_count=1, same_root_failure_streak=0.
+  DEVELOPER: on the existing M8 branch rotator/m8-full-audit-release-gates-20261208 and PR #8, complete one remediation batch for AUD-M8-001 (decode valid JSON Unicode escapes before scanning URL strings; add escaped-scheme/colon regressions and fail closed) and AUD-M8-004 (detect standard PEM private-key armor labels; add generic/RSA/EC/DSA/OPENSSH and public-key control regressions). Preserve the closed AUD-M8-002/AUD-M8-003 corrections, all KEEP assertions and fixture hashes. Re-run exact-head Rust Fast and Android/iOS Mobile Bindings CI, then request fresh independent AUDITOR review. Do not create another branch/PR, merge, tag, publish or mark DONE. Preserve counters: root_attempt_count=204, strategy_switch_count=34, infra_failure_count=1, same_root_failure_streak=0. No background worker exists.
 
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
 handoff_sha: d39dd171ab9f8931d71a3ed8be0b0b29013b46c3
@@ -177,7 +168,7 @@ m8_merge_authorized: false
 m8_release_authorized: false
 m8_tag_authorized: false
 m8_done_authorized: false
-next_role: AUDITOR
+next_role: DEVELOPER
 
 # Historical snapshots below are retained; use the live summary above and newest checkpoint at the end.
 
@@ -10303,3 +10294,55 @@ next_task: >-
   P0/P1 remains, return one batch to DEVELOPER on the same branch/PR. If P0/P1 are
   zero, hand off to independent REVIEWER. Do not merge, tag, publish, or mark DONE.
   No background worker exists.
+
+
+## M8 independent AUDITOR checkpoint — return to DEVELOPER (append-only)
+
+checkpoint_kind: M8_AUDITOR_TO_DEVELOPER_P1_BLOCKER
+checked_after_utc: "2026-12-08"
+audit_role: AUDITOR
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 02576b5a52302ad38ac56ad4c7325ea72b8f07cf
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1845
+candidate_pr_deletions: 21
+candidate_compare_code_to_docs_head: {status: ahead, ahead_by: 2, behind_by: 0, changed_paths: [docs/PARITY_ACCEPTANCE.md]}
+exact_head_rust_fast: {run_id: 48044643406, job_id: 147402526371, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", conclusion: success}
+exact_head_mobile_bindings: {run_id: 48044643429, android_job_id: 147402527266, ios_job_id: 147402527468, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", android: success, ios: success}
+android_workflow_artifact: {id: 16160499124, bytes: 2031124, archive_sha256: c6a272ab4201d1bf36f898c50704620d4be876ce892bf1adafb01c80b078ebac}
+ios_workflow_artifact: {id: 16161380417, bytes: 35129268, archive_sha256: 855728864cd4020329d4fe3ffd02f77c4fb226c71f9d3078d2ebd6899f436cdb}
+audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-618a884d.md
+audit_report_blob_sha: 565c9294f79948a0799d0005aa397ebd8a292a8b
+audit_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-618a884d.md
+audit_handoff_blob_sha: 447b28bc4dca8e636c4b4a2f77140eaedb351d92
+audit_reviewed_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+audit_reviewed_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+audit_counts: {p0: 0, p1: 2, p2: 0}
+finding_ids: [AUD-M8-001, AUD-M8-004]
+closed_in_this_audit: [AUD-M8-002, AUD-M8-003]
+technical_remediation_pending_reviewer: [AUD-M6-007, AUD-M7-018]
+open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: complete one batch for AUD-M8-001 and AUD-M8-004 on the existing M8 branch/PR, run and verify exact-head Rust Fast and both Mobile Bindings jobs, then request independent AUDITOR re-review. Keep AUD-M8-002 and AUD-M8-003 fixes. Do not merge/tag/publish/DONE. Preserve all counters and rights/provenance gates.
