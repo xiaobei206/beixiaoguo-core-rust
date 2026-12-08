@@ -31,37 +31,37 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 counters preserved from prior checkpoints.
-root_attempt_count: 206
+root_attempt_count: 207
 strategy_switch_count: 34
 infra_failure_count: 2
 last_infra_failure: "Transient GitHub connector RemoteProtocolError (server disconnected); subsequent retry succeeded, no CI failure."
 last_deep_replan_at_root_attempt_count: 204
 
 base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-code_sha: 38a14e46228905763543a2901edcc3de086ea937
-patch_sha: 38a14e46228905763543a2901edcc3de086ea937
+code_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+patch_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
 acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
-candidate_docs_head_sha: 38a14e46228905763543a2901edcc3de086ea937
-candidate_rust_workflow_sha: bc9815c015d16f048257d059ed2cf4feef1eab3b
+candidate_docs_head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_rust_workflow_sha: 2439f21a3d34865048c57ab5c3542784436c2fdc
 main_acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
 candidate_pr_number: 9
 candidate_branch: rotator/release-pipeline-gates-20261208
 candidate_pr_state: OPEN_DRAFT; EXACT_HEAD_CI_IN_PROGRESS
 candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-candidate_pr_head_sha: 38a14e46228905763543a2901edcc3de086ea937
-candidate_developer_code_sha: 38a14e46228905763543a2901edcc3de086ea937
-candidate_developer_status: CONSOLIDATED_REMEDIATION_ON_SINGLE_PR; ANDROID_SETUP_ANDROID_ROOT_CAUSE_FIXED_ON_HEAD_38a14e; EXACT_HEAD_CI_PENDING; RIGHTS_GATES_OPEN
-candidate_ci: NEW_EXACT_HEAD_38a14e46228905763543a2901edcc3de086ea937; release-push=48074087541:PENDING; release-pr=48074102155:PENDING; rust-fast-pr=48074101804:QUEUED; mobile-pr=48074101694:PENDING; prior ZIP TIMESTAMP and legacy Android setup-action failures remediated on previous heads; revalidate current head
-candidate_workflow_sha: bc9815c015d16f048257d059ed2cf4feef1eab3b
-candidate_ci_head_sha: 38a14e46228905763543a2901edcc3de086ea937
-candidate_rust_fast_run_id: 48074101804
-candidate_rust_fast_job_id: NOT_YET_DISCOVERED
-candidate_rust_fast_conclusion: QUEUED
-candidate_rust_fast_tests: PENDING_FOR_EXACT_HEAD_38a14e; PRIOR_HEAD_32edaeb_PASSED
+candidate_pr_head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_developer_code_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_developer_status: CONSOLIDATED_REMEDIATION_ON_SINGLE_PR; ZIP_TIMESTAMP_AND_ANDROID_SDK_BOOTSTRAP_ROOT_CAUSES_FIXED; SHA_SCOPED_CI_CONCURRENCY; EXACT_HEAD_CI_IN_PROGRESS; RIGHTS_GATES_OPEN
+candidate_ci: EXACT_HEAD_dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; release-push=48074614116:IN_PROGRESS; release-pr=48074627899:IN_PROGRESS; rust-fast-pr=48074627681:IN_PROGRESS; mobile-pr=48074627603:QUEUED; superseded candidate runs remain historical only
+candidate_workflow_sha: 2439f21a3d34865048c57ab5c3542784436c2fdc
+candidate_ci_head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_rust_fast_run_id: 48074627681
+candidate_rust_fast_job_id: 147506209158
+candidate_rust_fast_conclusion: IN_PROGRESS
+candidate_rust_fast_tests: IN_PROGRESS_FOR_EXACT_HEAD_dd44ab; NO_PASS_COUNT_CLAIMED
 candidate_rust_fast_failed_tests: NONE_OBSERVED_YET_FOR_CURRENT_HEAD; PRIOR_ENGINEERING_FAILURES_FIXED_IN_FOLLOWING_COMMITS
-candidate_mobile_bindings_run_id: 48074101694
-candidate_mobile_android_job_id: NOT_YET_DISCOVERED
-candidate_mobile_ios_job_id: NOT_YET_DISCOVERED
+candidate_mobile_bindings_run_id: 48074627603
+candidate_mobile_android_job_id: 147506421924
+candidate_mobile_ios_job_id: 147506422382
 candidate_mobile_android_artifact_id: NOT_YET_PRODUCED
 candidate_mobile_android_artifact_size_bytes: NOT_YET_PRODUCED
 candidate_mobile_android_artifact_sha256: NOT_YET_PRODUCED
@@ -70,15 +70,15 @@ candidate_mobile_ios_artifact_id: NOT_YET_PRODUCED
 candidate_mobile_ios_artifact_size_bytes: NOT_YET_PRODUCED
 candidate_mobile_ios_artifact_sha256: NOT_YET_PRODUCED
 candidate_mobile_ios_artifact_digest_scope: NOT_YET_PRODUCED
-candidate_mobile_bindings_status: PENDING_EXACT_HEAD_38a14e
-candidate_mobile_android_smoke_status: PENDING_EXACT_HEAD_38a14e; NOT_YET_PASSED
-candidate_mobile_ios_smoke_status: PENDING_EXACT_HEAD_38a14e; NOT_YET_PASSED
-candidate_mobile_android_tests: PENDING_EXACT_HEAD_38a14e; BUILD_AND_SMOKE_RESULTS_PENDING
-candidate_mobile_ios_tests: PENDING_EXACT_HEAD_38a14e; RESULTS_PENDING
+candidate_mobile_bindings_status: QUEUED_EXACT_HEAD_dd44ab
+candidate_mobile_android_smoke_status: QUEUED_EXACT_HEAD_dd44ab; NOT_YET_PASSED
+candidate_mobile_ios_smoke_status: QUEUED_EXACT_HEAD_dd44ab; NOT_YET_PASSED
+candidate_mobile_android_tests: QUEUED_EXACT_HEAD_dd44ab; BUILD_AND_SMOKE_RESULTS_PENDING
+candidate_mobile_ios_tests: QUEUED_EXACT_HEAD_dd44ab; RESULTS_PENDING
 candidate_android_release_consumer_instrumentation_tests: NOT_RUN
 candidate_ios_simulator_lifecycle_smoke: NOT_RUN
-candidate_final_pr_head_ci_status: PENDING_EXACT_HEAD_38a14e; REQUIRED_CI_NOT_FINAL
-candidate_final_pr_head_ci_verified_sha: 38a14e46228905763543a2901edcc3de086ea937
+candidate_final_pr_head_ci_status: IN_PROGRESS_EXACT_HEAD_dd44ab; REQUIRED_CI_NOT_FINAL
+candidate_final_pr_head_ci_verified_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
 candidate_pr_changed_files: 4
 candidate_pr_additions: 738
 candidate_pr_deletions: 23
@@ -152,22 +152,19 @@ m8_open_pr_exists: false
 m8_role: COMPLETED_TECHNICAL_ACCEPTANCE
 
 next_task: >-
-  DEVELOPER: validate exact-head CI for 38a14e46228905763543a2901edcc3de086ea937.
-  New workflow runs: Release Core SDK push #48074087541, Release Core SDK PR
-  #48074102155, Rust Fast CI PR #48074101804, Mobile Bindings CI PR #48074101694.
-  These were just created and results must be inspected. The prior exact-head
-  Android release failure was traced to android-actions/setup-android@v3 requesting
-  the removed legacy SDK package "tools" and failing sdkmanager --licenses;
-  the workflow now removes that action and uses its own explicit license/SDK
-  installation step. This is an engineering/configuration failure (not infra).
-  root_attempt_count=206; strategy_switch_count=34; infra_failure_count=2;
-  same_root_failure_streak=1 for this first attempt of the Android setup root.
-  Inspect steps/logs for this exact SHA and remediate in this same PR if needed.
-  When all required exact-head CI and non-publishing asset/hash evidence pass,
-  persist a developer-to-auditor handoff on rotator-state and transfer to an
-  independent AUDITOR. No merge, tag, release, publication or DONE. Keep source
-  rights, fixture origin, build-tool licenses and NOTICE/attribution OPEN. Do not
-  create RELEASE_RIGHTS_APPROVAL.md. No background worker exists.
+  DEVELOPER: verify exact-head CI for dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2.
+  Current runs: Release Core SDK push #48074614116/job 147506165107;
+  Release Core SDK PR #48074627899/job 147506210420; Rust Fast CI PR
+  #48074627681/job 147506209158; Mobile Bindings CI PR #48074627603/jobs
+  147506421924 and 147506422382. The concurrency group now includes github.sha,
+  so current release runs should no longer be held behind superseded ref-only runs.
+  The previous attempt's remaining issue was stale-run queueing (not a new code test
+  failure); root_attempt_count=207, strategy_switch_count=34, infra_failure_count=2,
+  same_root_failure_streak=1. Check exact-head job/step conclusions/logs, all release
+  artifacts and SHA-256 file set. Fix any new root cause in the same PR, then transfer
+  a complete candidate to an independent AUDITOR. No merge, tag, Release or DONE.
+  Keep all source-rights/fixture/build-tool-license/NOTICE gates OPEN; never create
+  RELEASE_RIGHTS_APPROVAL.md. No background worker exists.
 
 handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-5201363.md
 handoff_sha: 7a68f27fb023a2925a6950c15a88481795a5f4de
@@ -12042,3 +12039,39 @@ same_root_failure_streak: 1
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Poll exact-head CI runs 48074087541, 48074102155, 48074101804 and 48074101694; inspect logs, fix any new failure on PR #9, then hand off to independent AUDITOR only after exact-head CI plus non-publishing package evidence succeeds.
+
+
+# Latest live checkpoint — SHA-scoped candidate CI
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-dd44ab-20261208T1352Z
+recorded_at_utc: 2026-12-08T13:52:00Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; EXACT_HEAD_CI_IN_PROGRESS
+main_sha_at_checkpoint: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch_at_checkpoint: rotator/release-pipeline-gates-20261208
+candidate_pr_number_at_checkpoint: 9
+candidate_pr_state_at_checkpoint: OPEN_DRAFT
+candidate_base_sha_at_checkpoint: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha_at_checkpoint: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_docs_sha_at_checkpoint: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+candidate_release_workflow_blob_sha_at_checkpoint: 2439f21a3d34865048c57ab5c3542784436c2fdc
+candidate_diff_at_checkpoint: {commits: 4, files: 4, additions: 738, deletions: 23, behind_by: 0}
+candidate_release_push_run: {id: 48074614116, job_id: 147506165107, head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2, status: IN_PROGRESS}
+candidate_release_pr_run: {id: 48074627899, job_id: 147506210420, head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2, status: IN_PROGRESS}
+candidate_rust_fast_pr_run: {id: 48074627681, job_id: 147506209158, head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2, status: IN_PROGRESS}
+candidate_mobile_pr_run: {id: 48074627603, android_job_id: 147506421924, ios_job_id: 147506422382, head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2, status: QUEUED}
+workflow_concurrency_change: Group now uses both github.ref and github.sha so a stale run does not block a newer SHA for the same ref.
+previous_engineering_failures: {zip_timestamp_pre_1980: FIXED_WITH_NORMALIZED_TIMESTAMPS_AND_TEST; setup_android_legacy_tools_package: FIXED_BY_REMOVING_SETUP_ACTION_AND_USING_EXPLICIT_SDKMANAGER_STEP; stale_release_run_queueing: FIXED_BY_SHA_SCOPED_CONCURRENCY}
+artifact_bundle_status: NOT_YET_VERIFIED
+candidate_review_status: NOT_YET_AUDITED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+root_attempt_count: 207
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Verify all CI and candidate output artifacts tied to dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2; fix any failure on PR #9 before creating the independent Auditor handoff.
