@@ -10353,3 +10353,76 @@ branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   DEVELOPER: complete one batch for AUD-M8-001 and AUD-M8-004 on the existing M8 branch/PR, run and verify exact-head Rust Fast and both Mobile Bindings jobs, then request independent AUDITOR re-review. Keep AUD-M8-002 and AUD-M8-003 fixes. Do not merge/tag/publish/DONE. Preserve all counters and rights/provenance gates.
+
+ 
+## M8 DEVELOPER refresh — verifier remediation committed; Rust Fast passed; platform CI pending
+
+checkpoint_kind: M8_DEVELOPER_REMEDIATION_RUST_PASS_MOBILE_PENDING
+checked_after_utc: "2026-12-08"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 82f1af642418e4fd2bfd9853c0c7f7128cda252a
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 630aa127f06dcfa6b249791136454c0c27cb013f
+candidate_docs_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_pr_head_sha: 630aa127f06dcfa6b249791136454c0c27cb013f
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2126
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 16, behind_by: 0}
+remediation_commits: ["4b62287046d5070b813318966f01a94ece6e820e", "630aa127f06dcfa6b249791136454c0c27cb013f"]
+remediated_findings: [AUD-M8-001, AUD-M8-004]
+preserved_prior_fixes: [AUD-M8-002, AUD-M8-003]
+previous_attempt_ci:
+  rust_fast: {run_id: 48049571148, job_id: 147419461676, head_sha: "4b62287046d5070b813318966f01a94ece6e820e", conclusion: failure, failed_step: "Test", failed_test: "m8_fixture_url_guard_rejects_json_unicode_escaped_external_urls", cause: "negative regression control used outside.example.net, which is reserved by the verifier's example.net allowlist; corrected to outside.example.net.evil"}
+current_rust_fast_ci:
+  run_id: 48049896082
+  job_id: 147420609529
+  head_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+  status: completed
+  conclusion: success
+  successful_steps: [unsafe_panic_policy, format, clippy, build, test, verify_m8, dependency_license_advisory]
+  local_cargo_commands: NOT_RUN_LOCAL_TOOLCHAIN_UNAVAILABLE
+current_mobile_bindings_ci:
+  run_id: 48049896064
+  head_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+  status: queued
+  android_job: {job_id: 147420757272, status: in_progress, completed_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle_setup], active_step: "Install pinned header generator", pending_steps: [header_symbol_verification, native_m8_contract_tests, aar_build_inspection, emulator_minified_release_smoke, artifact_upload]}
+  ios_job: {job_id: 147420756515, status: queued, completed_steps: [], pending_steps: [setup, checkout, rust_toolchain, header_generator, header_symbol_verification, native_m8_contract_tests, xcframework_build_inspection, simulator_abi_lifecycle_smoke, artifact_upload]}
+superseded_mobile_run: {run_id: 48049571117, head_sha: "4b62287046d5070b813318966f01a94ece6e820e", conclusion: cancelled_after_pr_head_advanced}
+current_candidate_audit: PENDING_FRESH_INDEPENDENT_AUDIT
+audit_sha_for_current_candidate: null
+reviewed_sha: null
+review_decision_for_current_candidate: PENDING
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+root_attempt_count: 205
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-remediation-rust-pass-mobile-pending-630aa127.md
+handoff_blob_sha: 44d1fd00a28793ad38989a56421065bf0bab3e6e
+next_task: >-
+  DEVELOPER: re-read live branch and PR #8 and continue Mobile Bindings run 48049896064
+  for exact head 630aa127f06dcfa6b249791136454c0c27cb013f. Android job 147420757272 completed setup/checkout/Rust/Java/
+  SDK-NDK-CMake/Gradle and is in pinned header-generator installation; iOS job 147420756515
+  remains queued. Inspect all steps and exact-run AAR/XCFramework artifact metadata.
+  Rust Fast run 48049896082 for this exact SHA completed success through unsafe/panic
+  policy, Format, Clippy, Build, Test, verify-m8 and dependency license/advisory checks.
+  After both platform jobs pass, update docs/PARITY_ACCEPTANCE.md with exact code SHA,
+  run/job/step and artifact evidence, revalidate the resulting docs head as applicable,
+  and create a fresh independent Auditor handoff. On failure, collect all failing logs
+  and perform a same-branch/PR batch; do not merge, tag, publish or mark DONE.
+  Preserve all rights/provenance gates and counters. No background worker exists.
