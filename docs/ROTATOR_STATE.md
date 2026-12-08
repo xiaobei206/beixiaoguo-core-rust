@@ -14051,3 +14051,113 @@ next_task: >-
   Write an exact-SHA audit report and next-role handoff to rotator-state. Previous candidate audits
   are not valid for this SHA.
 
+
+
+# Latest AUDITOR checkpoint — exact candidate reviewed; fail-closed authorization remediation returned to Developer
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUD-d9f1763-RETURN-DEVELOPER-20261208165800
+recorded_at_utc: "2026-12-08T16:58:00Z"
+role_at_checkpoint: AUDITOR
+previous_role: AUDITOR
+next_role: DEVELOPER
+status_at_checkpoint: AUDIT_RETURN_TO_DEVELOPER; P0_ZERO; TWO_P1_ONE_P2; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 95c0c545369bf19ede17f34db9a25bbfae106609
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_docs_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_pr_diff: {changed_files: 8, additions: 2815, deletions: 29}
+candidate_release_workflow_blob_sha: b6908167efc1a80c1338c25aec9ac1915694c24d
+candidate_validator_blob_sha: fca4306b39fc67147b69c843b4ae6d5eb8edb381
+candidate_package_script_blob_sha: e6d8648b436fe181e948a5490e05b0bf21deebd8
+candidate_rights_inventory_blob_sha: 365f5c9da0b940b414e0df3c1a56087a91c6c73f
+parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+parity_acceptance_blob_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+exact_head_ci:
+  head_sha: d9f176334dffa7699ccf828e258d785097301e71
+  rust_fast_pr: {run_id: 48107785425, job_id: 147624166471, conclusion: success}
+  mobile_bindings_pr:
+    run_id: 48107785228
+    android_job: {id: 147624345957, conclusion: success}
+    ios_job: {id: 147624346294, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48107785233
+    verify_job: {id: 147624151983, conclusion: success}
+    android_job: {id: 147625669590, conclusion: success}
+    ios_job: {id: 147625669665, conclusion: success}
+    bundle_job: {id: 147635288430, conclusion: success}
+    publish_job: {id: 147624155427, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING}
+  release_core_sdk_push:
+    run_id: 48107772965
+    verify_job: {id: 147624111977, conclusion: success}
+    android_job: {id: 147625851962, conclusion: success}
+    ios_job: {id: 147625852210, conclusion: success}
+    bundle_job: {id: 147631895436, conclusion: success}
+    publish_job: {id: 147624114378, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  observed_exact_head_ci_failures: NONE
+candidate_bundles:
+  pr: {run_id: 48107785233, artifact_id: 16190563266, bytes: 36591365, sha256: 49942e93e855c65c407c4125440c17c9503e650afb88f4e88d514effd3c90219, manifest_entries: 20, recomputed_hashes: 20_OF_20_PASS}
+  push: {run_id: 48107772965, artifact_id: 16190970447, bytes: 36591371, sha256: dd412219b458b366e64aa846e62b217c0b0383b906f79ea1ab70b0d634723bf5, manifest_entries: 20, recomputed_hashes: 20_OF_20_PASS}
+  cross_run_comparison: {byte_identical_assets: 8, run_scoped_different_assets: 12, xcframework_entries: 12, xcframework_directories: 5, xcframework_regular_files: 7, xcframework_file_payloads_equal: true}
+android_license_evidence:
+  inventory_rows: 185
+  resolved_gradle_coordinates: 171
+  noassertion_rows: 18
+  resolved_modules_without_copied_license_text: 111
+  expected_sdk_packages: 5
+  found_sdk_packages: 5
+audit_findings:
+  P0: 0
+  P1:
+    - RGL-005: selected publish build run is not bound to .github/workflows/release.yml or immutable workflow identity; release.yml lines 471-509.
+    - RGL-006: rights inventory parser accepts any CLOSED duplicate line even when current top-level gate is OPEN; validator lines 420-428.
+  P2:
+    - RGL-007: package script rm -rf can delete unrelated children of arbitrary OUT_DIR; package-headers-docs.sh lines 29-43.
+retained_external_findings:
+  RGL-001: P1 OPEN; upstream source/reuse/redistribution rights not evidenced.
+  RGL-002: P1 OPEN; 120-file fixture corpus still lacks independent per-file rights/provenance acceptance.
+  RGL-003: previous missing package/verify/asset pipeline gaps technically remediated; current replacement workflow remains blocked by RGL-005.
+  RGL-004: P2 OPEN_PENDING_INDEPENDENT_REVIEW; generated inventory is not legal disposition; 18 NOASSERTION and 111 missing license/NOTICE texts require specific human evidence/exception review.
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED; API_READ_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN_secret: NOT_VERIFIED; NOT_READABLE_BY_CURRENT_CONNECTOR
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+  repository_releases_api: EMPTY
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+pr_reviews: NONE
+pr_review_threads: NONE
+pr_review_comments: NONE
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-d9f1763.md
+audit_report_blob_sha: a7845f9c1e90623cc52cee6fb0b3b7d7a83e2f66
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-d9f1763.md
+handoff_blob_sha: f6fffc79ccdb9eadf494704f68da41c1833915d3
+background_worker: NONE
+next_task: >-
+  DEVELOPER: in one consolidated batch on the existing branch/PR #9, fix RGL-005 by binding
+  publish-only to the exact Release workflow run identity and adding a wrong-workflow regression;
+  fix RGL-006 by parsing one canonical gate block, rejecting duplicate/conflicting gate and approval
+  keys, and adding OPEN-plus-CLOSED duplicate regressions; fix RGL-007 by restricting OUT_DIR to
+  a safe dedicated leaf and proving unrelated siblings survive. Preserve four external gates OPEN,
+  preserve all failure counters, run all applicable CI on the new exact head, rebuild/verify the
+  bundle, and hand off to a fresh AUDITOR. Do not merge, tag, publish, approve rights or mark DONE.
