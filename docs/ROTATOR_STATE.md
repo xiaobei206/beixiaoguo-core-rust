@@ -9765,3 +9765,33 @@ branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   DEVELOPER: keep the current M8 PR/branch unchanged while exact-head Mobile Bindings run 48039832726 completes. Inspect both Android/iOS jobs, every step, emulator/simulator smoke and exact-run artifacts. If either fails, retrieve complete logs and perform one root-cause remediation batch on this same branch/PR. Only after both platform jobs and artifact uploads pass, append exact-head evidence to docs/PARITY_ACCEPTANCE.md, create a fresh developer-to-AUDITOR handoff, and append/re-read a new rotator-state checkpoint. The previous Auditor report reviewed only 6ed2ff6; it does not approve 81d6043c01e09326491225afee6b2a04e29990b5. Do not merge, tag, publish, or mark DONE.
+
+## M8 Developer progress update — platform builds complete; smoke validation still running
+
+checkpoint_kind: M8_DEVELOPER_PLATFORM_BUILD_PROGRESS
+checked_after_utc: "2026-12-08T10:31:21Z"
+role: DEVELOPER
+next_role: DEVELOPER
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+mobile_run: {run_id: 48039832726, head_sha: 81d6043c01e09326491225afee6b2a04e29990b5, status: in_progress}
+android_job: {job_id: 147385968971, status: in_progress, aar_build_inspection: success, kvm_setup: success, active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests", artifact_upload: pending}
+ios_job: {job_id: 147385969466, status: in_progress, xcframework_build_inspection: success, active_step: "Run iOS simulator ABI and client lifecycle smoke", artifact_upload: pending}
+rust_fast: {run_id: 48039832670, job_id: 147385922964, head_sha: 81d6043c01e09326491225afee6b2a04e29990b5, status: completed, conclusion: success}
+latest_step_snapshot: {android_active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests", ios_active_step: "Run iOS simulator ABI and client lifecycle smoke"}
+log_access: "Job-log download returned GitHub BlobNotFound while the jobs were still running; not classified as infrastructure failure. Re-fetch after completion."
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+next_task: >-
+  DEVELOPER: recheck exact-head Mobile Bindings run 48039832726 on 81d6043c01e09326491225afee6b2a04e29990b5; wait only through a later Rotator invocation, not a claimed background worker. Verify Android emulator + minified Release consumer instrumentation, iOS simulator ABI/client lifecycle smoke, artifact uploads, exact job conclusions and logs. If both jobs pass, append final exact-head evidence to docs/PARITY_ACCEPTANCE.md, create fresh developer-to-AUDITOR handoff for the new code SHA, and append/re-read the final state handoff checkpoint. If a job fails, perform one root-cause remediation batch on the same M8 branch/PR and re-run exact-head CI. Previous audit only reviewed 6ed2ff6; no audit approval applies to this candidate. Do not merge, tag, publish, or mark DONE.
