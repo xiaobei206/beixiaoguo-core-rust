@@ -231,7 +231,7 @@ jobs:
           # identity-mapped members, so check the merged keep rule here and let the real
           # instrumentation against the minified Release target prove the field is retained.
           grep -Fq -- 'BeixiaoguoClient$Companion' "$MERGED_RULES"
-          grep -E -q -- 'public[[:space:]]+static[[:space:]]+final[[:space:]]+com\\.beixiaoguo\\.core\\.BeixiaoguoClient\\$Companion[[:space:]]+Companion;' "$MERGED_RULES"
+          grep -Fq -- 'public static final com.beixiaoguo.core.BeixiaoguoClient$Companion Companion;' "$MERGED_RULES"
           grep -Fq -- 'BeixiaoguoClient$Companion -> ' "$MAPPING_FILE"
           grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
           grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
