@@ -17241,7 +17241,7 @@ branch_protection_live_setting: NOT_VERIFIED_HTTP_403; no inference from denied 
 release_policy_token: NOT_INSPECTABLE_BY_CONNECTOR
 pr_body: REFRESHED; updated_at_utc: "2026-12-08T19:15:40Z"
 handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-f09a801.md
-handoff_blob_sha: pending_re_read_verification
+handoff_blob_sha: e691c468a03d3fa9e95ef7be8c6becb1805b4eb2
 handoff_commit_sha: 0b7659503559f720f19d5aa497851f069948000c
 merge_authorized: false
 release_authorized: false
