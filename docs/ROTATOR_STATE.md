@@ -15564,3 +15564,39 @@ next_task: >-
   remain in progress and have no observed failed steps. Inspect the exact run/job/step conclusions again.
   Once every applicable job for this SHA succeeds, hand off this exact candidate SHA to an independent Auditor.
   If any run fails, collect all failed step logs and remediate in one batch on the same branch and PR.
+
+
+# Developer role-end checkpoint — exact-head candidate active CI
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f573935-CI-STEP-POLL-202612081816
+recorded_at_utc: "2026-12-08T18:16:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+docs_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48127402170, status: completed, conclusion: success, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6}
+  mobile_bindings_pr: {run_id: 48127402749, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, current_steps: [Android AAR build, iOS 15 XCFramework build]}
+  release_core_sdk_pr: {run_id: 48127402346, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, current_step: Install pinned C header generator}
+  release_core_sdk_push: {run_id: 48127385860, status: in_progress, conclusion: null, head_sha: f57393515580c83dab2bd383dcec95dcb969d8e6, current_step: Install pinned C header generator}
+  publish_jobs: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARDS
+  observed_failed_jobs_or_steps: NONE
+independent_audit_of_current_sha: PENDING
+rights_gates: ALL_FOUR_OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+failure_counters_preserved: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2, same_root_failure_streak: 1}
+merge_authorized: false
+tag_authorized: false
+release_authorized: false
+done_authorized: false
+local_checks: NOT_RUN_LOCAL_TOOLCHAINS_UNAVAILABLE; CI_ONLY_EVIDENCE_IS_RECORDED_BY_EXACT_SHA
+next_task: >-
+  Continue DEVELOPER by inspecting exact-SHA run, job, step and conclusion for each listed run.
+  Rust Fast CI passed; Mobile Bindings and Release Core SDK PR/push runs are still active without observed
+  failures. Do not use the previous SHA's successful CI as evidence for this candidate. When every required
+  current-SHA run passes, create the SHA-bound handoff and transition to an independent Auditor. If any run
+  fails, collect all failed steps/logs and fix in one batch on the same branch and PR.
