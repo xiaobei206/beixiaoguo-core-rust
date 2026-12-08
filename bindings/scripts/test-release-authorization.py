@@ -654,7 +654,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "distribution_scope": row["distribution_scope"],
                 "decision": "APPROVED_EXCEPTION",
                 "license_basis": "The exact synthetic row is independently reviewed for this bounded test.",
-                "notice_disposition": "The test keeps unresolved license evidence visible and separately recorded.",
+                "notice_disposition": "The synthetic package includes a representative notice-disposition entry for schema validation.",
                 "rationale": "This fixture validates schema agreement only and grants no publication permission.",
                 "evidence_reference": "LIC-TEST-INTEGRATION-001",
             }
