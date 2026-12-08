@@ -248,7 +248,7 @@ jobs:
             cargo --version
             xcrun --sdk iphoneos --show-sdk-version
             xcrun --sdk iphonesimulator --show-sdk-version
-            lipo -version
+            echo "LIPO_PATH=$(xcrun --find lipo)"
           } > release-output/ios-toolchain-inventory.txt
       - uses: actions/upload-artifact@v4
         with:
