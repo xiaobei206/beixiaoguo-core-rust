@@ -69,8 +69,8 @@ candidate_rust_fast_conclusion: success
 candidate_rust_fast_tests: 253
 candidate_rust_fast_failed_tests: 0
 candidate_mobile_bindings_status: IN_PROGRESS
-candidate_mobile_android_smoke_status: PENDING
-candidate_mobile_ios_smoke_status: PENDING
+candidate_mobile_android_smoke_status: IN_PROGRESS
+candidate_mobile_ios_smoke_status: IN_PROGRESS
 candidate_final_pr_head_ci_status: PENDING_MOBILE_BINDINGS
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
@@ -125,8 +125,8 @@ live_candidate_ci:
   head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
   rust_fast: {run_id: 48000684314, job_id: 147254767128, conclusion: success, test_total: 253, failed: 0}
   mobile_bindings: {run_id: 48000684326, conclusion: in_progress}
-  android: {job_id: 147254767618, active_step: Build and inspect Android AAR}
-  ios: {job_id: 147254767180, active_step: Build and inspect iOS 15 XCFramework}
+  android: {job_id: 147254767618, active_step: Boot Android emulator and execute library + minified Release AAR smoke tests}
+  ios: {job_id: 147254767180, active_step: Run iOS simulator ABI and client lifecycle smoke}
   previous_mobile_failure: {head_sha: e66b0efdbd8c6b99d2bd61ee7e5f93fd9d615ba8, run_id: 47998255398, android_job_id: 147246931626, step: 12, root_cause: R8_missing_error_prone_annotations_CanIgnoreReturnValue_and_MustBeClosed}
   remediation_commit: 861cb754cceed4e7f51cc8b61448d26c41c2139d
   remediation: pinned error_prone_annotations 2.53.0 as androidTestImplementation; retained R8 diagnostics; no dontwarn suppression
@@ -7277,3 +7277,136 @@ next_task: >-
   exact-head runs before handing to a fresh independent AUDITOR. If a job fails,
   collect its complete logs and make one batched root-cause fix on this same branch
   and PR. Do not merge, tag, release or mark DONE.
+
+
+## M7 developer live checkpoint — remediation jobs still in progress
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_CI_LIVE_RECHECK
+checked_after_utc: "2026-12-08T06:22:23Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 86261b791f162e2f08b31afe25304d459fd8c586
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+candidate_pr_head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_workflow_blob_sha: e4442d2771ba3f72948c8fa2cdb6bd91e007b099
+candidate_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+candidate_pr_changed_files: 43
+candidate_pr_additions: 8268
+candidate_pr_deletions: 20
+candidate_pr_removed_paths: 0
+parity_matrix_changed: false
+
+rust_fast:
+  workflow: Rust Fast CI
+  run_id: 48000684314
+  job_id: 147254767128
+  head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+  status: completed
+  conclusion: success
+  successful_steps:
+    - Verify release panic and unsafe policy
+    - Format
+    - Clippy
+    - Build
+    - Test
+    - Dependency license and advisory checks
+  workspace_tests: 253_passed_0_failed
+  cargo_deny: advisories_ok_bans_ok_licenses_ok_sources_ok
+
+mobile_bindings:
+  workflow: Mobile Bindings CI
+  run_id: 48000684326
+  head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+  status: in_progress
+  conclusion: null
+  android:
+    job_id: 147254767618
+    status: in_progress
+    completed_steps:
+      - Set up job
+      - Checkout
+      - Rust toolchain
+      - Java setup
+      - Android SDK/NDK/CMake setup
+      - Gradle setup
+      - Install pinned header generator
+      - Verify generated C header symbols
+      - Run M7 Rust tests and fixture verifier
+      - Build and inspect Android AAR
+      - Enable KVM access for Android emulator
+    active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+    result: pending
+    artifact: pending_upload
+  ios:
+    job_id: 147254767180
+    status: in_progress
+    completed_steps:
+      - Set up job
+      - Checkout
+      - Rust toolchain
+      - Install pinned header generator
+      - Verify generated C header symbols
+      - Run M7 Rust tests and fixture verifier
+      - Build and inspect iOS 15 XCFramework
+    active_step: "Run iOS simulator ABI and client lifecycle smoke"
+    result: pending
+    artifact: pending_upload
+
+auditor_status:
+  previous_report: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  previous_report_blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  previously_reviewed_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  previous_counts: {p0: 0, p1: 1, p2: 2}
+  current_head_independently_audited: false
+  current_audit_required_after_candidate_ci: true
+
+developer_static_recheck:
+  AUD-M7-015: consumer R8 rules now preserve the callback interface and five JNI methods; a minification-enabled Release consumer is wired to consume the Release AAR and exercise all callbacks. Runtime proof remains pending Android emulator instrumentation.
+  AUD-M7-016: Kotlin and Swift wrappers use a single monotonic close deadline and pass only remaining grace to native close; deterministic wrapper smoke assertions exist. Platform smoke results remain pending.
+  AUD-M7-017: Rust lifecycle transitions now serialize independent callers and re-check activation state after acquiring the mutex; thread-local recursion detection retains same-thread callback re-entry rejection. Cold-start and due-revalidation concurrency regressions are present.
+  scope: developer static inspection only; not independent audit or acceptance.
+
+branch_inventory:
+  permanent: [main, rotator-state]
+  active_milestone: [rotator/m7-ffi-mobile-bindings-20261207]
+  retired_merged:
+    - branch: rotator/m6-runtime-rpc-20261207
+      pr: 6
+      merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+      merged_at: "2026-12-07T18:21:30Z"
+      branch_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      merge_tree_sha: 52bd414079f80fdf923a65fe1f37d935bfe790d2
+      cleanup: CLEANUP_DEFERRED
+      gate: false
+
+failure_counters:
+  root_attempt_count: 183
+  strategy_switch_count: 26
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 181
+  note: live evidence inspection only; no candidate failure or counter increment in this invocation
+
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+next_task: >-
+  DEVELOPER: continue from the exact current PR head 861cb754cceed4e7f51cc8b61448d26c41c2139d.
+  Re-fetch Mobile Bindings run 48000684326 and inspect every final job step and job log.
+  Android must prove connectedReleaseAndroidTest passed for both the library smoke and
+  the minified Release consumer using the exact Release AAR; inspect R8 output/mapping
+  and all five JNI callback counters. iOS must prove the simulator ABI/client lifecycle
+  smoke passed, including one shared Close deadline and remaining native grace budget.
+  Verify the uploaded AAR/XCFramework artifact IDs, archive sizes, digests and expiry.
+  If both platform jobs and Rust Fast are green on this exact head, append AUD-M7-015/016/017
+  developer evidence to docs/PARITY_ACCEPTANCE.md on the same branch, update PR #7 metadata
+  to remove stale head/evidence text, verify both required workflows on the new docs-bearing
+  exact PR head, then hand off for a fresh independent AUDITOR. If any job fails, collect
+  complete failing step/log evidence and fix one combined root-cause batch on the same
+  branch/PR. Do not merge, tag, release, or mark DONE.
