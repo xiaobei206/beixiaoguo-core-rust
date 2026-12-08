@@ -92,6 +92,15 @@ enum LifecycleNotification {
 // lifecycle-notification worker; ownership remains with the host until Close runs.
 #[derive(Clone, Copy)]
 struct CallbackContext(*mut c_void);
+
+// Access through a method so the worker closure captures this Send wrapper as a
+// whole, rather than capturing its raw-pointer field independently.
+impl CallbackContext {
+    fn as_ptr(&self) -> *mut c_void {
+        self.0
+    }
+}
+
 unsafe impl Send for CallbackContext {}
 
 struct CallbackLease<'a> {
@@ -139,7 +148,7 @@ impl CallbackHost {
                             if let Some(callback) = cancel_callback {
                                 // SAFETY: callback context ownership stays with Core
                                 // until the ordered Close notification completes.
-                                unsafe { callback(context.0) };
+                                unsafe { callback(context.as_ptr()) };
                             }
                             let mut state = lock_callback_lifecycle(&worker_lifecycle);
                             state.cancel_pending = false;
@@ -148,7 +157,7 @@ impl CallbackHost {
                             if let Some(callback) = close_callback {
                                 // SAFETY: Close is queued once, after all admitted JSON
                                 // callbacks and earlier lifecycle notifications complete.
-                                unsafe { callback(context.0) };
+                                unsafe { callback(context.as_ptr()) };
                             }
                             let mut state = lock_callback_lifecycle(&worker_lifecycle);
                             state.close_finished = true;
