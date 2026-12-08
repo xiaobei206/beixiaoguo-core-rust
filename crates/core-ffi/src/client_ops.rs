@@ -30,6 +30,10 @@ use serde_json::{Value, json};
 use super::host::{CallbackHost, CallbackRegistrationEncoder, CallbackSignatureBackend};
 use super::{ApiError, ApiResult, Client, api_error_from_core, lock_unpoison};
 
+fn bounded_request_nonce(value: u32) -> u32 {
+    value & i32::MAX as u32
+}
+
 const SERIES_BATCH_REQUEST_BUDGET: i64 = 10;
 const ACTIVE_CHECK_TTL_MS: u64 = 60_000;
 const HEARTBEAT_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
@@ -121,7 +125,9 @@ impl Client {
                 "Request nonce entropy is unavailable.",
             )
         })?;
-        Ok((timestamp_ms, u32::from_be_bytes(nonce)))
+        // Catalog protocol timestamps encode the nonce as a signed 32-bit
+        // query value. Keep generated entropy inside that representable range.
+        Ok((timestamp_ms, bounded_request_nonce(u32::from_be_bytes(nonce))))
     }
 
     fn timestamp_ms() -> ApiResult<i64> {
@@ -1586,6 +1592,14 @@ mod mobile_argument_tests {
             Client::argument(&args, "page_size").and_then(Value::as_i64),
             Some(20)
         );
+    }
+
+    #[test]
+    fn request_nonce_stays_within_signed_catalog_query_range() {
+        assert_eq!(bounded_request_nonce(0), 0);
+        assert_eq!(bounded_request_nonce(i32::MAX as u32), i32::MAX as u32);
+        assert_eq!(bounded_request_nonce(0x8000_0000), 0);
+        assert_eq!(bounded_request_nonce(u32::MAX), i32::MAX as u32);
     }
 
     #[test]
