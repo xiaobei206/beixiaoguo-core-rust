@@ -113,3 +113,7 @@ This engineering remediation creates no `docs/RELEASE_RIGHTS_APPROVAL.md` or `do
 - `NOTICE_ATTRIBUTION_GATE` — complete attribution and NOTICE obligations.
 
 A successful synthetic test, CI run, generated inventory, Git blob ID, Actions artifact digest or technical audit is not a copyright grant, rights approval or legal opinion. No merge, public tag, Release, public SDK asset or DONE status is authorized by this remediation.
+
+## CI-only SPDX 2.3 validation toolchain — pending independent disposition
+
+The release verification workflow uses pinned `spdx-tools==0.8.5` for complete SPDX 2.3 parsing/document validation and `license-expression==30.4.4` for repeatable license/exception identifier validation. These Python tools are used only in CI and are not packaged into the Android AAR or iOS XCFramework. Their transitive runtime dependencies and applicable notices remain in scope for the open `resolved_build_tool_license_gate` and `NOTICE_ATTRIBUTION_GATE`; this technical validation change is not a license approval or distribution authorization. All external rights/license gates remain OPEN.

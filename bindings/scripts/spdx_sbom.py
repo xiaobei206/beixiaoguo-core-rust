@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -81,12 +82,19 @@ class _ExpressionParser:
         return kind
 
     def _parse_with(self) -> str:
+        grouped = False
+        plus_suffix = False
         if self._peek() == "(":
             self._take()
-            self._parse_or()
+            kind = self._parse_or()
             if self._take() != ")":
                 raise SpdxValidationError("unbalanced SPDX expression parentheses")
-            kind = "grouped"
+            # SPDX parentheses group a compound expression, not a single atom
+            # or the special NONE/NOASSERTION values. Preserve node kind so an
+            # outer AND/OR cannot hide a special value behind a group.
+            if kind != "compound":
+                raise SpdxValidationError("SPDX parentheses must enclose a compound license expression")
+            grouped = True
         else:
             identifier = self._take()
             if identifier in _OPERATORS or identifier in {")", "+", "("}:
@@ -95,10 +103,13 @@ class _ExpressionParser:
             if self._peek() == "+":
                 if kind == "special":
                     raise SpdxValidationError("NONE/NOASSERTION cannot use the plus suffix")
+                if identifier.startswith(("LicenseRef-", "DocumentRef-")):
+                    raise SpdxValidationError("SPDX reference identifiers cannot use the plus suffix")
                 self._take()
+                plus_suffix = True
         if self._peek() == "WITH":
-            if kind != "atomic":
-                raise SpdxValidationError("SPDX WITH must follow one license identifier")
+            if grouped or kind != "atomic" or plus_suffix:
+                raise SpdxValidationError("SPDX WITH must follow one ungrouped license identifier without a plus suffix")
             self._take()
             exception = self._take()
             if exception in _OPERATORS or exception in _SPECIAL or exception in {")", "+", "("}:
@@ -107,10 +118,69 @@ class _ExpressionParser:
                 raise SpdxValidationError("SPDX exception identifiers cannot use the plus suffix")
         return kind
 
+_LOCAL_LICENSE_REF = re.compile(r"LicenseRef-[A-Za-z0-9.-]+\\Z")
+_EXTERNAL_LICENSE_REF = re.compile(r"DocumentRef-[A-Za-z0-9.-]+:LicenseRef-[A-Za-z0-9.-]+\\Z")
+
+
+def _get_spdx_licensing():
+    try:
+        from license_expression import get_spdx_licensing
+    except ImportError as error:
+        raise SpdxValidationError(
+            "pinned SPDX identifier data is unavailable; install bindings/scripts/requirements-spdx-validation.txt"
+        ) from error
+    return get_spdx_licensing()
+
+
 def validate_spdx_license_expression(expression: str) -> None:
     if not isinstance(expression, str):
         raise SpdxValidationError("SPDX license expression must be a string")
-    _ExpressionParser(expression).parse()
+    parser = _ExpressionParser(expression)
+    parser.parse()
+    if len(parser.tokens) == 1 and parser.tokens[0] in _SPECIAL:
+        return
+
+    licensing = _get_spdx_licensing()
+    expect_exception = False
+    for token in parser.tokens:
+        if token in {"(", ")", "+"}:
+            continue
+        if token == "WITH":
+            expect_exception = True
+            continue
+        if token in {"AND", "OR"}:
+            expect_exception = False
+            continue
+        if token in _SPECIAL:
+            continue
+
+        if expect_exception:
+            try:
+                licensing.parse(f"MIT WITH {token}", validate=True, strict=True)
+            except Exception as error:
+                raise SpdxValidationError(
+                    f"unknown or invalid SPDX license exception {token!r}: {error}"
+                ) from error
+            expect_exception = False
+            continue
+
+        if token.startswith("LicenseRef-"):
+            if _LOCAL_LICENSE_REF.fullmatch(token):
+                continue
+            raise SpdxValidationError(f"malformed SPDX LicenseRef identifier: {token!r}")
+        if token.startswith("DocumentRef-") or ":" in token:
+            if _EXTERNAL_LICENSE_REF.fullmatch(token):
+                continue
+            raise SpdxValidationError(f"malformed SPDX DocumentRef/LicenseRef identifier: {token!r}")
+
+        try:
+            licensing.parse(token, validate=True, strict=True)
+        except Exception as error:
+            raise SpdxValidationError(
+                f"unknown or invalid SPDX license identifier {token!r}: {error}"
+            ) from error
+    if expect_exception:
+        raise SpdxValidationError("SPDX WITH must be followed by an exception identifier")
 
 def normalize_spdx_license_expression(raw_value: str) -> tuple[str, str | None]:
     raw = (raw_value or "").strip()
@@ -173,6 +243,34 @@ def validate_spdx_document(document: Any) -> None:
             raise SpdxValidationError("SPDX document relationships must describe packages from SPDXRef-DOCUMENT")
         if relationship.get("relatedSpdxElement") not in seen_ids:
             raise SpdxValidationError("SPDX relationship references an unknown package SPDXID")
+    _validate_with_pinned_spdx_tools(document)
+
+
+def _validate_with_pinned_spdx_tools(document: dict[str, Any]) -> None:
+    """Run the maintained SPDX 2.3 parser and complete document validator."""
+    try:
+        from spdx_tools.spdx.parser.parse_anything import parse_file
+        from spdx_tools.spdx.validation.document_validator import validate_full_spdx_document
+    except ImportError as error:
+        raise SpdxValidationError(
+            "pinned SPDX 2.3 document validator is unavailable; install bindings/scripts/requirements-spdx-validation.txt"
+        ) from error
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="bxg-spdx-validation-") as temp_dir:
+            temp_path = Path(temp_dir) / "candidate.spdx.json"
+            temp_path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+            parsed_document = parse_file(str(temp_path))
+            messages = validate_full_spdx_document(parsed_document)
+    except Exception as error:
+        raise SpdxValidationError(f"official SPDX 2.3 parser/validator failed closed: {error}") from error
+
+    if messages:
+        details = []
+        for message in messages[:20]:
+            details.append(str(getattr(message, "validation_message", message)))
+        raise SpdxValidationError("official SPDX 2.3 validation failed: " + " | ".join(details))
+
 
 def validate_spdx_file(path: Path) -> None:
     try:
