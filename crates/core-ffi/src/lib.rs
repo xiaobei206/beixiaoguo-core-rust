@@ -1460,13 +1460,13 @@ mod tests {
     mod lifecycle_callback_regressions {
         use super::valid_device_json;
         use crate::{
-            invoke_call, invoke_close, invoke_create, invoke_create_with_host, BxgHostCallbacks,
-            BXG_HOST_CALLBACKS_ABI_VERSION,
+            BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, invoke_call, invoke_close,
+            invoke_create, invoke_create_with_host,
         };
-        use serde_json::{json, Value};
+        use serde_json::{Value, json};
         use std::ffi::c_void;
         use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-        use std::sync::{mpsc, Arc, Mutex};
+        use std::sync::{Arc, Mutex, mpsc};
         use std::time::{Duration, Instant};
 
         unsafe extern "C" fn unavailable_json(
@@ -1541,7 +1541,10 @@ mod tests {
             let started = Instant::now();
             let result = invoke_close(handle, 40);
             assert!(started.elapsed() < Duration::from_millis(500));
-            assert_eq!(result.err().map(|error| error.code), Some("close_timeout".to_owned()));
+            assert_eq!(
+                result.err().map(|error| error.code),
+                Some("close_timeout".to_owned())
+            );
             cancel_entered_rx.recv_timeout(Duration::from_secs(1))?;
             assert!(alive.load(Ordering::SeqCst));
             assert_eq!(close_count.load(Ordering::SeqCst), 0);
@@ -1604,7 +1607,10 @@ mod tests {
             let started = Instant::now();
             let result = invoke_close(handle, 40);
             assert!(started.elapsed() < Duration::from_millis(500));
-            assert_eq!(result.err().map(|error| error.code), Some("close_timeout".to_owned()));
+            assert_eq!(
+                result.err().map(|error| error.code),
+                Some("close_timeout".to_owned())
+            );
             close_entered_rx.recv_timeout(Duration::from_secs(1))?;
             assert!(alive.load(Ordering::SeqCst));
             assert_eq!(close_count.load(Ordering::SeqCst), 0);
@@ -1658,7 +1664,9 @@ mod tests {
             let seed = invoke_create(valid_device_json(), "")?;
             let seed_handle = seed["handle"].as_u64().ok_or("missing seed handle")?;
             let profile_value = invoke_call(seed_handle, "ProfileJSON", "{}")?;
-            let profile_text = profile_value.as_str().ok_or("profile JSON was not a string")?;
+            let profile_text = profile_value
+                .as_str()
+                .ok_or("profile JSON was not a string")?;
             let mut profile: Value = serde_json::from_str(profile_text)?;
             profile["device_id_str"] = json!("synthetic-device-reentry");
             profile["install_id_str"] = json!("synthetic-install-reentry");
@@ -1682,7 +1690,9 @@ mod tests {
                 close: Some(drop_reentry_context),
             };
             let created = invoke_create_with_host(valid_device_json(), &profile_json, callbacks)?;
-            let handle = created["handle"].as_u64().ok_or("missing re-entry client handle")?;
+            let handle = created["handle"]
+                .as_u64()
+                .ok_or("missing re-entry client handle")?;
             // SAFETY: context_ptr remains owned by CallbackHost until its close callback.
             unsafe { (*context_ptr).handle.store(handle, Ordering::SeqCst) };
             let outer = invoke_call(handle, "EnsureActiveDevice", "{}");
@@ -1695,5 +1705,4 @@ mod tests {
             Ok(())
         }
     }
-
 }

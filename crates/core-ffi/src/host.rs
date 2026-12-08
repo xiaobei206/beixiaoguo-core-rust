@@ -280,7 +280,11 @@ impl CallbackHost {
             return;
         }
         lifecycle.cancel_pending = true;
-        if self.notifications.send(LifecycleNotification::CancelAll).is_err() {
+        if self
+            .notifications
+            .send(LifecycleNotification::CancelAll)
+            .is_err()
+        {
             lifecycle.cancel_pending = false;
         }
     }
