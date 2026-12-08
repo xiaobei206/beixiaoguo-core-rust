@@ -8953,3 +8953,45 @@ next_task: >-
   When both workflows pass, append precise acceptance/artifact evidence, correct PR #7 body,
   verify the resulting docs-bearing head and applicable CI, then hand the exact final diff to
   independent AUDITOR. No merge, tag, Release or DONE.
+
+
+## M7 DEVELOPER checkpoint — exact-head Rust Fast CI passed; Mobile Bindings still running
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_CI_STATUS_REFRESH
+checked_after_utc: "2026-12-08T08:04:10Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 6cb60f5b304572616b7086ca64ee55a73baefbf6
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_pr_head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+candidate_workflow_blob_sha: f4d5b6878e47cd880a80aea2aacffdea16ae2b3c
+rust_fast: {run_id: 48015950110, job_id: 147304915369, head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11, status: completed, conclusion: success}
+mobile_bindings: {run_id: 48015949953, head_sha: 12d1f4f69835a3a10340a5daaba7d022575d0b11, status: in_progress, android_job_id: 147304914885, ios_job_id: 147304914468}
+mobile_step_snapshot:
+  android: "Setup, checkout, Rust toolchain, Java, Android SDK configuration, and Gradle setup are progressing; no failure step observed at this snapshot."
+  ios: "Setup, checkout and Rust toolchain succeeded; pinned cbindgen installation is in progress."
+  runtime_smoke_verified: false
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_audit_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_audit_decision: PENDING_FRESH_INDEPENDENT_REAUDIT_ON_FINAL_DOCUMENTED_HEAD
+root_attempt_count: 196
+strategy_switch_count: 30
+infra_failure_count: 1
+same_root_failure_streak: 3
+last_deep_replan_at_root_attempt_count: 181
+merge_authorized: false
+release_authorized: false
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on M7 PR #7. Recheck Mobile Bindings CI run 48015949953 on exact head
+  12d1f4f69835a3a10340a5daaba7d022575d0b11, including Android manual instrumentation against
+  the minified Release target, both smoke tests, all five callback counters, and the iOS
+  simulator smoke/artifact. If successful, write exact-head evidence into PARITY_ACCEPTANCE
+  and the PR description, then run/verify the final docs-bearing head before independent audit.
+  If not, collect all failed jobs/steps/logs and remediate in one batch on this branch.
+  No merge, tag, Release, or DONE.
