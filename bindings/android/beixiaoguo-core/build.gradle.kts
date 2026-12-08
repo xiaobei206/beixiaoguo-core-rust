@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         minSdk = 23
-        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The native core is cross-compiled only for these two tested ABI targets.
         // Without this filter AGP also configures armeabi-v7a and asks CMake to link
         // a Rust library that the package script intentionally does not build.
@@ -49,4 +49,11 @@ android {
             useLegacyPackaging = false
         }
     }
+}
+
+dependencies {
+    // The smoke suite exercises the packaged JNI bridge on a real Android test
+    // runner; do not rely on the removed/optional android.test.* platform APIs.
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

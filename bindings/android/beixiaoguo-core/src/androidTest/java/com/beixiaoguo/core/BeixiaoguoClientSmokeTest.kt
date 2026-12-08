@@ -1,12 +1,20 @@
 package com.beixiaoguo.core
 
-import android.test.InstrumentationTestCase
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-class BeixiaoguoClientSmokeTest : InstrumentationTestCase() {
+@RunWith(AndroidJUnit4::class)
+class BeixiaoguoClientSmokeTest {
+    @Test
     fun testPackagedJniAndRustCoreLifecycle() {
         assertEquals(1L, BeixiaoguoClient.ABI_VERSION)
         val client = BeixiaoguoClient.newClient(DEVICE_JSON)
@@ -19,6 +27,7 @@ class BeixiaoguoClientSmokeTest : InstrumentationTestCase() {
         }
     }
 
+    @Test
     fun testCancelCanRunWhileAnotherNativeCallIsBlocked() {
         val bridge = BlockingBridge()
         val client = BeixiaoguoClient(7L, bridge)
@@ -55,6 +64,7 @@ class BeixiaoguoClientSmokeTest : InstrumentationTestCase() {
         assertNull(operationFailure[0])
     }
 
+    @Test
     fun testCloseCancelsAndCallsNativeCloseAfterBlockedCallReturns() {
         val bridge = BlockingBridge()
         val client = BeixiaoguoClient(8L, bridge)
@@ -108,7 +118,7 @@ class BeixiaoguoClientSmokeTest : InstrumentationTestCase() {
                         throw IllegalStateException("test callback timed out")
                     }
                     profileReturned.set(true)
-                    success("{\"schema_version\":1,\"device\":{\"brand\":\"Synthetic\"}}")
+                    success("""{"schema_version":1,"device":{"brand":"Synthetic"}}""")
                 }
                 "Cancel" -> {
                     cancelCalled.countDown()
