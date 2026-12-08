@@ -146,14 +146,36 @@ unresolved = []
 copied_license_files = []
 
 def safe_component(value):
-    return "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
+    cleaned = "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
+    return cleaned if cleaned not in {"", ".", ".."} else "_"
+
+
+def safe_portable_relative_path(value):
+    """Accept only canonical, portable relative paths for copied files and ZIP members."""
+    if (
+        not value
+        or "\" in value
+        or value.startswith("/")
+        or any(ord(character) < 32 or ord(character) == 127 for character in value)
+    ):
+        return False
+    parts = value.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        return False
+    if parts[0][1:2] == ":" and parts[0][:1].isalpha():
+        return False
+    path = Path(value)
+    return not path.is_absolute() and path.as_posix() == value
 
 
 def write_zip_entry(archive, path, arcname):
     # Some registry crates preserve a zero/negative SOURCE_DATE_EPOCH on copied
     # license files. ZIP cannot encode dates before 1980, so use a fixed DOS
     # timestamp for every entry instead of inheriting source-file mtimes.
-    info = ZipInfo(str(arcname), date_time=(1980, 1, 1, 0, 0, 0))
+    arcname = str(arcname)
+    if not safe_portable_relative_path(arcname):
+        raise ValueError(f"refusing non-portable ZIP member path: {arcname!r}")
+    info = ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
     info.compress_type = ZIP_DEFLATED
     info.external_attr = (0o100644 & 0xFFFF) << 16
     archive.writestr(info, Path(path).read_bytes())
@@ -262,6 +284,15 @@ for package in packages:
             safe_directories = []
             for directory_name in sorted(directory_names, key=lambda value: (value.casefold(), value)):
                 directory_path = current_path / directory_name
+                relative_directory = directory_path.relative_to(package_root)
+                relative_directory_name = relative_directory.as_posix()
+                if not safe_portable_relative_path(relative_directory_name):
+                    collection_incomplete = True
+                    unresolved.append(
+                        f"{name}@{package_version}: unsafe non-portable directory path omitted: "
+                        f"{relative_directory_name}"
+                    )
+                    continue
                 if directory_path.is_symlink():
                     if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
                         collection_incomplete = True
@@ -287,9 +318,19 @@ for package in packages:
 
             for file_name in sorted(file_names, key=lambda value: (value.casefold(), value)):
                 source_path = current_path / file_name
-                if "\\" in file_name:
-                    continue
                 relative = source_path.relative_to(package_root)
+                relative_name = relative.as_posix()
+                if not safe_portable_relative_path(relative_name):
+                    if is_conventional_license_path(relative):
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: unsafe non-portable license/NOTICE path omitted: "
+                            f"{relative_name}"
+                        )
+                    continue
+                if source_path.is_symlink():
+
+
                 if source_path.is_symlink():
                     if is_conventional_license_path(relative):
                         collection_incomplete = True
@@ -492,7 +533,10 @@ with ZipFile(out / "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "w", ZIP_DEFLATED) as
     write_zip_entry(archive, inventory_path, inventory_path.name)
     for path in sorted((out / "licenses").rglob("*")):
         if path.is_file():
-            write_zip_entry(archive, path, path.relative_to(out).as_posix())
+            arcname = path.relative_to(out).as_posix()
+            if not safe_portable_relative_path(arcname) or not arcname.startswith("licenses/"):
+                raise ValueError(f"refusing unsafe third-party license ZIP path: {arcname!r}")
+            write_zip_entry(archive, path, arcname)
 
 package_meta = {
     "schema_version": 1,

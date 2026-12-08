@@ -17,6 +17,12 @@ assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
+COLLECTOR_SCRIPT = Path(__file__).with_name("collect-gradle-license-inventory.py")
+COLLECTOR_SPEC = importlib.util.spec_from_file_location("gradle_license_inventory", COLLECTOR_SCRIPT)
+assert COLLECTOR_SPEC is not None and COLLECTOR_SPEC.loader is not None
+GRADLE_MODULE = importlib.util.module_from_spec(COLLECTOR_SPEC)
+COLLECTOR_SPEC.loader.exec_module(GRADLE_MODULE)
+
 CODE_SHA = "a" * 40
 MAIN_SHA = "b" * 40
 TAG = "v1.2.3"
@@ -550,6 +556,167 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         (self.output / "beixiaoguo-core-android.aar").write_text("tampered\n", encoding="utf-8")
         with self.assertRaises(MODULE.ValidationError):
             MODULE.validate_checksums(self.output)
+
+
+    def test_real_collector_inventory_is_accepted_by_release_validator(self):
+        cache = self.root / "synthetic-gradle-cache"
+        module_dir = cache / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+        module_dir.mkdir(parents=True)
+        (module_dir / "demo-lib-1.2.3.pom").write_text(
+            '<project><modelVersion>4.0.0</modelVersion>'
+            '<groupId>org.example</groupId><artifactId>demo-lib</artifactId>'
+            '<version>1.2.3</version><licenses><license><name>MIT</name></license>'
+            '</licenses></project>',
+            encoding="utf-8",
+        )
+        with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
+            archive.writestr("META-INF/LICENSE", "Synthetic MIT license evidence
+")
+
+        sdk = self.root / "synthetic-android-sdk"
+        (sdk / "licenses").mkdir(parents=True)
+        (sdk / "licenses" / "android-sdk-license").write_text(
+            "synthetic accepted-license hash
+", encoding="utf-8"
+        )
+        package_paths = (
+            ("platform-tools/package.xml", "platform-tools"),
+            ("platforms/android-35/package.xml", "platforms;android-35"),
+            ("build-tools/35.0.0/package.xml", "build-tools;35.0.0"),
+            ("ndk/27.2.12479018/package.xml", "ndk;27.2.12479018"),
+            ("cmake/3.22.1/package.xml", "cmake;3.22.1"),
+        )
+        for relative, sdk_path in package_paths:
+            package_xml = sdk / relative
+            package_xml.parent.mkdir(parents=True, exist_ok=True)
+            package_xml.write_text(
+                f'<repository><localPackage path="{sdk_path}"><type-details>'
+                '<revision><major>1</major><minor>2</minor><micro>3</micro></revision>'
+                '</type-details><uses-license ref="android-sdk-license"/></localPackage></repository>',
+                encoding="utf-8",
+            )
+
+        reports = {}
+        report_text = {
+            "build.txt": "classpath
++--- org.example:demo-lib:1.2.3
+",
+            "runtime.txt": "releaseRuntimeClasspath
+\--- org.example:demo-lib:1.2.3
+",
+            "test.txt": "debugAndroidTestRuntimeClasspath
+\--- org.example:demo-lib:1.2.3 (c)
+",
+            "tools.txt": (
+                f"source_sha={CODE_SHA}
+"
+                "rustc 1.87.0
+cargo 1.87.0
+"
+                'openjdk version "17.0.12"
+Gradle 8.9
+cmake version 3.22.1
+'
+                "ANDROID_NDK_VERSION=27.2.12479018
+"
+                "ANDROID_PLATFORM=android-35
+ANDROID_BUILD_TOOLS=35.0.0
+"
+                "ANDROID_CMAKE=3.22.1
+"
+            ),
+        }
+        for filename, content in report_text.items():
+            path = self.root / filename
+            path.write_text(content, encoding="utf-8")
+            reports[filename] = path
+
+        summary = GRADLE_MODULE.collect(
+            cache,
+            sdk,
+            reports["build.txt"],
+            reports["runtime.txt"],
+            reports["test.txt"],
+            reports["tools.txt"],
+            self.output,
+        )
+        inventory_path = self.output / "android-component-license-inventory.tsv"
+        rows = MODULE.parse_inventory(inventory_path)
+        self.assertEqual(summary["source_sha"], CODE_SHA)
+        self.assertGreater(len(rows), 5)
+        for row in rows:
+            self.assertEqual(row["review_key"], MODULE.record_key(row))
+
+        # Evidence-only changes do not alter the stable component key.
+        first = rows[0]
+        changed_evidence = dict(first)
+        changed_evidence["source_evidence"] += ";synthetic-evidence-only-change"
+        self.assertEqual(MODULE.record_key(first), MODULE.record_key(changed_evidence))
+
+        self._write_manifest()
+        disposition = json.loads(self.disposition.read_text(encoding="utf-8"))
+        unresolved = [row for row in rows if MODULE.row_is_unresolved(row)]
+        disposition["bundle_manifest_sha256"] = file_sha(self.output / "SHA256SUMS.txt")
+        disposition["evidence_sha256"] = {
+            filename: file_sha(self.output / filename)
+            for filename in MODULE.EVIDENCE_FILES
+        }
+        disposition["reviewed_record_keys"] = [row["review_key"] for row in rows]
+        disposition["unresolved_exceptions"] = [
+            {
+                "review_key": row["review_key"],
+                "component_type": row["component_type"],
+                "coordinate": row["coordinate"],
+                "version": row["version"],
+                "scope": row["scope"],
+                "distribution_scope": row["distribution_scope"],
+                "decision": "APPROVED_EXCEPTION",
+                "license_basis": "The exact synthetic row is independently reviewed for this bounded test.",
+                "notice_disposition": "The test keeps unresolved license evidence visible and separately recorded.",
+                "rationale": "This fixture validates schema agreement only and grants no publication permission.",
+                "evidence_reference": "LIC-TEST-INTEGRATION-001",
+            }
+            for row in unresolved
+        ]
+        write_json(self.disposition, disposition)
+        validated = MODULE.validate_license_disposition(
+            self.disposition,
+            self.output,
+            CODE_SHA,
+            TAG,
+            rows,
+            BUILD_RUN_ID,
+            ARTIFACT_ID,
+            ARTIFACT_DIGEST,
+        )
+        self.assertEqual(len(validated["reviewed_record_keys"]), len(rows))
+
+        # source_evidence remains separately bound by the complete inventory SHA-256.
+        with inventory_path.open(newline="", encoding="utf-8") as handle:
+            updated_rows = list(csv.DictReader(handle, delimiter="	"))
+            fieldnames = list(updated_rows[0])
+        updated_rows[0]["source_evidence"] += ";tampered-after-independent-review"
+        with inventory_path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames, delimiter="	", lineterminator="
+")
+            writer.writeheader()
+            writer.writerows(updated_rows)
+        reparsed = MODULE.parse_inventory(inventory_path)
+        self.assertEqual(reparsed[0]["review_key"], rows[0]["review_key"])
+        with self.assertRaisesRegex(
+            MODULE.ValidationError,
+            "evidence hash mismatch: android-component-license-inventory.tsv",
+        ):
+            MODULE.validate_license_disposition(
+                self.disposition,
+                self.output,
+                CODE_SHA,
+                TAG,
+                reparsed,
+                BUILD_RUN_ID,
+                ARTIFACT_ID,
+                ARTIFACT_DIGEST,
+            )
 
 
 if __name__ == "__main__":

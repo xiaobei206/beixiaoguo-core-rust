@@ -83,12 +83,13 @@ TOOLCHAIN_REVIEW_FILES = (
     "beixiaoguo-core-sbom.spdx.json",
 )
 
+# Evidence provenance is excluded from stable component identity.
+# The complete inventory bytes, including source_evidence, are separately bound
+# by EVIDENCE_FILES SHA-256 in the independent release disposition.
 RECORD_KEY_FIELDS = (
     "component_type",
     "coordinate",
     "version",
-    "scope",
-    "source_evidence",
 )
 LICENSE_TEXT_COPIED = "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
 PLACEHOLDERS = re.compile(

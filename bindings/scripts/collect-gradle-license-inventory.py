@@ -181,10 +181,10 @@ def safe_component(value: str) -> str:
 
 def collect_license_texts(
     cache_root: Path, group: str, artifact: str, version: str
-) -> tuple[list[tuple[str, bytes]], str]:
+) -> tuple[list[tuple[str, bytes]], str, list[str]]:
     version_dir = coordinate_cache_dir(cache_root, group, artifact, version)
     if not version_dir.is_dir():
-        return [], "ARTIFACT_CACHE_DIRECTORY_NOT_FOUND"
+        return [], "ARTIFACT_CACHE_DIRECTORY_NOT_FOUND", []
     artifacts = sorted(
         path for path in version_dir.rglob("*")
         if path.is_file() and path.suffix.lower() in {".jar", ".aar", ".zip"}
@@ -193,6 +193,7 @@ def collect_license_texts(
     collected: list[tuple[str, bytes]] = []
     total_bytes = 0
     unsafe_member_count = 0
+    cap_omissions: list[str] = []
     for package in artifacts:
         try:
             with ZipFile(package) as archive:
@@ -209,17 +210,31 @@ def collect_license_texts(
                         continue
                     if is_directory or not is_license_notice_path(member_name):
                         continue
-                    if info.file_size <= 0 or info.file_size > MAX_LICENSE_FILE_BYTES:
+                    if info.file_size <= 0:
+                        continue
+                    if info.file_size > MAX_LICENSE_FILE_BYTES:
+                        cap_omissions.append(
+                            f"{package.name}!/{member_name}: per-file size cap "
+                            f"{MAX_LICENSE_FILE_BYTES} bytes exceeded ({info.file_size} bytes)"
+                        )
                         continue
                     if len(collected) >= MAX_LICENSE_FILES_PER_COMPONENT:
-                        break
+                        cap_omissions.append(
+                            f"{package.name}!/{member_name}: file-count cap "
+                            f"{MAX_LICENSE_FILES_PER_COMPONENT} reached"
+                        )
+                        continue
                     if total_bytes + info.file_size > MAX_COMPONENT_LICENSE_BYTES:
-                        break
+                        cap_omissions.append(
+                            f"{package.name}!/{member_name}: aggregate-byte cap "
+                            f"{MAX_COMPONENT_LICENSE_BYTES} bytes would be exceeded"
+                        )
+                        continue
                     try:
                         data = archive.read(info)
                     except (OSError, KeyError, RuntimeError, ValueError):
                         continue
-                    if b"\x00" in data[:2048]:
+                    if b" " in data[:2048]:
                         continue
                     archive_root = (
                         PurePosixPath("gradle-third-party")
@@ -239,15 +254,21 @@ def collect_license_texts(
                     total_bytes += len(data)
         except (OSError, ValueError):
             continue
-        if len(collected) >= MAX_LICENSE_FILES_PER_COMPONENT or total_bytes >= MAX_COMPONENT_LICENSE_BYTES:
-            break
+    if cap_omissions:
+        if collected:
+            status = "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS"
+        else:
+            status = "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_LIMITS"
+        if unsafe_member_count:
+            status += "_AND_UNSAFE_ARCHIVE_MEMBERS_OMITTED"
+        return collected, status, cap_omissions
     if unsafe_member_count:
         if collected:
-            return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED"
-        return [], "UNSAFE_ARCHIVE_MEMBERS_OMITTED"
+            return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED", []
+        return [], "UNSAFE_ARCHIVE_MEMBERS_OMITTED", []
     if collected:
-        return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
-    return [], "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS"
+        return collected, "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT", []
+    return [], "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS", []
 
 
 def parse_sdk_package(package_xml: Path, sdk_root: Path) -> dict | None:
@@ -337,9 +358,14 @@ def collect(
         license_declared, license_urls, pom_hash, pom_source = pom_license_metadata(
             cache_root, item["group"], item["artifact"], item["version"]
         )
-        texts, text_status = collect_license_texts(
+        texts, text_status, collection_omissions = collect_license_texts(
             cache_root, item["group"], item["artifact"], item["version"]
         )
+        for name, data in texts:
+            archive_entries.setdefault(name, data)
+        unresolved.extend(f"{coordinate}: {omission}" for omission in collection_omissions)
+
+
         for name, data in texts:
             archive_entries.setdefault(name, data)
         scopes = sorted(item["scopes"])
@@ -353,11 +379,15 @@ def collect(
             unresolved.append(f"{coordinate}: POM license metadata missing or parent license cannot be resolved")
         if text_status == "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS":
             unresolved.append(f"{coordinate}: no license/NOTICE text found in cached resolved artifacts")
-        elif text_status in {
-            "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED",
-            "UNSAFE_ARCHIVE_MEMBERS_OMITTED",
-        }:
+        elif "UNSAFE_ARCHIVE_MEMBERS_OMITTED" in text_status:
             unresolved.append(f"{coordinate}: unsafe ZIP member paths omitted from collected license evidence")
+        elif text_status in {
+            "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS",
+            "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_LIMITS",
+        }:
+            unresolved.append(
+                f"{coordinate}: license/NOTICE evidence collection incomplete ({text_status})"
+            )
         rows.append({
             "component_type": "MAVEN_GRADLE_MODULE",
             "coordinate": coordinate,

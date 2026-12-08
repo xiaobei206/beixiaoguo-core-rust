@@ -17,6 +17,18 @@ SPEC.loader.exec_module(MODULE)
 
 
 class GradleLicenseInventoryTests(unittest.TestCase):
+    def _collect_fixture_members(self, members):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module_dir = root / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            module_dir.mkdir(parents=True)
+            with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
+                for name, data in members:
+                    archive.writestr(name, data)
+            return MODULE.collect_license_texts(
+                root / "cache", "org.example", "demo-lib", "1.2.3"
+            )
+
     def test_resolved_coordinate_uses_selected_version(self):
         components = {}
         with tempfile.TemporaryDirectory() as temp:
@@ -61,7 +73,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             declared, urls, pom_hash, source = MODULE.pom_license_metadata(
                 cache, "org.example", "demo-lib", "1.2.3"
             )
-            texts, status = MODULE.collect_license_texts(cache, "org.example", "demo-lib", "1.2.3")
+            texts, status, omissions = MODULE.collect_license_texts(cache, "org.example", "demo-lib", "1.2.3")
             self.assertEqual(declared, "MIT License")
             self.assertEqual(urls, "https://opensource.org/license/mit")
             self.assertEqual(len(pom_hash), 64)
@@ -87,7 +99,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 archive.writestr("META-INF/./NOTICE", "dot path segment")
                 archive.writestr("META-INF/NOTICE" + chr(1) + ".txt", "control character")
 
-            texts, status = MODULE.collect_license_texts(
+            texts, status, omissions = MODULE.collect_license_texts(
                 root / "cache", "org.example", "demo-lib", "1.2.3"
             )
             self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_COPIED_WITH_UNSAFE_ARCHIVE_MEMBERS_OMITTED")
@@ -235,13 +247,57 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             self.assertEqual(metadata["resolved_gradle_coordinates"], 1)
             self.assertEqual(metadata["android_sdk_packages_missing"], [])
 
+    def test_per_file_cap_after_a_copied_license_is_reported_as_partial(self):
+        texts, status, omissions = self._collect_fixture_members([
+            ("META-INF/LICENSE", b"small synthetic license"),
+            ("META-INF/NOTICE.txt", b"N" * (MODULE.MAX_LICENSE_FILE_BYTES + 1)),
+        ])
+        self.assertEqual(len(texts), 1)
+        self.assertTrue(any(name.endswith("/META-INF/LICENSE") for name, _ in texts))
+        self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS")
+        self.assertTrue(any("META-INF/NOTICE.txt" in item and "per-file size cap" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_file_count_cap_records_omitted_license_members(self):
+        members = [
+            (f"META-INF/LICENSE-{index:02d}.txt", b"x")
+            for index in range(MODULE.MAX_LICENSE_FILES_PER_COMPONENT + 1)
+        ]
+        texts, status, omissions = self._collect_fixture_members(members)
+        self.assertEqual(len(texts), MODULE.MAX_LICENSE_FILES_PER_COMPONENT)
+        self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS")
+        self.assertTrue(any("LICENSE-24.txt" in item and "file-count cap" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_aggregate_byte_cap_records_later_notice_after_filling_budget(self):
+        members = [
+            (f"META-INF/LICENSE-{index:02d}.txt", b"L" * MODULE.MAX_LICENSE_FILE_BYTES)
+            for index in range(4)
+        ]
+        members.append(("META-INF/NOTICE.txt", b"later notice"))
+        texts, status, omissions = self._collect_fixture_members(members)
+        self.assertEqual(len(texts), 4)
+        self.assertEqual(sum(len(data) for _, data in texts), MODULE.MAX_COMPONENT_LICENSE_BYTES)
+        self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_LIMIT_OMISSIONS")
+        self.assertTrue(any("META-INF/NOTICE.txt" in item and "aggregate-byte cap" in item for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
     def test_missing_cache_metadata_is_recorded_not_hidden(self):
         with tempfile.TemporaryDirectory() as temp:
             cache = Path(temp)
             declared, urls, pom_hash, source = MODULE.pom_license_metadata(
                 cache, "absent.group", "missing-artifact", "9.9.9"
             )
-            texts, status = MODULE.collect_license_texts(
+            texts, status, omissions = MODULE.collect_license_texts(
                 cache, "absent.group", "missing-artifact", "9.9.9"
             )
         self.assertEqual(declared, "NOASSERTION")
