@@ -19863,3 +19863,111 @@ next_task: >-
   report. Keep all four external rights/license gates OPEN; do not merge, tag,
   publish or mark DONE. If P0/P1 exist, return one remediation batch to DEVELOPER.
 background_worker: NONE
+
+
+---
+
+## Append-only Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08T23:02:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-7C455AA-RETURN-DEVELOPER-20261208T230200Z
+recorded_at_utc: "2026-12-08T23:02:00Z"
+role_at_checkpoint: AUDITOR
+next_role: DEVELOPER
+status: AUDIT_RETURN_P1_AND_P2_FINDINGS_ONE_REMEDIATION_BATCH_REQUIRED
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 5967c8d1754a5abf13f4e4014075b76ba1653148
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+candidate_diff: 37_COMMITS_AHEAD_0_BEHIND_8_PATHS_PLUS4342_MINUS29
+audit_report:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-7c455aa.md
+  blob_sha: TO_BE_VERIFIED_AFTER_COMMIT
+  decision: RETURN_TO_DEVELOPER
+  finding_counts: {P0: 0, P1: 1, P2: 3}
+  findings: [RGL-021_P1_INVALID_SPDX_LEGACY_SLASH_EXPRESSION, RGL-022_P2_GRADLE_STRICT_CONSTRAINT_PARSE, RGL-023_P2_UNBOUNDED_POM_RGLob, RGL-024_P2_OS_WALK_PER_DIRECTORY_MATERIALIZATION]
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48180736801, job_id: 147882680264, conclusion: SUCCESS, head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6}
+  release_core_sdk_pr:
+    run_id: 48180736837
+    verify_job: {id: 147882680418, conclusion: SUCCESS}
+    ios_job: {id: 147884094965, conclusion: SUCCESS}
+    android_job: {id: 147884095057, conclusion: SUCCESS}
+    freeze_job: {id: 147886328366, conclusion: SUCCESS}
+    publish_job: {id: 147882682975, conclusion: SKIPPED_BY_PR_NON_PUBLISHING_GUARD}
+  mobile_bindings_ci_pr:
+    run_id: 48180736866
+    ios_job: {id: 147883206514, conclusion: SUCCESS}
+    android_job: {id: 147883207647, conclusion: SUCCESS}
+  release_core_sdk_push:
+    run_id: 48180728513
+    verify_job: {id: 147882653410, conclusion: SUCCESS}
+    ios_job: {id: 147884041753, conclusion: SUCCESS}
+    android_job: {id: 147884041795, conclusion: SUCCESS}
+    freeze_job: {id: 147886179824, conclusion: SUCCESS}
+    publish_job: {id: 147882655771, conclusion: SKIPPED_BY_NON_TAG_BRANCH_PUSH_GUARD}
+  failed_current_head_jobs_or_steps: NONE_OBSERVED
+  gradle_collector_tests: 16_PASS
+  release_authorization_tests: 29_PASS
+frozen_candidate_bundle:
+  run_id: 48180736837
+  artifact_id: 16227361082
+  artifact_name: release-candidate-bundle
+  size_bytes: 36570416
+  github_digest: sha256:9cbd95463b2236dda98300e58c5cd2a87dc0e2a18c33fe5f9a25a84ef7086237
+  local_outer_sha256_match: true
+  outer_zip_integrity: PASS
+  manifest_exact_payload_set: 20_OF_20
+  nested_archives_integrity: ALL_5_PASS
+  provenance_event: PULL_REQUEST_NON_PUBLISHING
+  actual_spdx_issue: version_check_0.9.5_licenseDeclared_MIT_SLASH_Apache_2_0
+license_evidence:
+  cargo_packages: 44
+  cargo_license_text_files_copied: 73
+  cargo_unresolved_items: 40
+  android_inventory_rows: 185
+  android_resolved_gradle_coordinates: 171
+  android_rows_NOASSERTION: 18
+  android_rows_without_copied_text: 115
+  android_unresolved_items: 131
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+authorization_inputs:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+  main_branch_protection: NOT_VERIFIED_API_403_BRANCH_OBJECT_PROTECTED_FALSE
+merge_release_tag_publication_done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+failure_counters:
+  root_attempt_count: 218
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+developer_handoff:
+  audit_handoff_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-7c455aa.md
+  report_blob_sha: TO_BE_VERIFIED_AFTER_COMMIT
+  exact_candidate_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+  remediation_batch: [RGL-021, RGL-022, RGL-023, RGL-024]
+next_task: >-
+  DEVELOPER: on the existing branch rotator/release-pipeline-gates-20261208 and PR #9 only, remediate
+  RGL-021/022/023/024 as one complete batch. Emit SPDX-valid licenseDeclared expressions (normalize
+  legacy MIT/Apache-2.0 to MIT OR Apache-2.0 or fail closed to NOASSERTION with raw metadata retained);
+  parse/classify Gradle rich strict/prefer constraints without creating {strictly fake versions; bound POM
+  enumeration using an incremental deterministic cap and fail closed; replace Cargo os.walk's post-yield
+  directory counting with incremental bounded scandir traversal. Add offline regression tests for all
+  four findings. Preserve RGL-017/018/019/020 closures and all KEEP/rights gates. Run exact-head CI,
+  rebuild and hash the candidate bundle, then hand the new exact SHA back to independent AUDITOR.
+  No branch/PR split, force push, merge, tag, publication, rights-gate closure or DONE.
