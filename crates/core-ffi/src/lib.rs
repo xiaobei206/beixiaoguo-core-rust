@@ -1461,7 +1461,7 @@ mod tests {
         use super::valid_device_json;
         use crate::{
             BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, invoke_call, invoke_close,
-            invoke_create, invoke_create_with_host,
+            invoke_create, invoke_create_with_host, lock_unpoison, lookup_client,
         };
         use serde_json::{Value, json};
         use std::ffi::c_void;
@@ -1642,7 +1642,7 @@ mod tests {
             }
             let nested = invoke_call(
                 context.handle.load(Ordering::SeqCst),
-                "EnsureActiveDevice",
+                "ResetProfile",
                 "{}",
             );
             let result = match nested {
@@ -1695,12 +1695,19 @@ mod tests {
                 .ok_or("missing re-entry client handle")?;
             // SAFETY: context_ptr remains owned by CallbackHost until its close callback.
             unsafe { (*context_ptr).handle.store(handle, Ordering::SeqCst) };
-            let outer = invoke_call(handle, "EnsureActiveDevice", "{}");
+            // Hold the exact per-client transition mutex that EnsureActiveDevice
+            // holds across foreign registration/transport callbacks. Invoke the raw
+            // same-client C-ABI operation from the callback and require immediate rejection.
+            let client = lookup_client(handle)?;
+            let lifecycle = lock_unpoison(&client.lifecycle_lock);
+            let host = client.host.as_ref().ok_or("missing callback host")?;
+            let outer = host.exchange("{}", 1_024);
             assert!(outer.is_err());
             assert_eq!(
                 nested_rx.recv_timeout(Duration::from_secs(1))?,
                 "concurrency_limit"
             );
+            drop(lifecycle);
             assert!(invoke_close(handle, 1_000).is_ok());
             Ok(())
         }
