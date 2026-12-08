@@ -19685,3 +19685,71 @@ verified_handoff_blob_sha: f0594f92d7ecf395bd75bb03d3c51412b9d0d586
 verified_handoff_contains_current_candidate: true
 verified_candidate_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
 verification_result: PASS_HANDOFF_READBACK_AND_SHA_MATCH
+
+
+---
+
+## Exact-head CI results checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08T22:55:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-7C455AA-VERIFY-JOBS-GREEN-20261208T225500Z
+recorded_at_utc: "2026-12-08T22:55:00Z"
+candidate_code_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+exact_sha_ci:
+  rust_fast_ci_pr:
+    run_id: 48180736801
+    job_id: 147882680264
+    conclusion: SUCCESS
+  release_core_sdk_pr:
+    run_id: 48180736837
+    verify_job_id: 147882680418
+    verify_job_conclusion: SUCCESS
+    verify_job_steps: 27_OF_27_COMPLETED_NO_FAILURES
+    platform_ios_job_id: 147884094965
+    platform_android_job_id: 147884095057
+    platform_jobs_status: IN_PROGRESS
+    publish_job_id: 147882682975
+    publish_job_conclusion: SKIPPED_BY_PR_GUARD
+  release_core_sdk_push:
+    run_id: 48180728513
+    verify_job_id: 147882653410
+    verify_job_conclusion: SUCCESS
+    verify_job_steps: 27_OF_27_COMPLETED_NO_FAILURES
+    platform_ios_job_id: 147884041753
+    platform_android_job_id: 147884041795
+    platform_jobs_status: IN_PROGRESS
+    publish_job_id: 147882655771
+    publish_job_conclusion: SKIPPED_BY_NON_TAG_GUARD
+  mobile_bindings_ci_pr:
+    run_id: 48180736866
+    ios_job_id: 147883206514
+    android_job_id: 147883207647
+    both_jobs_status: IN_PROGRESS
+  all_run_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+  failed_current_head_steps_observed: false
+  gradle_collector_regressions:
+    test_cached_archive_file_count_cap_stops_and_marks_scan_unresolved: PASS_IN_RELEASE_PR_AND_PUSH_VERIFY
+    test_corrupt_deflate_license_member_is_recorded_as_unresolved: PASS_IN_RELEASE_PR_AND_PUSH_VERIFY
+    test_forged_small_uncompressed_size_cannot_expand_zip_member_unbounded: PASS_IN_RELEASE_PR_AND_PUSH_VERIFY
+    test_unreadable_notice_after_license_keeps_component_unresolved: PASS_IN_RELEASE_PR_AND_PUSH_VERIFY
+  gradle_collector_suite: 16_TESTS_OK_IN_RELEASE_PR_AND_PUSH_VERIFY
+  release_authorization_suite: 29_TESTS_OK_IN_RELEASE_PR_AND_PUSH_VERIFY
+  exact_source_verifiers_headers_abi_dependency_licenses_docs_cargo_inventory_spdx_sbom: SUCCESS_IN_RELEASE_PR_AND_PUSH_VERIFY
+  current_candidate_release_bundle_artifact: NOT_YET_RECORDED_PLATFORM_JOBS_AND_FREEZE_PENDING
+failure_counters:
+  root_attempt_count: 218
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+next_role: DEVELOPER
+next_task: >-
+  Continue exact-head platform workflows for 7c455aa750d55b6a0a2a3015892d30716c5a45d6:
+  Release Core SDK PR run 48180736837 Android job 147884095057 and iOS job 147884094965;
+  Release Core SDK push run 48180728513 Android job 147884041795 and iOS job 147884041753;
+  Mobile Bindings CI PR run 48180736866 Android job 147883207647 and iOS job 147883206514.
+  Verify all platform build/smoke/ABI/freeze steps and exact head_sha. If all pass and a complete
+  non-publishing candidate bundle is generated, persist final handoff next_role AUDITOR. No current
+  exact-head failed step observed yet. Keep PR #9 DRAFT; no merge, tag or public Release.
