@@ -1,12 +1,12 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_MERGED_M8_BRANCH_PENDING
-role: REVIEWER
-mode: M7_POSTMERGE_M8_HANDOFF
-milestone: M7
-work_item_id: M7-FFI-MOBILE-001
-failure_group_id: M7-FFI-MOBILE-001
+status: M8_ACTIVE_DEVELOPER
+role: DEVELOPER
+mode: M8_FULL_AUDIT_RELEASE_GATES
+milestone: M8
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
 execution_profile: BATCHED_MILESTONE_SINGLE_BRANCH
 authorization_to_resume: true
 same_root_failure_streak: 0
@@ -36,8 +36,8 @@ strategy_switch_count: 30
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 181
 
-base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+code_sha: null
 patch_sha: null
 acceptance_doc_sha: 24b2405f3d81d9b7b776634af10cd169383f26b5
 candidate_docs_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
@@ -49,7 +49,7 @@ candidate_pr_state: MERGED
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_developer_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
-candidate_developer_status: INDEPENDENT_AUDIT_COMPLETE_P2_FOLLOW_UP_FOR_REVIEWER
+candidate_developer_status: MERGED_TECHNICAL_ACCEPTANCE_WITH_ACCEPTED_OPEN_P2_FOLLOW_UP
 candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_COMPLETED_SUCCESS_ON_EXACT_FINAL_DOCUMENTED_HEAD
 candidate_workflow_sha: f4d5b6878e47cd880a80aea2aacffdea16ae2b3c
 candidate_ci_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
@@ -105,33 +105,68 @@ candidate_audit_counts: {p0: 0, p1: 0, p2: 1}
 candidate_audit_reviewed_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_audit_handoff_sha: b1d156ae298874bd8bc381f4fa9a3244d74c78be
 candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-reviewer-ae2677bf.md
-candidate_developer_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
+candidate_developer_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
 candidate_developer_handoff_blob_sha: a13432bed6b1a5c36044516cd80f7eedc1e0d096
-candidate_developer_handoff_commit_sha: 2c3ad807f9629a04ad5b56c089dc9015b60bea00
+candidate_developer_handoff_commit_sha: f16a3ab020103aa02dec5bea367fafe87c8c1c6e
 merge_authorized: false
 release_authorized: false
 retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
 retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET]
-branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF_AND_M7_REF; neither is a gate
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_AND_M7_REFS; neither is a gate
 historical_branches:
   - rotator/m6-runtime-rpc-20261207: PR #6 merged; RETIRED_MERGED; retained ref is not a gate
+  - rotator/m7-ffi-mobile-bindings-20261207: PR #7 merged; RETIRED_MERGED; retained ref is not a gate
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T08:40:43.545Z"
-next_task: >-
-  REVIEWER: M7 PR #7 is merged and verified. Persisted decision accepts AUD-M7-018 as
-  an open P2 owned by DEVELOPER for M8, with closure mandatory before public distribution
-  of an AAR that claims minSdk 23. M7 review report and reviewer-to-M8 handoff are persisted.
-  Current main is exactly 5bf7a6325001b95307760f2cfc32022947fa1570, PR #7 merge SHA matches.
-  Create the single M8 branch rotator/m8-full-audit-release-gates-20261208 from that exact
-  SHA, verify the new ref, then update state and hand off to M8 DEVELOPER. Do not wait for
-  M7 ref deletion; keep PM-FIXTURE-029, AUD-M0-002, AUD-M6-007 and AUD-M7-018 open as stated.
-  No tag, public Release, or DONE.
+last_status_refresh_utc: "2026-12-08T08:42:16.131Z"
+# Current M8 active work identity; M7 implementation remains in the M7 fields above.
+m7_merged_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+m7_merge_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+verified_main_sha_after_m7_merge: 5bf7a6325001b95307760f2cfc32022947fa1570
+m7_review_decision: REVIEW_PASS_MERGE_M7_WITH_ACCEPTED_P2_FOLLOW_UP
+m7_reviewed_candidate_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+m7_review_report_path: reviews/M7-FFI-MOBILE-001-2026-12-08-reviewer-ae2677bf.md
+m7_review_report_blob_sha: 80bb510fed52546cf13c7406c8090550db7be24c
+m7_review_report_commit_sha: 34d1ab5dac0ec9f545a6dc4b2f944d0e8260f59a
+m7_audit_report_blob_sha: c401460bc270270c54d7cc04e67458fd6fa14f70
+m7_post_merge_rust_fast: {run_id: 48021714163, head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570, status: completed, conclusion: success}
+m7_post_merge_mobile_bindings: {run_id: 48021714192, head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570, status: in_progress, conclusion: null}
+m7_accepted_open_p2:
+  id: AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET
+  severity: P2
+  owner: DEVELOPER
+  target_milestone: M8
+  deadline: Before any public distribution/release of an AAR that continues to claim minSdk 23
+  verification: Either build both Android native ABIs for API 23 and run bounded load/ABI/client/ProfileJSON/Close/injected-host-callback smoke on API 23, or raise/document minSdk 24 and validate package contract; preserve R8/ABI/lifecycle tests
+m8_work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+m8_branch: rotator/m8-full-audit-release-gates-20261208
+m8_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+m8_head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+m8_branch_created: true
+m8_branch_ref_verified: true
+m8_open_pr_exists: false
+m8_role: DEVELOPER
 
-handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
-handoff_sha: 4984cefc5ab38ec9b1ddeef2e81b79470e2c7e8f
-handoff_commit_sha: f16a3ab020103aa02dec5bea367fafe87c8c1c6e
-handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
+next_task: >-
+  DEVELOPER: M8 is now the sole active milestone work item on branch
+  rotator/m8-full-audit-release-gates-20261208, created from exact main/base SHA
+  5bf7a6325001b95307760f2cfc32022947fa1570. Verify the live main/rotator-state/branch
+  refs and read docs/ROTATOR_AUTOMATION_POLICY.md, AGENTS.md, docs/ROADMAP.md,
+  docs/PARITY_MATRIX.md, docs/PARITY_ACCEPTANCE.md and the reviewer-to-M8 handoff before
+  defining the complete allowed-path batch. Work through PM-FIXTURE-029_GLOBAL_AUDIT,
+  AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED, the accepted-but-open AUD-M7-018 pre-release gate,
+  and AUD-M0-002 source-rights/licensing before any Release. Preserve every KEEP and
+  all counters. No M8 PR until the full candidate and verification batch is complete.
+  Exact M7 PR-head CI passed; post-merge Rust Fast CI also passed. Post-merge Mobile
+  Bindings CI run 48021714192 was still in progress at the latest check; recheck it.
+  No Release, tag, or DONE.
+
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
+handoff_sha: d39dd171ab9f8931d71a3ed8be0b0b29013b46c3
+handoff_commit_sha: 3d3d58092b8d29df37dd9626480f3d31734c22ce
+handoff_parent_rotator_state_sha: c7dd995cd9f87267cb2f21c7154ad364caecfaf5
+
+# Historical snapshots below are retained; use the live summary above and newest checkpoint at the end.
 
 # Historical snapshots below are retained; use the live summary above and newest checkpoint at the end.
 
@@ -9387,3 +9422,41 @@ m8_intended_branch: rotator/m8-full-audit-release-gates-20261208
 m8_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
 m8_branch_created: false
 next_task: Create the unique M8 branch from the verified main SHA, verify its exact head, then persist the new branch and transition to M8 DEVELOPER. M8 is the full controlled audit and must handle all retained gates; it does not authorize Release or DONE.
+
+
+## M8 DEVELOPER start checkpoint — branch created from verified M7 merge SHA
+
+checkpoint_kind: M8_REVIEWER_TO_DEVELOPER_HANDOFF
+checked_after_utc: "2026-12-08T08:42:16.131Z"
+role: DEVELOPER
+previous_role: REVIEWER
+next_role: DEVELOPER
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_sha: c7dd995cd9f87267cb2f21c7154ad364caecfaf5
+m7_pr_number: 7
+m7_pr_state: MERGED
+m7_pr_head_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+m7_merge_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+m7_reviewer_report_path: reviews/M7-FFI-MOBILE-001-2026-12-08-reviewer-ae2677bf.md
+m7_reviewer_report_blob_sha: 80bb510fed52546cf13c7406c8090550db7be24c
+m7_reviewer_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-reviewer-to-m8-ae2677bf.md
+m7_reviewer_handoff_blob_sha: d39dd171ab9f8931d71a3ed8be0b0b29013b46c3
+m7_review_decision: REVIEW_PASS_MERGE_M7_WITH_ACCEPTED_P2_FOLLOW_UP
+m7_audit_counts: {p0: 0, p1: 0, p2: 1}
+m7_ci: {pr_head_runs: 48017469454/48017469462, exact_pr_head: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb, rust_fast: SUCCESS_253_PASSED, android: SUCCESS_27_PASSED_AND_R8_RELEASE_CONSUMER_2_PASSED, ios15: SUCCESS_27_PASSED_AND_SIMULATOR_PASS}
+m7_post_merge_rust_fast: {run_id: 48021714163, head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570, status: completed, conclusion: success}
+m7_post_merge_mobile_bindings: {run_id: 48021714192, head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570, status_at_checkpoint: in_progress}
+m8_work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+m8_branch: rotator/m8-full-audit-release-gates-20261208
+m8_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+m8_head_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+m8_branch_ref_verified: true
+m8_open_pr_exists: false
+p2_acceptance: AUD-M7-018 remains OPEN; DEVELOPER owner, M8 target, pre-public-AAR-release deadline, API23 smoke for both ABIs or minSdk/API24 contract validation required.
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET]
+historical_counters: {root_attempt_count: 196, strategy_switch_count: 30, infra_failure_count: 1, last_deep_replan_at_root_attempt_count: 181, same_root_failure_streak: 0}
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+next_task: DEVELOPER to read current live policy/state/roadmap/acceptance and all relevant baselines; perform the complete M8 batch on the one active branch, then exact-SHA CI, independent AUDITOR and REVIEWER. No PR until complete batch; no release/tag/DONE.
