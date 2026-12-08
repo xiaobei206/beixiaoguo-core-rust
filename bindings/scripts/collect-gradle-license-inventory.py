@@ -19,10 +19,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
+from bounded_scan import bounded_sorted_scandir
+
 
 COORD_RE = re.compile(
     r"(?P<group>[A-Za-z0-9_.-]+):(?P<artifact>[A-Za-z0-9_.-]+):"
-    r"(?P<version>[^\s()]+)(?:\s+->\s+(?P<selected>[^\s()]+))?"
+    r"(?P<version>\{[^}]+\}|[^\s()]+)(?:\s+->\s+(?P<selected>\{[^}]+\}|[^\s()]+))?"
 )
 MAX_LICENSE_FILE_BYTES = 512 * 1024
 MAX_COMPONENT_LICENSE_BYTES = 2 * 1024 * 1024
@@ -33,6 +35,9 @@ MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES = 512 * 1024 * 1024
 MAX_ZIP_MEMBERS_PER_COMPONENT = 4096
 MAX_ARCHIVE_FILES_PER_COMPONENT = 256
 MAX_CACHE_ENTRIES_PER_COMPONENT = 16384
+MAX_POM_SCAN_ENTRIES_PER_COMPONENT = 16384
+MAX_POM_SCAN_DEPTH_PER_COMPONENT = 32
+MAX_POM_FILES_PER_COMPONENT = 256
 MAX_ZIP_MEMBER_READ_CHUNK_BYTES = 64 * 1024
 _ZIP_EOCD_SIGNATURE = b"PK\x05\x06"
 _ZIP_CENTRAL_DIRECTORY_SIGNATURE = b"PK\x01\x02"
@@ -71,13 +76,37 @@ def child_text(element: ET.Element, wanted: str) -> str:
     return ""
 
 
-def parse_report(path: Path, scope: str, components: dict[str, dict]) -> str:
+def parse_report(
+    path: Path,
+    scope: str,
+    components: dict[str, dict],
+    unresolved: list[str] | None = None,
+) -> str:
     report_hash = sha256_file(path)
     for line_number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         for match in COORD_RE.finditer(line):
             group = match.group("group")
             artifact = match.group("artifact")
-            version = match.group("selected") or match.group("version")
+            requested = match.group("version")
+            selected = match.group("selected")
+            if requested.startswith("{") and requested.endswith("}"):
+                if not selected or selected.startswith("{"):
+                    if unresolved is not None:
+                        unresolved.append(
+                            f"{group}:{artifact}: unresolved Gradle rich version constraint {requested} "
+                            f"at {path.name}:L{line_number}; omitted from resolved component inventory"
+                        )
+                    continue
+                version = selected
+            else:
+                version = selected or requested
+            if version.startswith("{") or "}" in version:
+                if unresolved is not None:
+                    unresolved.append(
+                        f"{group}:{artifact}: malformed Gradle selected version {version!r} "
+                        f"at {path.name}:L{line_number}; omitted from resolved component inventory"
+                    )
+                continue
             coordinate = f"{group}:{artifact}:{version}"
             entry = components.setdefault(
                 coordinate,
@@ -93,13 +122,56 @@ def coordinate_cache_dir(cache_root: Path, group: str, artifact: str, version: s
     return cache_root / group / artifact / version
 
 
-def find_pom(cache_root: Path, group: str, artifact: str, version: str) -> Path | None:
+def find_pom(
+    cache_root: Path, group: str, artifact: str, version: str
+) -> tuple[Path | None, str]:
+    """Find a POM with deterministic incremental entry/depth/file budgets."""
     version_dir = coordinate_cache_dir(cache_root, group, artifact, version)
     if not version_dir.is_dir():
-        return None
-    candidates = sorted(version_dir.rglob("*.pom"))
-    exact = [p for p in candidates if p.name == f"{artifact}-{version}.pom"]
-    return (exact or candidates or [None])[0]
+        return None, "POM_NOT_FOUND"
+    pending_directories = [(version_dir, 0)]
+    scanned_entries = 0
+    scanned_poms = 0
+    first_pom: Path | None = None
+    expected_name = f"{artifact}-{version}.pom"
+    while pending_directories:
+        current_directory, depth = pending_directories.pop()
+        remaining_entries = MAX_POM_SCAN_ENTRIES_PER_COMPONENT - scanned_entries
+        entries, scan_error = bounded_sorted_scandir(current_directory, remaining_entries)
+        relative_directory = current_directory.relative_to(version_dir).as_posix() or "."
+        if scan_error is not None or entries is None:
+            return None, (
+                "POM_SCAN_INCOMPLETE: "
+                f"{MAX_POM_SCAN_ENTRIES_PER_COMPONENT}-entry cap or enumeration failure "
+                f"at {relative_directory}: {scan_error or 'bounded scan failed'}"
+            )
+        scanned_entries += len(entries)
+        child_directories = []
+        for entry in entries:
+            if entry.is_symlink:
+                continue
+            if entry.is_directory:
+                if depth >= MAX_POM_SCAN_DEPTH_PER_COMPONENT:
+                    return None, (
+                        "POM_SCAN_INCOMPLETE: "
+                        f"depth-{MAX_POM_SCAN_DEPTH_PER_COMPONENT} cap skipped "
+                        f"{entry.path.relative_to(version_dir).as_posix()}"
+                    )
+                child_directories.append((entry.path, depth + 1))
+                continue
+            if not entry.is_file or entry.path.suffix.lower() != ".pom":
+                continue
+            scanned_poms += 1
+            if scanned_poms > MAX_POM_FILES_PER_COMPONENT:
+                return None, f"POM_SCAN_INCOMPLETE: {MAX_POM_FILES_PER_COMPONENT}-POM file cap exceeded"
+            if entry.name == expected_name:
+                return entry.path, str(entry.path)
+            if first_pom is None:
+                first_pom = entry.path
+        pending_directories.extend(reversed(child_directories))
+    if first_pom is not None:
+        return first_pom, str(first_pom)
+    return None, "POM_NOT_FOUND"
 
 
 def pom_license_metadata(
@@ -116,9 +188,9 @@ def pom_license_metadata(
     if coordinate in seen or depth > 5:
         return "NOASSERTION", "", "", "PARENT_CHAIN_UNRESOLVED"
     seen.add(coordinate)
-    pom = find_pom(cache_root, group, artifact, version)
+    pom, pom_source = find_pom(cache_root, group, artifact, version)
     if pom is None:
-        return "NOASSERTION", "", "", "POM_NOT_FOUND"
+        return "NOASSERTION", "", "", pom_source
     try:
         root = ET.parse(pom).getroot()
     except (OSError, ET.ParseError):
@@ -326,49 +398,24 @@ def iter_cached_archive_paths(version_dir: Path):
     while pending_directories:
         current_directory = pending_directories.pop()
         remaining_entries = MAX_CACHE_ENTRIES_PER_COMPONENT - visited_entries
-        children = []
-        try:
-            with os.scandir(current_directory) as entries:
-                for entry in entries:
-                    try:
-                        is_directory = entry.is_dir(follow_symlinks=False)
-                        is_file = (
-                            not is_directory and entry.is_file(follow_symlinks=False)
-                        )
-                    except OSError:
-                        yield (
-                            None,
-                            f"{entry.name}: cached artifact path could not be inspected; cache scan is incomplete",
-                        )
-                        return
-                    children.append(
-                        (entry.name, Path(entry.path), is_directory, is_file)
-                    )
-                    if len(children) > remaining_entries:
-                        break
-        except OSError:
+        children, scan_error = bounded_sorted_scandir(current_directory, remaining_entries)
+        if scan_error is not None or children is None:
             yield (
                 None,
-                f"{current_directory.name}: cache directory could not be enumerated; cache scan is incomplete",
+                f"{current_directory.name}: bounded cache path enumeration incomplete: "
+                f"{scan_error or 'directory scan failed'}",
             )
             return
-
-        if len(children) > remaining_entries:
-            yield (
-                None,
-                "cache path enumeration cap "
-                f"{MAX_CACHE_ENTRIES_PER_COMPONENT} reached; remaining paths were not scanned",
-            )
-            return
-
         visited_entries += len(children)
-        children.sort(key=lambda item: (item[0].casefold(), item[0]))
         child_directories = []
-        for name, path, is_directory, is_file in children:
-            if is_directory:
+        for entry in children:
+            if entry.is_symlink:
+                continue
+            path = entry.path
+            if entry.is_directory:
                 child_directories.append(path)
                 continue
-            if not is_file or path.suffix.lower() not in archive_suffixes:
+            if not entry.is_file or path.suffix.lower() not in archive_suffixes:
                 continue
             archive_count += 1
             if archive_count > MAX_ARCHIVE_FILES_PER_COMPONENT:
@@ -379,7 +426,6 @@ def iter_cached_archive_paths(version_dir: Path):
                 )
                 return
             yield path, None
-
         pending_directories.extend(reversed(child_directories))
 
 
@@ -684,14 +730,14 @@ def collect(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     components: dict[str, dict] = {}
+    unresolved: list[str] = []
     report_hashes = {
-        "gradle_build_classpath": parse_report(build_report, "GRADLE_BUILD_CLASSPATH", components),
-        "android_production_runtime": parse_report(runtime_report, "ANDROID_PRODUCTION_RUNTIME", components),
-        "android_test_runtime": parse_report(test_report, "ANDROID_TEST_RUNTIME", components),
+        "gradle_build_classpath": parse_report(build_report, "GRADLE_BUILD_CLASSPATH", components, unresolved),
+        "android_production_runtime": parse_report(runtime_report, "ANDROID_PRODUCTION_RUNTIME", components, unresolved),
+        "android_test_runtime": parse_report(test_report, "ANDROID_TEST_RUNTIME", components, unresolved),
     }
     rows: list[dict[str, str]] = []
     archive_entries: dict[str, bytes] = {}
-    unresolved: list[str] = []
 
     for coordinate, item in sorted(components.items()):
         license_declared, license_urls, pom_hash, pom_source = pom_license_metadata(
@@ -713,7 +759,10 @@ def collect(
         else:
             distribution_scope = "CI_BUILD_CLASSPATH_ONLY_NOT_SHIPPED_IN_AAR"
         if license_declared == "NOASSERTION":
-            unresolved.append(f"{coordinate}: POM license metadata missing or parent license cannot be resolved")
+            if pom_source.startswith("POM_SCAN_INCOMPLETE"):
+                unresolved.append(f"{coordinate}: {pom_source}")
+            else:
+                unresolved.append(f"{coordinate}: POM license metadata missing or parent license cannot be resolved")
         if text_status == "NO_LICENSE_OR_NOTICE_TEXT_FOUND_IN_CACHED_RESOLVED_ARTIFACTS":
             unresolved.append(f"{coordinate}: no license/NOTICE text found in cached resolved artifacts")
         elif "UNSAFE_ARCHIVE_MEMBERS_OMITTED" in text_status:

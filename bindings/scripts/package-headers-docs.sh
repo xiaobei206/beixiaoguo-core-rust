@@ -127,6 +127,10 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 root = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(root / "bindings" / "scripts"))
+from bounded_scan import bounded_sorted_scandir
+from spdx_sbom import normalize_spdx_license_expression, validate_spdx_document
+
 out = Path(sys.argv[2]).resolve()
 version = sys.argv[3]
 source_sha = subprocess.run(
@@ -253,6 +257,12 @@ for package in packages:
 
     package_license_files = []
     collection_incomplete = False
+    spdx_declared_license, spdx_license_error = normalize_spdx_license_expression(declared_license)
+    if spdx_license_error is not None:
+        unresolved.append(
+            f"{name}@{package_version}: raw Cargo license expression {declared_license!r} "
+            f"cannot be emitted as SPDX 2.3; licenseDeclared set to NOASSERTION ({spdx_license_error})"
+        )
     if is_workspace and declared_license != "NOASSERTION":
         package_license_files = ["licenses/PROJECT-LICENSE-MIT.txt"]
     elif not is_workspace and manifest_dir.is_dir():
@@ -274,52 +284,61 @@ for package in packages:
         scanned_entries = 0
         scan_truncated = False
         depth_truncated_paths = []
-        for current, directory_names, file_names in os.walk(
-            package_root, topdown=True, followlinks=False
-        ):
-            current_path = Path(current)
-            depth = len(current_path.relative_to(package_root).parts)
-            scanned_entries += len(directory_names) + len(file_names)
-            if scanned_entries > MAX_LICENSE_SCAN_ENTRIES:
+        pending_directories = [(package_root, 0)]
+        while pending_directories:
+            current_path, depth = pending_directories.pop()
+            remaining_entries = MAX_LICENSE_SCAN_ENTRIES - scanned_entries
+            scanned, scan_error = bounded_sorted_scandir(current_path, remaining_entries)
+            if scan_error is not None or scanned is None:
                 scan_truncated = True
+                skipped_path = current_path.relative_to(package_root).as_posix() or "."
+                unresolved.append(
+                    f"{name}@{package_version}: nested license/NOTICE scan reached the "
+                    f"{MAX_LICENSE_SCAN_ENTRIES}-entry cap or could not enumerate {skipped_path}: "
+                    f"{scan_error or 'bounded directory scan failed'}"
+                )
                 break
+            scanned_entries += len(scanned)
             safe_directories = []
-            for directory_name in sorted(directory_names, key=lambda value: (value.casefold(), value)):
-                directory_path = current_path / directory_name
-                relative_directory = directory_path.relative_to(package_root)
-                relative_directory_name = relative_directory.as_posix()
-                if not safe_portable_relative_path(relative_directory_name):
-                    collection_incomplete = True
-                    unresolved.append(
-                        f"{name}@{package_version}: unsafe non-portable directory path omitted: "
-                        f"{relative_directory_name}"
-                    )
-                    continue
-                if directory_path.is_symlink():
-                    if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
+            for entry in scanned:
+                source_path = entry.path
+                if entry.is_directory:
+                    directory_name = entry.name
+                    relative_directory = source_path.relative_to(package_root)
+                    relative_directory_name = relative_directory.as_posix()
+                    if not safe_portable_relative_path(relative_directory_name):
                         collection_incomplete = True
                         unresolved.append(
-                            f"{name}@{package_version}: symlink license directory omitted from collection"
+                            f"{name}@{package_version}: unsafe non-portable directory path omitted: "
+                            f"{relative_directory_name}"
                         )
-                    continue
-                if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
-                    continue
-                try:
-                    resolved_directory = directory_path.resolve(strict=True)
-                    resolved_directory.relative_to(package_root)
-                except (OSError, RuntimeError, ValueError):
-                    continue
-                if resolved_directory.is_dir():
-                    if depth < MAX_LICENSE_SCAN_DEPTH:
-                        safe_directories.append(directory_name)
-                    else:
-                        depth_truncated_paths.append(
-                            directory_path.relative_to(package_root).as_posix()
+                        continue
+                    if entry.is_symlink:
+                        if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
+                            collection_incomplete = True
+                            unresolved.append(
+                                f"{name}@{package_version}: symlink license directory omitted from collection"
+                            )
+                        continue
+                    if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
+                        continue
+                    try:
+                        resolved_directory = source_path.resolve(strict=True)
+                        resolved_directory.relative_to(package_root)
+                    except (OSError, RuntimeError, ValueError):
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: directory path could not be safely resolved: "
+                            f"{relative_directory_name}"
                         )
-            directory_names[:] = safe_directories
+                        continue
+                    if resolved_directory.is_dir():
+                        if depth < MAX_LICENSE_SCAN_DEPTH:
+                            safe_directories.append((source_path, depth + 1))
+                        else:
+                            depth_truncated_paths.append(relative_directory_name)
+                    continue
 
-            for file_name in sorted(file_names, key=lambda value: (value.casefold(), value)):
-                source_path = current_path / file_name
                 relative = source_path.relative_to(package_root)
                 relative_name = relative.as_posix()
                 if not safe_portable_relative_path(relative_name):
@@ -330,14 +349,14 @@ for package in packages:
                             f"{relative_name}"
                         )
                     continue
-                if source_path.is_symlink():
+                if entry.is_symlink:
                     if is_conventional_license_path(relative):
                         collection_incomplete = True
                         unresolved.append(
                             f"{name}@{package_version}: symlink license/NOTICE path omitted from collection"
                         )
                     continue
-                if not source_path.is_file():
+                if not entry.is_file:
                     continue
                 if len(relative.parts) > MAX_LICENSE_SCAN_DEPTH + 1:
                     continue
@@ -360,6 +379,7 @@ for package in packages:
                     )
                     continue
                 candidates[relative.as_posix()] = resolved_source
+            pending_directories.extend(reversed(safe_directories))
 
         if scan_truncated:
             collection_incomplete = True
@@ -438,7 +458,7 @@ for package in packages:
         "downloadLocation": source or "NOASSERTION",
         "filesAnalyzed": False,
         "licenseConcluded": "NOASSERTION",
-        "licenseDeclared": declared_license,
+        "licenseDeclared": spdx_declared_license,
         "copyrightText": "NOASSERTION",
         "checksums": checksums,
         "externalRefs": external_refs,
@@ -517,6 +537,7 @@ spdx = {
         for package in spdx_packages
     ],
 }
+validate_spdx_document(spdx)
 (out / "beixiaoguo-core-sbom.spdx.json").write_text(
     json.dumps(spdx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
 )

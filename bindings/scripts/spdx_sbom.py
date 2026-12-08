@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""SPDX 2.3 license-expression parser and release SBOM contract validator."""
+from __future__ import annotations
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9.:-]*")
+_LEGACY_ALIASES = {"MIT/Apache-2.0": "MIT OR Apache-2.0", "Apache-2.0/MIT": "Apache-2.0 OR MIT"}
+_SPECIAL = {"NONE", "NOASSERTION"}
+_OPERATORS = {"AND", "OR", "WITH"}
+
+class SpdxValidationError(ValueError):
+    pass
+
+class _ExpressionParser:
+    def __init__(self, expression: str):
+        self.tokens = self._tokenize(expression)
+        self.position = 0
+
+    @staticmethod
+    def _tokenize(expression: str) -> list[str]:
+        tokens: list[str] = []
+        position = 0
+        while position < len(expression):
+            if expression[position].isspace():
+                position += 1
+                continue
+            if expression[position] in "()+":
+                tokens.append(expression[position])
+                position += 1
+                continue
+            match = _IDENTIFIER.match(expression, position)
+            if match is None:
+                raise SpdxValidationError(f"invalid SPDX license-expression character at offset {position}")
+            tokens.append(match.group(0))
+            position = match.end()
+        if not tokens:
+            raise SpdxValidationError("SPDX license expression is empty")
+        return tokens
+
+    def _peek(self) -> str | None:
+        return self.tokens[self.position] if self.position < len(self.tokens) else None
+
+    def _take(self) -> str:
+        token = self._peek()
+        if token is None:
+            raise SpdxValidationError("unexpected end of SPDX license expression")
+        self.position += 1
+        return token
+
+    def parse(self) -> None:
+        self._parse_or()
+        if self._peek() is not None:
+            raise SpdxValidationError(f"unexpected SPDX token: {self._peek()}")
+
+    def _parse_or(self) -> str:
+        kind = self._parse_and()
+        while self._peek() == "OR":
+            if kind == "special":
+                raise SpdxValidationError("NONE/NOASSERTION cannot be combined with OR")
+            self._take()
+            right = self._parse_and()
+            if right == "special":
+                raise SpdxValidationError("NONE/NOASSERTION cannot be combined with OR")
+            kind = "compound"
+        return kind
+
+    def _parse_and(self) -> str:
+        kind = self._parse_with()
+        while self._peek() == "AND":
+            if kind == "special":
+                raise SpdxValidationError("NONE/NOASSERTION cannot be combined with AND")
+            self._take()
+            right = self._parse_with()
+            if right == "special":
+                raise SpdxValidationError("NONE/NOASSERTION cannot be combined with AND")
+            kind = "compound"
+        return kind
+
+    def _parse_with(self) -> str:
+        if self._peek() == "(":
+            self._take()
+            self._parse_or()
+            if self._take() != ")":
+                raise SpdxValidationError("unbalanced SPDX expression parentheses")
+            kind = "grouped"
+        else:
+            identifier = self._take()
+            if identifier in _OPERATORS or identifier in {")", "+", "("}:
+                raise SpdxValidationError(f"expected SPDX license identifier, found {identifier}")
+            kind = "special" if identifier in _SPECIAL else "atomic"
+            if self._peek() == "+":
+                if kind == "special":
+                    raise SpdxValidationError("NONE/NOASSERTION cannot use the plus suffix")
+                self._take()
+        if self._peek() == "WITH":
+            if kind != "atomic":
+                raise SpdxValidationError("SPDX WITH must follow one license identifier")
+            self._take()
+            exception = self._take()
+            if exception in _OPERATORS or exception in _SPECIAL or exception in {")", "+", "("}:
+                raise SpdxValidationError("SPDX WITH requires one exception identifier")
+            if self._peek() == "+":
+                raise SpdxValidationError("SPDX exception identifiers cannot use the plus suffix")
+        return kind
+
+def validate_spdx_license_expression(expression: str) -> None:
+    if not isinstance(expression, str):
+        raise SpdxValidationError("SPDX license expression must be a string")
+    _ExpressionParser(expression).parse()
+
+def normalize_spdx_license_expression(raw_value: str) -> tuple[str, str | None]:
+    raw = (raw_value or "").strip()
+    candidate = _LEGACY_ALIASES.get(raw, raw or "NOASSERTION")
+    try:
+        validate_spdx_license_expression(candidate)
+    except SpdxValidationError as error:
+        return "NOASSERTION", str(error)
+    return candidate, None
+
+def validate_spdx_document(document: Any) -> None:
+    if not isinstance(document, dict):
+        raise SpdxValidationError("SPDX document root must be an object")
+    required = ("spdxVersion", "dataLicense", "SPDXID", "name", "documentNamespace", "creationInfo", "packages", "relationships")
+    missing = [key for key in required if key not in document]
+    if missing:
+        raise SpdxValidationError("SPDX document missing fields: " + ", ".join(missing))
+    if document["spdxVersion"] != "SPDX-2.3" or document["dataLicense"] != "CC0-1.0":
+        raise SpdxValidationError("SPDX document must use SPDX-2.3 and CC0-1.0")
+    if document["SPDXID"] != "SPDXRef-DOCUMENT":
+        raise SpdxValidationError("SPDX document SPDXID must be SPDXRef-DOCUMENT")
+    if not isinstance(document["documentNamespace"], str) or not document["documentNamespace"].startswith("https://"):
+        raise SpdxValidationError("SPDX documentNamespace must be an HTTPS URI")
+    creation = document["creationInfo"]
+    if not isinstance(creation, dict) or not isinstance(creation.get("creators"), list) or not creation["creators"]:
+        raise SpdxValidationError("SPDX creationInfo must contain a non-empty creators array")
+    if not isinstance(creation.get("created"), str) or not creation["created"].endswith("Z"):
+        raise SpdxValidationError("SPDX creationInfo.created must be a UTC timestamp ending in Z")
+    packages = document["packages"]
+    if not isinstance(packages, list) or not packages:
+        raise SpdxValidationError("SPDX packages must be a non-empty array")
+    seen_ids: set[str] = set()
+    for package in packages:
+        if not isinstance(package, dict):
+            raise SpdxValidationError("each SPDX package must be an object")
+        package_required = ("name", "SPDXID", "versionInfo", "downloadLocation", "filesAnalyzed", "licenseConcluded", "licenseDeclared", "copyrightText")
+        missing_package = [key for key in package_required if key not in package]
+        if missing_package:
+            raise SpdxValidationError("SPDX package missing fields: " + ", ".join(missing_package))
+        package_id = package["SPDXID"]
+        if not isinstance(package_id, str) or not package_id.startswith("SPDXRef-"):
+            raise SpdxValidationError("SPDX package SPDXID must start with SPDXRef-")
+        if package_id in seen_ids:
+            raise SpdxValidationError(f"duplicate SPDX package identifier: {package_id}")
+        seen_ids.add(package_id)
+        if not isinstance(package["filesAnalyzed"], bool):
+            raise SpdxValidationError(f"filesAnalyzed must be boolean for {package_id}")
+        validate_spdx_license_expression(package["licenseDeclared"])
+        validate_spdx_license_expression(package["licenseConcluded"])
+        for checksum in package.get("checksums", []):
+            if not isinstance(checksum, dict) or checksum.get("algorithm") != "SHA256" or re.fullmatch(r"[0-9a-f]{64}", str(checksum.get("checksumValue", ""))) is None:
+                raise SpdxValidationError(f"invalid SPDX SHA256 checksum for {package_id}")
+    relationships = document["relationships"]
+    if not isinstance(relationships, list):
+        raise SpdxValidationError("SPDX relationships must be an array")
+    for relationship in relationships:
+        if not isinstance(relationship, dict):
+            raise SpdxValidationError("each SPDX relationship must be an object")
+        if relationship.get("spdxElementId") != "SPDXRef-DOCUMENT" or relationship.get("relationshipType") != "DESCRIBES":
+            raise SpdxValidationError("SPDX document relationships must describe packages from SPDXRef-DOCUMENT")
+        if relationship.get("relatedSpdxElement") not in seen_ids:
+            raise SpdxValidationError("SPDX relationship references an unknown package SPDXID")
+
+def validate_spdx_file(path: Path) -> None:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise SpdxValidationError(f"cannot read SPDX JSON document: {error}") from error
+    validate_spdx_document(document)
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("usage: spdx_sbom.py <spdx-2.3-json>", file=sys.stderr)
+        return 2
+    try:
+        validate_spdx_file(Path(sys.argv[1]))
+    except SpdxValidationError as error:
+        print(f"SPDX SBOM validation failed: {error}", file=sys.stderr)
+        return 1
+    print(f"Validated SPDX-2.3 SBOM: {sys.argv[1]}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

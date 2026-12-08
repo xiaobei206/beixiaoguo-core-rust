@@ -136,6 +136,7 @@ jobs:
           fi
           PACKAGE_OUT="$RUNNER_TEMP/bxg-sdk-package"
           bash bindings/scripts/package-headers-docs.sh "$PACKAGE_VERSION" "$PACKAGE_OUT"
+          python3 bindings/scripts/spdx_sbom.py "$PACKAGE_OUT/beixiaoguo-core-sbom.spdx.json"
           mkdir -p release-output
           cp "$PACKAGE_OUT/beixiaoguo_core.h" release-output/
           cp "$PACKAGE_OUT/beixiaoguo-core-sdk-docs.zip" release-output/
@@ -460,7 +461,9 @@ jobs:
             .github/workflows/release.yml \
             bindings/scripts/validate-release-authorization.py \
             bindings/scripts/package-headers-docs.sh \
-            bindings/scripts/collect-gradle-license-inventory.py; do
+            bindings/scripts/collect-gradle-license-inventory.py \
+            bindings/scripts/bounded_scan.py \
+            bindings/scripts/spdx_sbom.py; do
             source_blob="$(git -C source rev-parse "HEAD:$path")"
             main_blob="$(git -C authorization rev-parse "HEAD:$path")"
             test "$source_blob" = "$main_blob" || {

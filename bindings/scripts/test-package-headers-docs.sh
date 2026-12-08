@@ -39,6 +39,9 @@ assert sbom.get("packages"), "SPDX SBOM has no packages"
 ids = [package["SPDXID"] for package in sbom["packages"]]
 assert len(ids) == len(set(ids)), "SPDX package IDs are not unique"
 assert all(package.get("licenseDeclared") for package in sbom["packages"])
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from spdx_sbom import validate_spdx_document
+validate_spdx_document(sbom)
 with (root / "cargo-license-inventory.tsv").open(newline="", encoding="utf-8") as handle:
     rows = list(csv.DictReader(handle, delimiter="\t"))
 assert rows, "resolved Cargo license inventory is empty"
@@ -80,8 +83,10 @@ UNSAFE_PACKAGE_DIR="$TEMP_DIR/unsafe-synthetic-package"
 DEEP_PACKAGE_DIR="$TEMP_DIR/deep-synthetic-package"
 BACKSLASH_PACKAGE_DIR="$TEMP_DIR/backslash-synthetic-package"
 BACKSLASH_NESTED_DIR="$BACKSLASH_PACKAGE_DIR/a\\..\\..\\..\\..\\..\\escape"
+LEGACY_LICENSE_PACKAGE_DIR="$TEMP_DIR/legacy-license-synthetic-package"
+UNKNOWN_LICENSE_PACKAGE_DIR="$TEMP_DIR/unknown-license-synthetic-package"
 FAKE_BIN_DIR="$TEMP_DIR/fake-bin"
-mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$BACKSLASH_NESTED_DIR" "$FAKE_BIN_DIR"
+mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$BACKSLASH_NESTED_DIR" "$LEGACY_LICENSE_PACKAGE_DIR" "$UNKNOWN_LICENSE_PACKAGE_DIR" "$FAKE_BIN_DIR"
 printf '%s\n' '[package]' 'name = "synthetic-license-fixture"' 'version = "1.2.3"' 'license = "MIT"' 'license-file = "licenses/CUSTOM-LICENSE.txt"' > "$SYNTHETIC_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "synthetic root LICENSE" > "$SYNTHETIC_PACKAGE_DIR/LICENSE"
 printf '%s\n' "synthetic nested NOTICE" > "$SYNTHETIC_PACKAGE_DIR/licenses/NOTICE"
@@ -96,7 +101,7 @@ printf '%s\n' "synthetic backslash ancestor NOTICE" > "$BACKSLASH_NESTED_DIR/NOT
 ln -s "$TEMP_DIR/outside-license.txt" "$UNSAFE_PACKAGE_DIR/licenses/SYMLINKED-NOTICE.txt"
 
 REAL_CARGO_BIN="$(command -v cargo)"
-export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR DEEP_PACKAGE_DIR BACKSLASH_PACKAGE_DIR
+export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR DEEP_PACKAGE_DIR BACKSLASH_PACKAGE_DIR LEGACY_LICENSE_PACKAGE_DIR UNKNOWN_LICENSE_PACKAGE_DIR
 cat > "$TEMP_DIR/augment-cargo-metadata.py" <<'PY'
 import json
 import os
@@ -105,14 +110,14 @@ from pathlib import Path
 
 metadata = json.load(sys.stdin)
 
-def package(name: str, version: str, manifest_dir: Path, license_file: str) -> dict:
+def package(name: str, version: str, manifest_dir: Path, license_file: str, license_expression: str = "MIT") -> dict:
     manifest = (manifest_dir / "Cargo.toml").resolve()
     return {
         "id": f"registry+https://example.invalid/index#{name}@{version}",
         "name": name,
         "version": version,
         "source": "registry+https://example.invalid/index",
-        "license": "MIT",
+        "license": license_expression,
         "license_file": license_file,
         "manifest_path": str(manifest),
     }
@@ -132,6 +137,14 @@ metadata["packages"].append(package(
 metadata["packages"].append(package(
     "synthetic-backslash-license-fixture", "1.0.0",
     Path(os.environ["BACKSLASH_PACKAGE_DIR"]), "",
+))
+metadata["packages"].append(package(
+    "synthetic-legacy-license-fixture", "1.0.0",
+    Path(os.environ["LEGACY_LICENSE_PACKAGE_DIR"]), "", "MIT/Apache-2.0",
+))
+metadata["packages"].append(package(
+    "synthetic-unknown-license-fixture", "1.0.0",
+    Path(os.environ["UNKNOWN_LICENSE_PACKAGE_DIR"]), "", "MIT/Unknown-License",
 ))
 json.dump(metadata, sys.stdout)
 PY
@@ -174,7 +187,17 @@ deep = rows["synthetic-deep-license-fixture"]
 assert deep["license_files"] == "NOT_FOUND", deep["license_files"]
 backslash = rows["synthetic-backslash-license-fixture"]
 assert backslash["license_files"] == "NOT_FOUND", backslash["license_files"]
+sbom = json.loads((output / "beixiaoguo-core-sbom.spdx.json").read_text(encoding="utf-8"))
+sbom_by_name = {package["name"]: package for package in sbom["packages"]}
+assert sbom_by_name["synthetic-legacy-license-fixture"]["licenseDeclared"] == "MIT OR Apache-2.0"
+assert sbom_by_name["synthetic-unknown-license-fixture"]["licenseDeclared"] == "NOASSERTION"
+assert rows["synthetic-legacy-license-fixture"]["license_declared"] == "MIT/Apache-2.0"
+assert rows["synthetic-unknown-license-fixture"]["license_declared"] == "MIT/Unknown-License"
 metadata = json.loads((output / "release-package-metadata.json").read_text(encoding="utf-8"))
+assert any(
+    "synthetic-unknown-license-fixture@1.0.0: raw Cargo license expression" in item
+    for item in metadata["unresolved_cargo_items"]
+)
 assert any(
     "synthetic-deep-license-fixture@1.0.0: nested license/NOTICE scan reached the depth-4 cap; skipped subtree a/b/c/d/e" in item
     for item in metadata["unresolved_cargo_items"]

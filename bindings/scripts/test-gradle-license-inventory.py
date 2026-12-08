@@ -10,6 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZIP_DEFLATED, ZipExtFile, ZipFile
 
+import bounded_scan as BOUNDED_SCAN
+
 SCRIPT = Path(__file__).with_name("collect-gradle-license-inventory.py")
 SPEC = importlib.util.spec_from_file_location("gradle_license_inventory", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
@@ -46,6 +48,83 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             components["org.example:demo-lib:1.2.3"]["scopes"],
             {"ANDROID_PRODUCTION_RUNTIME"},
         )
+
+    def test_rich_gradle_constraints_use_selected_version_or_remain_unresolved(self):
+        components = {}
+        unresolved = []
+        with tempfile.TemporaryDirectory() as temp:
+            report = Path(temp) / "runtime.txt"
+            report.write_text(
+                "+--- org.jetbrains.kotlin:kotlin-reflect:{strictly 1.9.23} -> 1.9.23 (c)\n"
+                "+--- org.example:preferred:{prefer 2.0.0} -> 2.1.0 (c)\n"
+                "+--- org.example:constraint-only:{strictly 3.0.0}\n"
+                "\\--- org.example:plain:4.2 (c)\n",
+                encoding="utf-8",
+            )
+            MODULE.parse_report(report, "ANDROID_PRODUCTION_RUNTIME", components, unresolved)
+        self.assertIn("org.jetbrains.kotlin:kotlin-reflect:1.9.23", components)
+        self.assertIn("org.example:preferred:2.1.0", components)
+        self.assertIn("org.example:plain:4.2", components)
+        self.assertFalse(any("{strictly" in coordinate or "{prefer" in coordinate for coordinate in components))
+        self.assertFalse(any("constraint-only" in coordinate for coordinate in components))
+        self.assertTrue(any("constraint-only" in item and "unresolved Gradle rich version constraint" in item for item in unresolved))
+
+    def test_pom_lookup_cap_fails_closed_instead_of_materializing_a_large_tree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            version_dir = Path(temp) / "cache" / "org.example" / "large-lib" / "1.0.0"
+            hash_dir = version_dir / "hash-a"
+            hash_dir.mkdir(parents=True)
+            for index in range(12):
+                (hash_dir / f"entry-{index:02d}.bin").write_bytes(b"cache entry")
+            (hash_dir / "z-large-lib-1.0.0.pom").write_text(
+                "<project><licenses><license><name>MIT</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+            with patch.object(MODULE, "MAX_POM_SCAN_ENTRIES_PER_COMPONENT", 5):
+                declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                    Path(temp) / "cache", "org.example", "large-lib", "1.0.0"
+                )
+        self.assertEqual(declared, "NOASSERTION")
+        self.assertEqual(pom_hash, "")
+        self.assertTrue(source.startswith("POM_SCAN_INCOMPLETE"))
+        self.assertIn("entry cap", source)
+
+    def test_bounded_scandir_stops_at_limit_plus_one(self):
+        class FakeEntry:
+            def __init__(self, name):
+                self.name = name
+                self.path = "/synthetic/" + name
+            def is_symlink(self):
+                return False
+            def is_dir(self, follow_symlinks=True):
+                return False
+            def is_file(self, follow_symlinks=True):
+                return True
+
+        class FakeScandir:
+            def __init__(self):
+                self.yielded = 0
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+            def __iter__(self):
+                for name in ("z", "d", "a", "c", "b", "overflow", "never-read"):
+                    self.yielded += 1
+                    yield FakeEntry(name)
+
+        fake = FakeScandir()
+        with patch.object(BOUNDED_SCAN.os, "scandir", return_value=fake):
+            children, error = BOUNDED_SCAN.bounded_sorted_scandir(Path("/synthetic"), 5)
+        self.assertIsNone(children)
+        self.assertIn("entry cap 5 exceeded", error)
+        self.assertEqual(fake.yielded, 6)
+
+        ordered_fake = FakeScandir()
+        with patch.object(BOUNDED_SCAN.os, "scandir", return_value=ordered_fake):
+            children, error = BOUNDED_SCAN.bounded_sorted_scandir(Path("/synthetic"), 7)
+        self.assertIsNone(error)
+        self.assertEqual([item.name for item in children], ["a", "b", "c", "d", "never-read", "overflow", "z"])
 
     def test_pom_license_and_license_texts_are_collected(self):
         with tempfile.TemporaryDirectory() as temp:
