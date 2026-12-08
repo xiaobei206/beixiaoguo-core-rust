@@ -16924,3 +16924,108 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   Continue DEVELOPER on exact candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Re-poll Release Core SDK push run 48128435831 / attempt 4 and exact live iOS job 147724637606. It is still queued with no runner and zero steps, so do not retry while queued and do not infer a failure. If it completes successfully, query the current run jobs and locate assemble-release-candidate by job name, then independently verify the full push bundle digest against downloaded ZIP SHA-256, ZIP integrity, exact 20 payload paths plus SHA256SUMS.txt, all manifest hashes, source SHA/package version/provenance, and nested XCFramework contents; compare all payloads with the already verified PR artifact 16201713296 and classify run-scoped differences. If another queued zero-step cancellation occurs, preserve exact raw evidence and try an allowed exact-job retry only after the job is cancelled; do not increment infra_failure_count without a confirmed cause. Only after full push bundle verification and cross-run comparison should the PR body and fresh Developer-to-Auditor handoff be refreshed. Keep all four rights/license gates OPEN; no merge, tag, publication, rights approval or DONE.
+
+
+---
+
+# Developer checkpoint — independent partial bundle cross-check complete; push iOS still queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PARTIAL-BUNDLE-CROSSCHECK-202612081901
+recorded_at_utc: "2026-12-08T19:01:18Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 1cad63f8aade4839a2899c3cc6fce89edb05806d
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+independent_download_verification:
+  pr_full_bundle:
+    artifact_id: 16201713296
+    api_digest: sha256:d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+    downloaded_archive_sha256: d55bab985199764250ca89a52d02faacfbdab0d460ac5aa73a9250a666c8e8cd
+    digest_match: true
+    zip_integrity: PASS
+    entry_count: 21
+    manifest_path_set_exact: true
+    payload_count: 20
+    recomputed_payload_hashes: 20_of_20_PASS
+    source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+    source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+    nested_xcframework_zip: {sha256: 0249e31ceff015285ef70f566cba55a3cdeca456829726eca0e474616cb74279, zip_integrity: PASS, entry_count: 12, regular_files: 7}
+    nested_android_aar: {sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4, zip_integrity: PASS, entry_count: 12}
+  push_android_assets_partial:
+    artifact_id: 16199084057
+    api_digest: sha256:2ad9fe2975c422a521aea4e70ed1cc1c3c278b8440c9f3e899f7d0de95c550cb
+    downloaded_archive_sha256: 2ad9fe2975c422a521aea4e70ed1cc1c3c278b8440c9f3e899f7d0de95c550cb
+    digest_match: true
+    zip_integrity: PASS
+    entry_count: 9
+  push_metadata_partial:
+    artifact_id: 16198054433
+    api_digest: sha256:ed8773d9b0d5e4c45b9510056023e11a8df129de2c9e9a8d8b1cf06745a616ca
+    downloaded_archive_sha256: ed8773d9b0d5e4c45b9510056023e11a8df129de2c9e9a8d8b1cf06745a616ca
+    digest_match: true
+    zip_integrity: PASS
+    entry_count: 8
+    artifact_time_note: "Existing run-scoped artifact from an earlier attempt; metadata generated_utc is 2026-12-08T18:19:58Z. No claim that these partial artifacts were rebuilt by attempt 4."
+partial_payload_cross_run_comparison:
+  all_push_android_asset_paths_exist_in_pr_bundle: true
+  compared_android_asset_paths: 9
+  byte_identical_paths: [android-component-license-files.zip, android-component-license-report.md, beixiaoguo-core-android.aar]
+  paths_differing_with_run_scoped_inputs: [android-component-license-inventory.tsv, android-component-license-summary.json, android-gradle-build-environment.txt, android-runtime-dependencies.txt, android-test-dependencies.txt, android-toolchain-inventory.txt]
+  inventory_rows_pr_push: [185, 185]
+  inventory_coordinate_identity_set_matches: true
+  inventory_rows_differ_only_in_source_evidence_and_derived_review_key: 171
+  stable_license_summary:
+    resolved_gradle_coordinates: 171
+    cached_license_notice_texts_copied: 81
+    rows_with_noassertion_license_metadata: 18
+    resolved_modules_without_copied_license_text: 111
+    sdk_packages_expected_found: [5, 5]
+    sdk_packages_missing: []
+    review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  push_metadata_source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  push_metadata_package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+  push_metadata_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  metadata_run_scoped_differences: [generated_utc, SPDX SBOM created timestamp, workflow_ref/workflow_sha, host/toolchain inventory]
+  license_disposition: NOT_ESTABLISHED; unresolved evidence remains open and requires independent review
+exact_head_push_live_status_as_of_2026-12-08T19:01:18Z:
+  run_id: 48128435831
+  event: push
+  attempt: 4
+  head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  run_status: queued
+  updated_at: "2026-12-08T18:55:49Z"
+  jobs:
+    verify: {id: 147724639851, conclusion: success, executed_steps: 27}
+    android_aar: {id: 147724640435, conclusion: success, executed_steps: 14}
+    ios_xcframework: {id: 147724637606, status: queued, conclusion: null, runner_id: null, runner_name: null, executed_steps: 0}
+    publish: {id: 147724641045, status: completed, conclusion: skipped_non_tag_push}
+    assemble_release_candidate: NOT_YET_PRESENT
+  full_push_bundle: NOT_YET_ASSEMBLED
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on exact candidate SHA f09a80131b9778493b4859e40b8c0a3bc7662e51. Poll exact Release Core SDK push run 48128435831 / attempt 4 and current iOS job 147724637606; it remains queued with no runner and no steps, so do not rerun before a terminal cancellation/failure. If it succeeds, enumerate the live job collection and discover the assembly job by name; verify the full branch-push candidate bundle, compare its GitHub digest with downloaded ZIP SHA-256, inspect ZIP integrity, exact 20 payloads plus SHA256SUMS.txt, all manifest hashes, source SHA/version/provenance, and nested XCFramework contents; compare each of the 20 payloads against verified PR artifact 16201713296 and explain all run-scoped diffs. Rights/license evidence remains open: 18 NOASSERTION rows and 111 resolved modules without copied license text make this generated inventory evidence, not a license disposition. Keep all four gates OPEN. Only after full push bundle verification and cross-run comparison pass should the PR body and fresh exact-SHA Developer-to-Auditor handoff be written. Do not merge, tag, publish, approve rights or mark DONE. Do not increment infra_failure_count for unknown zero-step cancellations.
