@@ -1922,8 +1922,8 @@ mod tests {
             })
         }
 
-        fn create_concurrent_lifecycle_client(
-        ) -> Result<ConcurrentLifecycleClient, Box<dyn std::error::Error>> {
+        fn create_concurrent_lifecycle_client()
+        -> Result<ConcurrentLifecycleClient, Box<dyn std::error::Error>> {
             let (registration_entered_tx, registration_entered_rx) = mpsc::channel();
             let (registration_release_tx, registration_release_rx) = mpsc::channel();
             let (heartbeat_entered_tx, heartbeat_entered_rx) = mpsc::channel();
@@ -2006,9 +2006,7 @@ mod tests {
             );
 
             registration_release.send(())?;
-            assert!(
-                join_lifecycle_worker(first)?.is_ok()
-            );
+            assert!(join_lifecycle_worker(first)?.is_ok());
             assert!(
                 second_result_rx
                     .recv_timeout(Duration::from_secs(2))?
@@ -2069,9 +2067,7 @@ mod tests {
             );
 
             heartbeat_release.send(())?;
-            assert!(
-                join_lifecycle_worker(first)?.is_ok()
-            );
+            assert!(join_lifecycle_worker(first)?.is_ok());
             assert!(
                 second_result_rx
                     .recv_timeout(Duration::from_secs(2))?
