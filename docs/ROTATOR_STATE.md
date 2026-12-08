@@ -5529,3 +5529,124 @@ Evidence notes:
 - Mobile Bindings CI has not yet reached the Android KVM remediation step; the Android AAR build is still running. iOS XCFramework build is still running. The artifact endpoint returned an empty artifact list; no current-head platform artifacts are verified.
 - The prior Android KVM permission failure on superseded SHA `0e60da89b5148a15fdcc5303bad88119e7b6cc4d` remains historical evidence only. The current workflow introduces a changed udev/chmod/permission-verbecheck path; do not treat the fix as validated until the exact current run reaches and passes the KVM, emulator and packaged JNI smoke steps.
 - The M6 branch ref is classified `RETIRED_MERGED`; it is not an active milestone and does not block M7. Ref deletion is deferred and was not attempted.
+
+
+## M7 DEVELOPER remediation checkpoint — AndroidX instrumentation test compile failure (2026-12-08T02:22Z)
+
+checkpoint_kind: M7_ANDROID_INSTRUMENTATION_TEST_FRAMEWORK_REMEDIATION
+checked_at_utc: "2026-12-08T02:22:20Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_parent_sha: 68fc22f5eacabcc7bfdbaa281ea6e76937cc4a34
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+pr_changed_files: 38
+candidate:
+  previous_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  current_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+  parent_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  atomic_remediation_commit: b71807ac23fb43ec53dbe1875745b1476d0d8570
+  changed_paths:
+    - bindings/android/beixiaoguo-core/build.gradle.kts
+    - bindings/android/beixiaoguo-core/src/androidTest/java/com/beixiaoguo/core/BeixiaoguoClientSmokeTest.kt
+  production_rust_changed: false
+  production_ffi_or_jni_changed: false
+  test_count_before: 3
+  test_count_after: 3
+  assertions_removed_or_weakened: false
+  remediation:
+    - "Replace android.test.InstrumentationTestCase with AndroidX AndroidJUnit4/JUnit4 instrumentation APIs."
+    - "Set testInstrumentationRunner to androidx.test.runner.AndroidJUnitRunner."
+    - "Add androidTestImplementation androidx.test:runner:1.6.2 and androidx.test.ext:junit:1.2.1."
+    - "Retain the existing three packaged-JNI, cancel-concurrency, and close-drain tests and their assertions."
+  content_checks:
+    current_test_blob_sha: 2a8a7efc6626e539fed5ad073ad63449e6a09d7e
+    current_gradle_blob_sha: b8ecb31504d01e0fe9ac3113cd372ccca4875148
+    android_test_class: androidx.test.ext.junit.runners.AndroidJUnit4
+    test_annotations: 3
+    old_android_test_namespace_references: 0
+    local_build_claimed: false
+
+failure_analysis:
+  failed_candidate_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  mobile_bindings_run: 47968673858
+  android_job_id: 147150065419
+  root_cause: ANDROID_INSTRUMENTATION_TEST_FRAMEWORK_MISSING
+  classification: ENGINEERING_BUILD_FAILURE_NOT_INFRASTRUCTURE
+  evidence:
+    - "Android AAR assembleRelease completed BUILD SUCCESSFUL and artifact file inspection succeeded."
+    - "/dev/kvm was readable/writable (mode 0666); emulator -accel-check reported KVM usable."
+    - "The named Android 15 x86_64 AVD was created in the configured ANDROID_AVD_HOME; emulator reached boot completed."
+    - "Gradle failed at :beixiaoguo-core:compileDebugAndroidTestKotlin: android.test and InstrumentationTestCase were unresolved; assertEquals/assertTrue/assertFalse/assertNull were consequently unresolved."
+  superseded_platform_run:
+    ios_job_id: 147150065254
+    last_observed_status: IN_PROGRESS
+    result: "The run was superseded by the corrective push before its simulator smoke and artifact upload were verified; no artifact from run 47968673858 is accepted."
+  artifact_evidence:
+    android_aar: NOT_UPLOADED
+    ios_xcframework: NOT_UPLOADED
+    verified_artifacts: []
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47970234618
+    head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+    status_at_checkpoint: IN_PROGRESS
+    conclusion: null
+  mobile_bindings:
+    run_id: 47970234650
+    head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+    status_at_checkpoint: PENDING
+    conclusion: null
+  combined_status:
+    state: pending
+    total_count: 0
+    note: "No check context had completed at checkpoint creation; Actions run metadata is the exact-head authority."
+
+failure_counters:
+  root_attempt_count: 154
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 142
+  delta_this_checkpoint: "root_attempt_count +1 for the new Android instrumentation compile root; strategy_switch_count unchanged; infra_failure_count unchanged."
+  rationale: >-
+    The failed check reached Android Kotlin test compilation after successful AAR build,
+    KVM access, AVD creation and emulator startup. This is an engineering dependency/import
+    defect, not a Runner, GitHub API, network or service outage. The failure root differs
+    from the earlier KVM permission failure on superseded SHA 0e60da89b5148a15fdcc5303bad88119e7b6cc4d.
+
+audit_and_release:
+  current_candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  independent_auditor: PENDING
+  independent_reviewer: PENDING
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Poll exact-head Rust Fast run 47970234618 and Mobile Bindings run
+  47970234650 on b71807ac23fb43ec53dbe1875745b1476d0d8570. Require Rust Fast panic/unsafe policy, Format,
+  Clippy, Build, Test and dependency/license/advisory checks to pass. Require Android
+  generated-header checks, M7 Rust verifier, AAR build, KVM, AVD/ADB boot, and packaged
+  connectedDebugAndroidTest to pass; require iOS 15 device/simulator XCFramework build
+  and simulator ABI/client lifecycle smoke to pass. Then verify both current-head artifact
+  IDs, byte sizes, digests, expiration and workflow_run.head_sha. Do not hand off to
+  independent AUDITOR until every required exact-head CI and artifact gate passes.
+  If this SHA has any new failure, inspect all failed jobs/steps/logs and batch the fixes.
+  Keep PR #7 draft; do not self-audit, merge, tag or release.
+
+No background worker or future-session execution was started.
