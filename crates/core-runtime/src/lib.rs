@@ -1277,14 +1277,12 @@ fn parse_go_set_cookie_pair(header_value: &str) -> Option<(&str, &str)> {
     let pair = trim_go_http_whitespace(line.split(';').next()?);
     let (cookie_name, raw_value) = pair.split_once('=')?;
     let cookie_name = trim_go_http_whitespace(cookie_name);
-    let cookie_value = if raw_value.len() > 1
-        && raw_value.starts_with('"')
-        && raw_value.ends_with('"')
-    {
-        &raw_value[1..raw_value.len() - 1]
-    } else {
-        raw_value
-    };
+    let cookie_value =
+        if raw_value.len() > 1 && raw_value.starts_with('"') && raw_value.ends_with('"') {
+            &raw_value[1..raw_value.len() - 1]
+        } else {
+            raw_value
+        };
     Some((cookie_name, cookie_value))
 }
 

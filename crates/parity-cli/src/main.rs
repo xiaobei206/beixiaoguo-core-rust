@@ -1324,9 +1324,7 @@ fn fixture_text_has_obvious_secret_marker(content: &str) -> bool {
 
 fn fixture_json_value_has_obvious_secret_marker(value: &Value, remaining_depth: usize) -> bool {
     match value {
-        Value::String(text) => {
-            fixture_json_text_has_obvious_secret_marker(text, remaining_depth)
-        }
+        Value::String(text) => fixture_json_text_has_obvious_secret_marker(text, remaining_depth),
         Value::Array(items) => items
             .iter()
             .any(|item| fixture_json_value_has_obvious_secret_marker(item, remaining_depth)),
@@ -1341,9 +1339,7 @@ fn fixture_json_value_has_obvious_secret_marker(value: &Value, remaining_depth: 
 fn fixture_json_text_has_obvious_secret_marker(content: &str, remaining_depth: usize) -> bool {
     // Match the fixture verifier's existing 1 MiB per-file bound. Oversized
     // nested text is rejected rather than silently omitted from the secret scan.
-    if content.len() > MAX_NESTED_JSON_SCAN_BYTES
-        || fixture_text_has_obvious_secret_marker(content)
-    {
+    if content.len() > MAX_NESTED_JSON_SCAN_BYTES || fixture_text_has_obvious_secret_marker(content) {
         return true;
     }
 
@@ -1682,9 +1678,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::{
-        fixture_has_obvious_secret_marker, fixture_urls_are_reserved, git_blob_sha1, verify_m1,
-        verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7, verify_m8,
-        MAX_NESTED_JSON_SCAN_DEPTH,
+        MAX_NESTED_JSON_SCAN_DEPTH, fixture_has_obvious_secret_marker, fixture_urls_are_reserved,
+        git_blob_sha1, verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7,
+        verify_m8,
     };
     use std::path::PathBuf;
 
@@ -1716,7 +1712,8 @@ mod tests {
     }
 
     #[test]
-    fn m8_fixture_url_guard_scans_nested_json_strings_and_keys() -> Result<(), Box<dyn std::error::Error>> {
+    fn m8_fixture_url_guard_scans_nested_json_strings_and_keys()
+    -> Result<(), Box<dyn std::error::Error>> {
         let external_value =
             r#"{"payload":"{\"url\":\"\\u0068ttps://outside.example.net.evil/path\"}"}"#;
         assert!(!fixture_urls_are_reserved(external_value));
@@ -1803,7 +1800,8 @@ mod tests {
     }
 
     #[test]
-    fn m8_secret_guard_detects_unicode_escaped_pem_labels_in_json() -> Result<(), Box<dyn std::error::Error>> {
+    fn m8_secret_guard_detects_unicode_escaped_pem_labels_in_json()
+    -> Result<(), Box<dyn std::error::Error>> {
         for label in [
             "PRIVATE KEY",
             "ENCRYPTED PRIVATE KEY",
