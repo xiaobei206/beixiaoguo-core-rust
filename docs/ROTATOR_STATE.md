@@ -19613,3 +19613,62 @@ next_task: >-
   CI/build/freeze jobs all succeed, append final Developer checkpoint with next_role AUDITOR and request
   fresh independent review of 7c455aa750d55b6a0a2a3015892d30716c5a45d6; otherwise collect all failed logs and remediate in one batch on
   the same branch and PR. Keep PR #9 DRAFT, no merge/tag/public release. Old audit of 0d3293be does not apply.
+
+
+---
+
+## Exact-head CI progress checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08T22:53:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-7C455AA-CI-PROGRESS-20261208T225300Z
+recorded_at_utc: "2026-12-08T22:53:00Z"
+candidate_code_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+exact_sha_ci_latest:
+  rust_fast_ci_pr:
+    run_id: 48180736801
+    job_id: 147882680264
+    run_conclusion: SUCCESS
+    job_conclusion: SUCCESS
+  release_core_sdk_pr:
+    run_id: 48180736837
+    verify_job_id: 147882680418
+    run_status: IN_PROGRESS
+    verify_job_status: IN_PROGRESS
+    last_completed_step: VERIFY_M8
+    active_step: INSTALL_PINNED_C_HEADER_GENERATOR
+    publish_job_id: 147882682975
+    publish_job_conclusion: SKIPPED_BY_PR_GUARD
+  mobile_bindings_ci_pr:
+    run_id: 48180736866
+    run_status: IN_PROGRESS
+    ios_job_id: 147883206514
+    ios_active_step: INSTALL_PINNED_HEADER_GENERATOR
+    android_job_id: 147883207647
+    android_active_step: CONFIGURE_ANDROID_SDK_NDK_CMAKE
+  release_core_sdk_push:
+    run_id: 48180728513
+    verify_job_id: 147882653410
+    run_status: IN_PROGRESS
+    verify_job_status: IN_PROGRESS
+    last_completed_step: VERIFY_M8
+    active_step: INSTALL_PINNED_C_HEADER_GENERATOR
+    publish_job_id: 147882655771
+    publish_job_conclusion: SKIPPED_BY_NON_TAG_GUARD
+  all_run_head_sha: 7c455aa750d55b6a0a2a3015892d30716c5a45d6
+  current_sha_failed_job_or_step_observed: false
+failure_counters:
+  root_attempt_count: 218
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+next_role: DEVELOPER
+next_task: >-
+  Continue exact-head CI only for 7c455aa750d55b6a0a2a3015892d30716c5a45d6. Rust Fast PR run 48180736801
+  is SUCCESS. Finish Release Core SDK PR run 48180736837, Mobile Bindings PR run 48180736866 and Release
+  Core SDK push run 48180728513, including all dynamic platform/build/freeze jobs and their steps. Capture
+  the current Gradle collector test log proving the zlib.error and lzma.LZMAError fail-closed path, if
+  applicable. No current-SHA failures observed yet. If all pass, create final handoff with next_role AUDITOR;
+  otherwise collect every failed log and remediate on the same branch/PR. Keep PR #9 DRAFT; no merge or release.
