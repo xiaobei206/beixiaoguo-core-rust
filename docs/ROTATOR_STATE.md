@@ -9633,3 +9633,49 @@ branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
 handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-6ed2ff6.md
 handoff_blob_sha: 46d90cf57e392295330249a6212a735e8405a1b7
 next_task: AUDITOR — independently inspect the complete live PR #8 diff at exact code SHA 6ed2ff6c4b167315e3d8128f9245118a62d727c8, the required baselines and all KEEP/finding/rights gates. Write a separate path-and-line-level report to rotator-state and re-read to verify it. Do not modify production code/tests, merge, tag, publish or mark DONE. Return P0/P1 findings as one remediation batch on the same branch/PR; otherwise hand off to independent REVIEWER with audit_sha and exact SHA CI evidence.
+
+
+## M8 independent Auditor checkpoint — return to Developer for P1 remediation
+
+checkpoint_kind: M8_AUDITOR_P1_RETURN_TO_DEVELOPER
+checked_after_utc: "2026-12-08T10:15:00Z"
+role: AUDITOR
+next_role: DEVELOPER
+state_parent_sha: 4c00297c71f25b18eed8b8c69c281de7143b0720
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_head_before_checkpoint: 4c00297c71f25b18eed8b8c69c281de7143b0720
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_pr_head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1519
+candidate_pr_deletions: 21
+auditor_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+audit_counts: {p0: 0, p1: 1, p2: 2}
+audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-6ed2ff6.md
+audit_report_blob_sha: f9ca91d369dde1894ab476b90649f927a690f8ff
+auditor_handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-auditor-to-developer-6ed2ff6.md
+auditor_handoff_blob_sha: 6150a7b53409bb346107d427407c7a4110b0b1f9
+rust_fast: {run_id: 48026528001, job_id: 147340479357, head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, status: completed, conclusion: success, format: success, clippy: success, build: success, test: success, workspace_test_totals: "258_passed_0_failed", verify_m8: success, fixture_files_pinned: 120, cargo_deny_license_advisory: success}
+mobile_bindings: {run_id: 48026527992, head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, status: completed, conclusion: success}
+android_job: {job_id: 147340634426, head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, status: completed, conclusion: success, api24_aar_package_inspection: success, emulator_smoke: success, minified_release_consumer_instrumentation: "OK (2 tests); INSTRUMENTATION_CODE: -1", artifact_id: 16151419988, upload_bytes: 2031124, artifact_zip_sha256: "66314a6aa7d5677539b2a5c31190ba4c059f2b5fad9be90604a5e7405864afc3"}
+ios_job: {job_id: 147340635038, head_sha: 6ed2ff6c4b167315e3d8128f9245118a62d727c8, status: completed, conclusion: success, xcframework_inspection: success, simulator_abi_client_lifecycle_smoke: success, artifact_id: 16152766568, upload_bytes: 35129262, artifact_zip_sha256: "5f7fd0915f21973397cd858771c53b63fd2a0f1854ff89c0dcaccf33185c1fff"}
+finding_P1: {id: AUD-M8-001, summary: "fixture_urls_are_reserved fails open for uppercase HTTP(S) schemes, JSON-escaped slashes, and wrapper-prefixed URL tokens", path: "crates/parity-cli/src/main.rs", lines: "916-950", disposition: RETURN_TO_DEVELOPER}
+finding_P2_1: {id: AUD-M8-002, summary: "M8 provenance description incorrectly implies four newly added provenance supplements existed at base SHA", paths: ["fixtures/m8/PROVENANCE.md:3-4", "fixtures/m8/fixture_manifest.json:4-8"], disposition: FIX_IN_SAME_BATCH}
+finding_P2_2: {id: AUD-M8-003, summary: "semicolon_value_rejected fixture is only checked against validator helper rather than merge path; description overstates end-to-end coverage", paths: ["crates/core-runtime/src/lib.rs:1774-1840", "fixtures/m8/guest_cookie_cases.json:30-32"], disposition: FIX_OR_CLARIFY_IN_SAME_BATCH}
+fixture_inventory: {manifest_entries: 120, inherited_base_entries_checked: 116, inherited_blob_sha_matches: 116, new_m8_provenance_supplements: ["m1/PROVENANCE.md", "m2/PROVENANCE.md", "m3/PROVENANCE.md", "m7/PROVENANCE.md"], supplement_blob_hashes_match_candidate: true, independent_static_scan_found_nonreserved_urls_or_obvious_secret_markers_in_inherited_corpus: false}
+retained_followup_status: {AUD-M6-007: "implementation semantics match inspected Go captureAnonymousGuestCookies contract; reviewer closure pending", AUD-M7-018: "API24 minSdk remediation and exact Android smoke passed; reviewer closure pending"}
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+root_attempt_count: 201
+strategy_switch_count: 33
+infra_failure_count: 1
+last_deep_replan_at_root_attempt_count: 199
+same_root_failure_streak: 0
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+next_task: >-
+  DEVELOPER: handle AUD-M8-001 (P1), AUD-M8-002 (P2) and AUD-M8-003 (P2) as one remediation batch on the existing M8 branch/PR #8. Keep all KEEP assertions and existing fixture bytes intact; add URL-scan negative regression tests and distinguish base inventory from M8-created provenance supplements. Clarify or strengthen the semicolon-value fixture to accurately represent the parsed-cookie contract. After atomic candidate update, enumerate exact new-head Rust Fast plus Android/iOS Mobile Bindings jobs and inspect every relevant failed/changed step if any. Once exact-SHA CI is green, hand the new code SHA to an independent AUDITOR for re-audit. Do not create another branch/PR, merge, tag, publish, or mark DONE. Preserve all historical counters.
