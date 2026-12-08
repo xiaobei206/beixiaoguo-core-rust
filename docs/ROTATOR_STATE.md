@@ -9,7 +9,7 @@ work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
 failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
 execution_profile: SINGLE_POST_M8_RELEASE_REMEDIATION_BRANCH
 authorization_to_resume: true
-same_root_failure_streak: 0
+same_root_failure_streak: 1
 
 # The full previous state ledger remains preserved byte-for-byte in the archive below.
 # Historical checkpoints and monotonic counters are retained; only this live summary advances.
@@ -31,37 +31,37 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 counters preserved from prior checkpoints.
-root_attempt_count: 204
+root_attempt_count: 205
 strategy_switch_count: 34
 infra_failure_count: 2
 last_infra_failure: "Transient GitHub connector RemoteProtocolError (server disconnected); subsequent retry succeeded, no CI failure."
 last_deep_replan_at_root_attempt_count: 204
 
 base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-code_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
-patch_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
+code_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+patch_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
-candidate_docs_head_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
+candidate_docs_head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 candidate_rust_workflow_sha: 3ab03efc8303981ddbea7fe29fe25f413c685a6b
 main_acceptance_doc_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
 candidate_pr_number: 9
 candidate_branch: rotator/release-pipeline-gates-20261208
 candidate_pr_state: OPEN_DRAFT; EXACT_HEAD_CI_IN_PROGRESS
 candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-candidate_pr_head_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
-candidate_developer_code_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
-candidate_developer_status: SINGLE_BATCH_COMMITTED; PR_9_DRAFT_OPEN; EXACT_HEAD_CI_IN_PROGRESS; RIGHTS_GATES_OPEN
-candidate_ci: IN_PROGRESS_EXACT_HEAD_1996195cfff0a446118f8ef35e9b8082f5cfbd4f; release-push=48072836667; release-pr=48072891962; rust-fast-pr=48072892168; mobile-pr=48072891934
+candidate_pr_head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+candidate_developer_code_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+candidate_developer_status: CONSOLIDATED_REMEDIATION_ON_SINGLE_PR; ZIP_TIMESTAMP_ROOT_CAUSE_FIXED_ON_HEAD_32edaeb; EXACT_HEAD_CI_IN_PROGRESS; RIGHTS_GATES_OPEN
+candidate_ci: IN_PROGRESS_EXACT_HEAD_32edaeb9e69fa46d31b56a7a15897e118633f6ac; release-push=48073415386; release-pr=48073430716; rust-fast-pr=48073430867; mobile-pr=48073431315; prior-head-1996195-failure=ZIP_TIMESTAMP_BEFORE_1980_FIXED
 candidate_workflow_sha: 3ab03efc8303981ddbea7fe29fe25f413c685a6b
-candidate_ci_head_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
-candidate_rust_fast_run_id: 48072892168
-candidate_rust_fast_job_id: 147500140393
+candidate_ci_head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+candidate_rust_fast_run_id: 48073430867
+candidate_rust_fast_job_id: 147502037854
 candidate_rust_fast_conclusion: IN_PROGRESS
-candidate_rust_fast_tests: IN_PROGRESS_FOR_EXACT_HEAD; NO_PASS_COUNT_CLAIMED
-candidate_rust_fast_failed_tests: NONE_OBSERVED_YET
-candidate_mobile_bindings_run_id: 48072891934
-candidate_mobile_android_job_id: 147500140231
-candidate_mobile_ios_job_id: 147500139106
+candidate_rust_fast_tests: IN_PROGRESS_FOR_EXACT_HEAD_32edaeb; NO_PASS_COUNT_CLAIMED
+candidate_rust_fast_failed_tests: PRIOR_HEAD_FAILURE_IS_PACKAGE_ZIP_TIMESTAMP; CURRENT_HEAD_NO_FAILURE_OBSERVED_YET
+candidate_mobile_bindings_run_id: 48073431315
+candidate_mobile_android_job_id: 147502233266
+candidate_mobile_ios_job_id: 147502233585
 candidate_mobile_android_artifact_id: NOT_YET_PRODUCED
 candidate_mobile_android_artifact_size_bytes: NOT_YET_PRODUCED
 candidate_mobile_android_artifact_sha256: NOT_YET_PRODUCED
@@ -70,17 +70,17 @@ candidate_mobile_ios_artifact_id: NOT_YET_PRODUCED
 candidate_mobile_ios_artifact_size_bytes: NOT_YET_PRODUCED
 candidate_mobile_ios_artifact_sha256: NOT_YET_PRODUCED
 candidate_mobile_ios_artifact_digest_scope: NOT_YET_PRODUCED
-candidate_mobile_bindings_status: IN_PROGRESS_EXACT_HEAD
-candidate_mobile_android_smoke_status: IN_PROGRESS_EXACT_HEAD; NOT_YET_PASSED
-candidate_mobile_ios_smoke_status: IN_PROGRESS_EXACT_HEAD; NOT_YET_PASSED
-candidate_mobile_android_tests: IN_PROGRESS; RESULTS_PENDING
-candidate_mobile_ios_tests: IN_PROGRESS; RESULTS_PENDING
+candidate_mobile_bindings_status: IN_PROGRESS_EXACT_HEAD_32edaeb
+candidate_mobile_android_smoke_status: QUEUED_EXACT_HEAD_32edaeb; NOT_YET_PASSED
+candidate_mobile_ios_smoke_status: IN_PROGRESS_EXACT_HEAD_32edaeb; NOT_YET_PASSED
+candidate_mobile_android_tests: QUEUED_EXACT_HEAD_32edaeb; RESULTS_PENDING
+candidate_mobile_ios_tests: IN_PROGRESS_EXACT_HEAD_32edaeb; RESULTS_PENDING
 candidate_android_release_consumer_instrumentation_tests: NOT_RUN
 candidate_ios_simulator_lifecycle_smoke: NOT_RUN
-candidate_final_pr_head_ci_status: IN_PROGRESS_EXACT_HEAD; RELEASE_RUST_FAST_MOBILE_NOT_FINAL
-candidate_final_pr_head_ci_verified_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f
+candidate_final_pr_head_ci_status: IN_PROGRESS_EXACT_HEAD_32edaeb; RELEASE_RUST_FAST_MOBILE_NOT_FINAL
+candidate_final_pr_head_ci_verified_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 candidate_pr_changed_files: 4
-candidate_pr_additions: 728
+candidate_pr_additions: 739
 candidate_pr_deletions: 23
 candidate_pr_added_paths: [bindings/scripts/package-headers-docs.sh, bindings/scripts/test-package-headers-docs.sh]
 candidate_pr_modified_paths: [.github/workflows/release.yml, docs/RELEASE_RIGHTS_INVENTORY.md]
@@ -152,20 +152,23 @@ m8_open_pr_exists: false
 m8_role: COMPLETED_TECHNICAL_ACCEPTANCE
 
 next_task: >-
-  DEVELOPER: continue checking all CI runs tied to exact candidate head
-  1996195cfff0a446118f8ef35e9b8082f5cfbd4f. Current runs: Release Core SDK
-  push #48072836667, Release Core SDK PR #48072891962, Rust Fast CI PR
-  #48072892168, Mobile Bindings CI PR #48072891934; these are IN_PROGRESS,
-  not passes. Inspect all jobs/steps/logs; if any engineering/test failure occurs,
-  remediate the root cause in this same PR, update code SHA, and re-run applicable
-  exact-head CI. Once required exact-head CI and non-publishing asset/hash bundle
-  are successful, write a new developer-to-auditor handoff in rotator-state and
-  transfer to an independent AUDITOR. No merge, tag, Release, publication, or DONE.
-  Keep AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, PM-FIXTURE-029_GLOBAL_AUDIT,
-  resolved build-tool licensing and NOTICE/attribution gates OPEN. Do not create
-  docs/RELEASE_RIGHTS_APPROVAL.md. Preserve root_attempt_count=204,
-  strategy_switch_count=34, infra_failure_count=2, same_root_failure_streak=0.
-  This Rotator node is invocation-scoped; no background worker is running.
+  DEVELOPER: continue checking all CI runs for exact candidate head
+  32edaeb9e69fa46d31b56a7a15897e118633f6ac. New runs: Release Core SDK
+  push #48073415386, Release Core SDK PR #48073430716, Rust Fast CI PR
+  #48073430867, Mobile Bindings CI PR #48073431315; all results remain pending.
+  Root cause from prior head 1996195cfff0a446118f8ef35e9b8082f5cfbd4f:
+  test-package-headers-docs failed because copied Cargo license files may have
+  pre-1980 timestamps which zipfile cannot encode. Fixed by writing every ZIP
+  entry with a normalized 1980-01-01 timestamp and added a regression assertion.
+  This is an engineering failure, not an infrastructure failure. root_attempt_count
+  advanced to 205; strategy_switch_count remains 34; infra_failure_count remains 2;
+  same_root_failure_streak=1 pending exact-head verification. Inspect all failed
+  jobs/logs and apply another same-PR batch if needed. When all required CI and
+  non-publishing asset/hash bundle pass, create the developer-to-auditor handoff
+  on rotator-state and transfer to independent AUDITOR. No merge, tag, Release,
+  publication or DONE. Keep source-rights, fixture-origin, build-tool-license and
+  NOTICE/attribution gates OPEN. Do not create RELEASE_RIGHTS_APPROVAL.md.
+  No background worker exists.
 
 handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-5201363.md
 handoff_sha: 7a68f27fb023a2925a6950c15a88481795a5f4de
@@ -11935,3 +11938,42 @@ same_root_failure_streak: 0
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Poll and validate exact-head CI; resolve any failures on PR #9; when and only when all required exact-head CI and non-publishing bundle evidence pass, persist an Auditor handoff and transfer to an independent AUDITOR.
+
+
+# Latest live checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 corrective candidate
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-32edaeb-20261208T1344Z
+recorded_at_utc: 2026-12-08T13:44:00Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; EXACT_HEAD_CI_IN_PROGRESS
+main_sha_at_checkpoint: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch_at_checkpoint: rotator/release-pipeline-gates-20261208
+candidate_pr_number_at_checkpoint: 9
+candidate_pr_state_at_checkpoint: OPEN_DRAFT
+candidate_base_sha_at_checkpoint: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha_at_checkpoint: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+candidate_docs_sha_at_checkpoint: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+candidate_release_workflow_blob_sha_at_checkpoint: 3ab03efc8303981ddbea7fe29fe25f413c685a6b
+candidate_changed_paths_at_checkpoint: [.github/workflows/release.yml, bindings/scripts/package-headers-docs.sh, bindings/scripts/test-package-headers-docs.sh, docs/RELEASE_RIGHTS_INVENTORY.md]
+candidate_diff_at_checkpoint: {commits: 2, files: 4, additions: 739, deletions: 23, behind_by: 0}
+prior_head_ci_failure: {head_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f, run_id: 48072836667, job_id: 147499949577, step: Test release package generator, error: ZIP does not support timestamps before 1980, classification: ENGINEERING_TEST_FAILURE_NOT_INFRASTRUCTURE}
+correction_at_checkpoint: Normalized ZIP entry timestamps to 1980-01-01 and added an exact timestamp regression assertion.
+candidate_release_push_run: {id: 48073415386, job_id: 147501975922, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: IN_PROGRESS}
+candidate_release_pr_run: {id: 48073430716, job_id: 147502037933, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: IN_PROGRESS}
+candidate_rust_fast_pr_run: {id: 48073430867, job_id: 147502037854, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: IN_PROGRESS}
+candidate_mobile_pr_run: {id: 48073431315, android_job_id: 147502233266, ios_job_id: 147502233585, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: QUEUED_AND_IN_PROGRESS}
+candidate_artifact_bundle: NOT_YET_VERIFIED
+candidate_audit_report_blob_sha: 9d6df3a7721c07c4a12434ed0ca6225d10a9c0dd
+candidate_audit_decision: PRIOR_AUDIT_RETURN_TO_DEVELOPER_P1_RELEASE_PIPELINE; CURRENT_CORRECTED_HEAD_NOT_YET_AUDITED
+candidate_reviewed_sha: 8e713ab94963be450059e11098081e382c3ea08a
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+root_attempt_count: 205
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Verify exact-head CI for 32edaeb9e69fa46d31b56a7a15897e118633f6ac; remediate any remaining failures in PR #9 before handoff to independent AUDITOR.
