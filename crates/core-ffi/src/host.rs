@@ -332,6 +332,7 @@ impl CallbackHost {
             }
         }
     }
+}
 
 impl Drop for CallbackHost {
     fn drop(&mut self) {
