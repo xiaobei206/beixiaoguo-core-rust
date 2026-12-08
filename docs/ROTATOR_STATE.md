@@ -51,14 +51,14 @@ candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
 candidate_pr_head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 candidate_developer_code_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 candidate_developer_status: CONSOLIDATED_REMEDIATION_ON_SINGLE_PR; ZIP_TIMESTAMP_ROOT_CAUSE_FIXED_ON_HEAD_32edaeb; EXACT_HEAD_CI_IN_PROGRESS; RIGHTS_GATES_OPEN
-candidate_ci: IN_PROGRESS_EXACT_HEAD_32edaeb9e69fa46d31b56a7a15897e118633f6ac; release-push=48073415386; release-pr=48073430716; rust-fast-pr=48073430867; mobile-pr=48073431315; prior-head-1996195-failure=ZIP_TIMESTAMP_BEFORE_1980_FIXED
+candidate_ci: RUST_FAST_CI_SUCCESS_EXACT_HEAD_32edaeb9e69fa46d31b56a7a15897e118633f6ac; release-push=48073415386:IN_PROGRESS; release-pr=48073430716:IN_PROGRESS; rust-fast-pr=48073430867:SUCCESS; mobile-pr=48073431315:IN_PROGRESS; prior-head-1996195-failure=ZIP_TIMESTAMP_BEFORE_1980_FIXED
 candidate_workflow_sha: 3ab03efc8303981ddbea7fe29fe25f413c685a6b
 candidate_ci_head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 candidate_rust_fast_run_id: 48073430867
 candidate_rust_fast_job_id: 147502037854
-candidate_rust_fast_conclusion: IN_PROGRESS
-candidate_rust_fast_tests: IN_PROGRESS_FOR_EXACT_HEAD_32edaeb; NO_PASS_COUNT_CLAIMED
-candidate_rust_fast_failed_tests: PRIOR_HEAD_FAILURE_IS_PACKAGE_ZIP_TIMESTAMP; CURRENT_HEAD_NO_FAILURE_OBSERVED_YET
+candidate_rust_fast_conclusion: SUCCESS
+candidate_rust_fast_tests: FORMAT_CLIPPY_BUILD_TESTS_FIXTURE_AND_CARGO_DENY_PASSED_FOR_EXACT_HEAD_32edaeb; NO_TEST_COUNT_CLAIMED
+candidate_rust_fast_failed_tests: NONE_ON_CURRENT_HEAD; PRIOR_HEAD_FAILURE_ZIP_TIMESTAMP_FIXED_AND_RERUN_PENDING
 candidate_mobile_bindings_run_id: 48073431315
 candidate_mobile_android_job_id: 147502233266
 candidate_mobile_ios_job_id: 147502233585
@@ -73,11 +73,11 @@ candidate_mobile_ios_artifact_digest_scope: NOT_YET_PRODUCED
 candidate_mobile_bindings_status: IN_PROGRESS_EXACT_HEAD_32edaeb
 candidate_mobile_android_smoke_status: QUEUED_EXACT_HEAD_32edaeb; NOT_YET_PASSED
 candidate_mobile_ios_smoke_status: IN_PROGRESS_EXACT_HEAD_32edaeb; NOT_YET_PASSED
-candidate_mobile_android_tests: QUEUED_EXACT_HEAD_32edaeb; RESULTS_PENDING
+candidate_mobile_android_tests: IN_PROGRESS_EXACT_HEAD_32edaeb; BUILD_AND_SMOKE_RESULTS_PENDING
 candidate_mobile_ios_tests: IN_PROGRESS_EXACT_HEAD_32edaeb; RESULTS_PENDING
 candidate_android_release_consumer_instrumentation_tests: NOT_RUN
 candidate_ios_simulator_lifecycle_smoke: NOT_RUN
-candidate_final_pr_head_ci_status: IN_PROGRESS_EXACT_HEAD_32edaeb; RELEASE_RUST_FAST_MOBILE_NOT_FINAL
+candidate_final_pr_head_ci_status: IN_PROGRESS_EXACT_HEAD_32edaeb; RUST_FAST_SUCCESS; RELEASE_AND_MOBILE_PENDING
 candidate_final_pr_head_ci_verified_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
 candidate_pr_changed_files: 4
 candidate_pr_additions: 739
@@ -153,9 +153,9 @@ m8_role: COMPLETED_TECHNICAL_ACCEPTANCE
 
 next_task: >-
   DEVELOPER: continue checking all CI runs for exact candidate head
-  32edaeb9e69fa46d31b56a7a15897e118633f6ac. New runs: Release Core SDK
-  push #48073415386, Release Core SDK PR #48073430716, Rust Fast CI PR
-  #48073430867, Mobile Bindings CI PR #48073431315; all results remain pending.
+  32edaeb9e69fa46d31b56a7a15897e118633f6ac. Rust Fast CI PR #48073430867
+  has PASSED exact head; Release Core SDK push #48073415386, Release Core SDK
+  PR #48073430716 and Mobile Bindings CI PR #48073431315 remain IN_PROGRESS.
   Root cause from prior head 1996195cfff0a446118f8ef35e9b8082f5cfbd4f:
   test-package-headers-docs failed because copied Cargo license files may have
   pre-1980 timestamps which zipfile cannot encode. Fixed by writing every ZIP
@@ -11977,3 +11977,33 @@ same_root_failure_streak: 1
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Verify exact-head CI for 32edaeb9e69fa46d31b56a7a15897e118633f6ac; remediate any remaining failures in PR #9 before handoff to independent AUDITOR.
+
+
+# Latest live checkpoint — exact-head Rust Fast CI verified
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-32edaeb-RUSTFAST-20261208T1346Z
+recorded_at_utc: 2026-12-08T13:46:00Z
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac
+candidate_pr_diff: {commits: 2, files: 4, additions: 739, deletions: 23}
+rust_fast_ci: {run_id: 48073430867, job_id: 147502037854, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, conclusion: SUCCESS}
+rust_fast_ci_evidence: Format, Clippy, Build, Test, M8 fixture provenance / Android contract verifier and cargo-deny checks all succeeded on this exact head; test total not inferred from the summary.
+release_push_ci: {run_id: 48073415386, job_id: 147501975922, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: IN_PROGRESS}
+release_pr_ci: {run_id: 48073430716, job_id: 147502037933, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: IN_PROGRESS}
+mobile_bindings_ci: {run_id: 48073431315, android_job_id: 147502233266, ios_job_id: 147502233585, head_sha: 32edaeb9e69fa46d31b56a7a15897e118633f6ac, status: IN_PROGRESS}
+prior_candidate_failure: {head_sha: 1996195cfff0a446118f8ef35e9b8082f5cfbd4f, run_id: 48072836667, step: Test release package generator, root_cause: ZIP cannot encode a source license file timestamp before 1980}
+root_cause_fix: New package generator normalizes ZIP entry timestamps to 1980-01-01 and asserts this contract in the package test.
+artifact_bundle_status: NOT_YET_VERIFIED
+candidate_review_status: NOT_YET_AUDITED
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+rights_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+root_attempt_count: 205
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Validate exact-head Release Core SDK and Mobile Bindings CI runs; resolve failures in PR #9. Only after all required exact-head CI and non-publishing asset/hash evidence pass, hand off to independent AUDITOR.
