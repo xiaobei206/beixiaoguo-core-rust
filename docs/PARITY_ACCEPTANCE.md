@@ -413,3 +413,39 @@ These SHA-256 values identify GitHub's uploaded workflow ZIP archives only. They
 
 The preceding independent audit reviewed an earlier code SHA and returned `AUD-M8-001` and `AUD-M8-004` as P1. The remediation recorded here on code SHA `630aa127f06dcfa6b249791136454c0c27cb013f` is **pending fresh independent AUDITOR review**; developer CI evidence does not close either finding. `AUD-M8-002` and `AUD-M8-003` fixes remain preserved. `AUD-M6-007` and `AUD-M7-018` remain pending independent Reviewer dispositions. `PM-FIXTURE-029_GLOBAL_AUDIT` and `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remain open. No merge, tag, public AAR/XCFramework, GitHub Release, public SDK asset or DONE status is authorized. A successful fresh technical audit can advance at most to `RELEASE_CANDIDATE`; provenance, source-reuse rights, dependencies, attribution and published-asset checks remain separate gates.
 
+### M8 full remediation candidate — exact-head Rust and platform CI, smoke and archive evidence — 2026-12-08
+
+This developer evidence addendum records the completed CI and downloaded workflow-archive verification for the current remediation candidate. It is not an independent audit, Reviewer decision, rights grant, merge authorization or release authorization.
+
+- Work item / failure group: `M8-FULL-AUDIT-RELEASE-GATES-001`.
+- PR #8 remains OPEN, non-draft, based on `main@5bf7a6325001b95307760f2cfc32022947fa1570`, on branch `rotator/m8-full-audit-release-gates-20261208`.
+- Exact implementation candidate / PR head SHA exercised by Rust Fast and both Mobile Bindings jobs: `97ca3a392391449e572501e9412d7d97128b3a43`.
+- Live PR diff: 17 files, +2,483 / -28. The diff includes the M8 fixture manifest/verifier/provenance and release-rights inventory, M6 guest-cookie compatibility, Android API-24 AAR package contract, CI changes and acceptance evidence. No `PARITY_MATRIX.md` KEEP rows were removed or weakened.
+- The consolidated remediation batch includes commits `bf5e64ba820968ed3494a1d98de7de467b4dcfbc`, `a57c29a2c96ce19b07e599064b969e2090cd5a54`, `391dc6e6dc3c2b3e3ecc284f7f7d365950b63cea`, `651e5e9d6ed976d59d0a809beb72f6fd92eb1fb1` and final candidate `97ca3a392391449e572501e9412d7d97128b3a43`.
+- `AUD-M8-001` remediation now scans nested serialized JSON in text values and object keys, with a maximum nested JSON depth of 8 and a 1 MiB scan limit; ambiguous escaped JSON-looking content is rejected fail-closed. Regression coverage includes nested URL values/keys, reserved-host positive controls and depth overflow.
+- `AUD-M8-004` remediation checks raw and JSON-decoded text for generic, encrypted, RSA, EC, DSA and OpenSSH private-key PEM labels, including nested keys/values, with bounded recursive inspection and public-key/certificate negative controls.
+- `AUD-M6-007` remediation parses the first Set-Cookie pair using the pinned Go 1.26.0 `net/http` semantics before the guest allowlist/byte-cap/preservation checks. Fixture vectors cover matching quote removal, quoted inner whitespace, leading whitespace after '=', trailing pair whitespace, attributes and invalid backslash octets. The three-cookie allowlist, 4096-byte cap and prior-value preservation remain.
+- The 120-entry M8 manifest remains schema v2: 116 inherited M1–M7 file identities plus four M8-authored provenance supplements. The inherited fixture bytes and manifest were unchanged in this remediation batch. Git blob identities establish byte identity, not authorship or redistribution rights.
+
+#### Exact-head CI
+
+| Workflow / job | Run / job | Exact candidate SHA | Result |
+|---|---|---|---|
+| Rust Fast CI — Format, Clippy, Build, Test and License | Run [48059799106](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48059799106), job `147454621810` | `97ca3a392391449e572501e9412d7d97128b3a43` | Completed/success. Release panic/unsafe policy, Format, Clippy, workspace Build, workspace Test, `parity-cli verify-m8` and cargo-deny advisories/bans/licenses/sources all succeeded. Workspace test summaries: **268 passed / 0 failed** across 11 non-empty summaries. |
+| Mobile Bindings CI — Android AAR (arm64-v8a + x86_64) | Run [48059799145](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48059799145), job `147454776557` | `97ca3a392391449e572501e9412d7d97128b3a43` | Completed/success. Header verification, native/M8 tests, AAR build/package inspection, KVM setup, emulator run and minified Release-AAR consumer smoke all succeeded. The instrumentation output contains `OK (2 tests)` and `INSTRUMENTATION_CODE: -1`. Artifact upload succeeded. |
+| Mobile Bindings CI — iOS 15 XCFramework (device + simulator) | Run [48059799145](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48059799145), job `147454777313` | `97ca3a392391449e572501e9412d7d97128b3a43` | Completed/success. Header verification, native/M8 tests, iOS 15 device/simulator XCFramework build and inspection, simulator ABI/client-lifecycle smoke and artifact upload all succeeded. The simulator log reports PASS for ABI, ProfileJSON, Cancel and close/drain; core-ffi tests report **27 passed / 0 failed**, core-runtime tests **17 passed / 0 failed**. |
+
+The Rust verifier reported success for M1–M7 semantic checks, the 120 Git-blob-pinned files, provenance/secret/URL scans, guest-cookie cases and the Android API-24 package contract. cargo-deny reported advisories, bans, licenses and sources all `ok`. These results are CI evidence; this Rotator node did not run local Cargo, Rustfmt, Clippy, Gradle or Xcode toolchains.
+
+#### Exact-run platform workflow archives
+
+Both artifacts were downloaded from Mobile Bindings run `48059799145`, and the ZIP bytes were locally SHA-256 checked. They were unexpired when verified.
+
+- Android AAR archive: artifact `16168560143`, `beixiaoguo-core-android-aar`, **2,031,172 bytes**, archive SHA-256 `9a3f48f29ba4084f2db79ab67826002e1363c3116546abd7336e650372c169c9`, created `2026-12-08T12:34:21Z`, expires `2026-12-22T12:34:20Z`. The ZIP contains `beixiaoguo-core-release.aar` (2,032,891 bytes).
+- iOS 15 XCFramework archive: artifact `16167352558`, `beixiaoguo-core-ios15-xcframework`, **35,134,482 bytes**, archive SHA-256 `9d817950b3a23f5080b0fcdd02310465362db4a40d5f90f6d90e6b5480fa12e0`, created `2026-12-08T12:32:21Z`, expires `2026-12-22T12:32:16Z`.
+
+These digests identify the downloaded GitHub workflow ZIP archives only. They are not hashes of extracted AAR/XCFramework contents or published Release assets.
+
+#### Independent review and retained gates
+
+This is developer evidence only. `AUD-M8-001` and `AUD-M8-004` remain reopened P1 findings pending fresh independent AUDITOR review of this exact candidate. The prior fixes for `AUD-M8-002` and `AUD-M8-003` are retained. `AUD-M6-007` remediation remains pending independent verification; `AUD-M7-018` remains pending independent audit/Reviewer disposition. `PM-FIXTURE-029_GLOBAL_AUDIT` and `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remain open. The provenance supplements and Git-blob identities do not establish authorship or redistribution permission. No merge, tag, public AAR/XCFramework, GitHub Release, public SDK asset or DONE status is authorized. A technical acceptance may advance at most to `RELEASE_CANDIDATE`; rights and published-asset gates remain separate.
