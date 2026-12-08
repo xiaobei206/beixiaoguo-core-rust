@@ -9832,3 +9832,49 @@ branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   DEVELOPER: on the next Rotator invocation, recheck Mobile Bindings run 48039832726 for exact head 81d6043c01e09326491225afee6b2a04e29990b5. Android job 147385968971 and every step/artifact upload are completed/success. iOS job 147385969466 has completed header verification, native/M8 tests and XCFramework build/inspection; simulator ABI/client lifecycle smoke is still running and artifact upload is pending. Do not wait in a background process or claim one exists. When iOS finishes, inspect every step and uploaded artifact, fetch complete logs if any failure, then either remediate on this same branch/PR or append final exact-head evidence to docs/PARITY_ACCEPTANCE.md and create a fresh developer-to-AUDITOR handoff. The prior independent audit reviewed only 6ed2ff6; it does not approve 81d6043. Do not merge, tag, publish or mark DONE.
+
+
+## M8 Developer checkpoint — acceptance evidence committed; exact documentation-head Rust green, Mobile CI running
+
+checkpoint_kind: M8_DEVELOPER_DOCS_SHA_CI_REVALIDATION
+checked_after_utc: "2026-12-08T10:41Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1816
+candidate_pr_deletions: 21
+candidate_diff_from_previous_code_sha: "c2f6de7d adds only docs/PARITY_ACCEPTANCE.md to code SHA 81d6043; no production code, test, fixture, build, or workflow file changed."
+previous_independent_audit: {decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, p0: 0, p1: 1, p2: 2, reviewed_code_sha: "6ed2ff6c4b167315e3d8128f9245118a62d727c8", report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-6ed2ff6.md, report_blob_sha: 57a356831cf636f9b086f10290be269c1e22f78c}
+remediation_claims_on_code_sha: {AUD-M8-001_P1: IMPLEMENTED, AUD-M8-002_P2: IMPLEMENTED, AUD-M8-003_P2: IMPLEMENTED}
+code_sha_exact_ci:
+  rust_fast: {run_id: 48039832670, job_id: 147385922964, head_sha: "81d6043c01e09326491225afee6b2a04e29990b5", status: completed, conclusion: success}
+  mobile_bindings: {run_id: 48039832726, head_sha: "81d6043c01e09326491225afee6b2a04e29990b5", status: completed, conclusion: success, android_job: {job_id: 147385968971, conclusion: success}, ios_job: {job_id: 147385969466, conclusion: success}}
+  artifacts: {android: {id: 16158726092, bytes: 2031124, sha256: "eafb90bd4975ed8dcc8c944428747d48f89a421bbe4998f8d8421502a05ca43c"}, ios15: {id: 16158093464, bytes: 35129268, sha256: "d703ea34968ee0a96f100b4bccde4ec5a0087d0a3c8091947109e2f70efed8bb"}}
+docs_sha_exact_ci:
+  rust_fast: {run_id: 48041856327, job_id: 147392927509, head_sha: "c2f6de7d5a885f76e593e698f23d051f1782b859", status: completed, conclusion: success, steps: [panic_unsafe_policy_success, format_success, clippy_success, build_success, test_success, verify_m8_success, cargo_deny_success]}
+  mobile_bindings: {run_id: 48041856346, head_sha: "c2f6de7d5a885f76e593e698f23d051f1782b859", status_at_checkpoint: queued, android_job: {job_id: 147392927346, status: in_progress, active_step: "Configure Android SDK/NDK/CMake"}, ios_job: {job_id: 147392927805, status: queued}}
+local_validation: "No local cargo/Gradle/Xcode commands were run by this API execution node. All reported build/test outcomes above are GitHub Actions evidence only."
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+m8_ci_failure_rca: "Three successive engineering failures on earlier remediation candidates were recorded and replanned in the preceding checkpoint; no new failure has occurred on code SHA 81d6043 or docs SHA c2f6de7. The docs-SHA Mobile Bindings run is still running; do not count pending steps as failures."
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: recheck Mobile Bindings run 48041856346 on exact PR head c2f6de7d5a885f76e593e698f23d051f1782b859. Inspect both Android/iOS job conclusions, every step, emulator/simulator smoke and artifact uploads. If all pass, record final exact-head evidence and create a fresh developer-to-AUDITOR handoff for the exact code SHA 81d6043c01e09326491225afee6b2a04e29990b5 plus docs SHA c2f6de7d5a885f76e593e698f23d051f1782b859. If a job fails, collect all failed step/log evidence and do one remediation batch on the same branch/PR, then re-run all applicable exact-head CI. Do not merge, tag, publish or mark DONE. No background worker exists.
