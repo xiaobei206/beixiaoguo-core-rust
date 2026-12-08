@@ -236,8 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn guarded_abi_panic_returns_owned_error_envelope()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn guarded_abi_panic_returns_owned_error_envelope() -> Result<(), Box<dyn std::error::Error>> {
         let response = guarded(|| -> Result<Value, crate::ApiError> {
             panic!("synthetic M7 panic-boundary regression");
         });

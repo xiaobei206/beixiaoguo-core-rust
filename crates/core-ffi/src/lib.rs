@@ -135,9 +135,10 @@ impl ClientCallGate {
         if state.closing {
             return Err(ApiError::new("closed", "Client is closed."));
         }
-        state.active_calls = state.active_calls.checked_add(1).ok_or_else(|| {
-            ApiError::new("concurrency_limit", "Client call count is exhausted.")
-        })?;
+        state.active_calls = state
+            .active_calls
+            .checked_add(1)
+            .ok_or_else(|| ApiError::new("concurrency_limit", "Client call count is exhausted."))?;
         Ok(ClientCallLease { gate: self })
     }
 
@@ -357,31 +358,66 @@ impl Client {
                 }))
             }
             "VerifyUpdateAsset" => {
-                let source = args.get("manifest_json").and_then(Value::as_str).ok_or_else(|| {
-                    ApiError::new("invalid_update_asset", "manifest_json must be a JSON string.")
-                })?;
-                let platform = args.get("platform").and_then(Value::as_str).ok_or_else(|| {
-                    ApiError::new("invalid_update_asset", "platform must be a string.")
-                })?;
-                let architecture = args.get("architecture").and_then(Value::as_str).ok_or_else(|| {
-                    ApiError::new("invalid_update_asset", "architecture must be a string.")
-                })?;
-                let actual_sha256 = args.get("actual_sha256").and_then(Value::as_str).ok_or_else(|| {
-                    ApiError::new("invalid_update_asset", "actual_sha256 must be a string.")
-                })?;
-                let actual_size_bytes = args.get("actual_size_bytes").and_then(Value::as_u64).ok_or_else(|| {
-                    ApiError::new("invalid_update_asset", "actual_size_bytes must be an unsigned integer.")
-                })?;
-                let actual_core_version = args.get("actual_core_version").and_then(Value::as_str).ok_or_else(|| {
-                    ApiError::new("invalid_update_asset", "actual_core_version must be a string.")
-                })?;
-                let actual_abi_version = args.get("actual_abi_version").and_then(Value::as_u64)
-                    .and_then(|value| u32::try_from(value).ok()).ok_or_else(|| {
+                let source = args
+                    .get("manifest_json")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ApiError::new(
+                            "invalid_update_asset",
+                            "manifest_json must be a JSON string.",
+                        )
+                    })?;
+                let platform = args
+                    .get("platform")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ApiError::new("invalid_update_asset", "platform must be a string.")
+                    })?;
+                let architecture = args
+                    .get("architecture")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ApiError::new("invalid_update_asset", "architecture must be a string.")
+                    })?;
+                let actual_sha256 = args
+                    .get("actual_sha256")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ApiError::new("invalid_update_asset", "actual_sha256 must be a string.")
+                    })?;
+                let actual_size_bytes = args
+                    .get("actual_size_bytes")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| {
+                        ApiError::new(
+                            "invalid_update_asset",
+                            "actual_size_bytes must be an unsigned integer.",
+                        )
+                    })?;
+                let actual_core_version = args
+                    .get("actual_core_version")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        ApiError::new(
+                            "invalid_update_asset",
+                            "actual_core_version must be a string.",
+                        )
+                    })?;
+                let actual_abi_version = args
+                    .get("actual_abi_version")
+                    .and_then(Value::as_u64)
+                    .and_then(|value| u32::try_from(value).ok())
+                    .ok_or_else(|| {
                         ApiError::new("invalid_update_asset", "actual_abi_version must fit u32.")
                     })?;
                 verify_update_asset(
-                    source, platform, architecture, actual_sha256,
-                    actual_size_bytes, actual_core_version, actual_abi_version,
+                    source,
+                    platform,
+                    architecture,
+                    actual_sha256,
+                    actual_size_bytes,
+                    actual_core_version,
+                    actual_abi_version,
                 )
             }
             _ if PUBLIC_OPERATIONS.contains(&operation) => Err(ApiError::new(
@@ -743,9 +779,7 @@ struct UpdateAsset {
 fn supported_update_target(platform: &str, architecture: &str) -> bool {
     matches!(
         (platform, architecture),
-        ("android", "arm64-v8a")
-            | ("android", "x86_64")
-            | ("ios", "arm64-device")
+        ("android", "arm64-v8a") | ("android", "x86_64") | ("ios", "arm64-device")
     )
 }
 
@@ -824,9 +858,8 @@ pub(crate) fn verify_update_asset(
     actual_core_version: &str,
     actual_abi_version: u32,
 ) -> ApiResult<Value> {
-    let manifest = validate_update_manifest(source).map_err(|_| {
-        ApiError::new("invalid_update_asset", "The update manifest is invalid.")
-    })?;
+    let manifest = validate_update_manifest(source)
+        .map_err(|_| ApiError::new("invalid_update_asset", "The update manifest is invalid."))?;
     if !supported_update_target(platform, architecture)
         || !valid_sha256(actual_sha256)
         || actual_size_bytes == 0
@@ -1103,8 +1136,8 @@ pub fn public_mobile_operations() -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::{
-        abi_version, invoke_call, invoke_close, invoke_create, public_mobile_operations,
-        validate_update_manifest, verify_update_asset, lookup_client, lock_unpoison,
+        abi_version, invoke_call, invoke_close, invoke_create, lock_unpoison, lookup_client,
+        public_mobile_operations, validate_update_manifest, verify_update_asset, TestDispatchHook,
     };
     use serde_json::{Value, json};
     use std::sync::{Arc, Barrier, mpsc};
@@ -1197,7 +1230,10 @@ mod tests {
         while !client.call_gate.is_closing() && Instant::now() < deadline {
             thread::yield_now();
         }
-        assert!(client.call_gate.is_closing(), "Close did not stop call admission");
+        assert!(
+            client.call_gate.is_closing(),
+            "Close did not stop call admission"
+        );
         assert!(
             !close_thread.is_finished(),
             "Close returned while a pre-admitted C-ABI call was still blocked"
@@ -1228,8 +1264,7 @@ mod tests {
     }
 
     #[test]
-    fn c_abi_close_drains_profile_lifecycle_mutation()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn c_abi_close_drains_profile_lifecycle_mutation() -> Result<(), Box<dyn std::error::Error>> {
         assert_c_abi_close_drains_admitted_call("ResetProfile")
     }
 
@@ -1431,8 +1466,14 @@ mod tests {
             ("android", "armeabi-v7a"),
         ] {
             let candidate = base
-                .replace("\"platform\":\"android\"", &format!("\"platform\":\"{platform}\""))
-                .replace("\"architecture\":\"arm64-v8a\"", &format!("\"architecture\":\"{architecture}\""));
+                .replace(
+                    "\"platform\":\"android\"",
+                    &format!("\"platform\":\"{platform}\""),
+                )
+                .replace(
+                    "\"architecture\":\"arm64-v8a\"",
+                    &format!("\"architecture\":\"{architecture}\""),
+                );
             assert!(
                 validate_update_manifest(&candidate).is_err(),
                 "unsupported target accepted: {platform}/{architecture}"
@@ -1449,13 +1490,36 @@ mod tests {
         assert_eq!(valid.expect("checked above")["valid"].as_bool(), Some(true));
 
         let wrong_hash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-        assert!(verify_update_asset(manifest, "android", "arm64-v8a", wrong_hash, 42, "0.1.0", 1).is_err());
-        assert!(verify_update_asset(manifest, "android", "arm64-v8a", hash, 41, "0.1.0", 1).is_err());
+        assert!(
+            verify_update_asset(manifest, "android", "arm64-v8a", wrong_hash, 42, "0.1.0", 1)
+                .is_err()
+        );
+        assert!(
+            verify_update_asset(manifest, "android", "arm64-v8a", hash, 41, "0.1.0", 1).is_err()
+        );
         assert!(verify_update_asset(manifest, "ios", "x86_64", hash, 42, "0.1.0", 1).is_err());
-        assert!(verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 1).is_err());
-        assert!(verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.2.0", 1).is_err());
-        assert!(verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 2).is_err());
-        assert!(verify_update_asset(manifest, "android", "arm64-v8a", "not-a-digest", 42, "0.1.0", 1).is_err());
+        assert!(
+            verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 1)
+                .is_err()
+        );
+        assert!(
+            verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.2.0", 1).is_err()
+        );
+        assert!(
+            verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 2).is_err()
+        );
+        assert!(
+            verify_update_asset(
+                manifest,
+                "android",
+                "arm64-v8a",
+                "not-a-digest",
+                42,
+                "0.1.0",
+                1
+            )
+            .is_err()
+        );
     }
 
     #[test]
