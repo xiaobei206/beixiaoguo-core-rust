@@ -71,6 +71,24 @@ jobs:
           cargo run --locked -p parity-cli -- verify-m7
       - name: Build and inspect Android AAR
         run: bash bindings/android/build-aar.sh --ci
+      - name: Enable KVM access for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -c /dev/kvm ]]; then
+            echo "GitHub-hosted Linux runner has no /dev/kvm device; x86_64 Android emulator smoke cannot run." >&2
+            exit 1
+          fi
+          # GitHub documents granting the runner access to the KVM group for Linux emulators.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # Apply to the already-created device node in this ephemeral VM as well.
+          sudo chmod 0666 /dev/kvm
+          stat -c 'KVM device mode: %A (%a), owner: %U:%G' /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_SDK_ROOT/emulator/emulator" -accel-check
+
       - name: Boot Android emulator and execute packaged JNI smoke tests
         working-directory: bindings/android
         shell: bash
