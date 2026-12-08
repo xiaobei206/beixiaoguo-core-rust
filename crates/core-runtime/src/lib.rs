@@ -1780,7 +1780,7 @@ mod tests {
             "empty_values_preserve_existing",
             "oversized_values_preserve_existing",
             "control_characters_preserve_existing",
-            "semicolon_value_rejected",
+            "semicolon_parsed_value_rejected_by_validator",
             "non_allowlisted_cookie_ignored",
         ];
         let cases = fixture["cases"]
@@ -1837,6 +1837,8 @@ mod tests {
         assert!(!valid_guest_cookie_value(""));
         assert!(!valid_guest_cookie_value(&"x".repeat(4097)));
         assert!(!valid_guest_cookie_value("bad\u{0001}value"));
+        // Validator-level check for an already-parsed http.Cookie.Value; raw Set-Cookie
+        // semicolons are parsed as attribute delimiters upstream.
         assert!(!valid_guest_cookie_value("bad;value"));
         assert!(valid_guest_cookie_value("synthetic-valid-value"));
         Ok(())

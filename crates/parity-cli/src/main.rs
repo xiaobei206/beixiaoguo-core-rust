@@ -913,46 +913,159 @@ fn collect_m8_fixture_files(
     Ok(())
 }
 
-fn fixture_urls_are_reserved(content: &str) -> bool {
-    for raw in content.split(|character: char| {
-        character.is_ascii_whitespace() || matches!(character, '"' | '\'' | '\u{0060}' | '<' | '>')
-    }) {
-        let token = raw
-            .trim_matches(|character: char| matches!(character, ',' | ';' | '.' | ')' | ']' | '}'));
-        let authority = if let Some(rest) = token.strip_prefix("https://") {
-            rest.split(['/', '?', '#']).next().unwrap_or_default()
-        } else if let Some(rest) = token.strip_prefix("http://") {
-            rest.split(['/', '?', '#']).next().unwrap_or_default()
-        } else {
-            continue;
+fn fixture_http_port_is_valid(port: &str) -> bool {
+    !port.is_empty()
+        && port.bytes().all(|byte| byte.is_ascii_digit())
+        && port.parse::<u16>().is_ok()
+}
+
+fn fixture_http_authority_is_reserved(authority: &str) -> bool {
+    if authority.is_empty()
+        || authority
+            .bytes()
+            .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
+    {
+        return false;
+    }
+
+    let host_port = match authority.rsplit_once('@') {
+        Some((userinfo, host_port)) if !userinfo.is_empty() && !userinfo.contains('@') => host_port,
+        Some(_) => return false,
+        None => authority,
+    };
+    if host_port.is_empty() {
+        return false;
+    }
+
+    if let Some(bracketed) = host_port.strip_prefix('[') {
+        let Some(close) = bracketed.find(']') else {
+            return false;
         };
-        let host_port = authority.rsplit('@').next().unwrap_or_default();
-        let host = host_port
-            .split(':')
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        let reserved = host == "localhost"
-            || host == "127.0.0.1"
-            || host == "example"
-            || host.ends_with(".example")
-            || host == "test"
-            || host.ends_with(".test")
-            || host == "example.com"
-            || host.ends_with(".example.com")
-            || host == "example.net"
-            || host.ends_with(".example.net")
-            || host == "example.org"
-            || host.ends_with(".example.org")
-            || host == "invalid"
-            || host.ends_with(".invalid");
-        if !reserved {
+        let Ok(address) = bracketed[..close].parse::<std::net::IpAddr>() else {
+            return false;
+        };
+        if !matches!(address, std::net::IpAddr::V6(_)) || !address.is_loopback() {
             return false;
         }
+        let suffix = &bracketed[close + 1..];
+        return suffix.is_empty()
+            || suffix
+                .strip_prefix(':')
+                .is_some_and(fixture_http_port_is_valid);
+    }
+
+    if host_port.contains('[') || host_port.contains(']') {
+        return false;
+    }
+    let (host, port) = match host_port.split_once(':') {
+        Some((host, port)) => (host, Some(port)),
+        None => (host_port, None),
+    };
+    if port.is_some_and(|port| !fixture_http_port_is_valid(port)) || host.is_empty() {
+        return false;
+    }
+
+    let host = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+    if let Ok(address) = host.parse::<std::net::IpAddr>() {
+        return address.is_loopback();
+    }
+
+    let valid_dns_name = host.len() <= 253
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                && label
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label
+                    .as_bytes()
+                    .last()
+                    .is_some_and(|byte| byte.is_ascii_alphanumeric())
+        });
+    if !valid_dns_name {
+        return false;
+    }
+
+    host == "localhost"
+        || host == "example"
+        || host.ends_with(".example")
+        || host == "test"
+        || host.ends_with(".test")
+        || host == "example.com"
+        || host.ends_with(".example.com")
+        || host == "example.net"
+        || host.ends_with(".example.net")
+        || host == "example.org"
+        || host.ends_with(".example.org")
+        || host == "invalid"
+        || host.ends_with(".invalid")
+}
+
+fn fixture_urls_are_reserved(content: &str) -> bool {
+    // JSON may escape URL slashes as \\/. Normalize only for scanning; fixture
+    // bytes and their Git-blob identities remain unchanged.
+    let normalized = content.replace("\\/", "/");
+    let bytes = normalized.as_bytes();
+    let mut cursor = 0;
+
+    while cursor + 4 <= bytes.len() {
+        let is_https = bytes
+            .get(cursor..cursor + 5)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"https"));
+        let is_http = bytes
+            .get(cursor..cursor + 4)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"http"));
+        if !is_https && !is_http {
+            cursor += 1;
+            continue;
+        }
+
+        let scheme_len = if is_https { 5 } else { 4 };
+        let colon = cursor + scheme_len;
+        if bytes.get(colon) != Some(&b':') {
+            cursor += scheme_len;
+            continue;
+        }
+        // An HTTP(S)-like scheme with malformed separators is not safe text.
+        if bytes.get(colon + 1) != Some(&b'/') || bytes.get(colon + 2) != Some(&b'/') {
+            return false;
+        }
+
+        let authority_start = colon + 3;
+        let mut end = authority_start;
+        let mut inside_ipv6_literal = false;
+        while end < bytes.len() {
+            let byte = bytes[end];
+            if end == authority_start && byte == b'[' {
+                inside_ipv6_literal = true;
+            } else if byte == b']' && inside_ipv6_literal {
+                inside_ipv6_literal = false;
+            } else if byte == b']' && !inside_ipv6_literal {
+                break;
+            } else if byte.is_ascii_whitespace()
+                || matches!(
+                    byte,
+                    b'/' | b'?' | b'#' | b'"' | b'\'' | 0x60 | b'<' | b'>' | b'(' | b')'
+                        | b'{' | b'}' | b',' | b';'
+                )
+            {
+                break;
+            }
+            end += 1;
+        }
+
+        let authority = &normalized[authority_start..end];
+        if !fixture_http_authority_is_reserved(authority) {
+            return false;
+        }
+        cursor = end.max(authority_start + 1);
     }
     true
 }
-
 fn fixture_has_obvious_secret_marker(content: &str) -> bool {
     let lower = content.to_ascii_lowercase();
     lower.contains("-----begin private key")
@@ -973,7 +1086,7 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         .parent()
         .ok_or_else(|| io::Error::other("M8 repository root is missing"))?;
     let manifest: Value = read_fixture(directory, "fixture_manifest.json")?;
-    if manifest["schema_version"].as_u64() != Some(1)
+    if manifest["schema_version"].as_u64() != Some(2)
         || manifest["manifest_kind"].as_str() != Some("git-blob-pinned-synthetic-fixture-corpus")
         || manifest["base_commit_sha"].as_str() != Some("5bf7a6325001b95307760f2cfc32022947fa1570")
     {
@@ -984,6 +1097,49 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         .ok_or_else(|| io::Error::other("M8 fixture manifest entries are missing"))?;
     if manifest["file_count"].as_u64() != Some(entries.len() as u64) || entries.is_empty() {
         return Err(io::Error::other("M8 fixture manifest file count mismatch").into());
+    }
+    let source_map = &manifest["source_map"];
+    let supplements = source_map["m8_authored_supplements"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("M8 provenance source map is missing"))?;
+    let required_supplements = [
+        "m1/PROVENANCE.md",
+        "m2/PROVENANCE.md",
+        "m3/PROVENANCE.md",
+        "m7/PROVENANCE.md",
+    ];
+    if source_map["base_revision"].as_str() != Some("5bf7a6325001b95307760f2cfc32022947fa1570")
+        || source_map["inherited_entry_count"].as_u64() != Some(116)
+        || source_map["mapping_limit"].as_str().is_none()
+        || supplements.len() != required_supplements.len()
+        || entries.len() != 116 + supplements.len()
+    {
+        return Err(io::Error::other("M8 provenance source-map counts or base identity mismatch").into());
+    }
+    let mut mapped_supplements = BTreeSet::new();
+    for (path, supplement) in required_supplements.iter().zip(supplements.iter()) {
+        if supplement["path"].as_str() != Some(*path)
+            || supplement["origin_revision"].as_str()
+                != Some("1a2876b276c724b79175cd80b82055d9e4f52c24")
+            || supplement["origin_class"].as_str() != Some("m8_authored_supplement")
+            || supplement["present_at_base"].as_bool() != Some(false)
+            || !mapped_supplements.insert((*path).to_owned())
+        {
+            return Err(io::Error::other("M8 provenance supplement origin map mismatch").into());
+        }
+        let entry_exists = entries.iter().any(|entry| {
+            entry["path"].as_str() == Some(*path)
+                && entry["kind"].as_str() == Some("provenance_document")
+        });
+        if !entry_exists {
+            return Err(io::Error::other("M8 provenance supplement is missing from the manifest").into());
+        }
+    }
+    if source_map["mapping_limit"]
+        .as_str()
+        .is_some_and(|limit| !limit.contains("not independent proof"))
+    {
+        return Err(io::Error::other("M8 provenance source-map limitation was weakened").into());
     }
     let mut expected = BTreeMap::<String, String>::new();
     for entry in entries {
@@ -1207,8 +1363,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::{
-        git_blob_sha1, verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7,
-        verify_m8,
+        fixture_urls_are_reserved, git_blob_sha1, verify_m1, verify_m2, verify_m3, verify_m4,
+        verify_m5, verify_m6, verify_m7, verify_m8,
     };
     use std::path::PathBuf;
 
@@ -1219,6 +1375,41 @@ mod tests {
             git_blob_sha1(fixture),
             "803fe3c5c1457d04c76c0cc7b49845a040945356"
         );
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_rejects_hidden_or_malformed_external_urls() {
+        for content in [
+            "HTTPS://unreserved.example.net/path",
+            r#"{"url":"https:\/\/unreserved.example.net/path"}"#,
+            "(https://unreserved.example.net/path)",
+            "https:/unreserved.example.net/path",
+            "https://unreserved.example.net:99999/path",
+            "https://unreserved.example.net:not-a-port/path",
+            "https://",
+        ] {
+            assert!(
+                !fixture_urls_are_reserved(content),
+                "non-reserved or malformed URL unexpectedly passed: {content}"
+            );
+        }
+    }
+
+    #[test]
+    fn m8_fixture_url_guard_accepts_reserved_hosts_and_loopback_addresses() {
+        let content = [
+            "HTTPS://api.example.invalid/path",
+            r#"{"url":"https:\/\/api.example.test/path"}"#,
+            "(https://service.example.com/path)",
+            "http://sub.example.net:8080/path",
+            "https://example.org/",
+            "http://localhost:8080/",
+            "http://127.0.0.1:80/",
+            "http://127.255.255.254/",
+            "http://[::1]:8080/path",
+        ]
+        .join(" ");
+        assert!(fixture_urls_are_reserved(&content));
     }
 
     #[test]

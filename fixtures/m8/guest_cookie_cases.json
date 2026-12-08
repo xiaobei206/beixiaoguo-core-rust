@@ -27,9 +27,9 @@
       "description": "A value containing a control character is ignored without failing the response."
     },
     {
-      "id": "semicolon_value_rejected",
+      "id": "semicolon_parsed_value_rejected_by_validator",
       "value_sentinel": "bad;value",
-      "description": "A parsed cookie value containing a semicolon is invalid and is not persisted."
+      "description": "Validator-level case: an already-parsed cookie value containing a semicolon is rejected; this does not model raw Set-Cookie header parsing."
     },
     {
       "id": "non_allowlisted_cookie_ignored",
