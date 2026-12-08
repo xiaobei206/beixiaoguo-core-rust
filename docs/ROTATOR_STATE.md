@@ -10102,3 +10102,64 @@ next_task: >-
   batch on this same branch/PR. The previous independent audit reviewed only
   6ed2ff6c4b167315e3d8128f9245118a62d727c8 and does not approve the current code.
   Do not merge, tag, publish or mark DONE. No background worker exists.
+
+
+## M8 Developer refresh — exact PR-head Rust Fast passed; Android/iOS jobs progressing
+
+checkpoint_kind: M8_DEVELOPER_FINAL_DOCS_HEAD_RUST_PASS_MOBILE_IN_PROGRESS
+checked_after_utc: "2026-12-08T10:57Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 65942948cccab8ec97b55ae33aa7c62d04212c2d
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_acceptance_blob_sha: 04050e7969210d4fc0a24f368ddde5d0ed44f8fb
+candidate_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1845
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 14, behind_by: 0}
+rust_fast_ci: {run_id: 48044643406, job_id: 147402526371, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", status: completed, conclusion: success, steps: [panic_unsafe_policy, format, clippy, build, test, verify_m8, cargo_deny]}
+mobile_bindings_ci: {run_id: 48044643429, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", status: in_progress, conclusion: null}
+android_job: {job_id: 147402527266, status: in_progress, active_step: "Install pinned header generator", completed_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle], remaining_steps: [header_check, native_m8_tests, aar_build_inspection, emulator_minified_release_smoke, artifact_upload]}
+ios_job: {job_id: 147402527468, status: in_progress, active_step: "Run native and M8 fixture contract tests", completed_steps: [setup, checkout, rust_toolchain, header_generator, header_check], remaining_steps: [native_m8_tests, xcframework_build_inspection, simulator_abi_lifecycle_smoke, artifact_upload]}
+artifacts_for_current_mobile_run: NONE_AT_LAST_CHECK
+prior_docs_head_mobile_ci: {run_id: 48041856346, head_sha: "c2f6de7d5a885f76e593e698f23d051f1782b859", android_job: 147392927346, ios_job: 147392927805, conclusion: success}
+prior_independent_audit: {decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, p0: 0, p1: 1, p2: 2, reviewed_code_sha: "6ed2ff6c4b167315e3d8128f9245118a62d727c8", report_blob_sha: "57a356831cf636f9b086f10290be269c1e22f78c"}
+current_candidate_audit: PENDING_FRESH_INDEPENDENT_AUDIT
+reviewed_sha: null
+audit_sha_for_current_candidate: null
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+local_toolchain: UNAVAILABLE_CI_ONLY
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: recheck Mobile Bindings run 48044643429 against exact PR head
+  618a884dbe1d19a6fac43fd9ed362e8115e58796. Android job 147402527266 has completed
+  setup, checkout, Rust toolchain, Java, SDK/NDK/CMake and Gradle setup; pinned
+  cbindgen install is in progress. iOS job 147402527468 has completed setup,
+  checkout, Rust toolchain, header generator and header-symbol verification; native
+  and M8 fixture contract tests are in progress. Rust Fast run 48044643406 on this
+  exact head completed success through unsafe/panic policy, Format, Clippy, Build,
+  Test, verify-m8 and cargo-deny. Do not treat pending steps as failures. Recheck
+  every mobile job step and exact-run AAR/XCFramework artifact metadata. On all-pass,
+  create a fresh developer-to-independent-AUDITOR handoff for code SHA
+  81d6043c01e09326491225afee6b2a04e29990b5 and PR/docs head SHA
+  618a884dbe1d19a6fac43fd9ed362e8115e58796; otherwise batch-remediate on this same
+  M8 branch/PR. Prior audit reviewed only 6ed2ff6c4b167315e3d8128f9245118a62d727c8.
+  Do not merge, tag, publish or mark DONE. No background worker exists.
