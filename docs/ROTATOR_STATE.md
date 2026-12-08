@@ -49,7 +49,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 candidate_developer_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_COMPANION_API_KEEP_FIX
-candidate_ci: RUST_FAST_SUCCESS_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
+candidate_ci: RUST_FAST_SUCCESS_IOS_SUCCESS_ANDROID_RELEASE_CONSUMER_SMOKE_IN_PROGRESS_ON_EXACT_PR_HEAD
 candidate_workflow_sha: e0fde9aee7f2b027017f5b92e573459993835f7d
 candidate_ci_head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
 candidate_rust_fast_run_id: 48013908836
@@ -61,16 +61,16 @@ candidate_mobile_android_artifact_id: null
 candidate_mobile_android_artifact_size_bytes: null
 candidate_mobile_android_artifact_sha256: null
 candidate_mobile_android_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_mobile_ios_artifact_id: null
-candidate_mobile_ios_artifact_size_bytes: null
-candidate_mobile_ios_artifact_sha256: null
+candidate_mobile_ios_artifact_id: 16146608153
+candidate_mobile_ios_artifact_size_bytes: 35128326
+candidate_mobile_ios_artifact_sha256: sha256:a6383becc8c4871d92137214e9c592cdd82e631202f17385c335c3cb27c311fe
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
 candidate_rust_fast_conclusion: SUCCESS
 candidate_rust_fast_tests: 253
 candidate_rust_fast_failed_tests: 0
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
-candidate_mobile_ios_smoke_status: IN_PROGRESS
+candidate_mobile_ios_smoke_status: SUCCESS
 candidate_final_pr_head_ci_status: PENDING_RUNS_48013908836_AND_48013909121_ON_EXACT_HEAD
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
@@ -8807,3 +8807,79 @@ next_task: >-
   Continue DEVELOPER role; verify exact-head CI on e0e65c13b6bd820502573b92d02e2d597b617820. If Android/Rust/iOS are
   green, update acceptance and PR evidence on this branch, rerun exact-head CI, and hand
   to independent AUDITOR. No merge/release/tag/DONE.
+
+
+## M7 DEVELOPER — exact-head CI partial recheck (candidate e0e65c13)
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_CI_PARTIAL_RECHECK
+checked_after_utc: "2026-12-08T07:55Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: dc0c28d580a526542bdbe06e8b1bdc62df632294
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_pr_head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+candidate_acceptance_blob_sha: 686f950e39f1f8371260bb45953b71d818429a53
+candidate_changed_files: 43
+candidate_removed_paths: 0
+parity_matrix_changed: false
+
+rust_fast:
+  run_id: 48013908836
+  job_id: 147298205925
+  head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+  status: completed
+  conclusion: success
+  test_suites: 12
+  tests: 253_passed_0_failed
+  required_steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
+
+mobile_bindings:
+  run_id: 48013909121
+  head_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+  status: in_progress
+  android:
+    job_id: 147298422216
+    status: in_progress
+    active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+    prior_steps: [header_verification_success, m7_rust_tests_and_verify_m7_success, aar_build_and_inspection_success]
+    artifact: pending
+  ios:
+    job_id: 147298421623
+    status: completed
+    conclusion: success
+    artifact_id: 16146608153
+    artifact_name: beixiaoguo-core-ios15-xcframework
+    archive_size_bytes: 35128326
+    archive_sha256: sha256:a6383becc8c4871d92137214e9c592cdd82e631202f17385c335c3cb27c311fe
+    expires_at: "2026-12-22T07:53:38Z"
+
+candidate_final_pr_head_ci_status: PENDING_ANDROID_RELEASE_CONSUMER_SMOKE
+candidate_final_pr_head_ci_verified_sha: null
+candidate_audit_reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_audit_decision: PENDING_FRESH_INDEPENDENT_REAUDIT_ON_FINAL_DOCUMENTED_HEAD
+candidate_audit_counts_last_independent_review: {p0: 0, p1: 1, p2: 2}
+root_attempt_count: 192
+strategy_switch_count: 29
+infra_failure_count: 1
+last_deep_replan_at_root_attempt_count: 181
+same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+merge_authorized: false
+release_authorized: false
+next_task: >-
+  Continue DEVELOPER on the same branch and PR #7. Recheck run 48013909121 on exact head
+  e0e65c13b6bd820502573b92d02e2d597b617820. If Android Release-consumer smoke succeeds, append exact
+  code-head CI/artifact evidence to docs/PARITY_ACCEPTANCE.md on the same branch, update the PR body,
+  and verify both workflows rerun successfully on the new docs-bearing PR head before handing to
+  an independent AUDITOR. If it fails, fetch the completed Android job logs, classify the actual
+  failing step/root cause, and batch-fix on the same branch/PR without resetting counters. No
+  merge, tag, Release or DONE.
