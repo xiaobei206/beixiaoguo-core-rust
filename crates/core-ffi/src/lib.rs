@@ -2065,6 +2065,7 @@ mod tests {
                     .ok_or("missing registered profile after EnsureActiveDevice")?
                     .last_device_heartbeat_at = 0;
             }
+            let heartbeat_encodes_before = controls.heartbeat_encodes.load(Ordering::SeqCst);
             controls.block_heartbeat.store(true, Ordering::SeqCst);
 
             let first_handle = handle;
@@ -2106,8 +2107,8 @@ mod tests {
             join_lifecycle_worker(second)?;
             assert_eq!(
                 controls.heartbeat_encodes.load(Ordering::SeqCst),
-                1,
-                "concurrent stale-profile callers must share one heartbeat"
+                heartbeat_encodes_before + 1,
+                "concurrent stale-profile callers must add exactly one heartbeat"
             );
             assert!(invoke_close(handle, 2_000).is_ok());
             Ok(())
