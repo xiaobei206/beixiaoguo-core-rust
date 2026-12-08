@@ -570,14 +570,12 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             encoding="utf-8",
         )
         with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
-            archive.writestr("META-INF/LICENSE", "Synthetic MIT license evidence
-")
+            archive.writestr("META-INF/LICENSE", "Synthetic MIT license evidence\n")
 
         sdk = self.root / "synthetic-android-sdk"
         (sdk / "licenses").mkdir(parents=True)
         (sdk / "licenses" / "android-sdk-license").write_text(
-            "synthetic accepted-license hash
-", encoding="utf-8"
+            "synthetic accepted-license hash\n", encoding="utf-8"
         )
         package_paths = (
             ("platform-tools/package.xml", "platform-tools"),
@@ -598,32 +596,16 @@ class ReleaseAuthorizationTests(unittest.TestCase):
 
         reports = {}
         report_text = {
-            "build.txt": "classpath
-+--- org.example:demo-lib:1.2.3
-",
-            "runtime.txt": "releaseRuntimeClasspath
-\--- org.example:demo-lib:1.2.3
-",
-            "test.txt": "debugAndroidTestRuntimeClasspath
-\--- org.example:demo-lib:1.2.3 (c)
-",
+            "build.txt": "classpath\n+--- org.example:demo-lib:1.2.3\n",
+            "runtime.txt": "releaseRuntimeClasspath\n\\--- org.example:demo-lib:1.2.3\n",
+            "test.txt": "debugAndroidTestRuntimeClasspath\n\\--- org.example:demo-lib:1.2.3 (c)\n",
             "tools.txt": (
-                f"source_sha={CODE_SHA}
-"
-                "rustc 1.87.0
-cargo 1.87.0
-"
-                'openjdk version "17.0.12"
-Gradle 8.9
-cmake version 3.22.1
-'
-                "ANDROID_NDK_VERSION=27.2.12479018
-"
-                "ANDROID_PLATFORM=android-35
-ANDROID_BUILD_TOOLS=35.0.0
-"
-                "ANDROID_CMAKE=3.22.1
-"
+                f"source_sha={CODE_SHA}\n"
+                "rustc 1.87.0\ncargo 1.87.0\n"
+                'openjdk version "17.0.12"\nGradle 8.9\ncmake version 3.22.1\n'
+                "ANDROID_NDK_VERSION=27.2.12479018\n"
+                "ANDROID_PLATFORM=android-35\nANDROID_BUILD_TOOLS=35.0.0\n"
+                "ANDROID_CMAKE=3.22.1\n"
             ),
         }
         for filename, content in report_text.items():
@@ -693,12 +675,11 @@ ANDROID_BUILD_TOOLS=35.0.0
 
         # source_evidence remains separately bound by the complete inventory SHA-256.
         with inventory_path.open(newline="", encoding="utf-8") as handle:
-            updated_rows = list(csv.DictReader(handle, delimiter="	"))
+            updated_rows = list(csv.DictReader(handle, delimiter="\t"))
             fieldnames = list(updated_rows[0])
         updated_rows[0]["source_evidence"] += ";tampered-after-independent-review"
         with inventory_path.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fieldnames, delimiter="	", lineterminator="
-")
+            writer = csv.DictWriter(handle, fieldnames=fieldnames, delimiter="\t", lineterminator="\n")
             writer.writeheader()
             writer.writerows(updated_rows)
         reparsed = MODULE.parse_inventory(inventory_path)
@@ -717,6 +698,7 @@ ANDROID_BUILD_TOOLS=35.0.0
                 ARTIFACT_ID,
                 ARTIFACT_DIGEST,
             )
+
 
 
 if __name__ == "__main__":

@@ -154,7 +154,7 @@ def safe_portable_relative_path(value):
     """Accept only canonical, portable relative paths for copied files and ZIP members."""
     if (
         not value
-        or "\" in value
+        or "\\" in value
         or value.startswith("/")
         or any(ord(character) < 32 or ord(character) == 127 for character in value)
     ):
@@ -179,6 +179,8 @@ def write_zip_entry(archive, path, arcname):
     info.compress_type = ZIP_DEFLATED
     info.external_attr = (0o100644 & 0xFFFF) << 16
     archive.writestr(info, Path(path).read_bytes())
+
+
 
 MAX_LICENSE_SCAN_DEPTH = 4
 MAX_LICENSE_SCAN_ENTRIES = 5000
@@ -328,9 +330,6 @@ for package in packages:
                             f"{relative_name}"
                         )
                     continue
-                if source_path.is_symlink():
-
-
                 if source_path.is_symlink():
                     if is_conventional_license_path(relative):
                         collection_incomplete = True

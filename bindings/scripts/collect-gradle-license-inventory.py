@@ -234,7 +234,7 @@ def collect_license_texts(
                         data = archive.read(info)
                     except (OSError, KeyError, RuntimeError, ValueError):
                         continue
-                    if b" " in data[:2048]:
+                    if b"\x00" in data[:2048]:
                         continue
                     archive_root = (
                         PurePosixPath("gradle-third-party")
@@ -366,8 +366,6 @@ def collect(
         unresolved.extend(f"{coordinate}: {omission}" for omission in collection_omissions)
 
 
-        for name, data in texts:
-            archive_entries.setdefault(name, data)
         scopes = sorted(item["scopes"])
         if "ANDROID_PRODUCTION_RUNTIME" in scopes:
             distribution_scope = "ANDROID_RUNTIME_TRANSITIVE_NOT_ASSUMED_EMBEDDED_IN_AAR"
