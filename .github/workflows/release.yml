@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-pipeline-${{ github.ref }}
+  group: release-pipeline-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
