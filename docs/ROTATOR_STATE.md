@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_SONAME_REMEDIATION_CI_IN_PROGRESS
+status: M7_IOS_SIMULATOR_SMOKE_IN_PROGRESS
 role: DEVELOPER
 mode: M7_ELF_DT_NEEDED_REMEDIATION_CI_RECHECK
 milestone: M7
@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_code_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_status: M7_SONAME_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_SUCCESS_MOBILE_PLATFORM_SMOKES_IN_PROGRESS
+candidate_ci: RUST_AND_ANDROID_PASS_IOS_SMOKE_IN_PROGRESS
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
 candidate_ci_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_rust_fast_run_id: 47971337629
@@ -6081,6 +6081,100 @@ next_task: >-
   byte size, digest, expiration and workflow_run.head_sha. If a failure appears, fetch every
   failed step/log and batch the correction on the same branch. Do not hand off to AUDITOR
   until all exact-head CI and artifact gates pass; keep PR #7 draft with no merge, tag, release.
+```
+
+No background worker or future-session execution was started.
+
+
+## M7 exact-head CI progress — Android runtime and artifact passed (2026-12-08T02:38:17.911Z)
+
+```yaml
+checkpoint_kind: M7_ANDROID_SMOKE_AND_AAR_ARTIFACT_PASS
+checked_at_utc: "2026-12-08T02:38:17.911Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: "c5777212faac288dd14d51fe2ab2dad9074a5d8c"
+candidate_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+pr_number: 7
+pr_state: OPEN_DRAFT
+rust_fast:
+  run_id: 47971337629
+  job_id: 147158098999
+  head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  status: completed
+  conclusion: success
+  workspace_test_binaries: 242_passed_0_failed
+  required_policy_format_clippy_build_test_license_steps: all_success
+  cargo_deny: advisories_ok_bans_ok_licenses_ok_sources_ok
+mobile_bindings:
+  run_id: 47971337684
+  head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  status: in_progress
+  android:
+    job_id: 147158052899
+    status: completed
+    conclusion: success
+    completed_steps:
+      - Verify generated C header symbols
+      - Run M7 Rust tests and fixture verifier
+      - Build and inspect Android AAR
+      - Enable KVM access for Android emulator
+      - Boot Android emulator and execute packaged JNI smoke tests
+      - Run actions/upload-artifact@v4
+    ELF_verifier_log:
+      - "Android arm64-v8a JNI dynamic dependencies verified."
+      - "Android x86_64 JNI dynamic dependencies verified."
+      - "Android AAR verified: bindings/android/beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar"
+    android_runtime_smoke: PASS
+    artifact:
+      id: 16128022858
+      name: beixiaoguo-core-android-aar
+      size_bytes: 1970547
+      digest: "sha256:01ca6d979cede6b1fe0f3f943c7ee43b8163c57b3335eed4075a2b781560563d"
+      expired: false
+      expires_at: "2026-12-22T02:37:29Z"
+      workflow_run_id: 47971337684
+      workflow_run_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  ios:
+    job_id: 147158052349
+    status: in_progress
+    conclusion: null
+    completed_successful_steps:
+      - Verify generated C header symbols
+      - Run M7 Rust tests and fixture verifier
+      - Build and inspect iOS 15 XCFramework
+    current_step: Run iOS simulator ABI and client lifecycle smoke
+    artifact: pending
+artifacts:
+  current_candidate_artifact_count: 1
+  exact_head_match_verified: true
+failure_counters:
+  root_attempt_count: 155
+  strategy_switch_count: 20
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+audit:
+  candidate_audit_sha: null
+  independent_auditor: PENDING
+  candidate_reviewed_sha: null
+  independent_reviewer: PENDING
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Poll iOS job 147158052349 in Mobile Bindings run 47971337684 (exact head
+  cc576c045a9f420fc5bf1b2e16a1f30a821a1a11). Android packaging static ELF dependency checks,
+  emulator JNI instrumentation smoke and its exact-head AAR artifact all passed. Confirm
+  iOS simulator ABI/lifecycle smoke, XCFramework upload and artifact ID/size/digest/expiry;
+  then verify final run conclusion and artifact workflow_run.head_sha. Do not hand off to
+  AUDITOR until iOS and every exact-head gate is complete. Keep PR #7 draft, with no merge,
+  tag or Release.
 ```
 
 No background worker or future-session execution was started.
