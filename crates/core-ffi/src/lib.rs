@@ -320,13 +320,13 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
+                let _lifecycle = self.try_lifecycle_lock()?;
                 self.cancel_active_playback();
                 self.runtime.runtime().cancel_all();
                 self.runtime.runtime().cancel_prefetch();
                 if let Some(host) = &self.host {
                     host.cancel_all();
                 }
-                let _lifecycle = self.try_lifecycle_lock()?;
                 *lock_unpoison(&self.profile) = None;
                 *lock_unpoison(&self.activated_identity) = None;
                 self.playback_identity_cache.invalidate();
@@ -1461,7 +1461,7 @@ mod tests {
         use super::valid_device_json;
         use crate::{
             BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, invoke_call, invoke_close,
-            invoke_create, invoke_create_with_host, lock_unpoison, lookup_client,
+            invoke_create, invoke_create_with_host,
         };
         use serde_json::{Value, json};
         use std::ffi::c_void;
@@ -1655,7 +1655,7 @@ mod tests {
         }
 
         #[test]
-        fn same_client_lifecycle_reentry_is_rejected_without_deadlock()
+        fn same_client_reentry_during_profile_replacement_is_rejected_without_deadlock()
         -> Result<(), Box<dyn std::error::Error>> {
             let seed = invoke_create(valid_device_json(), "")?;
             let seed_handle = seed["handle"].as_u64().ok_or("missing seed handle")?;
@@ -1691,19 +1691,15 @@ mod tests {
                 .ok_or("missing re-entry client handle")?;
             // SAFETY: context_ptr remains owned by CallbackHost until its close callback.
             unsafe { (*context_ptr).handle.store(handle, Ordering::SeqCst) };
-            // Hold the exact per-client transition mutex that EnsureActiveDevice
-            // holds across foreign registration/transport callbacks. Invoke the raw
-            // same-client C-ABI operation from the callback and require immediate rejection.
-            let client = lookup_client(handle)?;
-            let lifecycle = lock_unpoison(&client.lifecycle_lock);
-            let host = client.host.as_ref().ok_or("missing callback host")?;
-            let outer = host.exchange("{}", 1_024);
+            // ReplaceDeviceProfile holds the lifecycle transition admission while it
+            // performs the foreign registration exchange. The callback re-enters the
+            // same client through ResetProfile and must receive a bounded busy error.
+            let outer = invoke_call(handle, "ReplaceDeviceProfile", "{}");
             assert!(outer.is_err());
             assert_eq!(
                 nested_rx.recv_timeout(Duration::from_secs(1))?,
                 "concurrency_limit"
             );
-            drop(lifecycle);
             assert!(invoke_close(handle, 1_000).is_ok());
             Ok(())
         }

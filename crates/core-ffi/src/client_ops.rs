@@ -1094,12 +1094,15 @@ impl Client {
     }
 
     pub(super) fn replace_profile_candidate(&self) -> ApiResult<String> {
+        // Keep one transition admission across registration/activation callbacks so a
+        // synchronous same-client re-entry is rejected instead of mutating this profile.
+        let _lifecycle = self.try_lifecycle_lock()?;
         let original = self.profile_snapshot()?;
         let host = self.require_host()?;
         self.cancel_active_playback();
-        host.cancel_all();
         self.runtime.runtime().cancel_all();
         self.runtime.runtime().cancel_prefetch();
+        host.cancel_all();
         self.playback_identity_cache.invalidate();
 
         let mut candidate = super::new_anonymous_profile(original.device.clone())?;
@@ -1174,7 +1177,6 @@ impl Client {
         let now_ms = Self::timestamp_ms()?;
         let now_ms_u = u64::try_from(now_ms)
             .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?;
-        let _lifecycle = self.try_lifecycle_lock()?;
         let mut current = lock_unpoison(&self.profile);
         let unchanged = current
             .as_ref()
