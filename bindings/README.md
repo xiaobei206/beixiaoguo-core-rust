@@ -24,14 +24,31 @@ registration/heartbeat envelope-encoding requests. See crates/core-ffi/src/host.
 for the exact serialized fields and validation limits; do not infer fields from this
 overview or replace these callbacks with mock success.
 
-Callback implementations must be thread-safe: Core may invoke them concurrently
-from native worker threads. Inputs/outputs are size-limited, redirect limits are
-enforced by Core, cancellation is forwarded to cancel_all, and close releases
-platform-owned context after the client drains. When the callback table has the
+Callback implementations must be thread-safe: Core may invoke request callbacks
+concurrently from native operation threads. Inputs/outputs are size-limited and
+redirect limits are enforced by Core. The lifecycle notifications `cancel_all`
+and `close` run asynchronously on a dedicated native worker, not inline on the
+Close caller; Core-owned operation and prefetch cancellation is signaled before
+`cancel_all` is queued. The worker processes lifecycle notifications in order,
+and invokes `close` exactly once after all already-admitted request callbacks and
+earlier lifecycle notifications finish.
+
+Close uses one shared grace deadline for admitted C-ABI calls, runtime operations
+and host lifecycle notifications. If a callback is still running when that
+deadline expires, Close returns `close_timeout`; the callback may finish later.
+Core retains the opaque host context until the `close` callback itself returns,
+including when Close already returned a timeout. When the callback table has the
 correct ABI version and size, ownership of its context transfers to Core for the
-create attempt; Core invokes close exactly once if construction fails or when the
-client closes. A structurally invalid callback table is not accepted and remains
-the caller's responsibility.
+create attempt; Core invokes `close` exactly once if construction fails or when
+the client closes. A structurally invalid callback table is not accepted and
+remains the caller's responsibility.
+
+Device lifecycle transitions are non-reentrant per client. If a host callback
+synchronously re-enters the same client with an operation that needs registration,
+activation, reset or profile replacement, Core rejects that nested transition
+immediately with `concurrency_limit`; it does not wait on the in-progress
+transition mutex. The host must handle this bounded rejection rather than
+synchronously waiting for the nested operation to succeed.
 
 ## Kotlin
 

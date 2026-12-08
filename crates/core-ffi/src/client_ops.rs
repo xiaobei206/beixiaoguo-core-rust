@@ -256,7 +256,7 @@ impl Client {
             return Ok(snapshot);
         }
 
-        let _lifecycle = lock_unpoison(&self.lifecycle_lock);
+        let _lifecycle = self.try_lifecycle_lock()?;
         let mut profile = self.profile_snapshot()?;
         let device_protocol = V103DeviceProtocol::with_default_origins(
             CallbackRegistrationEncoder::new(host.clone()),
@@ -1174,7 +1174,7 @@ impl Client {
         let now_ms = Self::timestamp_ms()?;
         let now_ms_u = u64::try_from(now_ms)
             .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?;
-        let _lifecycle = lock_unpoison(&self.lifecycle_lock);
+        let _lifecycle = self.try_lifecycle_lock()?;
         let mut current = lock_unpoison(&self.profile);
         let unchanged = current
             .as_ref()
@@ -1354,7 +1354,9 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         ) -> Result<DeviceProfile, CoreError>,
     ) -> Result<DeviceProfile, CoreError> {
         candidate.validate()?;
-        let _lifecycle = lock_unpoison(&self.lifecycle_lock);
+        let _lifecycle = self
+            .try_lifecycle_lock()
+            .map_err(|_| CoreError::new(ErrorCode::ConcurrencyLimit, "ffi.lifecycle.busy"))?;
         let mut active = lock_unpoison(&self.profile)
             .as_ref()
             .cloned()
@@ -1414,7 +1416,9 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         fresh_candidate: &DeviceProfile,
         register: &mut dyn FnMut(&DeviceProfile) -> Result<DeviceProfile, CoreError>,
     ) -> Result<DeviceProfile, CoreError> {
-        let _lifecycle = lock_unpoison(&self.lifecycle_lock);
+        let _lifecycle = self
+            .try_lifecycle_lock()
+            .map_err(|_| CoreError::new(ErrorCode::ConcurrencyLimit, "ffi.lifecycle.busy"))?;
         let current = lock_unpoison(&self.profile)
             .as_ref()
             .cloned()

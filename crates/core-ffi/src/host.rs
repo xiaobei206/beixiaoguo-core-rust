@@ -6,8 +6,9 @@
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
 use core_model::{CoreError, DeviceProfile, ErrorCode};
 use core_runtime::ManagedRoundTripper;
@@ -64,15 +65,35 @@ pub struct CallbackHost {
     registration_encode: Option<BxgHostJsonCallback>,
     cancel_all: Option<BxgHostVoidCallback>,
     close: Option<BxgHostVoidCallback>,
-    lifecycle: Mutex<CallbackLifecycle>,
+    notifications: Sender<LifecycleNotification>,
+    lifecycle: Arc<CallbackLifecycleShared>,
 }
 
 #[derive(Default)]
 struct CallbackLifecycle {
     closing: bool,
     active_callbacks: usize,
-    close_called: bool,
+    cancel_pending: bool,
+    close_queued: bool,
+    close_finished: bool,
 }
+
+struct CallbackLifecycleShared {
+    state: Mutex<CallbackLifecycle>,
+    changed: Condvar,
+}
+
+enum LifecycleNotification {
+    CancelAll,
+    Close,
+}
+
+// The host ABI requires its opaque context to be thread-safe for callbacks from
+// native workers. This wrapper permits transferring that pointer to the single
+// lifecycle-notification worker; ownership remains with the host until Close runs.
+#[derive(Clone, Copy)]
+struct CallbackContext(*mut c_void);
+unsafe impl Send for CallbackContext {}
 
 struct CallbackLease<'a> {
     host: &'a CallbackHost,
@@ -99,6 +120,61 @@ impl CallbackHost {
                 "ffi.host_callbacks",
             ));
         }
+
+        let lifecycle = Arc::new(CallbackLifecycleShared {
+            state: Mutex::new(CallbackLifecycle::default()),
+            changed: Condvar::new(),
+        });
+        let worker_lifecycle = Arc::clone(&lifecycle);
+        let (notifications, receiver) = mpsc::channel();
+        let context = CallbackContext(callbacks.context);
+        let cancel_callback = callbacks.cancel_all;
+        let close_callback = callbacks.close;
+
+        let worker = std::thread::Builder::new()
+            .name("bxg-host-lifecycle".to_owned())
+            .spawn(move || {
+                while let Ok(notification) = receiver.recv() {
+                    match notification {
+                        LifecycleNotification::CancelAll => {
+                            {
+                                let mut state = lock_callback_lifecycle(&worker_lifecycle);
+                                state.cancel_pending = false;
+                            }
+                            if let Some(callback) = cancel_callback {
+                                // SAFETY: callback context ownership stays with Core
+                                // until the ordered Close notification completes.
+                                unsafe { callback(context.0) };
+                            }
+                        }
+                        LifecycleNotification::Close => {
+                            if let Some(callback) = close_callback {
+                                // SAFETY: Close is queued once, after all admitted JSON
+                                // callbacks and earlier lifecycle notifications complete.
+                                unsafe { callback(context.0) };
+                            }
+                            let mut state = lock_callback_lifecycle(&worker_lifecycle);
+                            state.close_finished = true;
+                            worker_lifecycle.changed.notify_all();
+                            break;
+                        }
+                    }
+                }
+            });
+
+        if worker.is_err() {
+            // Worker creation failed before ownership could be serviced asynchronously.
+            // Release transferred host context rather than silently leaking it.
+            if let Some(callback) = callbacks.close {
+                // SAFETY: construction was accepted structurally and ownership transferred.
+                unsafe { callback(callbacks.context) };
+            }
+            return Err(CoreError::new(
+                ErrorCode::ConcurrencyLimit,
+                "ffi.host_lifecycle_worker",
+            ));
+        }
+
         Ok(Arc::new(Self {
             context: callbacks.context,
             exchange: callbacks.exchange,
@@ -106,7 +182,8 @@ impl CallbackHost {
             registration_encode: callbacks.registration_encode,
             cancel_all: callbacks.cancel_all,
             close: callbacks.close,
-            lifecycle: Mutex::new(CallbackLifecycle::default()),
+            notifications,
+            lifecycle,
         }))
     }
 
@@ -186,61 +263,79 @@ impl CallbackHost {
     }
 
     fn finish_callback(&self) {
-        let close_callback = {
+        let queue_close = {
             let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
             lifecycle.active_callbacks = lifecycle.active_callbacks.saturating_sub(1);
-            if lifecycle.closing && lifecycle.active_callbacks == 0 && !lifecycle.close_called {
-                lifecycle.close_called = true;
-                self.close
+            if lifecycle.closing && lifecycle.active_callbacks == 0 && !lifecycle.close_queued {
+                lifecycle.close_queued = true;
+                true
             } else {
-                None
+                false
             }
         };
-        if let Some(callback) = close_callback {
-            // The platform context is released only after the final admitted callback
-            // has stopped using it. Never invoke host code while holding lifecycle.
-            unsafe { callback(self.context) };
-        }
-    }
-
-    fn finish_close_if_idle(&self) {
-        let close_callback = {
-            let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
-            if lifecycle.closing && lifecycle.active_callbacks == 0 && !lifecycle.close_called {
-                lifecycle.close_called = true;
-                self.close
-            } else {
-                None
-            }
-        };
-        if let Some(callback) = close_callback {
-            unsafe { callback(self.context) };
+        if queue_close {
+            let _ = self.notifications.send(LifecycleNotification::Close);
         }
     }
 
     pub fn cancel_all(&self) {
-        let Some(callback) = self.cancel_all else {
+        let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
+        if lifecycle.closing || self.cancel_all.is_none() || lifecycle.cancel_pending {
             return;
-        };
-        let Ok(_lease) = self.enter_callback("host.cancel") else {
-            return;
-        };
-        unsafe { callback(self.context) };
+        }
+        lifecycle.cancel_pending = true;
+        if self.notifications.send(LifecycleNotification::CancelAll).is_err() {
+            lifecycle.cancel_pending = false;
+        }
     }
 
     pub fn close(&self) {
-        {
+        let queue_close = {
             let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
             if lifecycle.closing {
-                return;
+                false
+            } else {
+                lifecycle.closing = true;
+                if lifecycle.active_callbacks == 0 && !lifecycle.close_queued {
+                    lifecycle.close_queued = true;
+                    true
+                } else {
+                    false
+                }
             }
-            lifecycle.closing = true;
+        };
+        if queue_close {
+            let _ = self.notifications.send(LifecycleNotification::Close);
         }
-        // The owning Client sends cancel_all before closing its runtime. This
-        // method only closes admission and defers context release until callbacks drain.
-        self.finish_close_if_idle();
     }
-}
+
+    /// Waits only for the remaining caller-provided budget; callback code runs on
+    /// the lifecycle worker and may legitimately finish after this returns false.
+    pub fn wait_for_close(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        let mut state = lock_callback_lifecycle(&self.lifecycle);
+        loop {
+            if state.close_finished {
+                return true;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return false;
+            }
+            match self.lifecycle.changed.wait_timeout(state, remaining) {
+                Ok((next, result)) => {
+                    state = next;
+                    if result.timed_out() && !state.close_finished {
+                        return false;
+                    }
+                }
+                Err(poisoned) => {
+                    let (next, _) = poisoned.into_inner();
+                    state = next;
+                }
+            }
+        }
+    }
 
 impl Drop for CallbackHost {
     fn drop(&mut self) {
@@ -248,8 +343,8 @@ impl Drop for CallbackHost {
     }
 }
 
-fn lock_callback_lifecycle(mutex: &Mutex<CallbackLifecycle>) -> MutexGuard<'_, CallbackLifecycle> {
-    match mutex.lock() {
+fn lock_callback_lifecycle(shared: &CallbackLifecycleShared) -> MutexGuard<'_, CallbackLifecycle> {
+    match shared.state.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     }
@@ -811,6 +906,7 @@ mod callback_ownership_tests {
         };
         let host = CallbackHost::new(callbacks)?;
         host.close();
+        assert!(host.wait_for_close(Duration::from_secs(1)));
         drop(host);
         assert_eq!(close_count.load(Ordering::SeqCst), 1);
         Ok(())

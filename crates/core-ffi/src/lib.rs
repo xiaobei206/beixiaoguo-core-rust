@@ -253,6 +253,17 @@ impl Client {
         })
     }
 
+    fn try_lifecycle_lock(&self) -> ApiResult<MutexGuard<'_, ()>> {
+        match self.lifecycle_lock.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => Ok(poisoned.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => Err(ApiError::new(
+                "concurrency_limit",
+                "A device lifecycle transition is already in progress; same-client callback re-entry is rejected.",
+            )),
+        }
+    }
+
     fn cancel_active_playback(&self) {
         let active = lock_unpoison(&self.active_playback)
             .values()
@@ -301,21 +312,21 @@ impl Client {
             }
             "Cancel" => {
                 self.cancel_active_playback();
+                self.runtime.runtime().cancel_all();
+                self.runtime.runtime().cancel_prefetch();
                 if let Some(host) = &self.host {
                     host.cancel_all();
                 }
-                self.runtime.runtime().cancel_all();
-                self.runtime.runtime().cancel_prefetch();
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
                 self.cancel_active_playback();
+                self.runtime.runtime().cancel_all();
+                self.runtime.runtime().cancel_prefetch();
                 if let Some(host) = &self.host {
                     host.cancel_all();
                 }
-                self.runtime.runtime().cancel_all();
-                self.runtime.runtime().cancel_prefetch();
-                let _lifecycle = lock_unpoison(&self.lifecycle_lock);
+                let _lifecycle = self.try_lifecycle_lock()?;
                 *lock_unpoison(&self.profile) = None;
                 *lock_unpoison(&self.activated_identity) = None;
                 self.playback_identity_cache.invalidate();
@@ -631,11 +642,13 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
     client.cancel_active_playback();
+    // Signal Core-owned work first; never let foreign lifecycle callbacks delay
+    // cancellation of Rust operations or the start of the shared Close deadline.
+    client.runtime.runtime().cancel_all();
+    client.runtime.runtime().cancel_prefetch();
     if let Some(host) = &client.host {
         host.cancel_all();
     }
-    client.runtime.runtime().cancel_all();
-    client.runtime.runtime().cancel_prefetch();
 
     let remaining = deadline.saturating_duration_since(Instant::now());
     if !client.call_gate.wait_for_drain(remaining) {
@@ -650,6 +663,15 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
             "close_timeout",
             "The client is closed; runtime operations or callbacks did not drain before the grace deadline.",
         ));
+    }
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if let Some(host) = &client.host {
+        if !host.wait_for_close(remaining) {
+            return Err(ApiError::new(
+                "close_timeout",
+                "The client is closed; host lifecycle notifications did not finish before the grace deadline.",
+            ));
+        }
     }
     *lock_unpoison(&client.profile) = None;
     Ok(Value::String(String::new()))
@@ -1433,4 +1455,245 @@ mod tests {
         );
         assert!(validate_update_manifest(&bad_digest).is_err());
     }
+
+    #[allow(unsafe_code)]
+    mod lifecycle_callback_regressions {
+        use super::valid_device_json;
+        use crate::{
+            invoke_call, invoke_close, invoke_create, invoke_create_with_host, BxgHostCallbacks,
+            BXG_HOST_CALLBACKS_ABI_VERSION,
+        };
+        use serde_json::{json, Value};
+        use std::ffi::c_void;
+        use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+        use std::sync::{mpsc, Arc, Mutex};
+        use std::time::{Duration, Instant};
+
+        unsafe extern "C" fn unavailable_json(
+            _context: *mut c_void,
+            _input: *const u8,
+            _input_len: usize,
+            _output: *mut u8,
+            _output_capacity: usize,
+            output_len: *mut usize,
+        ) -> i32 {
+            if !output_len.is_null() {
+                // SAFETY: the callback ABI supplies a writable output-length pointer.
+                unsafe { *output_len = 0 };
+            }
+            1
+        }
+
+        struct BlockedCancelContext {
+            entered: mpsc::Sender<()>,
+            release: Mutex<mpsc::Receiver<()>>,
+            close_finished: mpsc::Sender<()>,
+            close_count: Arc<AtomicUsize>,
+            alive: Arc<AtomicBool>,
+        }
+
+        unsafe extern "C" fn block_cancel_all(context: *mut c_void) {
+            // SAFETY: the test transfers a live context until the ordered close callback.
+            let context = unsafe { &*(context as *const BlockedCancelContext) };
+            let _ = context.entered.send(());
+            let release = match context.release.lock() {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            let _ = release.recv();
+        }
+
+        unsafe extern "C" fn finish_blocked_cancel_context(context: *mut c_void) {
+            // SAFETY: Close is queued once and only after block_cancel_all has returned.
+            let context = unsafe { Box::from_raw(context as *mut BlockedCancelContext) };
+            context.close_count.fetch_add(1, Ordering::SeqCst);
+            context.alive.store(false, Ordering::SeqCst);
+            let _ = context.close_finished.send(());
+        }
+
+        #[test]
+        fn blocked_cancel_callback_does_not_extend_close_grace_or_release_context_early()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let (cancel_entered_tx, cancel_entered_rx) = mpsc::channel();
+            let (cancel_release_tx, cancel_release_rx) = mpsc::channel();
+            let (close_finished_tx, close_finished_rx) = mpsc::channel();
+            let close_count = Arc::new(AtomicUsize::new(0));
+            let alive = Arc::new(AtomicBool::new(true));
+            let context = Box::new(BlockedCancelContext {
+                entered: cancel_entered_tx,
+                release: Mutex::new(cancel_release_rx),
+                close_finished: close_finished_tx,
+                close_count: Arc::clone(&close_count),
+                alive: Arc::clone(&alive),
+            });
+            let callbacks = BxgHostCallbacks {
+                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+                context: Box::into_raw(context) as *mut c_void,
+                exchange: Some(unavailable_json),
+                sign: Some(unavailable_json),
+                registration_encode: None,
+                cancel_all: Some(block_cancel_all),
+                close: Some(finish_blocked_cancel_context),
+            };
+            let created = invoke_create_with_host(valid_device_json(), "", callbacks)?;
+            let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+            let started = Instant::now();
+            let result = invoke_close(handle, 40);
+            assert!(started.elapsed() < Duration::from_millis(500));
+            assert_eq!(result.err().map(|error| error.code), Some("close_timeout".to_owned()));
+            cancel_entered_rx.recv_timeout(Duration::from_secs(1))?;
+            assert!(alive.load(Ordering::SeqCst));
+            assert_eq!(close_count.load(Ordering::SeqCst), 0);
+            cancel_release_tx.send(())?;
+            close_finished_rx.recv_timeout(Duration::from_secs(1))?;
+            assert_eq!(close_count.load(Ordering::SeqCst), 1);
+            assert!(!alive.load(Ordering::SeqCst));
+            Ok(())
+        }
+
+        struct BlockedCloseContext {
+            entered: mpsc::Sender<()>,
+            release: Mutex<mpsc::Receiver<()>>,
+            finished: mpsc::Sender<()>,
+            close_count: Arc<AtomicUsize>,
+            alive: Arc<AtomicBool>,
+        }
+
+        unsafe extern "C" fn block_and_finish_close(context: *mut c_void) {
+            // SAFETY: the lifecycle worker exclusively owns this context until callback return.
+            let context = unsafe { Box::from_raw(context as *mut BlockedCloseContext) };
+            let _ = context.entered.send(());
+            let release = match context.release.lock() {
+                Ok(guard) => guard,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            let _ = release.recv();
+            context.close_count.fetch_add(1, Ordering::SeqCst);
+            context.alive.store(false, Ordering::SeqCst);
+            let _ = context.finished.send(());
+        }
+
+        #[test]
+        fn blocked_close_callback_keeps_context_alive_after_close_timeout()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let (close_entered_tx, close_entered_rx) = mpsc::channel();
+            let (close_release_tx, close_release_rx) = mpsc::channel();
+            let (close_finished_tx, close_finished_rx) = mpsc::channel();
+            let close_count = Arc::new(AtomicUsize::new(0));
+            let alive = Arc::new(AtomicBool::new(true));
+            let context = Box::new(BlockedCloseContext {
+                entered: close_entered_tx,
+                release: Mutex::new(close_release_rx),
+                finished: close_finished_tx,
+                close_count: Arc::clone(&close_count),
+                alive: Arc::clone(&alive),
+            });
+            let callbacks = BxgHostCallbacks {
+                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+                context: Box::into_raw(context) as *mut c_void,
+                exchange: Some(unavailable_json),
+                sign: Some(unavailable_json),
+                registration_encode: None,
+                cancel_all: None,
+                close: Some(block_and_finish_close),
+            };
+            let created = invoke_create_with_host(valid_device_json(), "", callbacks)?;
+            let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+            let started = Instant::now();
+            let result = invoke_close(handle, 40);
+            assert!(started.elapsed() < Duration::from_millis(500));
+            assert_eq!(result.err().map(|error| error.code), Some("close_timeout".to_owned()));
+            close_entered_rx.recv_timeout(Duration::from_secs(1))?;
+            assert!(alive.load(Ordering::SeqCst));
+            assert_eq!(close_count.load(Ordering::SeqCst), 0);
+            close_release_tx.send(())?;
+            close_finished_rx.recv_timeout(Duration::from_secs(1))?;
+            assert_eq!(close_count.load(Ordering::SeqCst), 1);
+            assert!(!alive.load(Ordering::SeqCst));
+            Ok(())
+        }
+
+        struct ReentryContext {
+            handle: AtomicU64,
+            nested_result: mpsc::Sender<String>,
+        }
+
+        unsafe extern "C" fn reenter_same_client(
+            context: *mut c_void,
+            _input: *const u8,
+            _input_len: usize,
+            _output: *mut u8,
+            _output_capacity: usize,
+            output_len: *mut usize,
+        ) -> i32 {
+            // SAFETY: CallbackHost retains this context until its one-shot close callback.
+            let context = unsafe { &*(context as *const ReentryContext) };
+            if !output_len.is_null() {
+                // SAFETY: the callback ABI supplies a writable output-length pointer.
+                unsafe { *output_len = 0 };
+            }
+            let nested = invoke_call(
+                context.handle.load(Ordering::SeqCst),
+                "EnsureActiveDevice",
+                "{}",
+            );
+            let result = match nested {
+                Ok(_) => "unexpected_success".to_owned(),
+                Err(error) => error.code,
+            };
+            let _ = context.nested_result.send(result);
+            1
+        }
+
+        unsafe extern "C" fn drop_reentry_context(context: *mut c_void) {
+            // SAFETY: the worker queues one Close notification after admitted callbacks drain.
+            let _ = unsafe { Box::from_raw(context as *mut ReentryContext) };
+        }
+
+        #[test]
+        fn same_client_lifecycle_reentry_is_rejected_without_deadlock()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let seed = invoke_create(valid_device_json(), "")?;
+            let seed_handle = seed["handle"].as_u64().ok_or("missing seed handle")?;
+            let profile_value = invoke_call(seed_handle, "ProfileJSON", "{}")?;
+            let profile_text = profile_value.as_str().ok_or("profile JSON was not a string")?;
+            let mut profile: Value = serde_json::from_str(profile_text)?;
+            profile["device_id_str"] = json!("synthetic-device-reentry");
+            profile["install_id_str"] = json!("synthetic-install-reentry");
+            let profile_json = profile.to_string();
+            assert!(invoke_close(seed_handle, 100).is_ok());
+
+            let (nested_tx, nested_rx) = mpsc::channel();
+            let context = Box::new(ReentryContext {
+                handle: AtomicU64::new(0),
+                nested_result: nested_tx,
+            });
+            let context_ptr = Box::into_raw(context);
+            let callbacks = BxgHostCallbacks {
+                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+                context: context_ptr as *mut c_void,
+                exchange: Some(reenter_same_client),
+                sign: Some(unavailable_json),
+                registration_encode: None,
+                cancel_all: None,
+                close: Some(drop_reentry_context),
+            };
+            let created = invoke_create_with_host(valid_device_json(), &profile_json, callbacks)?;
+            let handle = created["handle"].as_u64().ok_or("missing re-entry client handle")?;
+            // SAFETY: context_ptr remains owned by CallbackHost until its close callback.
+            unsafe { (*context_ptr).handle.store(handle, Ordering::SeqCst) };
+            let outer = invoke_call(handle, "EnsureActiveDevice", "{}");
+            assert!(outer.is_err());
+            assert_eq!(
+                nested_rx.recv_timeout(Duration::from_secs(1))?,
+                "concurrency_limit"
+            );
+            assert!(invoke_close(handle, 1_000).is_ok());
+            Ok(())
+        }
+    }
+
 }
