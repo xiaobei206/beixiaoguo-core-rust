@@ -1802,7 +1802,8 @@ mod tests {
                 "final_url": url,
                 "headers": [],
                 "body_base64": body_base64
-            }).to_string();
+            })
+            .to_string();
             write_lifecycle_callback_output(output, output_capacity, output_len, &response)
         }
 
@@ -1823,11 +1824,15 @@ mod tests {
                 Ok(value) => value,
                 Err(_) => return 1,
             };
-            let url = request.get("url").and_then(Value::as_str).unwrap_or_default();
+            let url = request
+                .get("url")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let response = json!({
                 "url": url,
                 "headers": []
-            }).to_string();
+            })
+            .to_string();
             write_lifecycle_callback_output(output, output_capacity, output_len, &response)
         }
 
@@ -1963,8 +1968,13 @@ mod tests {
             controls.block_registration.store(true, Ordering::SeqCst);
 
             let first_handle = handle;
-            let first =
-                std::thread::spawn(move || invoke_call(first_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
+            let first = std::thread::spawn(move || {
+                invoke_call(
+                    first_handle,
+                    "SearchCatalog",
+                    r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#,
+                )
+            });
             registration_entered.recv_timeout(Duration::from_secs(2))?;
 
             let (second_started_tx, second_started_rx) = mpsc::channel();
@@ -1972,8 +1982,11 @@ mod tests {
             let second_handle = handle;
             let second = std::thread::spawn(move || {
                 let _ = second_started_tx.send(());
-                let _ =
-                    second_result_tx.send(invoke_call(second_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
+                let _ = second_result_tx.send(invoke_call(
+                    second_handle,
+                    "SearchCatalog",
+                    r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#,
+                ));
             });
             second_started_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
@@ -2021,8 +2034,13 @@ mod tests {
             controls.block_heartbeat.store(true, Ordering::SeqCst);
 
             let first_handle = handle;
-            let first =
-                std::thread::spawn(move || invoke_call(first_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
+            let first = std::thread::spawn(move || {
+                invoke_call(
+                    first_handle,
+                    "SearchCatalog",
+                    r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#,
+                )
+            });
             heartbeat_entered.recv_timeout(Duration::from_secs(2))?;
 
             let (second_started_tx, second_started_rx) = mpsc::channel();
@@ -2030,8 +2048,11 @@ mod tests {
             let second_handle = handle;
             let second = std::thread::spawn(move || {
                 let _ = second_started_tx.send(());
-                let _ =
-                    second_result_tx.send(invoke_call(second_handle, "SearchCatalog", r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#));
+                let _ = second_result_tx.send(invoke_call(
+                    second_handle,
+                    "SearchCatalog",
+                    r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#,
+                ));
             });
             second_started_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
