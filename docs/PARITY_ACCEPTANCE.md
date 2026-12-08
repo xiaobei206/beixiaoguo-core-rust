@@ -309,3 +309,40 @@ The M8 implementation and acceptance entry are developer-owned candidate evidenc
 
 
 The M8 rights inventory is `docs/RELEASE_RIGHTS_INVENTORY.md`. It deliberately records the upstream source/reuse, fixture-origin, dependency and attribution decisions as PENDING rather than pretending that an MIT root license or a Git-blob hash proves redistribution authority. `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains open until the required independent evidence and maintainer authorization are recorded.
+
+
+### M8 exact-head full CI and platform artifact evidence — 2026-12-08
+
+This is a developer evidence addendum for the exact implementation candidate below. It is not an independent audit, acceptance decision, source-rights grant, or release authorization.
+
+- Work item: `M8-FULL-AUDIT-RELEASE-GATES-001`.
+- PR #8: OPEN, base `main` SHA `5bf7a6325001b95307760f2cfc32022947fa1570`, head branch `rotator/m8-full-audit-release-gates-20261208`.
+- Exact implementation/code SHA exercised by all three CI jobs and both uploaded platform archives: `81d6043c01e09326491225afee6b2a04e29990b5`.
+- At this code SHA the PR diff contains 17 files (+1,779 / -21); no M8 change was made to the Go compatibility KEEP matrix.
+
+#### Exact-head workflows
+
+| Workflow / job | Run / job | Exact head SHA | Result |
+|---|---|---|---|
+| Rust Fast CI — Format, Clippy, Build, Test and License | Run [48039832670](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48039832670), job `147385922964` | `81d6043c01e09326491225afee6b2a04e29990b5` | Completed/success. Release panic/unsafe policy, Format, Clippy, workspace Build, workspace Test, `parity-cli verify-m8`, and cargo-deny dependency advisory/bans/licenses/sources steps all succeeded. The run's M8 verifier step passed. |
+| Mobile Bindings CI — Android AAR (arm64-v8a + x86_64) | Run [48039832726](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48039832726), job `147385968971` | `81d6043c01e09326491225afee6b2a04e29990b5` | Completed/success. Header check, native and M8 fixture contract tests, AAR build/package inspection, Android emulator plus minified Release consumer smoke, and artifact upload all completed successfully. Every reported job step concluded successfully. |
+| Mobile Bindings CI — iOS 15 XCFramework (device + simulator) | Run [48039832726](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48039832726), job `147385969466` | `81d6043c01e09326491225afee6b2a04e29990b5` | Completed/success. Header check, native and M8 fixture contract tests, iOS 15 device/simulator XCFramework build/inspection, simulator ABI and client-lifecycle smoke, and artifact upload all completed successfully. Every reported job step concluded successfully. |
+
+The GitHub check-runs for the exact SHA contain these three completed/success jobs, and both workflows report the same exact head SHA. The Rust workflow reports the workspace test and verifier steps as successful; this records CI evidence, not a local toolchain execution by this Rotator node.
+
+#### Exact-run platform artifact records
+
+Both archive records below are attached to Mobile Bindings run `48039832726`, branch `rotator/m8-full-audit-release-gates-20261208`, exact head `81d6043c01e09326491225afee6b2a04e29990b5`, and are not expired at the time of recording.
+
+- Android AAR workflow archive: artifact `16158726092`, `beixiaoguo-core-android-aar`, **2,031,124 bytes**, GitHub artifact archive digest `sha256:eafb90bd4975ed8dcc8c944428747d48f89a421bbe4998f8d8421502a05ca43c`, created `2026-12-08T10:33:19Z`, expires `2026-12-22T10:33:19Z`.
+- iOS 15 XCFramework workflow archive: artifact `16158093464`, `beixiaoguo-core-ios15-xcframework`, **35,129,268 bytes**, GitHub artifact archive digest `sha256:d703ea34968ee0a96f100b4bccde4ec5a0087d0a3c8091947109e2f70efed8bb`, created `2026-12-08T10:35:15Z`, expires `2026-12-22T10:35:00Z`.
+
+These digests identify GitHub's uploaded workflow ZIP archives only. They are not extracted AAR/XCFramework content digests and are not the final published release-asset checksums.
+
+#### Remediation and retained gates
+
+- The preceding independent audit reviewed only `6ed2ff6c4b167315e3d8128f9245118a62d727c8` and returned `AUD-M8-001` (P1), `AUD-M8-002` (P2), and `AUD-M8-003` (P2). The developer remediation batch is present in code SHA `81d6043c01e09326491225afee6b2a04e29990b5`: URL scanning is hardened with negative/positive regression coverage; manifest schema v2 distinguishes the 116 inherited files from four M8-created provenance supplements; and the semicolon test is explicitly scoped to the parsed-cookie validator rather than overstating end-to-end parsing coverage. These are remediation claims pending a fresh independent Auditor review of this exact candidate.
+- `AUD-M6-007` and `AUD-M7-018` remain pending independent re-review against the pinned Go contract and the Android API-24 package/build contract respectively.
+- `PM-FIXTURE-029_GLOBAL_AUDIT` remains open pending independent fixture-by-fixture source/origin and verifier review. `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains open; `docs/RELEASE_RIGHTS_INVENTORY.md` explicitly records upstream source/reuse, fixture-origin, dependency, NOTICE/attribution and maintainer authorization decisions as PENDING.
+- This evidence supports a fresh independent audit handoff only. It authorizes no merge, tag, public AAR/XCFramework, GitHub Release, or DONE status. A successful technical review can advance at most to `RELEASE_CANDIDATE`; rights and published-asset gates remain separate.
+
