@@ -4526,3 +4526,126 @@ next_task: >-
   merge, tag or Release.
 
 No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER live status checkpoint — Android emulator step exceeded configured timeout, API still in progress (2026-12-08T01:52:50Z)
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_SMOKE_STILL_IN_PROGRESS_AFTER_CONFIGURED_TIMEOUT
+checked_at_utc: "2026-12-08T01:52:50Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 61e106c6c81b3e92a68f931fa1935bb1cf105178
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_compare: ahead_by_35; behind_by_0; changed_files=38; additions=6335; deletions=21
+scope: "Live PR file list has 38 paths; all are within the active M7 allowed paths/shared write allowlist. docs/PARITY_MATRIX.md is not changed."
+candidate_acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+candidate_mobile_workflow_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
+main_parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+policy_blob_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+roadmap_blob_sha: f253016efb6e9f028188d860b87def78e515cfff
+agents_blob_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47958375840
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+    passed_tests: 242
+    failed_tests: 0
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    dependency_license_advisory: "advisories=ok; bans=ok; licenses=ok; sources=ok"
+  mobile_bindings:
+    run_id: 47958375370
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    conclusion: null
+    android:
+      job_id: 147114175875
+      status: in_progress
+      conclusion: null
+      started_at_utc: "2026-12-08T00:57:42Z"
+      configured_timeout_minutes: 55
+      active_step_number: 11
+      active_step: "Boot Android emulator and execute packaged JNI smoke tests"
+      active_step_started_at_utc: "2026-12-08T01:01:58Z"
+      step_1_through_10: completed_success
+      upload_artifact_step: 12
+      upload_artifact_status: pending
+      artifact: NOT_YET_PRESENT
+      timeout_observation: "At checkpoint time, more than 55 minutes had elapsed since the job started, but GitHub still reported the job in_progress. This is an observed status mismatch, not yet a confirmed failure or infrastructure incident."
+    ios:
+      job_id: 147114176651
+      status: completed
+      conclusion: success
+      artifact:
+        id: 16122961583
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 34736100
+        sha256: d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8
+        workflow_run_id: 47958375370
+        workflow_run_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+        expired: false
+    workflow_status: in_progress
+    required_mobile_ci: INCOMPLETE_UNTIL_ANDROID_JOB_AND_WORKFLOW_COMPLETE
+
+pr_reviews: []
+pr_review_threads: []
+pr_issue_comments: []
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+
+branch_classification:
+  permanent: [main, rotator-state]
+  active_milestone: [rotator/m7-ffi-mobile-bindings-20261207]
+  historical_retired: [rotator/m6-runtime-rpc-20261207]
+  m6_pr_state: MERGED
+  m6_merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+  rationale: "All visible Android steps through AAR packaging succeeded; packaged emulator smoke remains in_progress despite the configured 55-minute job timeout having elapsed. No failed step or confirmed GitHub/Runner error is available, so counters are unchanged."
+
+local_validation:
+  rust_toolchain: UNAVAILABLE_CI_ONLY
+  local_cargo_claim: NONE
+  local_android_sdk_claim: NONE
+  local_xcode_claim: NONE
+  physical_device_claim: NONE
+
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Re-fetch Mobile Bindings run 47958375370 and Android job 147114175875
+  on exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. The 55-minute configured
+  job timeout has elapsed but the API still reports in_progress; poll authoritative
+  run/job state, then inspect the completed job's full log and every step. If GitHub
+  reports failure/cancellation/timed_out, collect all failing step/log evidence,
+  perform root-cause analysis of the emulator boot/connectedDebugAndroidTest path,
+  classify engineering versus verified infrastructure correctly, and prepare one
+  remediation batch on the existing M7 branch/PR. If it completes successfully,
+  verify the Android AAR artifact ID, size, SHA-256, expiry and workflow_run.head_sha,
+  confirm both platform artifacts belong to this exact candidate SHA, refresh the PR
+  description/handoff, and hand off to independent AUDITOR. No self-audit, Reviewer
+  handoff, merge, tag or Release before all evidence is complete.
+
+No background worker or future-session execution was started.
