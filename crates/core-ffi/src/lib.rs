@@ -1640,11 +1640,7 @@ mod tests {
                 // SAFETY: the callback ABI supplies a writable output-length pointer.
                 unsafe { *output_len = 0 };
             }
-            let nested = invoke_call(
-                context.handle.load(Ordering::SeqCst),
-                "ResetProfile",
-                "{}",
-            );
+            let nested = invoke_call(context.handle.load(Ordering::SeqCst), "ResetProfile", "{}");
             let result = match nested {
                 Ok(_) => "unexpected_success".to_owned(),
                 Err(error) => error.code,
