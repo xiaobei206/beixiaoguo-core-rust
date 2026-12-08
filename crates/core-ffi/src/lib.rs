@@ -1786,7 +1786,10 @@ mod tests {
                 Ok(value) => value,
                 Err(_) => return 1,
             };
-            let url = request.get("url").and_then(Value::as_str).unwrap_or_default();
+            let url = request
+                .get("url")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
             let response = json!({
                 "status": 200,
                 "final_url": url,
@@ -1814,8 +1817,17 @@ mod tests {
                 Ok(value) => value,
                 Err(_) => return 1,
             };
-            match request.get("operation").and_then(Value::as_str).unwrap_or_default() {
-                "encode_registration" if context.controls.block_registration.swap(false, Ordering::SeqCst) => {
+            match request
+                .get("operation")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+            {
+                "encode_registration"
+                    if context
+                        .controls
+                        .block_registration
+                        .swap(false, Ordering::SeqCst) =>
+                {
                     let _ = context.registration_entered.send(());
                     let release = match context.registration_release.lock() {
                         Ok(guard) => guard,
@@ -1823,7 +1835,12 @@ mod tests {
                     };
                     let _ = release.recv();
                 }
-                "encode_heartbeat" if context.controls.block_heartbeat.swap(false, Ordering::SeqCst) => {
+                "encode_heartbeat"
+                    if context
+                        .controls
+                        .block_heartbeat
+                        .swap(false, Ordering::SeqCst) =>
+                {
                     let _ = context.heartbeat_entered.send(());
                     let release = match context.heartbeat_release.lock() {
                         Ok(guard) => guard,
@@ -1834,7 +1851,8 @@ mod tests {
                 _ => {}
             }
 
-            let response = if request.get("operation").and_then(Value::as_str) == Some("x_ss_stub") {
+            let response = if request.get("operation").and_then(Value::as_str) == Some("x_ss_stub")
+            {
                 json!({ "x_ss_stub": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }).to_string()
             } else {
                 json!({ "body_base64": "AQ==" }).to_string()
@@ -1886,7 +1904,9 @@ mod tests {
                 close: Some(drop_concurrent_lifecycle_context),
             };
             let created = invoke_create_with_host(valid_device_json(), "", callbacks)?;
-            let handle = created["handle"].as_u64().ok_or("missing lifecycle test handle")?;
+            let handle = created["handle"]
+                .as_u64()
+                .ok_or("missing lifecycle test handle")?;
             Ok((
                 handle,
                 controls,
@@ -1899,15 +1919,21 @@ mod tests {
 
         #[test]
         fn independent_cold_start_lifecycle_calls_are_serialized_not_rejected()
-        -> Result<(), Box<dyn std::error::Error>> {
-            let (handle, controls, registration_entered, registration_release,
-                _heartbeat_entered, _heartbeat_release) = create_concurrent_lifecycle_client()?;
+            -> Result<(), Box<dyn std::error::Error>>
+        {
+            let (
+                handle,
+                controls,
+                registration_entered,
+                registration_release,
+                _heartbeat_entered,
+                _heartbeat_release,
+            ) = create_concurrent_lifecycle_client()?;
             controls.block_registration.store(true, Ordering::SeqCst);
 
             let first_handle = handle;
-            let first = std::thread::spawn(move || {
-                invoke_call(first_handle, "EnsureActiveDevice", "{}")
-            });
+            let first =
+                std::thread::spawn(move || invoke_call(first_handle, "EnsureActiveDevice", "{}"));
             registration_entered.recv_timeout(Duration::from_secs(2))?;
 
             let (second_started_tx, second_started_rx) = mpsc::channel();
@@ -1915,18 +1941,28 @@ mod tests {
             let second_handle = handle;
             let second = std::thread::spawn(move || {
                 let _ = second_started_tx.send(());
-                let _ = second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
+                let _ =
+                    second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
             });
             second_started_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
-                second_result_rx.recv_timeout(Duration::from_millis(100)).is_err(),
+                second_result_rx
+                    .recv_timeout(Duration::from_millis(100))
+                    .is_err(),
                 "the independent cold-start caller should wait for the in-flight transition"
             );
 
             registration_release.send(())?;
-            assert!(first.join().expect("first lifecycle worker panicked").is_ok());
             assert!(
-                second_result_rx.recv_timeout(Duration::from_secs(2))?.is_ok(),
+                first
+                    .join()
+                    .expect("first lifecycle worker panicked")
+                    .is_ok()
+            );
+            assert!(
+                second_result_rx
+                    .recv_timeout(Duration::from_secs(2))?
+                    .is_ok(),
                 "the waiting cold-start caller must reuse the activated profile, not receive concurrency_limit"
             );
             second.join().expect("second lifecycle worker panicked");
@@ -1936,9 +1972,16 @@ mod tests {
 
         #[test]
         fn independent_due_revalidation_calls_share_the_completed_transition()
-        -> Result<(), Box<dyn std::error::Error>> {
-            let (handle, controls, _registration_entered, _registration_release,
-                heartbeat_entered, heartbeat_release) = create_concurrent_lifecycle_client()?;
+            -> Result<(), Box<dyn std::error::Error>>
+        {
+            let (
+                handle,
+                controls,
+                _registration_entered,
+                _registration_release,
+                heartbeat_entered,
+                heartbeat_release,
+            ) = create_concurrent_lifecycle_client()?;
 
             // Establish a registered + activated synthetic profile before making its TTL stale.
             assert!(invoke_call(handle, "EnsureActiveDevice", "{}").is_ok());
@@ -1948,9 +1991,8 @@ mod tests {
             controls.block_heartbeat.store(true, Ordering::SeqCst);
 
             let first_handle = handle;
-            let first = std::thread::spawn(move || {
-                invoke_call(first_handle, "EnsureActiveDevice", "{}")
-            });
+            let first =
+                std::thread::spawn(move || invoke_call(first_handle, "EnsureActiveDevice", "{}"));
             heartbeat_entered.recv_timeout(Duration::from_secs(2))?;
 
             let (second_started_tx, second_started_rx) = mpsc::channel();
@@ -1958,24 +2000,33 @@ mod tests {
             let second_handle = handle;
             let second = std::thread::spawn(move || {
                 let _ = second_started_tx.send(());
-                let _ = second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
+                let _ =
+                    second_result_tx.send(invoke_call(second_handle, "EnsureActiveDevice", "{}"));
             });
             second_started_rx.recv_timeout(Duration::from_secs(2))?;
             assert!(
-                second_result_rx.recv_timeout(Duration::from_millis(100)).is_err(),
+                second_result_rx
+                    .recv_timeout(Duration::from_millis(100))
+                    .is_err(),
                 "the independent revalidation caller should wait for the in-flight heartbeat"
             );
 
             heartbeat_release.send(())?;
-            assert!(first.join().expect("first revalidation worker panicked").is_ok());
             assert!(
-                second_result_rx.recv_timeout(Duration::from_secs(2))?.is_ok(),
+                first
+                    .join()
+                    .expect("first revalidation worker panicked")
+                    .is_ok()
+            );
+            assert!(
+                second_result_rx
+                    .recv_timeout(Duration::from_secs(2))?
+                    .is_ok(),
                 "the waiting revalidation caller must reuse the refreshed TTL state"
             );
             second.join().expect("second revalidation worker panicked");
             assert!(invoke_close(handle, 2_000).is_ok());
             Ok(())
         }
-
     }
 }
