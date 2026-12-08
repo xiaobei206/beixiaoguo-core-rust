@@ -90,6 +90,7 @@ RECORD_KEY_FIELDS = (
     "component_type",
     "coordinate",
     "version",
+    "scope",
 )
 LICENSE_TEXT_COPIED = "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
 PLACEHOLDERS = re.compile(
