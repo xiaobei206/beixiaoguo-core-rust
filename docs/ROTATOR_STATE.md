@@ -79,7 +79,7 @@ candidate_ios_simulator_lifecycle_smoke: PASS
 candidate_final_pr_head_ci_status: VERIFIED_SUCCESS
 candidate_final_pr_head_ci_verified_sha: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
 candidate_pr_changed_files: 43
-candidate_pr_additions: 8371
+candidate_pr_additions: 8409
 candidate_pr_deletions: 21
 candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
@@ -9234,3 +9234,38 @@ next_task: >-
   JNI callbacks, iOS 15 XCFramework and Swift lifecycle, ABI/memory/ownership/panic boundaries,
   concurrency/re-entry, cancellation/deadline/resource bounds and update-asset validation.
   P0/P1 must be zero before passing to independent REVIEWER. Do not modify code/tests or merge.
+
+
+## M7 state metadata correction — exact PR stats and PR body identity reconciled
+
+checkpoint_kind: M7_AUDITOR_HANDOFF_METADATA_RECONCILIATION
+checked_after_utc: "2026-12-08T08:25:13Z"
+role: AUDITOR
+next_role: AUDITOR
+state_parent_sha: 3848bfb8dc866d52adac1c36660885610740f248
+branch: rotator/m7-ffi-mobile-bindings-20261207
+implementation_source_sha: e0e65c13b6bd820502573b92d02e2d597b617820
+pre_documentation_code_workflow_head: 12d1f4f69835a3a10340a5daaba7d022575d0b11
+documentation_only_acceptance_head: ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb
+pr_number: 7
+pr_state: OPEN_DRAFT
+pr_body_updated_at: "2026-12-08T08:25:13Z"
+pr_changed_files: 43
+pr_additions: 8409
+pr_deletions: 21
+pr_added_paths: 37
+pr_modified_paths: 6
+pr_removed_paths: 0
+acceptance_ledger_blob_sha: 24b2405f3d81d9b7b776634af10cd169383f26b5
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
+handoff_blob_sha: a13432bed6b1a5c36044516cd80f7eedc1e0d096
+exact_docs_head_rust_run: {run_id: 48017469454, job_id: 147309937985, conclusion: success, tests: 253_passed_0_failed}
+exact_docs_head_mobile_run: {run_id: 48017469462, android_job_id: 147309937952, ios_job_id: 147309937421, conclusion: success}
+next_task: >-
+  AUDITOR: use the existing verified handoff at handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-ae2677bf.md
+  to independently audit exact documented PR head ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb.
+  State and PR-body metadata now distinguish implementation source SHA e0e65c13, pre-documentation
+  CI candidate head 12d1f4f6, and acceptance-ledger-only final documented head ae2677bf. PR stats
+  are reconciled to GitHub's live 43 files / +8409 / -21. All exact-head required CI and artifacts
+  are green. No production code or tests were changed in this metadata correction. No merge, tag,
+  Release or DONE.
