@@ -15711,3 +15711,98 @@ next_task: >-
   then hand off to the independent Auditor. Keep all four rights gates OPEN. Do not merge, tag, publish,
   close rights gates, or mark DONE.
 
+
+
+---
+
+# Developer exact-head CI step refresh — release checks advanced, mobile jobs started
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-CI-STEP-REFRESH-202612081822
+recorded_at_utc: "2026-12-08T18:22:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 41431ac399b6fcd2c5504a250062029f8960fdcf
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+docs_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+exact_head_ci:
+  rust_fast_ci_pr:
+    run_id: 48128453218
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: completed
+    conclusion: success
+    job_id: 147697787415
+    steps: FORMAT_CLIPPY_BUILD_TEST_M8_VERIFIER_DEPENDENCY_LICENSE_ADVISORY_ALL_SUCCESS
+  mobile_bindings_ci_pr:
+    run_id: 48128453211
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    android_job: {id: 147699701104, status: in_progress, conclusion: null, current_step: SET_UP_JOB}
+    ios_job: {id: 147699701671, status: queued, conclusion: null, current_step: CHECKOUT_STARTING}
+  release_core_sdk_pr:
+    run_id: 48128453238
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    verify_job: {id: 147697787780, status: completed, conclusion: success}
+    verify_steps: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_CARGO_DENY_HEADER_GENERATOR_HEADER_ABI_RELEASE_PACKAGE_TEST_GRADLE_LICENSE_TEST_AUTHORIZATION_TEST_BUNDLE_METADATA_SBOM_ALL_SUCCESS
+    android_job: {id: 147699513578, status: in_progress, conclusion: null, current_step: PINNED_RUST_TOOLCHAIN_INSTALL}
+    ios_job: {id: 147699513772, status: queued, conclusion: null}
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+  release_core_sdk_push:
+    run_id: 48128435831
+    event: push
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    verify_job: {id: 147697727050, status: completed, conclusion: success}
+    verify_steps: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_CARGO_DENY_HEADER_GENERATOR_HEADER_ABI_RELEASE_PACKAGE_TEST_GRADLE_LICENSE_TEST_AUTHORIZATION_TEST_BUNDLE_METADATA_SBOM_ALL_SUCCESS
+    android_job: {id: 147699436305, status: in_progress, conclusion: null, current_step: INSTALL_PINNED_ANDROID_SDK_NDK_CMAKE}
+    ios_job: {id: 147699436332, status: queued, conclusion: null}
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+prior_failure_fix:
+  old_sha: f57393515580c83dab2bd383dcec95dcb969d8e6
+  observed_failure: Test release package generator syntax error caused by missing PY heredoc delimiter
+  remediation_commit: f09a80131b9778493b4859e40b8c0a3bc7662e51
+  current_candidate_test_status: RELEASE_PACKAGE_GENERATOR_TEST_PASSED_IN_BOTH_RELEASE_VERIFY_JOBS
+candidate_audit_sha: PENDING_FRESH_AUDIT_FOR_f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_reviewed_sha: NONE
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the same branch and PR. Poll exact-head runs 48128453211, 48128453238 and
+  48128435831; all must continue to be checked against exact head f09a80131b9778493b4859e40b8c0a3bc7662e51.
+  Rust Fast CI and both Release Core SDK verify jobs are now fully successful, including the release
+  package generator regression that previously failed. Mobile Bindings Android, Release Android, and
+  corresponding iOS jobs are still running/queued; inspect every step and any logs. If any platform step
+  fails, collect all failures/logs and remediate in one batch on this same branch/PR. After all required
+  exact-head CI jobs succeed, prepare a fresh SHA-bound Developer-to-Auditor report/handoff in
+  rotator-state and verify the write. Keep all four rights gates OPEN; do not merge, tag, publish, or mark DONE.
+
