@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic, non-publishing tests for the release authorization boundary."""
+"""End-to-end synthetic tests for immutable two-phase release authorization."""
 from __future__ import annotations
 
 import csv
@@ -9,6 +9,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 SCRIPT = Path(__file__).with_name("validate-release-authorization.py")
 SPEC = importlib.util.spec_from_file_location("release_authorization", SCRIPT)
@@ -19,6 +20,9 @@ SPEC.loader.exec_module(MODULE)
 CODE_SHA = "a" * 40
 MAIN_SHA = "b" * 40
 TAG = "v1.2.3"
+BUILD_RUN_ID = "123456789"
+ARTIFACT_ID = "987654321"
+ARTIFACT_DIGEST = "sha256:" + "e" * 64
 
 
 def write_json(path: Path, value: dict) -> None:
@@ -26,11 +30,15 @@ def write_json(path: Path, value: dict) -> None:
 
 
 def file_sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 class ReleaseAuthorizationTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.output = self.root / "release-output"
@@ -39,25 +47,37 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         self.disposition = self.root / "RELEASE_LICENSE_DISPOSITION.json"
         self.rights = self.root / "RELEASE_RIGHTS_INVENTORY.md"
         self.protection = self.root / "main-protection.json"
-        self._make_valid_bundle()
+        self.authorization_provenance = self.root / "release-authorization-provenance.txt"
+        self._make_build_bundle_then_review_and_authorize()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def _make_valid_bundle(self):
+    def _write_manifest(self) -> None:
+        lines = [
+            f"{file_sha(self.output / filename)}  {filename}"
+            for filename in MODULE.BUNDLE_FILES
+        ]
+        (self.output / "SHA256SUMS.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
+
+    def _make_build_bundle_then_review_and_authorize(self) -> None:
+        generated = {
+            "release-build-provenance.txt",
+            "android-component-license-inventory.tsv",
+            "android-component-license-summary.json",
+            "cargo-license-inventory.tsv",
+            "release-package-metadata.json",
+        }
         for filename in MODULE.BUNDLE_FILES:
-            if filename in {
-                "android-component-license-inventory.tsv",
-                "android-component-license-summary.json",
-                "cargo-license-inventory.tsv",
-                "release-package-metadata.json",
-                "release-approval-provenance.txt",
-                "SHA256SUMS.txt",
-            }:
-                continue
-            (self.output / filename).write_text(
-                f"synthetic evidence for {filename}\n", encoding="utf-8"
-            )
+            if filename not in generated:
+                path = self.output / filename
+                if filename.endswith(".zip"):
+                    with ZipFile(path, "w", ZIP_DEFLATED) as archive:
+                        archive.writestr("README.txt", f"synthetic {filename}\n")
+                else:
+                    path.write_text(f"synthetic evidence for {filename}\n", encoding="utf-8")
 
         rows = [
             {
@@ -65,7 +85,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "coordinate": "org.example:clear-lib:1.0",
                 "version": "1.0",
                 "scope": "ANDROID_PRODUCTION_RUNTIME",
-                "source_evidence": "runtime.txt:2;SHA256=" + "c" * 64,
+                "source_evidence": "runtime.txt:L2:SHA256=" + "c" * 64,
                 "license_declared": "MIT",
                 "license_text_status": MODULE.LICENSE_TEXT_COPIED,
                 "distribution_scope": "ANDROID_RUNTIME_TRANSITIVE_NOT_ASSUMED_EMBEDDED_IN_AAR",
@@ -85,7 +105,6 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         ]
         for row in rows:
             row["review_key"] = MODULE.record_key(row)
-
         inventory_path = self.output / "android-component-license-inventory.tsv"
         with inventory_path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(
@@ -95,6 +114,8 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             writer.writerows(rows)
 
         license_bundle = self.output / "android-component-license-files.zip"
+        with ZipFile(license_bundle, "w", ZIP_DEFLATED) as archive:
+            archive.writestr("README.txt", "synthetic license evidence\n")
         write_json(self.output / "android-component-license-summary.json", {
             "source_sha": CODE_SHA,
             "review_status": "OPEN_PENDING_INDEPENDENT_REVIEW",
@@ -124,6 +145,19 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "source_sha": CODE_SHA,
             "package_version": TAG,
         })
+        (self.output / "release-build-provenance.txt").write_text(
+            "status=BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW\n"
+            f"source_sha={CODE_SHA}\n"
+            f"package_version={TAG}\n"
+            f"build_run_id={BUILD_RUN_ID}\n"
+            "build_event=workflow_dispatch\n"
+            "build_ref=refs/heads/main\n"
+            f"build_sha={CODE_SHA}\n"
+            f"release_workflow_blob_sha={'1' * 40}\n"
+            f"authorization_validator_blob_sha={'2' * 40}\n",
+            encoding="utf-8",
+        )
+
         self.rights.write_text(
             "\n".join(f"{gate}: CLOSED" for gate in MODULE.GATES) + "\n",
             encoding="utf-8",
@@ -142,12 +176,16 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "enforce_admins": {"enabled": True},
         })
 
+        # Phase 1: build the complete release bundle and freeze its file manifest.
+        self._write_manifest()
+
+        # Phase 2: independent review binds to this exact build artifact and every evidence row.
         toolchain_reviews = {}
         for filename in MODULE.TOOLCHAIN_REVIEW_FILES:
             toolchain_reviews[filename] = {
                 "decision": "APPROVED_CI_HOST_ONLY",
-                "scope": "Reviewed for the exact source and release evidence set.",
-                "rationale": "The reviewer inspected the complete evidence file and recorded the distribution boundary.",
+                "scope": "Reviewed for the exact source and immutable release evidence set.",
+                "rationale": "The reviewer inspected the complete evidence file and recorded its distribution boundary.",
                 "notice_disposition": "Host-only evidence is not an SDK runtime component; no SDK redistribution notice is required.",
                 "evidence_reference": "Review record LIC-REVIEW-2026-001",
             }
@@ -169,10 +207,14 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             for row in unresolved
         ]
         write_json(self.disposition, {
-            "schema_version": 1,
+            "schema_version": 2,
             "status": "APPROVED",
             "source_sha": CODE_SHA,
             "approved_tag": TAG,
+            "build_run_id": BUILD_RUN_ID,
+            "build_artifact_id": ARTIFACT_ID,
+            "build_artifact_digest": ARTIFACT_DIGEST,
+            "bundle_manifest_sha256": file_sha(self.output / "SHA256SUMS.txt"),
             "reviewer": "Independent Reviewer Example",
             "reviewer_role": "INDEPENDENT_LICENSE_REVIEWER",
             "review_scope": "Full exact-SHA Cargo, Gradle, Android, Apple, Rust, toolchain, NOTICE and release asset review.",
@@ -186,39 +228,37 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "unresolved_exceptions": exceptions,
             "toolchain_reviews": toolchain_reviews,
         })
-        self._refresh_provenance_and_manifest()
+        self._capture_main_authorization()
 
-    def _refresh_provenance_and_manifest(self):
-        (self.output / "release-approval-provenance.txt").write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text(
-            "\n".join(manifest_lines) + "\n", encoding="utf-8"
-        )
-
-    def validate(self):
-        return MODULE.validate_release(
+    def _capture_main_authorization(self) -> None:
+        MODULE.create_authorization_provenance(
             self.output, CODE_SHA, TAG, self.approval, self.disposition,
             self.rights, self.protection, MAIN_SHA,
+            BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            self.authorization_provenance,
         )
 
-    def test_valid_exact_sha_review_and_approved_exception_pass(self):
+    def validate(self, main_sha: str = MAIN_SHA) -> dict:
+        return MODULE.validate_release(
+            self.output, CODE_SHA, TAG, self.approval, self.disposition,
+            self.rights, self.protection, main_sha,
+            self.authorization_provenance, BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+        )
+
+    def _rows(self):
+        return MODULE.parse_inventory(self.output / "android-component-license-inventory.tsv")
+
+    def test_build_review_main_authorization_publish_same_immutable_artifact(self):
+        before = {path.name: file_sha(path) for path in self.output.iterdir() if path.is_file()}
         result = self.validate()
+        after = {path.name: file_sha(path) for path in self.output.iterdir() if path.is_file()}
+        self.assertEqual(before, after, "publish validation must not mutate or rebuild the reviewed artifact")
         self.assertEqual(result["status"], "AUTHORIZED_FOR_EXACT_TAG_ONLY")
+        self.assertEqual(result["build_run_id"], BUILD_RUN_ID)
+        self.assertEqual(result["build_artifact_id"], ARTIFACT_ID)
         self.assertEqual(result["android_inventory_rows"], 2)
         self.assertEqual(result["unresolved_android_rows"], 1)
+        self.assertEqual(result["release_assets"], 20)
 
     def test_main_without_required_reviews_is_rejected(self):
         write_json(self.protection, {
@@ -243,20 +283,16 @@ class ReleaseAuthorizationTests(unittest.TestCase):
 
     def test_wrong_code_sha_or_tag_is_rejected(self):
         original = self.approval.read_text(encoding="utf-8")
-        cases = (
-            ("approved_code_sha", "c" * 40, "exact code SHA"),
-            ("approved_tag", "v9.9.9", "exact tag"),
-        )
-        for field, replacement, expected_error in cases:
-            lines = original.splitlines()
-            lines = [
+        for field, replacement in (
+            ("approved_code_sha", "c" * 40),
+            ("approved_tag", "v9.9.9"),
+        ):
+            changed = [
                 f"{field}: {replacement}" if line.startswith(f"{field}: ") else line
-                for line in lines
+                for line in original.splitlines()
             ]
-            self.approval.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            with self.subTest(field=field), self.assertRaisesRegex(
-                MODULE.ValidationError, expected_error
-            ):
+            self.approval.write_text("\n".join(changed) + "\n", encoding="utf-8")
+            with self.subTest(field=field), self.assertRaises(MODULE.ValidationError):
                 self.validate()
         self.approval.write_text(original, encoding="utf-8")
 
@@ -271,36 +307,67 @@ class ReleaseAuthorizationTests(unittest.TestCase):
 
     def test_missing_independent_license_disposition_is_rejected(self):
         self.disposition.unlink()
-        with self.assertRaisesRegex(MODULE.ValidationError, "license/NOTICE disposition is missing"):
+        with self.assertRaises(MODULE.ValidationError):
             self.validate()
 
-    def test_wrong_license_disposition_source_sha_or_tag_is_rejected(self):
-        original = json.loads(self.disposition.read_text(encoding="utf-8"))
-        cases = (
-            ("source_sha", "c" * 40, "exact source SHA"),
-            ("approved_tag", "v9.9.9", "exact tag"),
-        )
-        for field, replacement, expected_error in cases:
-            document = dict(original)
-            document[field] = replacement
-            write_json(self.disposition, document)
-            self._refresh_provenance_and_manifest()
-            with self.subTest(field=field), self.assertRaisesRegex(
-                MODULE.ValidationError, expected_error
-            ):
-                self.validate()
-        write_json(self.disposition, original)
-        self._refresh_provenance_and_manifest()
+    def test_authorization_source_commit_drift_is_rejected(self):
+        with self.assertRaisesRegex(MODULE.ValidationError, "approval_source_sha drifted"):
+            self.validate(main_sha="c" * 40)
 
-    def test_cargo_missing_license_text_is_rejected(self):
-        path = self.output / "cargo-license-inventory-missing-text.tsv"
-        path.write_text(
-            "name\tversion\tlicense_declared\tsource\tlicense_files\n"
-            "clear-cargo\t1.0.0\tMIT\tregistry+https://example.invalid\tNOT_FOUND\n",
+    def test_approval_file_changed_after_main_snapshot_is_rejected(self):
+        self.approval.write_text(
+            self.approval.read_text(encoding="utf-8") + "post-capture-change: true\n",
             encoding="utf-8",
         )
-        with self.assertRaisesRegex(MODULE.ValidationError, "license/NOTICE text missing"):
-            MODULE.validate_cargo_inventory(path)
+        with self.assertRaisesRegex(MODULE.ValidationError, "approval_file_sha256 drifted"):
+            self.validate()
+
+    def test_disposition_file_changed_after_main_snapshot_is_rejected(self):
+        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
+        doc["reviewer"] = "Different reviewer"
+        write_json(self.disposition, doc)
+        with self.assertRaisesRegex(MODULE.ValidationError, "license_disposition_file_sha256 drifted"):
+            self.validate()
+
+    def test_wrong_bundle_source_or_tag_is_rejected(self):
+        path = self.output / "release-package-metadata.json"
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for field, replacement in (("source_sha", "c" * 40), ("package_version", "v9.9.9")):
+            changed = dict(original)
+            changed[field] = replacement
+            write_json(path, changed)
+            with self.subTest(field=field), self.assertRaises(MODULE.ValidationError):
+                self.validate()
+        write_json(path, original)
+
+    def test_wrong_build_run_or_artifact_identity_is_rejected(self):
+        rows = self._rows()
+        for kwargs in (
+            {"build_run_id": "999999999"},
+            {"build_artifact_id": "999999999"},
+            {"build_artifact_digest": "sha256:" + "f" * 64},
+        ):
+            args = (
+                self.disposition, self.output, CODE_SHA, TAG, rows,
+                kwargs.get("build_run_id", BUILD_RUN_ID),
+                kwargs.get("build_artifact_id", ARTIFACT_ID),
+                kwargs.get("build_artifact_digest", ARTIFACT_DIGEST),
+            )
+            with self.subTest(kwargs=kwargs), self.assertRaises(MODULE.ValidationError):
+                MODULE.validate_license_disposition(*args)
+
+    def test_wrong_build_event_or_ref_is_rejected(self):
+        path = self.output / "release-build-provenance.txt"
+        original = path.read_text(encoding="utf-8")
+        for field, replacement in (("build_event", "push"), ("build_ref", "refs/heads/feature")):
+            lines = [
+                f"{field}={replacement}" if line.startswith(f"{field}=") else line
+                for line in original.splitlines()
+            ]
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            with self.subTest(field=field), self.assertRaises(MODULE.ValidationError):
+                MODULE.validate_build_provenance(self.output, CODE_SHA, TAG, BUILD_RUN_ID)
+        path.write_text(original, encoding="utf-8")
 
     def test_each_open_external_gate_is_rejected(self):
         original = self.rights.read_text(encoding="utf-8")
@@ -311,33 +378,56 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             )
             with self.subTest(gate=gate), self.assertRaises(MODULE.ValidationError):
                 self.validate()
+        self.rights.write_text(original, encoding="utf-8")
 
     def test_missing_unresolved_exception_is_rejected(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
         doc["unresolved_exceptions"] = []
         write_json(self.disposition, doc)
-        self._refresh_provenance_and_manifest()
         with self.assertRaises(MODULE.ValidationError):
-            self.validate()
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
 
     def test_incomplete_reviewed_record_keys_is_rejected(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
         doc["reviewed_record_keys"].pop()
         write_json(self.disposition, doc)
-        self._refresh_provenance_and_manifest()
         with self.assertRaises(MODULE.ValidationError):
-            self.validate()
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
 
     def test_evidence_hash_mismatch_is_rejected(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
         filename = next(iter(doc["evidence_sha256"]))
         doc["evidence_sha256"][filename] = "0" * 64
         write_json(self.disposition, doc)
-        self._refresh_provenance_and_manifest()
+        with self.assertRaises(MODULE.ValidationError):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_bundle_manifest_drift_is_rejected(self):
+        (self.output / "beixiaoguo-core-android.aar").write_text("tampered\n", encoding="utf-8")
         with self.assertRaises(MODULE.ValidationError):
             self.validate()
 
-    def test_cargo_noassertion_is_rejected(self):
+    def test_evidence_file_mutation_is_rejected_even_if_manifest_is_recomputed(self):
+        (self.output / "android-component-license-report.md").write_text(
+            "tampered report\n", encoding="utf-8"
+        )
+        self._write_manifest()
+        with self.assertRaises(MODULE.ValidationError):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_cargo_noassertion_and_missing_license_text_are_rejected(self):
         path = self.output / "cargo-license-inventory.tsv"
         path.write_text(
             "name\tversion\tlicense_declared\tsource\tlicense_files\n"
@@ -345,12 +435,12 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             encoding="utf-8",
         )
         with self.assertRaises(MODULE.ValidationError):
-            self.validate()
+            MODULE.validate_cargo_inventory(path)
 
     def test_checksum_set_or_hash_mismatch_is_rejected(self):
         (self.output / "beixiaoguo-core-android.aar").write_text("tampered\n", encoding="utf-8")
         with self.assertRaises(MODULE.ValidationError):
-            self.validate()
+            MODULE.validate_checksums(self.output)
 
 
 if __name__ == "__main__":

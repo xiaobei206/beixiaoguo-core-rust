@@ -32,7 +32,7 @@ BUNDLE_FILES = (
     "THIRD_PARTY_LICENSES_AND_NOTICES.md",
     "cargo-license-inventory.tsv",
     "release-package-metadata.json",
-    "release-approval-provenance.txt",
+    "release-build-provenance.txt",
     "rust-toolchain-inventory.txt",
     "android-toolchain-inventory.txt",
     "ios-toolchain-inventory.txt",
@@ -46,6 +46,7 @@ BUNDLE_FILES = (
 )
 
 EVIDENCE_FILES = (
+    "release-build-provenance.txt",
     "android-component-license-inventory.tsv",
     "android-component-license-files.zip",
     "android-component-license-report.md",
@@ -239,12 +240,26 @@ def validate_license_disposition(
     code_sha: str,
     tag: str,
     inventory_rows: list[dict[str, str]],
+    build_run_id: str,
+    build_artifact_id: str,
+    build_artifact_digest: str,
 ) -> dict[str, Any]:
     document = read_json(disposition_path, "independent license/NOTICE disposition")
-    require(document.get("schema_version") == 1, "Unsupported license disposition schema_version")
+    require(document.get("schema_version") == 2, "Unsupported license disposition schema_version; expected 2")
     require(document.get("status") == "APPROVED", "Independent license/NOTICE disposition is not APPROVED")
     require(document.get("source_sha") == code_sha, "License disposition is not bound to this exact source SHA")
     require(document.get("approved_tag") == tag, "License disposition is not bound to this exact tag")
+    require(document.get("build_run_id") == build_run_id, "License disposition build_run_id mismatch")
+    require(document.get("build_artifact_id") == build_artifact_id, "License disposition build_artifact_id mismatch")
+    require(document.get("build_artifact_digest") == build_artifact_digest, "License disposition artifact digest mismatch")
+    require(re.fullmatch(r"sha256:[0-9a-f]{64}", build_artifact_digest) is not None,
+            "Build artifact digest must be a GitHub Actions sha256 digest")
+    manifest_path = output / "SHA256SUMS.txt"
+    require(manifest_path.is_file(), "Release bundle SHA256SUMS.txt is missing")
+    require(
+        document.get("bundle_manifest_sha256") == sha256_file(manifest_path),
+        "License disposition bundle manifest SHA-256 mismatch",
+    )
     require(document.get("reviewer_role") == "INDEPENDENT_LICENSE_REVIEWER", "License disposition reviewer is not independent")
     require(isinstance(document.get("reviewer"), str) and len(document["reviewer"].strip()) >= 3,
             "License disposition does not identify its independent reviewer")
@@ -342,6 +357,30 @@ def validate_license_disposition(
     return document
 
 
+def validate_build_provenance(
+    output: Path, code_sha: str, tag: str, build_run_id: str
+) -> dict[str, str]:
+    values = parse_key_value_file(
+        output / "release-build-provenance.txt", "immutable release build provenance"
+    )
+    expected = {
+        "status": "BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW",
+        "source_sha": code_sha,
+        "package_version": tag,
+        "build_run_id": build_run_id,
+        "build_event": "workflow_dispatch",
+        "build_ref": "refs/heads/main",
+        "build_sha": code_sha,
+    }
+    for key, value in expected.items():
+        require(values.get(key) == value, f"Release build provenance {key} mismatch")
+    for key in ("release_workflow_blob_sha", "authorization_validator_blob_sha"):
+        require(
+            re.fullmatch(r"[0-9a-f]{40}", values.get(key, "")) is not None,
+            f"Release build provenance {key} is missing or malformed",
+        )
+    return values
+
 def validate_checksums(output: Path) -> None:
     manifest = output / "SHA256SUMS.txt"
     require(manifest.is_file(), "SHA256SUMS.txt is missing")
@@ -378,6 +417,82 @@ def validate_cargo_inventory(path: Path) -> None:
     require(not unresolved, "Unresolved Cargo license items prevent publication: " + "; ".join(unresolved[:10]))
 
 
+def check_rights_inventory(rights_inventory: Path) -> str:
+    try:
+        rights_text = rights_inventory.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as error:
+        raise ValidationError(f"Cannot read release-rights inventory: {error}") from error
+    for gate in GATES:
+        require(
+            re.search(rf"^{re.escape(gate)}:\s*CLOSED\s*$", rights_text, re.MULTILINE) is not None,
+            f"Release-rights inventory gate is not CLOSED: {gate}",
+        )
+    return rights_text
+
+
+def create_authorization_provenance(
+    release_output: Path,
+    code_sha: str,
+    tag: str,
+    approval_file: Path,
+    license_disposition_file: Path,
+    rights_inventory: Path,
+    main_protection_file: Path,
+    main_source_sha: str,
+    build_run_id: str,
+    build_artifact_id: str,
+    build_artifact_digest: str,
+    output_file: Path,
+) -> dict[str, str]:
+    require(re.fullmatch(r"[0-9a-f]{40}", code_sha) is not None, "Release code SHA is malformed")
+    require(re.fullmatch(r"[0-9a-f]{40}", main_source_sha) is not None, "main source SHA is malformed")
+    require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.]+)?", tag) is not None,
+            "Release tag must be a semantic vX.Y.Z tag")
+    require(build_run_id.isdigit() and int(build_run_id) > 0, "Build run ID is invalid")
+    require(build_artifact_id.isdigit() and int(build_artifact_id) > 0, "Build artifact ID is invalid")
+    require(re.fullmatch(r"sha256:[0-9a-f]{64}", build_artifact_digest) is not None,
+            "Build artifact digest must be a GitHub Actions sha256 digest")
+    output = release_output.resolve()
+    require(output.is_dir(), "Release bundle directory is missing")
+    manifest = output / "SHA256SUMS.txt"
+    require(manifest.is_file(), "Release bundle checksum manifest is missing")
+
+    protection = read_json(main_protection_file, "main branch protection response")
+    check_main_protection(protection)
+    validate_main_approval(approval_file, code_sha, tag, main_source_sha)
+    rights_text = check_rights_inventory(rights_inventory)
+    inventory_rows = parse_inventory(output / "android-component-license-inventory.tsv")
+    validate_build_provenance(output, code_sha, tag, build_run_id)
+    validate_license_disposition(
+        license_disposition_file, output, code_sha, tag, inventory_rows,
+        build_run_id, build_artifact_id, build_artifact_digest,
+    )
+    validate_cargo_inventory(output / "cargo-license-inventory.tsv")
+    validate_checksums(output)
+
+    values = {
+        "status": "APPROVED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE",
+        "approval_ref": "refs/heads/main",
+        "approval_source_sha": main_source_sha,
+        "approval_file_sha256": sha256_file(approval_file),
+        "license_disposition_file_sha256": sha256_file(license_disposition_file),
+        "main_protection_json_sha256": sha256_file(main_protection_file),
+        "rights_inventory_sha256": hashlib.sha256(rights_text.encode("utf-8")).hexdigest(),
+        "approved_code_sha": code_sha,
+        "approved_tag": tag,
+        "build_run_id": build_run_id,
+        "build_artifact_id": build_artifact_id,
+        "build_artifact_digest": build_artifact_digest,
+        "bundle_manifest_sha256": sha256_file(manifest),
+    }
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    output_file.write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()),
+        encoding="utf-8",
+    )
+    return values
+
+
 def validate_release(
     release_output: Path,
     code_sha: str,
@@ -387,12 +502,21 @@ def validate_release(
     rights_inventory: Path,
     main_protection_file: Path,
     main_source_sha: str,
+    authorization_provenance_file: Path,
+    build_run_id: str,
+    build_artifact_id: str,
+    build_artifact_digest: str,
 ) -> dict[str, Any]:
     require(re.fullmatch(r"[0-9a-f]{40}", code_sha) is not None, "Release code SHA is malformed")
+    require(re.fullmatch(r"[0-9a-f]{40}", main_source_sha) is not None, "main source SHA is malformed")
     require(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.]+)?", tag) is not None,
             "Release tag must be a semantic vX.Y.Z tag")
+    require(build_run_id.isdigit() and int(build_run_id) > 0, "Build run ID is invalid")
+    require(build_artifact_id.isdigit() and int(build_artifact_id) > 0, "Build artifact ID is invalid")
+    require(re.fullmatch(r"sha256:[0-9a-f]{64}", build_artifact_digest) is not None,
+            "Build artifact digest must be a GitHub Actions sha256 digest")
     output = release_output.resolve()
-    require(output.is_dir(), "Release output directory is missing")
+    require(output.is_dir(), "Release bundle directory is missing")
     for filename in BUNDLE_FILES:
         require((output / filename).is_file() and (output / filename).stat().st_size > 0,
                 f"Required release asset is missing or empty: {filename}")
@@ -400,45 +524,38 @@ def validate_release(
     protection = read_json(main_protection_file, "main branch protection response")
     check_main_protection(protection)
     approval = validate_main_approval(approval_file, code_sha, tag, main_source_sha)
-    approval_sha = sha256_file(approval_file)
     require(
         license_disposition_file.is_file(),
         f"Required independent license/NOTICE disposition is missing: {license_disposition_file}",
     )
-    disposition_file_sha = sha256_file(license_disposition_file)
-    protection_sha = sha256_file(main_protection_file)
+    rights_text = check_rights_inventory(rights_inventory)
 
-    provenance = parse_key_value_file(output / "release-approval-provenance.txt", "release authorization provenance")
-    required_provenance = (
-        "status", "approval_ref", "approval_source_sha", "approval_file_sha256",
-        "license_disposition_file_sha256", "main_protection_json_sha256",
-        "approved_code_sha", "approved_tag",
+    provenance = parse_key_value_file(
+        authorization_provenance_file, "captured main authorization provenance"
     )
-    missing_provenance = [key for key in required_provenance if not provenance.get(key)]
-    require(not missing_provenance, f"Release approval provenance is missing fields: {', '.join(missing_provenance)}")
-    require(provenance["status"] == "APPROVED_FOR_EXACT_TAG", "Release provenance does not record exact-tag approval")
-    require(provenance["approval_ref"] == "refs/heads/main", "Approval source is not main")
-    require(provenance["approval_source_sha"] == main_source_sha, "main changed between verify and publish jobs; rerun the tag workflow")
-    require(provenance["approval_file_sha256"] == approval_sha, "Maintainer approval changed between verify and publish jobs")
-    require(provenance["license_disposition_file_sha256"] == disposition_file_sha,
-            "Independent license disposition changed between verify and publish jobs")
-    require(provenance["main_protection_json_sha256"] == protection_sha,
-            "main protection policy changed between verify and publish jobs")
-    require(provenance["approved_code_sha"] == code_sha and provenance["approved_tag"] == tag,
-            "Release provenance is not bound to the exact code SHA and tag")
-
-    rights_text = rights_inventory.read_text(encoding="utf-8")
-    for gate in GATES:
-        require(
-            re.search(rf"^{re.escape(gate)}:\s*CLOSED\s*$", rights_text, re.MULTILINE) is not None,
-            f"Release-rights inventory gate is not CLOSED: {gate}",
-        )
+    expected_provenance = {
+        "status": "APPROVED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE",
+        "approval_ref": "refs/heads/main",
+        "approval_source_sha": main_source_sha,
+        "approval_file_sha256": sha256_file(approval_file),
+        "license_disposition_file_sha256": sha256_file(license_disposition_file),
+        "main_protection_json_sha256": sha256_file(main_protection_file),
+        "rights_inventory_sha256": hashlib.sha256(rights_text.encode("utf-8")).hexdigest(),
+        "approved_code_sha": code_sha,
+        "approved_tag": tag,
+        "build_run_id": build_run_id,
+        "build_artifact_id": build_artifact_id,
+        "build_artifact_digest": build_artifact_digest,
+        "bundle_manifest_sha256": sha256_file(output / "SHA256SUMS.txt"),
+    }
+    for key, value in expected_provenance.items():
+        require(provenance.get(key) == value, f"Captured authorization provenance {key} drifted")
 
     package_metadata = read_json(output / "release-package-metadata.json", "release package metadata")
     require(package_metadata.get("source_sha") == code_sha, "Release package metadata source_sha mismatch")
     require(package_metadata.get("package_version") == tag, "Package version label does not match the exact release tag")
     summary = read_json(output / "android-component-license-summary.json", "Android component license summary")
-    require(summary.get("source_sha") == code_sha, "Android component license summary source_sha mismatch")
+    require(summary.get("source_sha") == code_sha, "Android license inventory source SHA mismatch")
     require(summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW",
             "Generated license collector must not self-approve its review status")
     inventory_path = output / "android-component-license-inventory.tsv"
@@ -449,23 +566,44 @@ def validate_release(
     rows = parse_inventory(inventory_path)
     validate_cargo_inventory(output / "cargo-license-inventory.tsv")
     validate_checksums(output)
-    validate_license_disposition(license_disposition_file, output, code_sha, tag, rows)
+    validate_build_provenance(output, code_sha, tag, build_run_id)
+    validate_license_disposition(
+        license_disposition_file, output, code_sha, tag, rows,
+        build_run_id, build_artifact_id, build_artifact_digest,
+    )
     reject_placeholders(approval, "Maintainer source-rights approval")
     return {
         "code_sha": code_sha,
         "tag": tag,
+        "build_run_id": build_run_id,
+        "build_artifact_id": build_artifact_id,
         "android_inventory_rows": len(rows),
         "unresolved_android_rows": sum(1 for row in rows if row_is_unresolved(row)),
         "release_assets": len(BUNDLE_FILES),
         "status": "AUTHORIZED_FOR_EXACT_TAG_ONLY",
     }
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+
     protection_parser = commands.add_parser("check-main-protection")
     protection_parser.add_argument("--file", type=Path, required=True)
+
+    prepare_parser = commands.add_parser("prepare-provenance")
+    prepare_parser.add_argument("--release-output", type=Path, required=True)
+    prepare_parser.add_argument("--code-sha", required=True)
+    prepare_parser.add_argument("--tag", required=True)
+    prepare_parser.add_argument("--approval-file", type=Path, required=True)
+    prepare_parser.add_argument("--license-disposition-file", type=Path, required=True)
+    prepare_parser.add_argument("--rights-inventory", type=Path, required=True)
+    prepare_parser.add_argument("--main-protection-file", type=Path, required=True)
+    prepare_parser.add_argument("--main-source-sha", required=True)
+    prepare_parser.add_argument("--build-run-id", required=True)
+    prepare_parser.add_argument("--build-artifact-id", required=True)
+    prepare_parser.add_argument("--build-artifact-digest", required=True)
+    prepare_parser.add_argument("--output-file", type=Path, required=True)
+
     validate_parser = commands.add_parser("validate")
     validate_parser.add_argument("--release-output", type=Path, required=True)
     validate_parser.add_argument("--code-sha", required=True)
@@ -475,16 +613,32 @@ def main() -> None:
     validate_parser.add_argument("--rights-inventory", type=Path, required=True)
     validate_parser.add_argument("--main-protection-file", type=Path, required=True)
     validate_parser.add_argument("--main-source-sha", required=True)
+    validate_parser.add_argument("--authorization-provenance-file", type=Path, required=True)
+    validate_parser.add_argument("--build-run-id", required=True)
+    validate_parser.add_argument("--build-artifact-id", required=True)
+    validate_parser.add_argument("--build-artifact-digest", required=True)
+
     args = parser.parse_args()
     try:
         if args.command == "check-main-protection":
             check_main_protection(read_json(args.file, "main branch protection response"))
             print("main requires pull-request review and enforces protection for administrators.")
+        elif args.command == "prepare-provenance":
+            values = create_authorization_provenance(
+                args.release_output, args.code_sha, args.tag,
+                args.approval_file, args.license_disposition_file,
+                args.rights_inventory, args.main_protection_file,
+                args.main_source_sha, args.build_run_id, args.build_artifact_id,
+                args.build_artifact_digest, args.output_file,
+            )
+            print(json.dumps({"status": values["status"], "output_file": str(args.output_file)}, indent=2))
         else:
             result = validate_release(
-                args.release_output, args.code_sha, args.tag, args.approval_file,
-                args.license_disposition_file, args.rights_inventory,
-                args.main_protection_file, args.main_source_sha,
+                args.release_output, args.code_sha, args.tag,
+                args.approval_file, args.license_disposition_file,
+                args.rights_inventory, args.main_protection_file,
+                args.main_source_sha, args.authorization_provenance_file,
+                args.build_run_id, args.build_artifact_id, args.build_artifact_digest,
             )
             print(json.dumps(result, indent=2))
     except (ValidationError, OSError, UnicodeError, csv.Error) as error:

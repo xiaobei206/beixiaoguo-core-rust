@@ -3,7 +3,6 @@ name: Release Core SDK
 on:
   push:
     branches: ['rotator/release-pipeline-gates-*']
-    tags: ['v*.*.*']
   pull_request:
     branches: [main]
     paths:
@@ -16,9 +15,35 @@ on:
       - 'deny.toml'
       - 'docs/RELEASE_RIGHTS_INVENTORY.md'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Build an immutable candidate bundle or publish a previously reviewed bundle"
+        required: true
+        type: choice
+        options:
+          - build-candidate
+          - publish-only
+        default: build-candidate
+      source_sha:
+        description: "Exact 40-character source commit SHA"
+        required: true
+        type: string
+      release_tag:
+        description: "Exact semantic release tag, for example v1.2.3"
+        required: true
+        type: string
+      build_run_id:
+        description: "Successful build-candidate workflow run ID (publish-only)"
+        required: false
+        type: string
+      build_artifact_id:
+        description: "Immutable release-candidate-bundle artifact ID (publish-only)"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-pipeline-${{ github.ref }}-${{ github.sha }}
@@ -26,6 +51,7 @@ concurrency:
 
 jobs:
   verify:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'build-candidate' }}
     name: Exact-source checks, parity, headers, docs and SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -34,57 +60,24 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify enforced main review policy for public-tag builds
-        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+          ref: ${{ inputs.source_sha || github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Validate requested immutable release build inputs
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
-          POLICY_TOKEN: ${{ secrets.RELEASE_POLICY_TOKEN }}
+          BUILD_MODE: ${{ inputs.mode }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$POLICY_TOKEN" || { echo "RELEASE_POLICY_TOKEN secret is required for the main protection API check." >&2; exit 1; }
-          export GH_TOKEN="$POLICY_TOKEN"
-          gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
-          python3 bindings/scripts/validate-release-authorization.py check-main-protection --file "$RUNNER_TEMP/main-protection.json"
-      - name: Fail closed on public-tag source-rights and license authorization
-        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f LICENSE
-          grep -q '^MIT License$' LICENSE
-          git fetch --no-tags origin main:refs/remotes/origin/release-approval
-          approval_source_sha="$(git rev-parse refs/remotes/origin/release-approval)"
-          approval="$RUNNER_TEMP/RELEASE_RIGHTS_APPROVAL.md"
-          license_disposition="$RUNNER_TEMP/RELEASE_LICENSE_DISPOSITION.json"
-          git show "$approval_source_sha:docs/RELEASE_RIGHTS_APPROVAL.md" > "$approval"
-          git show "$approval_source_sha:docs/RELEASE_LICENSE_DISPOSITION.json" > "$license_disposition"
-          grep -Fxq 'status: APPROVED' "$approval"
-          grep -Fxq "approved_code_sha: $GITHUB_SHA" "$approval"
-          grep -Fxq "approved_tag: $GITHUB_REF_NAME" "$approval"
-          grep -Eq '^scope: .{20,}$' "$approval"
-          grep -Eq '^authorization_evidence: .{8,}$' "$approval"
-          if grep -Eiq 'TODO|PLACEHOLDER|PENDING|NOT APPROVED' "$approval"; then
-            echo "Approval record contains unresolved placeholder language." >&2
-            exit 1
-          fi
-          for gate in \
-            AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE \
-            PM-FIXTURE-029_GLOBAL_AUDIT \
-            resolved_build_tool_license_gate \
-            NOTICE_ATTRIBUTION_GATE; do
-            grep -Fxq "$gate: CLOSED" docs/RELEASE_RIGHTS_INVENTORY.md
-          done
-          {
-            echo "status=APPROVED_FOR_EXACT_TAG"
-            echo "approval_ref=refs/heads/main"
-            echo "approval_source_sha=$approval_source_sha"
-            echo "approval_file_sha256=$(sha256sum "$approval" | awk '{print $1}')"
-            echo "license_disposition_file_sha256=$(sha256sum "$license_disposition" | awk '{print $1}')"
-            echo "main_protection_json_sha256=$(sha256sum "$RUNNER_TEMP/main-protection.json" | awk '{print $1}')"
-            echo "approved_code_sha=$GITHUB_SHA"
-            echo "approved_tag=$GITHUB_REF_NAME"
-          } > "$RUNNER_TEMP/release-approval-provenance.txt"
+          test "$BUILD_MODE" = "build-candidate"
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "Candidate bundles must be built from main." >&2; exit 1; }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.]+)?$ ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git fetch --no-tags origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_SHA" || { echo "main moved before exact-source bundle build." >&2; exit 1; }
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
@@ -127,13 +120,18 @@ jobs:
       - name: Test fail-closed release authorization gates
         run: python3 bindings/scripts/test-release-authorization.py
       - name: Generate SDK docs, resolved Cargo license inventory and SPDX SBOM
+        env:
+          RELEASE_MODE: ${{ inputs.mode }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            PACKAGE_VERSION="$GITHUB_REF_NAME"
+          SOURCE_SHA="$(git rev-parse HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            test "$RELEASE_MODE" = "build-candidate"
+            PACKAGE_VERSION="$RELEASE_TAG"
           else
-            PACKAGE_VERSION="candidate-$(git rev-parse HEAD)"
+            PACKAGE_VERSION="candidate-$SOURCE_SHA"
           fi
           PACKAGE_OUT="$RUNNER_TEMP/bxg-sdk-package"
           bash bindings/scripts/package-headers-docs.sh "$PACKAGE_VERSION" "$PACKAGE_OUT"
@@ -145,13 +143,8 @@ jobs:
           cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.md" release-output/
           cp "$PACKAGE_OUT/THIRD_PARTY_LICENSES_AND_NOTICES.zip" release-output/
           cp "$PACKAGE_OUT/release-package-metadata.json" release-output/
-          if [[ -s "$RUNNER_TEMP/release-approval-provenance.txt" ]]; then
-            cp "$RUNNER_TEMP/release-approval-provenance.txt" release-output/release-approval-provenance.txt
-          else
-            printf 'status=NOT_APPLICABLE_NON_TAG_CANDIDATE\n' > release-output/release-approval-provenance.txt
-          fi
           {
-            echo "source_sha=$(git rev-parse HEAD)"
+            echo "source_sha=$SOURCE_SHA"
             echo "package_version=$PACKAGE_VERSION"
             echo "workflow_ref=$GITHUB_REF"
             echo "workflow_sha=$GITHUB_SHA"
@@ -161,32 +154,6 @@ jobs:
             cbindgen --version
             echo "dependency_license_action=EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2"
           } > release-output/rust-toolchain-inventory.txt
-      - name: Reject unresolved Cargo licenses on public tag builds
-        if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
-        run: |
-          python3 - release-output/cargo-license-inventory.tsv <<'PY'
-          import csv
-          import sys
-          from pathlib import Path
-
-          path = Path(sys.argv[1])
-          with path.open(newline="", encoding="utf-8") as handle:
-              rows = list(csv.DictReader(handle, delimiter="\t"))
-          unresolved = []
-          for row in rows:
-              license_id = row.get("license_declared", "")
-              license_files = row.get("license_files", "")
-              source = row.get("source", "")
-              if not license_id or license_id == "NOASSERTION":
-                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no declared license")
-              if source.startswith(("registry+", "git+")) and license_files == "NOT_FOUND":
-                  unresolved.append(f"{row.get('name')}@{row.get('version')}: no bundled license/notice text found")
-          if unresolved:
-              print("Unresolved Cargo license inventory items prevent public publication:")
-              print("\n".join(f"- {item}" for item in unresolved))
-              raise SystemExit(1)
-          print(f"Resolved declared license metadata for {len(rows)} Cargo packages.")
-          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-metadata
@@ -195,6 +162,7 @@ jobs:
           retention-days: 14
 
   android-aar:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'build-candidate' }}
     name: Build Android AAR (arm64-v8a and x86_64)
     needs: verify
     runs-on: ubuntu-latest
@@ -202,7 +170,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.source_sha || github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
@@ -272,6 +241,7 @@ jobs:
           retention-days: 14
 
   ios-xcframework:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'build-candidate' }}
     name: Build iOS 15 XCFramework
     needs: verify
     runs-on: macos-15
@@ -279,7 +249,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.source_sha || github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Build and validate iOS 15 device/simulator XCFramework
         run: |
@@ -310,11 +281,17 @@ jobs:
           retention-days: 14
 
   assemble-release-candidate:
-    name: Hash and validate the complete non-publishing release bundle
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'build-candidate' }}
+    name: Freeze and validate the complete non-publishing release bundle
     needs: [verify, android-aar, ios-xcframework]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.source_sha || github.event.pull_request.head.sha || github.sha }}
+          path: source
+          fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-metadata
@@ -327,6 +304,43 @@ jobs:
         with:
           name: release-ios-assets
           path: release-output
+      - name: Bind the immutable bundle to the exact source and build run
+        env:
+          SOURCE_SHA_INPUT: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git -C source rev-parse HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            PACKAGE_VERSION="$RELEASE_TAG"
+            test "$SOURCE_SHA" = "$SOURCE_SHA_INPUT"
+            test "$GITHUB_REF" = "refs/heads/main"
+            test "$GITHUB_SHA" = "$SOURCE_SHA"
+          else
+            PACKAGE_VERSION="candidate-$SOURCE_SHA"
+          fi
+          python3 - "$SOURCE_SHA" "$PACKAGE_VERSION" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          metadata = json.loads(Path("release-output/release-package-metadata.json").read_text(encoding="utf-8"))
+          if metadata.get("source_sha") != sys.argv[1]:
+              raise SystemExit("Package metadata was generated from a different source SHA.")
+          if metadata.get("package_version") != sys.argv[2]:
+              raise SystemExit("Package version does not match the selected source/tag.")
+          PY
+          {
+            echo "status=BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW"
+            echo "source_sha=$SOURCE_SHA"
+            echo "package_version=$PACKAGE_VERSION"
+            echo "build_run_id=$GITHUB_RUN_ID"
+            echo "build_event=$GITHUB_EVENT_NAME"
+            echo "build_ref=$GITHUB_REF"
+            echo "build_sha=$GITHUB_SHA"
+            echo "release_workflow_blob_sha=$(git -C source rev-parse HEAD:.github/workflows/release.yml)"
+            echo "authorization_validator_blob_sha=$(git -C source rev-parse HEAD:bindings/scripts/validate-release-authorization.py)"
+          } > release-output/release-build-provenance.txt
       - name: Validate all package outputs and compute exact asset SHA-256
         shell: bash
         run: |
@@ -341,7 +355,7 @@ jobs:
             THIRD_PARTY_LICENSES_AND_NOTICES.md \
             cargo-license-inventory.tsv \
             release-package-metadata.json \
-            release-approval-provenance.txt \
+            release-build-provenance.txt \
             rust-toolchain-inventory.txt \
             android-toolchain-inventory.txt \
             ios-toolchain-inventory.txt \
@@ -401,71 +415,186 @@ jobs:
           name: release-candidate-bundle
           path: release-output/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
 
   publish-release:
-    name: Publish approved tag and attach verified assets
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: assemble-release-candidate
+    name: Publish only a previously built, independently authorized immutable bundle
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'publish-only' }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.source_sha }}
           path: source
+          fetch-depth: 0
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           path: authorization
+          fetch-depth: 0
+      - name: Validate publish-only inputs, approved tag and immutable pipeline code
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "Publish-only must be dispatched from main." >&2; exit 1; }
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.]+)?$ ]]
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_SHA"
+          git -C authorization fetch --no-tags origin main
+          MAIN_SHA="$(git -C authorization rev-parse HEAD)"
+          test "$MAIN_SHA" = "$(git -C authorization rev-parse origin/main)"
+          git -C authorization fetch --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          TAG_SHA="$(git -C authorization rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          test "$TAG_SHA" = "$SOURCE_SHA" || { echo "Release tag does not point to the reviewed source SHA." >&2; exit 1; }
+          git -C authorization merge-base --is-ancestor "$SOURCE_SHA" HEAD
+          for path in \
+            .github/workflows/release.yml \
+            bindings/scripts/validate-release-authorization.py \
+            bindings/scripts/package-headers-docs.sh \
+            bindings/scripts/collect-gradle-license-inventory.py \
+            docs/RELEASE_RIGHTS_INVENTORY.md; do
+            source_blob="$(git -C source rev-parse "HEAD:$path")"
+            main_blob="$(git -C authorization rev-parse "HEAD:$path")"
+            test "$source_blob" = "$main_blob" || {
+              echo "Release code or rights inventory changed after the bundle was built: $path" >&2
+              exit 1
+            }
+          done
+          echo "MAIN_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+      - name: Verify the exact successful build run and artifact identity
+        id: artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          BUILD_ARTIFACT_ID: ${{ inputs.build_artifact_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > "$RUNNER_TEMP/build-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/build-artifacts.json"
+          python3 - "$RUNNER_TEMP/build-run.json" "$RUNNER_TEMP/build-artifacts.json" "$SOURCE_SHA" "$BUILD_RUN_ID" "$BUILD_ARTIFACT_ID" >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          run = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          artifacts_doc = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+          source_sha, run_id, artifact_id = sys.argv[3:6]
+          if str(run.get("id")) != run_id or run.get("event") != "workflow_dispatch":
+              raise SystemExit("Selected run is not the requested workflow_dispatch build.")
+          if run.get("status") != "completed" or run.get("conclusion") != "success":
+              raise SystemExit("Selected bundle build run did not complete successfully.")
+          if run.get("head_branch") != "main" or run.get("head_sha") != source_sha:
+              raise SystemExit("Selected bundle build run is not bound to the exact main source SHA.")
+          matches = [
+              item for item in artifacts_doc.get("artifacts", [])
+              if str(item.get("id")) == artifact_id
+          ]
+          if len(matches) != 1:
+              raise SystemExit("The supplied artifact ID is not present in the selected build run.")
+          artifact = matches[0]
+          if artifact.get("name") != "release-candidate-bundle" or artifact.get("expired") is not False:
+              raise SystemExit("The selected artifact is not the live release-candidate-bundle.")
+          digest = artifact.get("digest", "")
+          if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+              raise SystemExit("GitHub did not return a valid immutable artifact SHA-256 digest.")
+          print(f"artifact_digest={digest}")
+          PY
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: release-candidate-bundle
+          artifact-ids: ${{ inputs.build_artifact_id }}
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-output
-      - name: Re-verify exact-main protection, rights, license disposition and asset hashes
+      - name: Re-verify current protected-main authorization against the exact bundle
         env:
           POLICY_TOKEN: ${{ secrets.RELEASE_POLICY_TOKEN }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          BUILD_ARTIFACT_ID: ${{ inputs.build_artifact_id }}
+          BUILD_ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact_digest }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "$POLICY_TOKEN" || { echo "RELEASE_POLICY_TOKEN repository secret is required." >&2; exit 1; }
           export GH_TOKEN="$POLICY_TOKEN"
           gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
-          main_source_sha="$(git -C authorization rev-parse HEAD)"
-          python3 source/bindings/scripts/validate-release-authorization.py validate \
+          expected_workflow_blob="$(git -C source rev-parse HEAD:.github/workflows/release.yml)"
+          expected_validator_blob="$(git -C source rev-parse HEAD:bindings/scripts/validate-release-authorization.py)"
+          grep -Fqx "release_workflow_blob_sha=$expected_workflow_blob" release-output/release-build-provenance.txt
+          grep -Fqx "authorization_validator_blob_sha=$expected_validator_blob" release-output/release-build-provenance.txt
+          python3 source/bindings/scripts/validate-release-authorization.py prepare-provenance \
             --release-output release-output \
-            --code-sha "$GITHUB_SHA" \
-            --tag "$GITHUB_REF_NAME" \
+            --code-sha "$SOURCE_SHA" \
+            --tag "$RELEASE_TAG" \
             --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
             --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
             --rights-inventory source/docs/RELEASE_RIGHTS_INVENTORY.md \
             --main-protection-file "$RUNNER_TEMP/main-protection.json" \
-            --main-source-sha "$main_source_sha"
-      - name: Publish GitHub Release only from an authorized tag
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          generate_release_notes: true
-          files: |
-            release-output/beixiaoguo-core-android.aar
-            release-output/BeixiaoguoCore.xcframework.zip
-            release-output/beixiaoguo_core.h
-            release-output/beixiaoguo-core-sdk-docs.zip
-            release-output/beixiaoguo-core-sbom.spdx.json
-            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.zip
-            release-output/THIRD_PARTY_LICENSES_AND_NOTICES.md
-            release-output/cargo-license-inventory.tsv
-            release-output/release-package-metadata.json
-            release-output/release-approval-provenance.txt
-            release-output/rust-toolchain-inventory.txt
-            release-output/android-toolchain-inventory.txt
-            release-output/ios-toolchain-inventory.txt
-            release-output/android-gradle-build-environment.txt
-            release-output/android-runtime-dependencies.txt
-            release-output/android-test-dependencies.txt
-            release-output/android-component-license-inventory.tsv
-            release-output/android-component-license-files.zip
-            release-output/android-component-license-report.md
-            release-output/android-component-license-summary.json
-            release-output/SHA256SUMS.txt
+            --main-source-sha "$MAIN_SHA" \
+            --build-run-id "$BUILD_RUN_ID" \
+            --build-artifact-id "$BUILD_ARTIFACT_ID" \
+            --build-artifact-digest "$BUILD_ARTIFACT_DIGEST" \
+            --output-file "$RUNNER_TEMP/release-authorization-provenance.txt"
+          python3 source/bindings/scripts/validate-release-authorization.py validate \
+            --release-output release-output \
+            --code-sha "$SOURCE_SHA" \
+            --tag "$RELEASE_TAG" \
+            --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
+            --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
+            --rights-inventory source/docs/RELEASE_RIGHTS_INVENTORY.md \
+            --main-protection-file "$RUNNER_TEMP/main-protection.json" \
+            --main-source-sha "$MAIN_SHA" \
+            --authorization-provenance-file "$RUNNER_TEMP/release-authorization-provenance.txt" \
+            --build-run-id "$BUILD_RUN_ID" \
+            --build-artifact-id "$BUILD_ARTIFACT_ID" \
+            --build-artifact-digest "$BUILD_ARTIFACT_DIGEST"
+          LIVE_MAIN_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          test "$LIVE_MAIN_SHA" = "$MAIN_SHA" || { echo "Protected main changed during authorization validation." >&2; exit 1; }
+          git -C authorization fetch --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          test "$(git -C authorization rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$SOURCE_SHA"
+      - name: Publish the reviewed bundle without rebuilding any asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --generate-notes release-output/*
+      - name: Download and verify the actual published asset bytes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/published-assets"
+          gh release download "$RELEASE_TAG" --dir "$RUNNER_TEMP/published-assets"
+          python3 - release-output "$RUNNER_TEMP/published-assets" <<'PY'
+          import hashlib
+          import sys
+          from pathlib import Path
+          expected_dir = Path(sys.argv[1])
+          published_dir = Path(sys.argv[2])
+          expected = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                      for path in expected_dir.iterdir() if path.is_file()}
+          actual_paths = [path for path in published_dir.iterdir() if path.is_file()]
+          actual = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in actual_paths}
+          if set(actual) != set(expected):
+              raise SystemExit(f"Published asset set mismatch: missing={sorted(set(expected)-set(actual))}, extra={sorted(set(actual)-set(expected))}")
+          mismatches = [name for name in expected if expected[name] != actual[name]]
+          if mismatches:
+              raise SystemExit("Published asset SHA-256 mismatch: " + ", ".join(sorted(mismatches)))
+          print(f"Verified {len(actual)} published asset files byte-for-byte against the reviewed immutable bundle.")
+          PY
