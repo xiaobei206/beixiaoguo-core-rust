@@ -2,7 +2,7 @@
 
 state_version: 2
 status: BLOCKED_ON_RIGHTS
-role: DEVELOPER
+role: AUDITOR
 mode: RELEASE_PIPELINE_REMEDIATION
 milestone: POST_M8_RELEASE
 work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
@@ -12,9 +12,9 @@ authorization_to_resume: true
 same_root_failure_streak: 0
 
 latest_live_observation:
-  observed_at_utc: "2026-12-08T20:03:26Z"
+  observed_at_utc: "2026-12-08T20:07:35Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: a47c32e65c4cb6b479fb40cbce86ea9777e34870
+  rotator_state_head_before_checkpoint: 109632cc66da945610e68b0a0aefd04d9fe08ebf
   active_release_branch: rotator/release-pipeline-gates-20261208
   candidate_branch_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
   active_pr:
@@ -29,6 +29,7 @@ latest_live_observation:
     deletions: 29
     mergeable: true
     body_current_head_reference: CURRENT_EXACT_HEAD_9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    body_updated_at: "2026-12-08T20:07:35Z"
   exact_head_ci:
     rust_fast_ci_pr:
       run_id: 48145351936
@@ -49,17 +50,14 @@ latest_live_observation:
       run_id: 48145351745
       head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
       run_attempt: 2
-      status: in_progress
-      conclusion: null
-      verify_job: {id: 147757727564, status: completed, conclusion: success}
-      verify_steps: ALL_SUCCESS_OR_EXPECTED_SKIP
-      expected_non_workflow_dispatch_skip: "Validate requested immutable release build inputs"
-      android_job: {id: 147759443915, status: completed, conclusion: success}
+      status: completed
+      conclusion: success
+      verify_job: {id: 147757727564, status: completed, conclusion: success, all_steps_success_or_expected_skip: true}
+      android_job: {id: 147759443915, status: completed, conclusion: success, aar_and_gradle_license_inventory: success}
       previous_ios_job: {id: 147759444017, conclusion: cancelled, steps: NONE, log_blob: NOT_FOUND}
-      ios_job: {id: 147771698692, status: in_progress, conclusion: null, first_steps: SETUP_CHECKOUT_TOOLCHAIN_SUCCESS, active_step: BUILD_IOS_15_XCFRAMEWORK}
+      ios_job: {id: 147771698692, status: completed, conclusion: success, build_xcframework: success, apple_toolchain_inventory: success, artifact_upload: success}
+      freeze_job: {id: 147773795213, status: completed, conclusion: success, immutable_bundle_validation: success}
       publish_job: {id: 147771821955, status: completed, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING_GUARD}
-      freeze_job: NOT_YET_SCHEDULED_AWAITS_IOS_SUCCESS
-      pending_job: RELEASE_CORE_SDK_PR_IOS_RERUN
     release_core_sdk_push:
       run_id: 48145337598
       head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
@@ -70,15 +68,26 @@ latest_live_observation:
       ios_job: {id: 147759391253, status: completed, conclusion: success}
       bundle_assembly_job: {id: 147762367777, status: completed, conclusion: success}
       publish_job: {id: 147757681377, status: completed, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH_GUARD}
-    observed_ci_failures: NO_CODE_TEST_FAILURES_OBSERVED; PRIOR_IOS_JOB_CANCELLED_BEFORE_ANY_STEP; JOB_ONLY_RERUN_IN_PROGRESS
+    observed_ci_failures: NONE_ON_CURRENT_SHA; PRIOR_IOS_JOB_CANCELLATION_RESOLVED_BY_SUCCESSFUL_JOB_ONLY_RERUN; NO_ROOT_CAUSE_ESTABLISHED
     combined_commit_status_contexts: []
   current_run_artifacts:
     release_core_sdk_pr:
       run_id: 48145351745
+      run_attempt: 2
       artifacts:
+        - {id: 16211210696, name: release-candidate-bundle, bytes: 36591546, digest: "sha256:a823cadb1e92e047e8f3d4adb26ad9b460bec9415eac87a5199c3ad9c39d317d"}
+        - {id: 16210506478, name: release-ios-assets, bytes: 34297868, digest: "sha256:c3fa04369ede147bd55dff1407a984d7d726a31a79c4b377adb1b814d66b7d11"}
         - {id: 16208915190, name: release-android-assets, bytes: 2198690, digest: "sha256:2ad139207c99295c17819140fc410d076fc696e6329c24879615a368ed04e5fa"}
         - {id: 16207262855, name: release-metadata, bytes: 93416, digest: "sha256:71505070046aaf84f38219b789879e78fa7bfd5c6e3a815344ce7a6b614d55ee"}
-      candidate_bundle: NOT_YET_PRESENT; freeze job awaits Release Core SDK PR iOS completion
+      candidate_bundle_verification:
+        outer_zip_sha256: a823cadb1e92e047e8f3d4adb26ad9b460bec9415eac87a5199c3ad9c39d317d
+        entries: 21
+        payload_paths: 20
+        manifest_unique_paths: 20
+        manifest_matches_payload_set: true
+        payload_sha256: 20_of_20_PASS
+        nested_archives: AAR_12_ENTRIES_PASS; XCFRAMEWORK_12_ENTRIES_PASS; SDK_DOCS_8_ENTRIES_PASS; THIRD_PARTY_NOTICES_76_ENTRIES_PASS; ANDROID_COMPONENT_LICENSE_82_ENTRIES_PASS
+        sbom: SPDX_2.3_44_PACKAGES
     mobile_bindings_pr:
       run_id: 48145351825
       ios_artifact: {id: 16209110800, name: beixiaoguo-core-ios15-xcframework, bytes: 35134476, digest: "sha256:a59b2919bcf0cf92ca21d2a4faf11ebb94d1d1c86e7650aa6a9c38ccb258ff7b"}
@@ -89,9 +98,19 @@ latest_live_observation:
   external_rights_license_gates: ALL_FOUR_OPEN_NOT_APPROVED
   merge_release_tag_done_authorized: false
   counters_preserved: {root_attempt_count: 216, strategy_switch_count: 35, infra_failure_count: 3}
-  next_role: DEVELOPER
+  next_role: AUDITOR
   next_task: >-
-    Continue exact-head validation on SHA 9977ed38736cd5e0aa8b56167c6317fc0f6204bc.
+    Independently audit the exact candidate code SHA 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    on rotator/release-pipeline-gates-20261208 / PR #9. Re-fetch live main, rotator-state,
+    branch, PR, complete diff, all candidate file blobs, exact run/job/step evidence and
+    PR artifact 16211210696. Reassess RGL-011 portable ZIP path safety, RGL-012 bounded
+    Cargo license scan completeness and RGL-013 stable review identity; also recheck
+    prior RGL-005 through RGL-010 changes and the full release authorization boundary.
+    Inspect the exact 20 payload files, manifest, hashes, provenance, nested assets,
+    dependency/toolchain evidence and unresolved rights/NOTICE obligations. Record P0/P1/P2
+    findings with path/line, evidence, impact, reproduction and closure criteria. Current
+    SHA finding counts are UNKNOWN until this independent audit completes. Keep all four
+    rights/license gates OPEN; do not merge, tag, publish, create approvals or mark DONE.
     Mobile Bindings CI PR run 48145351825 is fully completed/success, including Android
     emulator/minified Release smoke and iOS 15 XCFramework plus simulator ABI/client-lifecycle
     smoke. Rust Fast CI PR run 48145351936 is green. Release Core SDK branch-push run
@@ -134,11 +153,11 @@ candidate_docs_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
 
 candidate_pr_number: 9
 candidate_branch: rotator/release-pipeline-gates-20261208
-candidate_pr_state: OPEN_DRAFT; RGL-011_RGL-012_RGL-013_REMEDIATION_IMPLEMENTED; EXACT_HEAD_RUST_AND_MOBILE_CI_GREEN; RELEASE_CORE_SDK_PR_IOS_JOB_ONLY_RERUN_IN_PROGRESS; NOT_READY_FOR_AUDIT
+candidate_pr_state: OPEN_DRAFT; RGL-011_RGL-012_RGL-013_REMEDIATION_IMPLEMENTED; EXACT_HEAD_RUST_MOBILE_RELEASE_CI_GREEN; PR_BUNDLE_VERIFIED; FRESH_INDEPENDENT_AUDIT_PENDING
 candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
 candidate_pr_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
 candidate_developer_code_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
-candidate_developer_status: TWO_PHASE_IMMUTABLE_BUNDLE_BUILD_AND_PUBLISH_ONLY; RGL-011_RGL-012_RGL-013_IMPLEMENTED_PENDING_INDEPENDENT_AUDIT; FOUR_GATES_OPEN; PUSH_BUNDLE_FROZEN_AND_VERIFIED; PR_IOS_JOB_RERUN_IN_PROGRESS; PR_FREEZE_JOB_PENDING
+candidate_developer_status: TWO_PHASE_IMMUTABLE_BUNDLE_BUILD_AND_PUBLISH_ONLY; RGL-011_RGL-012_RGL-013_IMPLEMENTED_PENDING_INDEPENDENT_AUDIT; FOUR_GATES_OPEN; PUSH_AND_PR_BUNDLES_FROZEN_AND_VERIFIED; ALL_EXACT_HEAD_CI_GREEN; HANDOFF_TO_INDEPENDENT_AUDITOR
 candidate_pr_changed_files: 8
 candidate_pr_additions: 3491
 candidate_pr_deletions: 29
@@ -174,7 +193,7 @@ previous_candidate_audit_decision: RETURN_TO_DEVELOPER_FOR_RGL_011_RGL_012_RGL_0
 candidate_audit_report_path: NONE_PENDING_FRESH_EXACT_SHA_AUDIT
 candidate_audit_sha: NONE_PENDING_FRESH_EXACT_SHA_AUDIT
 candidate_audit_reviewed_sha: NONE_PENDING_FRESH_EXACT_SHA_AUDIT
-candidate_review_decision: NOT_ELIGIBLE_PENDING_EXACT_HEAD_CI_AND_FRESH_INDEPENDENT_AUDIT
+candidate_review_decision: NOT_ELIGIBLE_PENDING_FRESH_INDEPENDENT_AUDIT
 candidate_reviewed_sha: NONE_PENDING_REMEDIATION
 candidate_reviewed_head_sha: NONE_PENDING_REMEDIATION
 candidate_review_report_path: NONE_PENDING_REVIEW
@@ -204,22 +223,19 @@ active_release_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
 active_milestone_branch: NONE
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
-last_status_refresh_utc: "2026-12-08T20:03:26Z"
+last_status_refresh_utc: "2026-12-08T20:07:35Z"
 
-next_role: DEVELOPER
+next_role: AUDITOR
 next_task: >-
-  Rerun attempt 2 is active for the exact-head Release Core SDK PR iOS job 147771698692 in run
-  48145351745 (head SHA 9977ed38736cd5e0aa8b56167c6317fc0f6204bc). The previous job 147759444017
-  was cancelled before any step started; GitHub exposes no job steps or log blob, so no code
-  failure or infrastructure root cause is established and no failure counter is incremented.
-  Inspect every rerun step through XCFramework build, toolchain inventory and artifact upload.
-  On success, verify the newly scheduled PR freeze job and candidate bundle: exact source SHA,
-  exactly 20 payload paths plus SHA256SUMS.txt, manifest set equality and all 20 payload SHA-256
-  values. Then create a fresh exact-SHA Developer-to-Auditor handoff. Keep all four external
-  rights/license gates OPEN; do not merge, tag, publish, create approval records, or mark DONE.
-handoff_path: NONE_PENDING_REMAINING_EXACT_HEAD_CI_AND_PR_BUNDLE
-handoff_sha: NONE_PENDING_REMAINING_EXACT_HEAD_CI_AND_PR_BUNDLE
-handoff_commit_sha: NONE_PENDING_REMAINING_EXACT_HEAD_CI_AND_PR_BUNDLE
+  Independently review the exact candidate SHA 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+  and the SHA-bound Developer handoff. Re-fetch all live evidence and the full diff; audit
+  RGL-011, RGL-012, RGL-013 and all prior authorization/pipeline controls; verify exact-head
+  CI and the PR-run immutable bundle. Produce a fresh independent Auditor report and handoff.
+  Preserve all four external rights/license gates as OPEN. No merge, tag, publication,
+  approval creation or DONE is authorized.
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-9977ed.md
+handoff_sha: 3b437b7337d116d60e9c95e42d30d468ebac124e
+handoff_commit_sha: b8f119062dd7f45ccc4ba281edeb0a0b267a8fc7
 
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 
@@ -17962,3 +17978,96 @@ next_task: >-
   exact source provenance SHA, exact manifest path set, and all payload SHA-256 values.
   Then prepare the fresh Developer-to-Auditor handoff bound to code SHA
   9977ed38736cd5e0aa8b56167c6317fc0f6204bc. Do not merge, tag, publish or close any gate.
+
+---
+
+## Developer checkpoint — exact-head CI and PR bundle verified; handed to independent Auditor
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-9977ed-HANDOFF-AUDITOR-20261208
+recorded_at_utc: "2026-12-08T20:07:35Z"
+role_at_checkpoint: DEVELOPER
+next_role: AUDITOR
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_before_handoff: 109632cc66da945610e68b0a0aefd04d9fe08ebf
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-9977ed.md
+handoff_blob_sha: 3b437b7337d116d60e9c95e42d30d468ebac124e
+handoff_commit_sha: b8f119062dd7f45ccc4ba281edeb0a0b267a8fc7
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_body_updated_at: "2026-12-08T20:07:35Z"
+
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48145351936, job_id: 147757727990, conclusion: success}
+  mobile_bindings_ci_pr:
+    run_id: 48145351825
+    android_job: {id: 147757904315, conclusion: success}
+    ios_job: {id: 147757905277, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48145351745
+    run_attempt: 2
+    verify_job: {id: 147757727564, conclusion: success}
+    android_job: {id: 147759443915, conclusion: success}
+    cancelled_initial_ios_job: {id: 147759444017, conclusion: cancelled_before_steps, log: NOT_FOUND}
+    ios_rerun_job: {id: 147771698692, conclusion: success}
+    freeze_job: {id: 147773795213, conclusion: success}
+    publish_job: {id: 147771821955, conclusion: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48145337598
+    verify_job: {id: 147757677884, conclusion: success}
+    android_job: {id: 147759391325, conclusion: success}
+    ios_job: {id: 147759391253, conclusion: success}
+    freeze_job: {id: 147762367777, conclusion: success}
+    publish_job: {id: 147757681377, conclusion: skipped_by_non_tag_guard}
+
+pr_bundle:
+  artifact_id: 16211210696
+  size_bytes: 36591546
+  github_digest: "sha256:a823cadb1e92e047e8f3d4adb26ad9b460bec9415eac87a5199c3ad9c39d317d"
+  recomputed_outer_sha256: a823cadb1e92e047e8f3d4adb26ad9b460bec9415eac87a5199c3ad9c39d317d
+  archive_entries: 21
+  payload_count: 20
+  manifest_unique_paths: 20
+  manifest_path_set_matches_payloads: true
+  payload_hashes: 20_of_20_PASS
+  nested_archives: ALL_FIVE_PASS
+  sbom: SPDX_2.3_44_PACKAGES
+  source_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+  build_run_id: 48145351745
+  build_event: pull_request
+  build_ref: refs/pull/9/merge
+  build_sha: 4034d68e2dd55e7ccf070b8f6c6c26758b438cea
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  publishable: false
+
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  ios_initial_cancel_no_steps_no_log: NO_COUNTER_INCREMENT_NO_ROOT_CAUSE
+
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  Independent AUDITOR: perform fresh exact-SHA review of 9977ed38736cd5e0aa8b56167c6317fc0f6204bc,
+  including full diff, all candidate CI and the downloaded PR bundle. Reassess RGL-011/012/013
+  and retained RGL-005 through RGL-010, report P0/P1/P2 with evidence and closure criteria,
+  and preserve all four external rights/license gates OPEN. Do not modify production code/tests
+  or merge, tag, publish, create approval records or mark DONE.
