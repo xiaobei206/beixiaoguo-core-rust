@@ -89,7 +89,7 @@ jobs:
           AVD_INI="$ANDROID_AVD_HOME/$AVD_NAME.ini"
           mkdir -p "$ANDROID_AVD_HOME"
           echo "Creating Android AVD '$AVD_NAME' in '$ANDROID_AVD_HOME'."
-          if ! printf 'no\\n' | "$AVDMANAGER" create avd --force --name "$AVD_NAME" --device pixel_2 \
+          if ! printf 'no\n' | "$AVDMANAGER" create avd --force --name "$AVD_NAME" --device pixel_2 \
             -k "system-images;android-35;google_apis;x86_64" --path "$AVD_DIR"; then
             echo "avdmanager failed to create the Android smoke AVD." >&2
             "$AVDMANAGER" list avd || true
