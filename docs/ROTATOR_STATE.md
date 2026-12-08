@@ -16367,3 +16367,81 @@ local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
 background_worker: NONE
 next_task: >-
   Continue DEVELOPER on this same branch/PR and exact SHA. Live poll of the PR Release run shows its retry Android job success and iOS retry queued; live poll of the push Release run shows its Android retry still in progress at the AAR build step while the prior iOS job was cancelled before executing. The earlier push Android job failed due confirmed Maven/Gradle HTTP 429; do not change code unless the current retry reveals a repeatable defect. After the push parent run is no longer running, retry only its cancelled iOS job, since an earlier immediate retry request was rejected with GitHub 403 while the parent run was active. Verify the exact-head PR/push Release runs, all job/step conclusions, and final release-candidate-bundle artifacts. Verify ZIP/API digests, exact 20-payload set, every SHA256SUMS entry, source SHA/package version/provenance, nested XCFramework contents, and PR-versus-push payloads before updating the PR body and writing the fresh exact-SHA Developer-to-Auditor handoff. Keep every rights gate OPEN; do not merge, tag, publish, close gates, or mark DONE.
+
+
+---
+
+# Developer corrective live checkpoint — Android retry passed; iOS retries queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-ANDROID-RETRY-PASSED-20261208T184208Z
+recorded_at_utc: "2026-12-08T18:42:08.947Z"
+supersedes_status_only: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-RETRY-STATUS-20261208T184002Z
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, event: pull_request, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success}
+  mobile_bindings_ci_pr: {run_id: 48128453211, event: pull_request, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48128453238
+    event: pull_request
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    verify_job: {id: 147710718035, conclusion: success}
+    android_retry_job: {id: 147710612992, conclusion: success}
+    ios_retry_job: {id: 147710607851, status: queued, conclusion: null}
+    bundle_assembly: NOT_YET_PRESENT_OR_ELIGIBLE
+    release_gate: PENDING_IOS_JOB_AND_ASSEMBLY
+  release_core_sdk_push:
+    run_id: 48128435831
+    event: push
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    verify_job: {id: 147713820016, conclusion: success}
+    android_retry_job: {id: 147713821990, conclusion: success}
+    ios_retry_job: {id: 147713819620, status: queued, conclusion: null}
+    bundle_assembly: NOT_YET_PRESENT_OR_ELIGIBLE
+    release_gate: PENDING_IOS_JOB_AND_ASSEMBLY
+retry_resolution:
+  previous_push_android_job: {id: 147699436305, conclusion: failure, cause: CONFIRMED_EXTERNAL_MAVEN_GRADLE_HTTP_429}
+  push_android_retry: {id: 147710596696, conclusion: success}
+  push_android_final_retry: {id: 147713821990, conclusion: success}
+  pr_ios_retry: {id: 147710607851, status: queued}
+  push_ios_retry: {id: 147713819620, status: queued}
+  code_change_for_429: false
+  repeated_engineering_failure: false
+partial_artifacts:
+  pr_release_metadata: {artifact_id: 16198741769, digest: sha256:c775118c8c7c0f758262e8cc2a9e3f705a1d6006cd66346f7948240856a80e7d}
+  pr_release_android_assets: {artifact_id: 16197409475, digest: sha256:3b15887ea67e26ee10ccc111831ccd067510e8ceff35348b52fd6a412fc44731}
+  push_release_metadata: {artifact_id: 16198054433, digest: sha256:ed8773d9b0d5e4c45b9510056023e11a8df129de2c9e9a8d8b1cf06745a616ca}
+  push_release_android_assets: {artifact_id: 16199084057, digest: sha256:2ad9fe2975c422a521aea4e70ed1cc1c3c278b8440c9f3e899f7d0de95c550cb}
+  release_candidate_bundle: NOT_ASSEMBLED_ON_EITHER_RUN
+branch_classification:
+  resident: [main, rotator-state]
+  active_work_branch: rotator/release-pipeline-gates-20261208
+  historical_merged_refs: [rotator/m6-runtime-rpc-20261207, rotator/m7-ffi-mobile-bindings-20261207, rotator/m8-full-audit-release-gates-20261208]
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the same exact candidate SHA. The previously failed push Android AAR job was confirmed to be external Maven/Gradle HTTP 429; the retry completed successfully, and a second exact-head successful push Android job is present. Both Release Core SDK iOS retry jobs are now queued (PR job 147710607851; push job 147713819620). Re-fetch their live status and step results; do not infer failure from queued status or the previous cancelled attempts. When both iOS jobs succeed, verify the Release bundle-assembly jobs appear and complete successfully on the PR and branch-push runs. Download and independently verify the final candidate bundles: artifact digest and ZIP integrity, exactly the required 20 payloads plus SHA256SUMS.txt, every manifest hash, source SHA/package version/provenance, nested XCFramework bytes, and PR-vs-push payload equivalence. Then refresh the stale PR body to exact head f09a80131b9778493b4859e40b8c0a3bc7662e51 and write/read a fresh exact-SHA Developer-to-Auditor handoff/report. Keep all four rights gates OPEN; do not merge, tag, publish, close gates, or mark DONE.
