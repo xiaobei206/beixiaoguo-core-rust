@@ -10163,3 +10163,65 @@ next_task: >-
   618a884dbe1d19a6fac43fd9ed362e8115e58796; otherwise batch-remediate on this same
   M8 branch/PR. Prior audit reviewed only 6ed2ff6c4b167315e3d8128f9245118a62d727c8.
   Do not merge, tag, publish or mark DONE. No background worker exists.
+
+
+## M8 Developer refresh — Android AAR and iOS XCFramework builds in progress
+
+checkpoint_kind: M8_DEVELOPER_FINAL_DOCS_HEAD_PLATFORM_BUILDS_IN_PROGRESS
+checked_after_utc: "2026-12-08T10:57Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 27f26eec203a6494f7785a6fdebd0b4669d48732
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_acceptance_blob_sha: 04050e7969210d4fc0a24f368ddde5d0ed44f8fb
+candidate_pr_head_sha: 618a884dbe1d19a6fac43fd9ed362e8115e58796
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1845
+candidate_pr_deletions: 21
+rust_fast_ci: {run_id: 48044643406, job_id: 147402526371, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", status: completed, conclusion: success, required_steps: [unsafe_panic_policy, format, clippy, build, test, verify_m8, cargo_deny]}
+mobile_bindings_ci: {run_id: 48044643429, head_sha: "618a884dbe1d19a6fac43fd9ed362e8115e58796", status: in_progress, conclusion: null}
+android_job: {job_id: 147402527266, status: in_progress, active_step: "Build and inspect Android AAR", completed_steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle, pinned_header_generator, header_symbols, native_m8_tests], remaining_steps: [aar_build_inspection, kvm, emulator_minified_release_smoke, artifact_upload]}
+ios_job: {job_id: 147402527468, status: in_progress, active_step: "Build and inspect iOS 15 XCFramework", completed_steps: [setup, checkout, rust_toolchain, header_generator, header_symbols, native_m8_tests], remaining_steps: [xcframework_build_inspection, simulator_abi_lifecycle_smoke, artifact_upload]}
+artifacts_for_current_mobile_run: NONE_AT_LAST_CHECK
+previous_docs_head_mobile_ci: {run_id: 48041856346, head_sha: "c2f6de7d5a885f76e593e698f23d051f1782b859", android_job: 147392927346, ios_job: 147392927805, conclusion: success}
+prior_independent_audit: {decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER, p0: 0, p1: 1, p2: 2, reviewed_code_sha: "6ed2ff6c4b167315e3d8128f9245118a62d727c8", report_blob_sha: "57a356831cf636f9b086f10290be269c1e22f78c"}
+current_candidate_audit: PENDING_FRESH_INDEPENDENT_AUDIT
+reviewed_sha: null
+audit_sha_for_current_candidate: null
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+local_toolchain: UNAVAILABLE_CI_ONLY
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: recheck Mobile Bindings run 48044643429 on exact PR head
+  618a884dbe1d19a6fac43fd9ed362e8115e58796. Rust Fast run 48044643406 is completed
+  success on this exact head. Android job 147402527266 has completed setup, SDK/NDK,
+  Gradle, header generation/verification and native/M8 contract tests; AAR build and
+  inspection is running, followed by KVM, emulator/minified Release consumer smoke and
+  artifact upload. iOS job 147402527468 has completed setup, header generation/
+  verification and native/M8 contract tests; iOS 15 XCFramework build/inspection is
+  running, followed by simulator ABI/client lifecycle smoke and artifact upload.
+  No artifacts existed at this refresh. Do not count pending steps as failures.
+  Inspect all steps and exact-run artifacts when jobs complete. On all-pass, prepare
+  fresh DEVELOPER-to-independent-AUDITOR handoff for code SHA
+  81d6043c01e09326491225afee6b2a04e29990b5 and PR/docs head SHA
+  618a884dbe1d19a6fac43fd9ed362e8115e58796. On failure, collect all failed logs and
+  perform one batch on the same branch/PR. Prior audit only reviewed
+  6ed2ff6c4b167315e3d8128f9245118a62d727c8. Do not merge, tag, publish or mark DONE.
+  No background worker exists.
