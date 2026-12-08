@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_developer_code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_IN_PROGRESS_MOBILE_PENDING
+candidate_ci: RUST_FAST_PASS_MOBILE_PENDING
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
 candidate_ci_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_rust_fast_run_id: 47968673996
@@ -5377,5 +5377,55 @@ developer_checkpoint_2026_12_08_kvm:
     - Verify iOS device/simulator XCFramework build, simulator ABI/lifecycle smoke and XCFramework artifact upload.
     - Verify workflow_run.head_sha and each current artifact's ID, size, digest and expiration before independent AUDITOR handoff.
     - Do not treat the superseded 0e60da8 run or artifacts as evidence for the current candidate.
+
+No background worker or future-session execution was started.
+
+
+## Developer CI progress checkpoint — 2026-12-08 02:12 UTC
+
+developer_checkpoint_2026_12_08_exact_head_rust_green:
+  role: DEVELOPER
+  status: M7_REMEDIATION_CI_IN_PROGRESS
+  branch: rotator/m7-ffi-mobile-bindings-20261207
+  pr_number: 7
+  pr_state: OPEN_DRAFT
+  base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  workflow_blob_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
+  exact_head_ci:
+    rust_fast:
+      run_id: 47968673996
+      job_id: 147148861124
+      head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+      status: completed
+      conclusion: success
+      required_steps:
+        - Verify release panic and unsafe policy
+        - Format
+        - Clippy
+        - Build
+        - Test
+        - Dependency license and advisory checks
+      dependency_check: advisories=ok; bans=ok; licenses=ok; sources=ok
+      test_count: 242
+      failed_tests: 0
+    mobile_bindings:
+      run_id: 47968673858
+      head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+      status: pending
+      conclusion: null
+      jobs: []
+      artifacts: NOT_YET_AVAILABLE
+  candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+  next_role: DEVELOPER
+  unfinished:
+    - Exact-head Mobile Bindings run 47968673858 remains pending with no jobs assigned; no platform conclusion or current-head artifacts are available.
+    - After Mobile Bindings starts, inspect every job and step, including Android KVM access, emulator ADB registration/boot, packaged JNI instrumentation and AAR upload, plus iOS XCFramework/simulator smoke and artifact upload.
+    - Verify workflow run head_sha and each current artifact's ID, size, digest and expiration.
+    - Only after all exact-head CI/platform evidence passes may DEVELOPER hand off to independent AUDITOR.
+    - Do not substitute evidence or artifacts from superseded SHA 0e60da89b5148a15fdcc5303bad88119e7b6cc4d.
 
 No background worker or future-session execution was started.
