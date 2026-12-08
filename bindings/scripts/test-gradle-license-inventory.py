@@ -444,6 +444,43 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             "license_text_status": status,
         }))
 
+    def test_corrupt_deflate_license_member_is_recorded_as_unresolved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            module_dir = (
+                Path(temp) / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            )
+            module_dir.mkdir(parents=True)
+            archive_path = module_dir / "demo-lib-1.2.3.jar"
+            with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", b"synthetic deflate license " * 128)
+
+            with ZipFile(archive_path) as archive:
+                member = archive.getinfo("META-INF/LICENSE")
+                local_header_offset = member.header_offset
+                archive.fp.seek(local_header_offset)
+                local_header = archive.fp.read(30)
+                self.assertEqual(local_header[:4], b"PK\x03\x04")
+                filename_length = int.from_bytes(local_header[26:28], "little")
+                extra_length = int.from_bytes(local_header[28:30], "little")
+                data_offset = local_header_offset + 30 + filename_length + extra_length
+                self.assertGreater(member.compress_size, 0)
+
+            with archive_path.open("r+b") as handle:
+                handle.seek(data_offset)
+                handle.write(b"\xff" * min(16, member.compress_size))
+
+            texts, status, omissions = MODULE.collect_license_texts(
+                Path(temp) / "cache", "org.example", "demo-lib", "1.2.3"
+            )
+
+        self.assertEqual(texts, [])
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(any("META-INF/LICENSE" in item and "error" in item.lower() for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
     def test_cached_archive_file_count_cap_stops_and_marks_scan_unresolved(self):
         with tempfile.TemporaryDirectory() as temp:
             module_dir = (

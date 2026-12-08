@@ -10,8 +10,10 @@ import argparse
 import csv
 import hashlib
 import json
+import lzma
 import os
 import re
+import zlib
 import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
@@ -527,7 +529,16 @@ def collect_license_texts(
                         continue
                     try:
                         data = read_zip_member_bounded(archive, info)
-                    except (BadZipFile, EOFError, OSError, KeyError, RuntimeError, ValueError) as exc:
+                    except (
+                        BadZipFile,
+                        EOFError,
+                        OSError,
+                        KeyError,
+                        RuntimeError,
+                        ValueError,
+                        lzma.LZMAError,
+                        zlib.error,
+                    ) as exc:
                         scan_truncated = True
                         record_scan_truncation(
                             f"{package.name}!/{member_name}: candidate LICENSE/NOTICE member "
