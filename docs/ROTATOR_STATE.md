@@ -3,7 +3,7 @@
 state_version: 2
 status: M7_REMEDIATION_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M7_AVD_HOME_REMEDIATION_CI_RECHECK
+mode: M7_KVM_PERMISSION_REMEDIATION_CI_RECHECK
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 152
+root_attempt_count: 153
 strategy_switch_count: 19
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
-candidate_developer_code_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+candidate_pr_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+candidate_developer_code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_CI_IN_PROGRESS
-candidate_workflow_sha: 0ef199ada9097154a7e785b405a2ea9bfc53651e
-candidate_ci_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
-candidate_rust_fast_run_id: 47967906979
-candidate_mobile_bindings_run_id: 47967907010
+candidate_ci: RUST_FAST_IN_PROGRESS_MOBILE_PENDING
+candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
+candidate_ci_head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+candidate_rust_fast_run_id: 47968673996
+candidate_mobile_bindings_run_id: 47968673858
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -5295,5 +5295,87 @@ next_task: >-
   green, independently verify evidence, refresh final artifact details in the PR
   and hand off to independent AUDITOR. Do not self-audit, Reviewer-handoff,
   merge, tag, or Release prematurely.
+
+No background worker or future-session execution was started.
+
+
+## Developer live checkpoint — 2026-12-08 02:11 UTC
+
+developer_checkpoint_2026_12_08_kvm:
+  role: DEVELOPER
+  status: M7_REMEDIATION_CI_IN_PROGRESS
+  mode: M7_KVM_PERMISSION_REMEDIATION_CI_RECHECK
+  work_item_id: M7-FFI-MOBILE-001
+  branch: rotator/m7-ffi-mobile-bindings-20261207
+  pr_number: 7
+  pr_state: OPEN_DRAFT
+  base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+  code_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+  workflow_blob_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
+  acceptance_doc_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+  main_docs:
+    policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+    agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+    roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+    parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+    main_acceptance_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
+    go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+  exact_head_ci:
+    rust_fast:
+      run_id: 47968673996
+      job_id: 147148861124
+      head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+      status: in_progress
+      active_step_at_checkpoint: Build
+      previously_completed_steps: [release_panic_unsafe_policy, format, clippy]
+    mobile_bindings:
+      run_id: 47968673858
+      head_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+      status: pending
+      jobs: []
+      artifacts: NOT_YET_AVAILABLE
+  superseded_candidate_failure:
+    sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+    mobile_run_id: 47967907010
+    android_job_id: 147146407323
+    failed_step: Boot Android emulator and execute packaged JNI smoke tests
+    completed_before_failure:
+      - AVD creation in pinned ANDROID_AVD_HOME
+      - AVD .ini and config.ini existence checks
+      - AVD discovery/listing
+      - Android AAR build and inspection
+    root_cause: >-
+      Android emulator exited before ADB registration because the ubuntu-latest
+      runner user lacked permission to access /dev/kvm; x86_64 emulation requires
+      hardware acceleration. This is distinct from the previous AVD discovery
+      failure and is classified as an engineering workflow-configuration defect,
+      not an infrastructure outage.
+    not_reached: [ADB_registration, emulator_boot, connectedDebugAndroidTest, AAR_upload]
+    evidence: GitHub Actions job log 147146407323; exact head 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+  remediation:
+    commit_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+    changed_path: .github/workflows/mobile-bindings-ci.yml
+    changes:
+      - Add documented KVM udev rule and explicit device-node permission on ephemeral runner.
+      - Verify /dev/kvm is a character device and readable/writable.
+      - Run emulator -accel-check before creating/launching the Android emulator.
+    production_code_changed: false
+    tests_or_assertions_weakened: false
+  failure_counters:
+    root_attempt_count: 153
+    strategy_switch_count: 19
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+  audit_sha: null
+  reviewed_sha: null
+  merge_authorized: false
+  release_authorized: false
+  next_role: DEVELOPER
+  unfinished:
+    - Verify exact-head Rust Fast CI run 47968673996 to completed/success and inspect all required steps.
+    - Verify exact-head Mobile Bindings CI run 47968673858; Android must complete KVM, AVD, ADB boot, packaged JNI instrumentation and AAR upload.
+    - Verify iOS device/simulator XCFramework build, simulator ABI/lifecycle smoke and XCFramework artifact upload.
+    - Verify workflow_run.head_sha and each current artifact's ID, size, digest and expiration before independent AUDITOR handoff.
+    - Do not treat the superseded 0e60da8 run or artifacts as evidence for the current candidate.
 
 No background worker or future-session execution was started.
