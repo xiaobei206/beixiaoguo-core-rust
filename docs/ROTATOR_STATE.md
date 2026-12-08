@@ -2662,3 +2662,96 @@ next_task: >-
   consolidated remediation batch on the same branch/PR. Do not merge, self-audit or
   release.
 
+
+
+## M7 developer progress / MSRV correction checkpoint — candidate 4459e6fb (2026-12-07)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_CI_FAILURE_AND_REVISED_CANDIDATE
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+status: M7_REMEDIATION_IN_PROGRESS
+role: DEVELOPER
+next_role: DEVELOPER
+mode: M7_SINGLE_BATCH_REMEDIATION
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: e804bbbd04b105d98fd8f003a6df4661f33099c5
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+
+previous_exact_head_failure:
+  head_sha: f0a3f0fd68b992c80bef47436dab943f7f527e25
+  rust_run_id: 47957230088
+  rust_job_id: 147110184099
+  status: completed
+  conclusion: failure
+  failed_step: Clippy
+  exact_diagnostic: >-
+    AtomicU64::try_update is stable since Rust 1.95 but the crate MSRV is Rust 1.85;
+    Clippy incompatible_msrv rejected this API under -D warnings. Format passed. This is
+    an engineering/MSRV compatibility failure, not an infrastructure failure.
+  mobile_run_id: 47957230121
+  status_at_transition: in_progress
+  note: >-
+    Superseded by the new candidate before all platform jobs completed; it is not treated
+    as a passing or failing platform result.
+
+latest_exact_head_ci:
+  head_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+  rust_fast:
+    run_id: 47957524739
+    status_at_checkpoint: queued
+    conclusion: null
+  mobile_bindings:
+    run_id: 47957524758
+    status_at_checkpoint: pending
+    conclusion: null
+
+remediation_code_change:
+  commit_sha: 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+  path: crates/core-ffi/src/lib.rs
+  change: >-
+    Replaced both deprecated fetch_update and MSRV-incompatible try_update with an
+    explicit compare_exchange_weak loop. It preserves the nonzero/checked-add overflow
+    behavior and AcqRel/Acquire ordering while retaining Rust 1.85 compatibility.
+  no_msrv_change: true
+
+failure_recovery_and_RCA_update:
+  root_attempt_count: 149
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 0
+  counter_update: >-
+    +1 engineering candidate failure since previous 148; +1 substantive strategy switch
+    from newer atomic helper APIs to a compare_exchange_weak loop to preserve declared
+    Rust 1.85 MSRV; same-root streak moves from 1 to 0 because the latest root is a
+    distinct incompatible-MSRV diagnostic; infrastructure count remains 1.
+  failed_candidate_sha_history_append:
+    - {sha: f0a3f0fd68b992c80bef47436dab943f7f527e25, rust_run: 47957230088, cause: Clippy incompatible_msrv; try_update unavailable under Rust 1.85 MSRV}
+  revised_strategy: >-
+    Do not accept a lint suggestion without checking the workspace MSRV. Preserve MSRV
+    via the stable compare_exchange_weak primitive; exact-head CI remains the authority
+    for Format, Clippy, Build, Test, license/advisory, ABI/header, platform packaging,
+    and runtime smoke. Collect all jobs/logs before subsequent code changes.
+  counters_not_reset: true
+
+local_preflight: NOT_RUN; no local cargo/rustfmt/Android SDK/Xcode execution is claimed.
+background_worker: NONE
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-07-developer-progress-4459e6fb.md
+handoff_required: false
+next_task: >-
+  DEVELOPER: Check exact Rust Fast CI run 47957524739 and Mobile Bindings CI run
+  47957524758 on 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9. Verify all job/step
+  conclusions and logs. If all gates pass, prepare a full developer-to-AUDITOR handoff
+  and request independent review of this exact code SHA. If any step fails, batch the
+  remaining engineering fixes, preserve MSRV 1.85 and all KEEPs, and rerun exact-head CI.
+  Do not merge, self-audit, or release.
