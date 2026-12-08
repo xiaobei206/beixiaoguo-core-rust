@@ -11629,3 +11629,14 @@ next_task: >-
   new-head run unless it exists. After the batch, hand off directly to REVIEWER
   for a focused inventory/diff/current-head check. No merge, tag, publication,
   DONE, branch cleanup gate or background worker.
+
+
+## Rotator checkpoint metadata correction — reviewer timestamp
+
+checked_at_utc: "2026-12-08T13:05:37.297Z"
+correction_scope: "Timestamp metadata only; the preceding M8 Reviewer decision, evidence, role and next_task are unchanged."
+supersedes_metadata_value: "M8 Reviewer checkpoint checked_after_utc 2026-12-08T13:15:00Z"
+corrected_interpretation: "The preceding checkpoint's 13:15Z value was a forward-estimated timestamp and must not be read as the actual write time. The Reviewer decision and evidence were written before this correction at the current runtime time."
+role: REVIEWER
+next_role: DEVELOPER
+next_task: "Continue the existing M8 documentation-only correction described in the immediately preceding Reviewer checkpoint."
