@@ -18371,3 +18371,122 @@ next_task: >-
   are successful. Once all applicable iOS jobs pass, recheck PR #9 and hand the
   exact SHA to an independent AUDITOR. If any fail, batch-fix on the same branch
   and PR. Do not self-audit, merge, tag, publish or close rights gates.
+
+
+
+## Developer checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — EXACT_97EC5_CI_GREEN_HANDOFF_TO_AUDITOR
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-97EC5CDE-CI-GREEN-TO-AUDITOR-20261208
+recorded_at_utc: "2026-12-08T20:56:46.264Z"
+role_at_checkpoint: DEVELOPER
+next_role: AUDITOR
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+candidate_diff_files: 8
+pr_body_current_head_reference: UPDATED_TO_97EC5CDE; OLD_9977_CI_AND_ARTIFACT_SECTIONS_LABELLED_HISTORICAL
+developer_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-developer-to-auditor-97ec5cde.md
+developer_handoff_blob_sha: 0554611dd3d48247c97713e1f204c20b11f1b1d1
+remediation_status: DEVELOPER_BATCH_COMPLETE_EXACT_SHA_CI_GREEN
+remediated_findings:
+  RGL-014: IMPLEMENTED_CARGO_ANCESTOR_AND_FINAL_ZIP_PATH_VALIDATION_WITH_SYNTHETIC_BACKSLASH_ANCESTOR_FIXTURE
+  RGL-015: IMPLEMENTED_CANONICAL_FOUR_FIELD_REVIEW_IDENTITY_AND_REAL_PRODUCER_VALIDATOR_INTEGRATION_TEST
+  RGL-016: IMPLEMENTED_BOUNDED_CAP_OMISSION_COUNTS_SAMPLES_AND_PARTIAL_UNRESOLVED_STATUSES_WITH_THREE_CAP_TESTS
+exact_sha_ci:
+  rust_fast_ci_pr:
+    run_id: 48155480481
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    job_id: 147793532027
+    conclusion: success
+  mobile_bindings_ci_pr:
+    run_id: 48155480460
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    android_job: {id: 147793713214, conclusion: success}
+    ios_job: {id: 147793712695, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48155480504
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793532756, conclusion: success}
+    android_job: {id: 147794918255, conclusion: success}
+    ios_job: {id: 147794918239, conclusion: success}
+    freeze_job: {id: 147800070453, conclusion: success}
+    publish_job: {id: 147793535491, conclusion: skipped_by_pr_guard}
+  release_core_sdk_push:
+    run_id: 48155466073
+    head_sha: 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+    verify_job: {id: 147793486081, conclusion: success}
+    android_job: {id: 147794867130, conclusion: success}
+    ios_job: {id: 147794867170, conclusion: success}
+    freeze_job: {id: 147800293228, conclusion: success}
+    publish_job: {id: 147793489461, conclusion: skipped_by_non_tag_guard}
+candidate_pr_artifact:
+  run_id: 48155480504
+  artifact_id: 16213212204
+  size_bytes: 36591519
+  github_digest: sha256:4096fdfa8e7c058f6cd5f1fb1274aa4f986150222768092bd055b464d25cfec0
+  recomputed_outer_sha256: 4096fdfa8e7c058f6cd5f1fb1274aa4f986150222768092bd055b464d25cfec0
+  outer_zip_entries: 21
+  payload_paths: 20
+  manifest_paths: 20
+  payload_hashes: 20_of_20_PASS
+  nested_archives: AAR_12_PASS; XCFRAMEWORK_12_PASS; SDK_DOCS_8_PASS; CARGO_NOTICES_76_PASS; ANDROID_COMPONENT_LICENSES_82_PASS
+  provenance: PULL_REQUEST_EVENT_NON_PUBLISHING
+release_metadata:
+  artifact_id: 16214075061
+  sha256: 761276af428ce8f2be5ffbd031207e5a6ab4fc02ff35e281b3ba644d72ba0732
+  cargo_packages: 44
+  copied_cargo_license_files: 73
+  unresolved_cargo_items: 40
+  spdx_packages: 44
+android_license_evidence:
+  artifact_id: 16212882031
+  sha256: be240f09a9674effdb813808029f5ec29d875df4b5ffe6511f5381e5582a2b72
+  resolved_gradle_coordinates: 171
+  inventory_rows: 185
+  license_notice_texts_copied: 81
+  noassertion_rows: 18
+  resolved_modules_without_copied_text: 111
+  sdk_packages_found: 5
+  sdk_packages_missing: 0
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+main_authorization_files:
+  docs/RELEASE_RIGHTS_APPROVAL.md: NOT_FOUND
+  docs/RELEASE_LICENSE_DISPOSITION.json: NOT_FOUND
+branch_protection:
+  status: NOT_VERIFIED
+  last_live_api_result: 403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+failure_accounting: PRESERVED_NO_NEW_INFRASTRUCTURE_OR_CI_FAILURE
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  AUDITOR: independently audit exact candidate SHA 97ec5cdeaeabdd11b6ea859af8c01cd48ebc2fbd
+  on rotator/release-pipeline-gates-20261208 / PR #9. Re-read the full current diff and all
+  current file blobs, policy/AGENTS/ROADMAP/parity baselines, current rotator-state and this
+  handoff; independently verify exact-SHA CI runs/jobs/steps and candidate artifacts.
+  Reassess closure of RGL-014/015/016 and prior RGL-005 through RGL-013, inspect security,
+  resource caps, rights/notice/fixture evidence and full release authorization boundary.
+  Record P0/P1/P2 with IDs, line references, evidence, impact, reproduction and closure
+  criteria. Do not modify production code/tests or self-approve. Keep PR #9 DRAFT and all
+  four external rights/license gates OPEN. Do not merge, tag, publish, create approval
+  records, close gates or mark DONE.
+
