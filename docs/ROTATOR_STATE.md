@@ -14161,3 +14161,109 @@ next_task: >-
   a safe dedicated leaf and proving unrelated siblings survive. Preserve four external gates OPEN,
   preserve all failure counters, run all applicable CI on the new exact head, rebuild/verify the
   bundle, and hand off to a fresh AUDITOR. Do not merge, tag, publish, approve rights or mark DONE.
+
+
+# Latest DEVELOPER checkpoint — audit remediation committed; exact-head CI and bundle verification continuing
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-CI-IN-PROGRESS
+recorded_at_utc: "2026-12-08T17:17:20.899Z"
+role_at_checkpoint: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status_at_checkpoint: REMEDIATION_BATCH_COMMITTED; RUST_FAST_PR_PASS; RELEASE_VERIFY_PR_PASS; PLATFORM_CI_AND_BUNDLES_PENDING; NO_FRESH_AUDIT_HANDOFF
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 028e7888e503ab21d1b9fc630c1f08547b891add
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_docs_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_pr_diff: {changed_files: 8, additions: 3002, deletions: 29}
+candidate_commit_message: "fix(release): close workflow identity and fail-closed gate gaps"
+candidate_parent_sha: d9f176334dffa7699ccf828e258d785097301e71
+candidate_release_workflow_blob_sha: 6daced485023a0609a4dd11f136376f533b6b15e
+candidate_validator_blob_sha: f520787ca75e9ec094417770afe713fa82c51d1c
+candidate_auth_test_blob_sha: cb526cba0486f2132edfb4816fd6b1d5824efd9f
+candidate_package_script_blob_sha: 52911b21fe7b9c0368cc67332ec25b999ee93717
+candidate_package_test_blob_sha: 97adc8b5ecf0893f30f8fa38f1bb63a90615633e
+candidate_rights_inventory_blob_sha: 365f5c9da0b940b414e0df3c1a56087a91c6c73f
+parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+parity_acceptance_blob_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+remediation:
+  RGL-005: CLOSED_TECHNICALLY_PENDING_INDEPENDENT_AUDIT; publish-only verifies exact workflow path .github/workflows/release.yml and immutable workflow_id 442972753, in addition to run/event/status/main/source/artifact identity; synthetic wrong-path and wrong-id regression added.
+  RGL-006: CLOSED_TECHNICALLY_PENDING_INDEPENDENT_AUDIT; canonical title/blank/Status/four-gate block, exact ordered one-per-gate CLOSED, duplicate/conflict rejection; flat approval and key-value provenance parser reject duplicate keys; synthetic regressions added.
+  RGL-007: CLOSED_TECHNICALLY_PENDING_INDEPENDENT_AUDIT; package output confined to dedicated direct child under safe root, symlink/unowned path rejected, ownership marker required before cleanup; tests verify sibling docs/licenses/meta sentinels survive and unsafe parent/unowned output refusal.
+exact_head_ci:
+  head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+  rust_fast_pr: {run_id: 48115590577, job_id: 147651994510, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48115590465
+    workflow_status: IN_PROGRESS
+    verify_job: {id: 147651995232, conclusion: success}
+    android_job: {id: 147653213046, status: in_progress, conclusion: null}
+    ios_job: {id: 147653213183, status: in_progress, conclusion: null}
+    bundle_job: PENDING_PLATFORM_JOBS
+    publish_job: {id: 147651999176, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING}
+  release_core_sdk_push:
+    run_id: 48115570158
+    workflow_status: IN_PROGRESS
+    verify_job: {id: 147651925856, conclusion: success}
+    android_job: {id: 147653662050, status: in_progress, conclusion: null}
+    ios_job: {id: 147653661841, status: queued, conclusion: null}
+    bundle_job: PENDING_PLATFORM_JOBS
+    publish_job: {id: 147651928280, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  mobile_bindings_pr:
+    run_id: 48115590204
+    workflow_status: QUEUED
+    android_job: {id: 147651994588, status: in_progress, conclusion: null}
+    ios_job: {id: 147651995529, status: queued, conclusion: null}
+  observed_exact_head_ci_failures: NONE
+  release_pr_metadata_artifact: {run_id: 48115590465, artifact_id: 16190624543, name: release-metadata, bytes: 92464, sha256: 19e21d31ae57eeafb584cde431dcc3aa033f70f1d1f7fbe3033f00618d9539b4}
+  release_push_metadata_artifact: {run_id: 48115570158, artifact_id: 16191143943, name: release-metadata, bytes: 92451, sha256: 5927fe11fd41e83ef69e090eff1cd490cdda7af7aca55fa579df73704c661d6d}
+  release_candidate_bundles: NOT_YET_ASSEMBLED; no 20-payload bundle checksum claim
+previous_audit:
+  report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-d9f1763.md
+  report_blob_sha: a7845f9c1e90623cc52cee6fb0b3b7d7a83e2f66
+  audited_candidate_sha: d9f176334dffa7699ccf828e258d785097301e71
+  disposition: RETURN_TO_DEVELOPER; this report is not an audit of current candidate SHA f420fc73b3f79aedc832103e538c47f81a3cc67d
+pr_body: UPDATED_TO_CURRENT_SHA_AND_PARTIAL_CI_STATUS_AT_2026-12-08T17:16:20Z
+pr_reviews: NONE
+pr_review_threads: NONE
+pr_review_comments: NONE
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED; API_READ_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN_secret: NOT_VERIFIED; NOT_READABLE_BY_CURRENT_CONNECTOR
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+  repository_releases_api: EMPTY
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  DEVELOPER: continue from exact candidate SHA f420fc73b3f79aedc832103e538c47f81a3cc67d on the existing branch and PR #9.
+  Re-fetch main, rotator-state, branch/PR and every exact-head Actions run/job/step. Monitor and verify
+  Rust Fast CI (run 48115590577 already success), Release Core SDK PR (48115590465), Release Core SDK
+  branch push (48115570158) and Mobile Bindings PR (48115590204). If a failure appears, collect every
+  failed job/step/log, classify root cause and remediate in one batch without resetting counters.
+  Complete Android/iOS platform jobs and both Release bundle assemblies. Download both finished
+  20-payload candidate artifacts and independently verify archive integrity, exact payload set,
+  source SHA/package version, provenance and all SHA256SUMS hashes. Then write a fresh exact-SHA
+  DEVELOPER-to-AUDITOR handoff/report pointer on rotator-state and set next_role AUDITOR.
+  Keep all four rights gates OPEN. No merge, tag, publish, rights approval, Reviewer acceptance or DONE.
