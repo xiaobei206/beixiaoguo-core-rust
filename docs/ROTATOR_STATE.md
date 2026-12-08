@@ -14267,3 +14267,147 @@ next_task: >-
   source SHA/package version, provenance and all SHA256SUMS hashes. Then write a fresh exact-SHA
   DEVELOPER-to-AUDITOR handoff/report pointer on rotator-state and set next_role AUDITOR.
   Keep all four rights gates OPEN. No merge, tag, publish, rights approval, Reviewer acceptance or DONE.
+
+
+# Latest DEVELOPER checkpoint — PR candidate bundle verified; exact-head iOS jobs still queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-PR-BUNDLE-VERIFIED-IOS-QUEUED-20261208172357
+recorded_at_utc: "2026-12-08T17:23:57Z"
+role_at_checkpoint: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status_at_checkpoint: RELEASE_PR_CI_AND_BUNDLE_VERIFIED; PUSH_RELEASE_IOS_QUEUED; MOBILE_IOS_QUEUED; AUDITOR_HANDOFF_PENDING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 6339572d5ebb0ff207647e7f45bde2d15dd6910b
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_docs_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_pr_diff: {changed_files: 8, additions: 3002, deletions: 29}
+candidate_release_workflow_blob_sha: 6daced485023a0609a4dd11f136376f533b6b15e
+candidate_validator_blob_sha: f520787ca75e9ec094417770afe713fa82c51d1c
+candidate_auth_test_blob_sha: cb526cba0486f2132edfb4816fd6b1d5824efd9f
+candidate_package_script_blob_sha: 52911b21fe7b9c0368cc67332ec25b999ee93717
+candidate_package_test_blob_sha: 97adc8b5ecf0893f30f8fa38f1bb63a90615633e
+candidate_gradle_collector_blob_sha: cc9f7c51b5ac4e52ed147194753f590a47229ff3
+candidate_rights_inventory_blob_sha: 365f5c9da0b940b414e0df3c1a56087a91c6c73f
+parity_matrix_blob_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+parity_acceptance_blob_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+remediation:
+  RGL-005: IMPLEMENTED_PENDING_FRESH_INDEPENDENT_AUDIT; publish-only validates exact Release workflow path .github/workflows/release.yml and immutable workflow_id 442972753, along with run/event/status/main/source/artifact identity; synthetic wrong-path and wrong-id regressions are in the candidate.
+  RGL-006: IMPLEMENTED_PENDING_FRESH_INDEPENDENT_AUDIT; parser requires canonical top-level title/status/four-gate block in fixed order, one occurrence per gate, rejects conflicting/duplicate declarations; approval and key/value provenance parsers reject duplicate keys; synthetic regressions included.
+  RGL-007: IMPLEMENTED_PENDING_FRESH_INDEPENDENT_AUDIT; package output confined to a dedicated direct child under safe root; symlink and unowned pre-existing paths refused; cleanup restricted to owned generated paths; tests protect docs/licenses/meta sibling sentinels.
+exact_head_ci:
+  head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+  rust_fast_pr:
+    run_id: 48115590577
+    workflow_status: completed
+    conclusion: success
+    job: {id: 147651994510, status: completed, conclusion: success}
+    required_steps: unsafe/panic policy, Format, Clippy, Build, Test, M8 fixture/package verifier, cargo-deny all success
+  release_core_sdk_pr:
+    run_id: 48115590465
+    workflow_status: completed
+    conclusion: success
+    verify_job: {id: 147651995232, conclusion: success}
+    android_job: {id: 147653213046, conclusion: success}
+    ios_job: {id: 147653213183, conclusion: success}
+    bundle_job: {id: 147655976197, conclusion: success}
+    publish_job: {id: 147651999176, conclusion: skipped, reason: PULL_REQUEST_NON_PUBLISHING}
+  release_core_sdk_push:
+    run_id: 48115570158
+    workflow_status: queued
+    conclusion: null
+    verify_job: {id: 147651925856, conclusion: success}
+    android_job: {id: 147653662050, conclusion: success}
+    ios_job: {id: 147653661841, status: queued, conclusion: null}
+    bundle_job: PENDING_IOS_JOB
+    publish_job: {id: 147651928280, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  mobile_bindings_pr:
+    run_id: 48115590204
+    workflow_status: queued
+    conclusion: null
+    android_job: {id: 147651994588, conclusion: success, emulator_release_aar_smoke: success}
+    ios_job: {id: 147651995529, status: queued, conclusion: null}
+  observed_exact_head_ci_failures: NONE
+candidate_bundles:
+  pr:
+    run_id: 48115590465
+    artifact_id: 16191429225
+    artifact_name: release-candidate-bundle
+    archive_bytes: 36591332
+    github_artifact_digest: sha256:d2584c9bb8bebc57c30aa5c4f3241d1d550c4d629905776c30cc9ca45be2298b
+    downloaded_archive_sha256: d2584c9bb8bebc57c30aa5c4f3241d1d550c4d629905776c30cc9ca45be2298b
+    zip_integrity: PASS
+    archive_entries: 21
+    payload_files: 20
+    manifest_entries: 20
+    manifest_exact_payload_set: true
+    recomputed_hashes: 20_OF_20_PASS
+    metadata_source_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    package_version: candidate-f420fc73b3f79aedc832103e538c47f81a3cc67d
+    provenance_event: pull_request
+    provenance_ref: refs/pull/9/merge
+    provenance_build_sha: 888e75d12bd861018d3c90354062d4162f1e1fe3
+    classification: PR_CI_EVIDENCE_NOT_PUBLISHABLE_WORKFLOW_DISPATCH_MAIN_BUNDLE
+  push:
+    run_id: 48115570158
+    artifact_id: NOT_YET_CREATED
+    status: PENDING_IOS_AND_ASSEMBLY
+  cross_run_comparison:
+    status: PENDING_PUSH_BUNDLE
+android_license_evidence_pr_bundle:
+  source_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+  inventory_rows: 185
+  resolved_gradle_coordinates: 171
+  cached_license_notice_texts_copied: 81
+  noassertion_license_rows: 18
+  modules_without_copied_license_text: 111
+  expected_sdk_packages: 5
+  found_sdk_packages: 5
+  review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  legal_or_rights_approval: NONE
+previous_audit:
+  report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-d9f1763.md
+  report_blob_sha: a7845f9c1e90623cc52cee6fb0b3b7d7a83e2f66
+  audited_candidate_sha: d9f176334dffa7699ccf828e258d785097301e71
+  disposition: RETURN_TO_DEVELOPER; NOT_AUDIT_OF_CURRENT_CANDIDATE
+pr_body: UPDATED_WITH_CURRENT_PARTIAL_AND_PR_BUNDLE_EVIDENCE
+pr_reviews: NONE
+pr_review_threads: NONE
+pr_review_comments: NONE
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED; API_READ_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN_secret: NOT_VERIFIED; NOT_READABLE_BY_CURRENT_CONNECTOR
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+  repository_releases_api: EMPTY
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  DEVELOPER: continue from exact candidate SHA f420fc73b3f79aedc832103e538c47f81a3cc67d on the existing branch and PR #9.
+  Re-fetch current main, rotator-state HEAD, PR #9 and exact-head workflow runs/jobs/steps. Continue polling only by the next Rotator invocation; do not claim a background worker.
+  Inspect completion of Mobile Bindings PR run 48115590204 / iOS job 147651995529 and Release branch-push run 48115570158 / iOS job 147653661841. On any completed failure, collect every failed job/step/log and perform one consolidated remediation batch; no failure is currently observed.
+  When branch-push Release iOS succeeds, verify the completed 20-payload bundle artifact, its GitHub archive digest, ZIP integrity, exact manifest file set, all 20 recomputed payload hashes, source SHA/package version/provenance, then compare PR and push payloads including inner XCFramework file contents.
+  After both exact-head Release bundles and Mobile Bindings CI are fully verified, write a fresh DEVELOPER-to-AUDITOR handoff and report on rotator-state for exact SHA f420fc73b3f79aedc832103e538c47f81a3cc67d. Do not reuse the prior audit on d9f176334dffa7699ccf828e258d785097301e71.
+  Preserve all four rights gates OPEN, all failure counters and the prohibition on merge/tag/publication/rights approval/DONE. No next Milestone branch is applicable while this Release work item remains active.
+
