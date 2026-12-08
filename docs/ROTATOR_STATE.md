@@ -16188,3 +16188,92 @@ local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
 background_worker: NONE
 next_task: >-
   Continue DEVELOPER on the existing branch and PR. All currently completed required checks are green on exact SHA f09a80131b9778493b4859e40b8c0a3bc7662e51 except the branch-push Android AAR job, which failed from confirmed external Maven/Gradle registry HTTP 429; the PR Android AAR job passed. Both Release Core SDK runs still show iOS jobs queued and the overall runs are not completed, so the failed branch-push Android retry precondition is not yet met. Do not change source code for this external throttle. Re-fetch live runs/jobs; when the parent run completes, rerun only Android job 147699436305. Then verify successful iOS jobs, final bundle assembly, artifact digest/integrity, exact payload list, source SHA/package version/provenance, all manifest hashes, and PR-versus-push payload comparison including nested XCFramework files. Once all applicable exact-head evidence is complete, write a fresh SHA-bound Developer-to-Auditor handoff/report and reread it. Keep every rights gate OPEN; do not merge, tag, publish, approve rights, close gates or mark DONE.
+
+
+---
+
+# Developer partial artifact verification — exact-SHA metadata and Android evidence
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-PARTIAL-ARTIFACT-VERIFY-202612081833
+recorded_at_utc: "2026-12-08T18:33:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 705e7253a72926c09be921de64935acc4bb4dc89
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+downloaded_artifact_integrity:
+  pr_release_metadata:
+    artifact_id: 16198741769
+    api_digest: sha256:c775118c8c7c0f758262e8cc2a9e3f705a1d6006cd66346f7948240856a80e7d
+    downloaded_zip_sha256: c775118c8c7c0f758262e8cc2a9e3f705a1d6006cd66346f7948240856a80e7d
+    zip_integrity: PASS
+    entries: 8
+    source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+    cargo_package_count: 44
+    copied_package_license_files: 73
+    unresolved_cargo_items: 0
+    source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  push_release_metadata:
+    artifact_id: 16198054433
+    api_digest: sha256:ed8773d9b0d5e4c45b9510056023e11a8df129de2c9e9a8d8b1cf06745a616ca
+    downloaded_zip_sha256: ed8773d9b0d5e4c45b9510056023e11a8df129de2c9e9a8d8b1cf06745a616ca
+    zip_integrity: PASS
+    entries: 8
+    source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    package_version: candidate-f09a80131b9778493b4859e40b8c0a3bc7662e51
+    cargo_package_count: 44
+    copied_package_license_files: 73
+    unresolved_cargo_items: 0
+    source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  android_pr_assets:
+    artifact_id: 16197409475
+    api_digest: sha256:3b15887ea67e26ee10ccc111831ccd067510e8ceff35348b52fd6a412fc44731
+    downloaded_zip_sha256: 3b15887ea67e26ee10ccc111831ccd067510e8ceff35348b52fd6a412fc44731
+    zip_integrity: PASS
+    entries: 9
+    source_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    aar_sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4
+    aar_integrity: PASS
+    aar_entry_count: 12
+    native_libraries:
+      - jni/arm64-v8a/libbxg_jni.so
+      - jni/arm64-v8a/libcore_ffi.so
+      - jni/x86_64/libbxg_jni.so
+      - jni/x86_64/libcore_ffi.so
+    android_license_summary:
+      inventory_rows: 185
+      resolved_gradle_coordinates: 171
+      cached_license_notice_texts_copied: 81
+      rows_with_noassertion_license_metadata: 18
+      resolved_modules_without_copied_license_text: 111
+      android_sdk_packages_expected: 5
+      android_sdk_packages_found: 5
+      unresolved_items_present: true
+    nested_license_archive:
+      zip_integrity: PASS
+      entries_including_readme: 82
+  pr_vs_push_partial_metadata:
+    cargo_license_inventory_bytes_identical: true
+    sbom_package_count_each: 44
+    sbom_spdx_version: SPDX-2.3
+    sbom_differences: ["creationInfo.created only (18:20:02Z PR vs 18:19:58Z push)"]
+    android_full_bundle_comparison: NOT_POSSIBLE_YET_PUSH_AAR_FAILED_AND_IOS_QUEUED
+  rights_gates:
+    AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+    PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+    resolved_build_tool_license_gate: OPEN
+    NOTICE_ATTRIBUTION_GATE: OPEN
+  interpretation:
+    - "Artifact ZIP digests match the GitHub API artifact digest and ZIP integrity checks pass."
+    - "Package metadata and toolchain inventories bind to exact source SHA f09a80131b9778493b4859e40b8c0a3bc7662e51 and expected candidate version."
+    - "Android artifact has arm64-v8a and x86_64 JNI/Core FFI libraries, but the Android dependency inventory still has 18 NOASSERTION rows and 111 modules lacking copied license/NOTICE text; these are unresolved review evidence, not approval."
+    - "Partial PR/push metadata consistency does not replace final release-candidate-bundle verification or the independent license/source-rights decision."
+    - "No merge, tag, public Release or asset publication is authorized."
+next_task: >-
+  Continue DEVELOPER on the existing branch/PR. Re-fetch exact-head Release Core SDK run 48128453238 and push run 48128435831; as of this checkpoint both overall runs remain queued, both iOS jobs remain queued, and push Android job 147699436305 failed solely on Maven/Gradle HTTP 429 while PR Android job passed. Do not alter code for that external throttle. After the push parent run completes, retry only its failed Android job. Once both Release workflows' iOS and assembly jobs complete successfully and the branch-push release-candidate-bundle exists, verify its artifact digest, ZIP integrity, exact payload set, every manifest hash, metadata/source SHA/version/provenance, nested XCFramework payloads and PR-vs-push payload equivalence. Only then write and verify a fresh exact-SHA Developer-to-Auditor handoff/report. Keep all four rights gates OPEN; do not merge, tag, publish or mark DONE.
