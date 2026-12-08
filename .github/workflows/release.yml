@@ -426,4 +426,8 @@ jobs:
             release-output/android-gradle-build-environment.txt
             release-output/android-runtime-dependencies.txt
             release-output/android-test-dependencies.txt
+            release-output/android-component-license-inventory.tsv
+            release-output/android-component-license-files.zip
+            release-output/android-component-license-report.md
+            release-output/android-component-license-summary.json
             release-output/SHA256SUMS.txt
