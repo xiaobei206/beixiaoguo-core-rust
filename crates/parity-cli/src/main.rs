@@ -934,6 +934,10 @@ fn fixture_urls_are_reserved(content: &str) -> bool {
             .to_ascii_lowercase();
         let reserved = host == "localhost"
             || host == "127.0.0.1"
+            || host == "example"
+            || host.ends_with(".example")
+            || host == "test"
+            || host.ends_with(".test")
             || host == "example.com"
             || host.ends_with(".example.com")
             || host == "example.net"
@@ -1139,7 +1143,7 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         || gradle.contains("minSdk = 23")
         || !build_script.contains("aarch64-linux-android24-clang")
         || !build_script.contains("x86_64-linux-android24-clang")
-        || !android_docs.contains("minSdk 24")
+        || !android_docs.contains("minSdk = 24")
         || !android_docs.contains("arm64-v8a")
         || !android_docs.contains("x86_64")
     {
