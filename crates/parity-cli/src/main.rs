@@ -1042,10 +1042,12 @@ fn fixture_urls_are_reserved(content: &str) -> bool {
             let byte = bytes[end];
             if end == authority_start && byte == b'[' {
                 inside_ipv6_literal = true;
-            } else if byte == b']' && inside_ipv6_literal {
-                inside_ipv6_literal = false;
-            } else if byte == b']' && !inside_ipv6_literal {
-                break;
+            } else if byte == b']' {
+                if inside_ipv6_literal {
+                    inside_ipv6_literal = false;
+                } else {
+                    break;
+                }
             } else if byte.is_ascii_whitespace()
                 || matches!(
                     byte,
