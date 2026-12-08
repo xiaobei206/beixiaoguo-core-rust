@@ -1,4 +1,5 @@
 import Foundation
+import BeixiaoguoCoreC
 import UIKit
 import Darwin
 
