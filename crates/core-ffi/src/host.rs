@@ -64,7 +64,6 @@ pub struct CallbackHost {
     sign: Option<BxgHostJsonCallback>,
     registration_encode: Option<BxgHostJsonCallback>,
     cancel_all: Option<BxgHostVoidCallback>,
-    close: Option<BxgHostVoidCallback>,
     notifications: Sender<LifecycleNotification>,
     lifecycle: Arc<CallbackLifecycleShared>,
 }
@@ -137,15 +136,13 @@ impl CallbackHost {
                 while let Ok(notification) = receiver.recv() {
                     match notification {
                         LifecycleNotification::CancelAll => {
-                            {
-                                let mut state = lock_callback_lifecycle(&worker_lifecycle);
-                                state.cancel_pending = false;
-                            }
                             if let Some(callback) = cancel_callback {
                                 // SAFETY: callback context ownership stays with Core
                                 // until the ordered Close notification completes.
                                 unsafe { callback(context.0) };
                             }
+                            let mut state = lock_callback_lifecycle(&worker_lifecycle);
+                            state.cancel_pending = false;
                         }
                         LifecycleNotification::Close => {
                             if let Some(callback) = close_callback {
@@ -181,7 +178,6 @@ impl CallbackHost {
             sign: callbacks.sign,
             registration_encode: callbacks.registration_encode,
             cancel_all: callbacks.cancel_all,
-            close: callbacks.close,
             notifications,
             lifecycle,
         }))
