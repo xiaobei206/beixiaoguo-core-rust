@@ -117,6 +117,7 @@ python3 - "$ROOT" "$OUT_DIR" "$VERSION" <<'PY'
 import csv
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -157,6 +158,61 @@ def write_zip_entry(archive, path, arcname):
     info.external_attr = (0o100644 & 0xFFFF) << 16
     archive.writestr(info, Path(path).read_bytes())
 
+MAX_LICENSE_SCAN_DEPTH = 4
+MAX_LICENSE_SCAN_ENTRIES = 5000
+MAX_LICENSE_FILES_PER_PACKAGE = 128
+MAX_LICENSE_FILE_BYTES = 1_000_000
+MAX_LICENSE_TOTAL_BYTES = 8_000_000
+LICENSE_NAME_PREFIXES = ("license", "licence", "copying", "notice", "patents", "copyright")
+LICENSE_DIRECTORY_NAMES = {
+    "license", "licenses", "licence", "licences", "notice", "notices", "legal",
+    "third_party_licenses", "third-party-licenses", "thirdpartylicenses",
+    "licenses-and-notices",
+}
+LICENSE_TEXT_SUFFIXES = {"", ".txt", ".md", ".rst", ".html", ".htm", ".xml", ".json", ".yaml", ".yml", ".spdx", ".adoc"}
+SKIPPED_SCAN_DIRECTORIES = {".git", ".hg", ".svn", ".cargo", "target", "build", "dist", "node_modules"}
+
+
+def safe_declared_license_path(package_root: Path, declared_path: str) -> tuple[str, Path]:
+    if not declared_path or "\\" in declared_path:
+        raise ValueError("empty or non-portable path")
+    raw_path = Path(declared_path)
+    if not raw_path.is_absolute() and ".." in raw_path.parts:
+        raise ValueError("path traversal")
+    candidate = raw_path if raw_path.is_absolute() else package_root / raw_path
+    try:
+        relative = candidate.relative_to(package_root)
+    except ValueError as error:
+        raise ValueError("path leaves package root") from error
+    if not relative.parts or any(part in {"", ".", ".."} or "\\" in part for part in relative.parts):
+        raise ValueError("unsafe relative path")
+    current = package_root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("symlink path")
+    resolved = current.resolve(strict=True)
+    try:
+        resolved.relative_to(package_root)
+    except ValueError as error:
+        raise ValueError("resolved path leaves package root") from error
+    if not resolved.is_file():
+        raise ValueError("not a regular file")
+    if resolved.stat().st_size > MAX_LICENSE_FILE_BYTES:
+        raise ValueError("license file exceeds size cap")
+    return relative.as_posix(), resolved
+
+
+def is_conventional_license_path(relative: Path) -> bool:
+    filename = relative.name.lower()
+    if filename.startswith(LICENSE_NAME_PREFIXES):
+        return True
+    in_license_directory = any(
+        part.lower() in LICENSE_DIRECTORY_NAMES for part in relative.parts[:-1]
+    )
+    return in_license_directory and relative.suffix.lower() in LICENSE_TEXT_SUFFIXES
+
+
 for package in packages:
     name = package["name"]
     package_version = package["version"]
@@ -164,7 +220,7 @@ for package in packages:
     declared_license = package.get("license") or "NOASSERTION"
     key = (name, package_version, source)
     checksum = lock_checksums.get(key, "")
-    manifest_dir = Path(package["manifest_path"]).parent
+    manifest_dir = Path(package["manifest_path"]).parent.resolve()
     try:
         manifest_dir.relative_to(root)
         is_workspace = source is None
@@ -172,27 +228,146 @@ for package in packages:
         is_workspace = False
 
     package_license_files = []
+    collection_incomplete = False
     if is_workspace and declared_license != "NOASSERTION":
         package_license_files = ["licenses/PROJECT-LICENSE-MIT.txt"]
     elif not is_workspace and manifest_dir.is_dir():
-        candidates = []
-        for entry in manifest_dir.iterdir():
-            low = entry.name.lower()
-            if entry.is_file() and (
-                low.startswith(("license", "copying", "notice", "patents", "copyright"))
-                and entry.stat().st_size <= 1_000_000
-            ):
-                candidates.append(entry)
-        if candidates:
-            target_dir = out / "licenses" / "cargo" / f"{safe_component(name)}-{safe_component(package_version)}"
-            target_dir.mkdir(parents=True, exist_ok=True)
-            for entry in sorted(candidates, key=lambda p: p.name.lower()):
-                target = target_dir / entry.name
-                shutil.copy2(entry, target)
-                package_license_files.append(target.relative_to(out).as_posix())
-                copied_license_files.append(target.relative_to(out).as_posix())
+        package_root = manifest_dir.resolve()
+        candidates: dict[str, Path] = {}
+        declared_license_file = package.get("license_file")
+        if declared_license_file:
+            try:
+                relative, source_path = safe_declared_license_path(
+                    package_root, str(declared_license_file)
+                )
+                candidates[relative] = source_path
+            except (OSError, RuntimeError, ValueError) as error:
+                collection_incomplete = True
+                unresolved.append(
+                    f"{name}@{package_version}: manifest license_file is missing or unsafe ({error})"
+                )
 
-    license_files_field = ";".join(package_license_files) if package_license_files else "NOT_FOUND"
+        scanned_entries = 0
+        scan_truncated = False
+        depth_truncated = False
+        for current, directory_names, file_names in os.walk(
+            package_root, topdown=True, followlinks=False
+        ):
+            current_path = Path(current)
+            depth = len(current_path.relative_to(package_root).parts)
+            scanned_entries += len(directory_names) + len(file_names)
+            if scanned_entries > MAX_LICENSE_SCAN_ENTRIES:
+                scan_truncated = True
+                break
+            if depth >= MAX_LICENSE_SCAN_DEPTH and any(
+                directory_name.lower() in LICENSE_DIRECTORY_NAMES
+                for directory_name in directory_names
+            ):
+                depth_truncated = True
+
+            safe_directories = []
+            if depth < MAX_LICENSE_SCAN_DEPTH:
+                for directory_name in sorted(directory_names, key=lambda value: (value.casefold(), value)):
+                    directory_path = current_path / directory_name
+                    if directory_path.is_symlink():
+                        if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
+                            collection_incomplete = True
+                            unresolved.append(
+                                f"{name}@{package_version}: symlink license directory omitted from collection"
+                            )
+                        continue
+                    if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
+                        continue
+                    try:
+                        resolved_directory = directory_path.resolve(strict=True)
+                        resolved_directory.relative_to(package_root)
+                    except (OSError, RuntimeError, ValueError):
+                        continue
+                    if resolved_directory.is_dir():
+                        safe_directories.append(directory_name)
+            directory_names[:] = safe_directories
+
+            for file_name in sorted(file_names, key=lambda value: (value.casefold(), value)):
+                source_path = current_path / file_name
+                if "\\" in file_name:
+                    continue
+                relative = source_path.relative_to(package_root)
+                if source_path.is_symlink():
+                    if is_conventional_license_path(relative):
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: symlink license/NOTICE path omitted from collection"
+                        )
+                    continue
+                if not source_path.is_file():
+                    continue
+                if len(relative.parts) > MAX_LICENSE_SCAN_DEPTH + 1:
+                    continue
+                if not is_conventional_license_path(relative):
+                    continue
+                try:
+                    resolved_source = source_path.resolve(strict=True)
+                    resolved_source.relative_to(package_root)
+                    size = resolved_source.stat().st_size
+                except (OSError, RuntimeError, ValueError):
+                    collection_incomplete = True
+                    unresolved.append(
+                        f"{name}@{package_version}: unsafe conventional license/NOTICE path skipped"
+                    )
+                    continue
+                if size > MAX_LICENSE_FILE_BYTES:
+                    collection_incomplete = True
+                    unresolved.append(
+                        f"{name}@{package_version}: conventional license/NOTICE file exceeds size cap"
+                    )
+                    continue
+                candidates[relative.as_posix()] = resolved_source
+
+        if scan_truncated:
+            collection_incomplete = True
+            unresolved.append(
+                f"{name}@{package_version}: nested license/NOTICE scan reached the {MAX_LICENSE_SCAN_ENTRIES}-entry cap"
+            )
+        if depth_truncated:
+            collection_incomplete = True
+            unresolved.append(
+                f"{name}@{package_version}: nested license/NOTICE scan reached the depth-{MAX_LICENSE_SCAN_DEPTH} cap"
+            )
+
+        ordered_candidates = sorted(
+            candidates.items(), key=lambda item: (item[0].casefold(), item[0])
+        )
+        if len(ordered_candidates) > MAX_LICENSE_FILES_PER_PACKAGE:
+            collection_incomplete = True
+            unresolved.append(
+                f"{name}@{package_version}: nested license/NOTICE files exceed the {MAX_LICENSE_FILES_PER_PACKAGE}-file cap"
+            )
+            ordered_candidates = ordered_candidates[:MAX_LICENSE_FILES_PER_PACKAGE]
+
+        target_dir = out / "licenses" / "cargo" / f"{safe_component(name)}-{safe_component(package_version)}"
+        copied_bytes = 0
+        for relative_name, source_path in ordered_candidates:
+            size = source_path.stat().st_size
+            if copied_bytes + size > MAX_LICENSE_TOTAL_BYTES:
+                collection_incomplete = True
+                unresolved.append(
+                    f"{name}@{package_version}: nested license/NOTICE files exceed the {MAX_LICENSE_TOTAL_BYTES}-byte package cap"
+                )
+                continue
+            target = target_dir / Path(relative_name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source_path, target)
+            copied_bytes += size
+            copied_path = target.relative_to(out).as_posix()
+            package_license_files.append(copied_path)
+            copied_license_files.append(copied_path)
+
+
+    license_files_field = (
+        ";".join(package_license_files)
+        if package_license_files and not collection_incomplete
+        else "NOT_FOUND"
+    )
     if declared_license == "NOASSERTION":
         unresolved.append(f"{name}@{package_version}: declared license missing")
     if source and not package_license_files:
@@ -250,8 +425,8 @@ notice_lines = [
     "",
     "This inventory is generated from cargo metadata --all-features --locked and Cargo.lock.",
     "Declared license expressions are metadata, not an independent legal conclusion.",
-    "Available package LICENSE, COPYING, NOTICE, PATENTS and COPYRIGHT files are copied",
-    "into the cargo subdirectory when present. Missing metadata or texts remain unresolved;",
+    "Cargo manifest license_file paths and bounded nested conventional LICENSE/NOTICE files",
+    "are copied when safe. Symlinks, path traversal and size/count-limit omissions stay unresolved;",
     "a technical CI pass does not authorize source reuse or public distribution.",
     "",
     "## Resolved packages",

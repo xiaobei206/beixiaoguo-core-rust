@@ -74,4 +74,96 @@ if BXG_PACKAGE_OUTPUT_ROOT="$TEMP_DIR" bash "$ROOT/bindings/scripts/package-head
 fi
 test "$(cat "$TEMP_DIR/unowned-output/sentinel.txt")" = "keep-unowned"
 
-echo "Release package generator tests passed."
+# Exercise Cargo metadata's explicit license_file and nested license/NOTICE collection.
+SYNTHETIC_PACKAGE_DIR="$TEMP_DIR/synthetic-package"
+UNSAFE_PACKAGE_DIR="$TEMP_DIR/unsafe-synthetic-package"
+FAKE_BIN_DIR="$TEMP_DIR/fake-bin"
+mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$FAKE_BIN_DIR"
+printf '%s\n' '[package]' 'name = "synthetic-license-fixture"' 'version = "1.2.3"' 'license = "MIT"' 'license-file = "licenses/CUSTOM-LICENSE.txt"' > "$SYNTHETIC_PACKAGE_DIR/Cargo.toml"
+printf '%s\n' "synthetic root LICENSE" > "$SYNTHETIC_PACKAGE_DIR/LICENSE"
+printf '%s\n' "synthetic nested NOTICE" > "$SYNTHETIC_PACKAGE_DIR/licenses/NOTICE"
+printf '%s\n' "synthetic custom license" > "$SYNTHETIC_PACKAGE_DIR/licenses/CUSTOM-LICENSE.txt"
+printf '%s\n' "outside secret license text" > "$TEMP_DIR/outside-license.txt"
+printf '%s\n' '[package]' 'name = "unsafe-synthetic-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' 'license-file = "../outside-license.txt"' > "$UNSAFE_PACKAGE_DIR/Cargo.toml"
+printf '%s\n' "untrusted package root license" > "$UNSAFE_PACKAGE_DIR/LICENSE"
+ln -s "$TEMP_DIR/outside-license.txt" "$UNSAFE_PACKAGE_DIR/licenses/SYMLINKED-NOTICE.txt"
+
+REAL_CARGO_BIN="$(command -v cargo)"
+export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR
+cat > "$TEMP_DIR/augment-cargo-metadata.py" <<'PY'
+import json
+import os
+import sys
+from pathlib import Path
+
+metadata = json.load(sys.stdin)
+
+def package(name: str, version: str, manifest_dir: Path, license_file: str) -> dict:
+    manifest = (manifest_dir / "Cargo.toml").resolve()
+    return {
+        "id": f"registry+https://example.invalid/index#{name}@{version}",
+        "name": name,
+        "version": version,
+        "source": "registry+https://example.invalid/index",
+        "license": "MIT",
+        "license_file": license_file,
+        "manifest_path": str(manifest),
+    }
+
+metadata["packages"].append(package(
+    "synthetic-license-fixture", "1.2.3",
+    Path(os.environ["SYNTHETIC_PACKAGE_DIR"]), "licenses/CUSTOM-LICENSE.txt",
+))
+metadata["packages"].append(package(
+    "unsafe-synthetic-license-fixture", "1.0.0",
+    Path(os.environ["UNSAFE_PACKAGE_DIR"]), "../outside-license.txt",
+))
+json.dump(metadata, sys.stdout)
+PY
+cat > "$FAKE_BIN_DIR/cargo" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == "metadata" ]]; then
+  "$REAL_CARGO_BIN" "$@" | python3 "$TEMP_DIR/augment-cargo-metadata.py"
+else
+  exec "$REAL_CARGO_BIN" "$@"
+fi
+SH
+chmod +x "$FAKE_BIN_DIR/cargo"
+PATH="$FAKE_BIN_DIR:$PATH" BXG_PACKAGE_OUTPUT_ROOT="$TEMP_DIR" TEMP_DIR="$TEMP_DIR" \
+  bash "$ROOT/bindings/scripts/package-headers-docs.sh" \
+  "candidate-synthetic-license-test" "$TEMP_DIR/synthetic-package-output"
+
+python3 - "$TEMP_DIR/synthetic-package-output" "$TEMP_DIR/outside-license.txt" <<'PY'
+import csv
+import json
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+output = Path(sys.argv[1])
+outside_text = Path(sys.argv[2]).read_text(encoding="utf-8")
+with (output / "cargo-license-inventory.tsv").open(newline="", encoding="utf-8") as handle:
+    rows = {row["name"]: row for row in csv.DictReader(handle, delimiter="\t")}
+fixture = rows["synthetic-license-fixture"]
+prefix = "licenses/cargo/synthetic-license-fixture-1.2.3/"
+required = {
+    prefix + "LICENSE",
+    prefix + "licenses/NOTICE",
+    prefix + "licenses/CUSTOM-LICENSE.txt",
+}
+assert required.issubset(set(fixture["license_files"].split(";"))), fixture["license_files"]
+unsafe = rows["unsafe-synthetic-license-fixture"]
+assert unsafe["license_files"] == "NOT_FOUND", unsafe["license_files"]
+metadata = json.loads((output / "release-package-metadata.json").read_text(encoding="utf-8"))
+assert any("manifest license_file is missing or unsafe" in item for item in metadata["unresolved_cargo_items"])
+with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
+    names = set(archive.namelist())
+    assert required.issubset(names), sorted(required - names)
+    assert not any("SYMLINKED-NOTICE" in name for name in names)
+    packaged_text = chr(10).join(
+        archive.read(name).decode("utf-8", errors="replace")
+        for name in archive.namelist() if not name.endswith("/")
+    )
+    assert outside_text not in packaged_text
+echo "Release package generator tests passed (including synthetic nested license/NOTICE fixture)."

@@ -161,7 +161,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         self.rights.write_text(
             "# Synthetic release-rights inventory\n"
             "\n"
-            "Status: **CLOSED / SYNTHETIC TEST ONLY**\n"
+            "Status: **CLOSED / APPROVED FOR PUBLIC DISTRIBUTION**\n"
             + "\n".join(f"{gate}: CLOSED" for gate in MODULE.GATES)
             + "\nWork item: synthetic authorization test\n",
             encoding="utf-8",
@@ -176,7 +176,11 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             encoding="utf-8",
         )
         write_json(self.protection, {
-            "required_pull_request_reviews": {"required_approving_review_count": 1},
+            "required_pull_request_reviews": {
+                "required_approving_review_count": 1,
+                "dismiss_stale_reviews": True,
+                "require_last_push_approval": True,
+            },
             "enforce_admins": {"enabled": True},
         })
 
@@ -274,11 +278,30 @@ class ReleaseAuthorizationTests(unittest.TestCase):
 
     def test_main_admin_bypass_is_rejected(self):
         write_json(self.protection, {
-            "required_pull_request_reviews": {"required_approving_review_count": 1},
+            "required_pull_request_reviews": {
+                "required_approving_review_count": 1,
+                "dismiss_stale_reviews": True,
+                "require_last_push_approval": True,
+            },
             "enforce_admins": {"enabled": False},
         })
         with self.assertRaises(MODULE.ValidationError):
             self.validate()
+
+    def test_main_protection_requires_fresh_reviews(self):
+        baseline = json.loads(self.protection.read_text(encoding="utf-8"))
+        MODULE.check_main_protection(baseline)
+        for field in ("dismiss_stale_reviews", "require_last_push_approval"):
+            for invalid_value in ("missing", False):
+                changed = json.loads(json.dumps(baseline))
+                reviews = changed["required_pull_request_reviews"]
+                if invalid_value == "missing":
+                    reviews.pop(field, None)
+                else:
+                    reviews[field] = False
+                with self.subTest(field=field, invalid_value=invalid_value):
+                    with self.assertRaises(MODULE.ValidationError):
+                        MODULE.check_main_protection(changed)
 
     def test_missing_rights_approval_is_rejected(self):
         self.approval.unlink()
@@ -394,6 +417,33 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             )
             with self.subTest(gate=gate), self.assertRaises(MODULE.ValidationError):
                 MODULE.check_rights_inventory(self.rights)
+        self.rights.write_text(original, encoding="utf-8")
+
+    def test_canonical_closed_rights_status_is_accepted(self):
+        original = self.rights.read_text(encoding="utf-8")
+        self.assertEqual(MODULE.check_rights_inventory(self.rights), original)
+
+    def test_open_summary_with_closed_gate_rows_is_rejected(self):
+        original = self.rights.read_text(encoding="utf-8")
+        contradictory = original.replace(
+            "Status: **CLOSED / APPROVED FOR PUBLIC DISTRIBUTION**",
+            "Status: **OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION**",
+            1,
+        )
+        self.rights.write_text(contradictory, encoding="utf-8")
+        with self.assertRaisesRegex(MODULE.ValidationError, "contradicts"):
+            MODULE.check_rights_inventory(self.rights)
+        self.rights.write_text(original, encoding="utf-8")
+
+    def test_closed_summary_with_open_gate_is_rejected(self):
+        original = self.rights.read_text(encoding="utf-8")
+        gate = MODULE.GATES[0]
+        self.rights.write_text(
+            original.replace(f"{gate}: CLOSED", f"{gate}: OPEN", 1),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(MODULE.ValidationError, "contradicts"):
+            MODULE.check_rights_inventory(self.rights)
         self.rights.write_text(original, encoding="utf-8")
 
     def test_duplicate_maintainer_approval_key_is_rejected(self):

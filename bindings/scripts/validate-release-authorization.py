@@ -221,6 +221,14 @@ def check_main_protection(protection: dict[str, Any]) -> None:
     except (TypeError, ValueError):
         approvals = 0
     require(approvals >= 1, "main must require at least one approving pull-request review")
+    require(
+        reviews.get("dismiss_stale_reviews") is True,
+        "main must dismiss stale approvals when the pull-request diff changes",
+    )
+    require(
+        reviews.get("require_last_push_approval") is True,
+        "main must require approval of the latest reviewable push",
+    )
     enforce_admins = protection.get("enforce_admins")
     require(
         isinstance(enforce_admins, dict) and enforce_admins.get("enabled") is True,
@@ -485,6 +493,14 @@ def check_rights_inventory(rights_inventory: Path) -> str:
         if re.fullmatch(r"Status:\s*.+", line) is not None
     ]
     require(status_lines == [2], "Release-rights inventory must have exactly one top-level Status field.")
+    status_match = re.fullmatch(
+        r"Status:\s*\*\*(OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION|CLOSED / APPROVED FOR PUBLIC DISTRIBUTION)\*\*\s*",
+        lines[2],
+    )
+    require(
+        status_match is not None,
+        "Release-rights inventory top-level Status is not a canonical gate disposition.",
+    )
 
     gate_values: dict[str, str] = {}
     for position, gate in enumerate(GATES, start=3):
@@ -501,6 +517,16 @@ def check_rights_inventory(rights_inventory: Path) -> str:
         match = re.fullmatch(rf"{re.escape(gate)}:\s*(OPEN|CLOSED)\s*", lines[position])
         require(match is not None, f"Release-rights inventory gate status is malformed: {gate}")
         gate_values[gate] = match.group(1)
+
+    expected_status = (
+        "CLOSED / APPROVED FOR PUBLIC DISTRIBUTION"
+        if all(value == "CLOSED" for value in gate_values.values())
+        else "OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION"
+    )
+    require(
+        status_match.group(1) == expected_status,
+        "Release-rights inventory top-level Status contradicts the canonical gate values.",
+    )
 
     for gate, value in gate_values.items():
         require(value == "CLOSED", f"Release-rights inventory gate is not CLOSED: {gate}")
