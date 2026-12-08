@@ -15806,3 +15806,79 @@ next_task: >-
   exact-head CI jobs succeed, prepare a fresh SHA-bound Developer-to-Auditor report/handoff in
   rotator-state and verify the write. Keep all four rights gates OPEN; do not merge, tag, publish, or mark DONE.
 
+
+
+---
+
+# Developer latest exact-head platform CI poll
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f09a801-LATEST-PLATFORM-CI-POLL-202612081823
+recorded_at_utc: "2026-12-08T18:23:00Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 29fc4b2ef62ef70d22127e3ee7e50a351fde8428
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+docs_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48128453218, head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51, status: completed, conclusion: success, job_id: 147697787415}
+  mobile_bindings_ci_pr:
+    run_id: 48128453211
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: in_progress
+    conclusion: null
+    android_job: {id: 147699701104, status: in_progress, current_step: Configure Android SDK/NDK/CMake}
+    ios_job: {id: 147699701671, status: in_progress, current_step: Install pinned header generator}
+  release_core_sdk_pr:
+    run_id: 48128453238
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    verify_job: {id: 147697787780, status: completed, conclusion: success}
+    successful_verify_steps: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_CARGO_DENY_HEADER_ABI_RELEASE_PACKAGE_TEST_GRADLE_INVENTORY_TEST_AUTHORIZATION_TEST_BUNDLE_METADATA_SBOM
+    android_job: {id: 147699513578, status: in_progress, current_step: Install pinned Android SDK NDK CMake}
+    ios_job: {id: 147699513772, status: queued}
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+  release_core_sdk_push:
+    run_id: 48128435831
+    head_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+    status: queued
+    conclusion: null
+    verify_job: {id: 147697727050, status: completed, conclusion: success}
+    successful_verify_steps: FORMAT_CLIPPY_BUILD_TEST_M1_TO_M8_CARGO_DENY_HEADER_ABI_RELEASE_PACKAGE_TEST_GRADLE_INVENTORY_TEST_AUTHORIZATION_TEST_BUNDLE_METADATA_SBOM
+    android_job: {id: 147699436305, status: in_progress, current_step: Build and inspect release AAR}
+    ios_job: {id: 147699436332, status: queued}
+    publish_job: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARD
+failure_counters:
+  root_attempt_count: 215
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on the same branch/PR. Exact-head Rust Fast CI and both Release Core SDK verify jobs
+  succeeded at f09a80131b9778493b4859e40b8c0a3bc7662e51; the previously failing release-package-generator test is now passing. Do not
+  treat platform completion as finished: Mobile Bindings Android and iOS are active; Release AAR jobs are
+  active and Release iOS jobs are queued. Re-poll runs 48128453211, 48128453238, 48128435831 and inspect
+  all job/step conclusions/logs. After every applicable exact-head job passes, create and verify a fresh
+  SHA-bound Developer-to-Auditor handoff/report on rotator-state. Keep four rights gates OPEN; no merge,
+  tag, publication, gate closure, or DONE.
+
