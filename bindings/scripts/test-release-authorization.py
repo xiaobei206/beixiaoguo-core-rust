@@ -242,10 +242,65 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             self.validate()
 
     def test_wrong_code_sha_or_tag_is_rejected(self):
-        text = self.approval.read_text(encoding="utf-8").replace(CODE_SHA, "c" * 40)
+        original = self.approval.read_text(encoding="utf-8")
+        cases = (
+            ("approved_code_sha", "c" * 40, "exact code SHA"),
+            ("approved_tag", "v9.9.9", "exact tag"),
+        )
+        for field, replacement, expected_error in cases:
+            lines = original.splitlines()
+            lines = [
+                f"{field}: {replacement}" if line.startswith(f"{field}: ") else line
+                for line in lines
+            ]
+            self.approval.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            with self.subTest(field=field), self.assertRaisesRegex(
+                MODULE.ValidationError, expected_error
+            ):
+                self.validate()
+        self.approval.write_text(original, encoding="utf-8")
+
+    def test_placeholder_maintainer_authorization_is_rejected(self):
+        text = self.approval.read_text(encoding="utf-8").replace(
+            "authorization_evidence: Maintainer grant record RIGHTS-12345",
+            "authorization_evidence: PENDING",
+        )
         self.approval.write_text(text, encoding="utf-8")
-        with self.assertRaises(MODULE.ValidationError):
+        with self.assertRaisesRegex(MODULE.ValidationError, "placeholder/pending"):
             self.validate()
+
+    def test_missing_independent_license_disposition_is_rejected(self):
+        self.disposition.unlink()
+        with self.assertRaisesRegex(MODULE.ValidationError, "license/NOTICE disposition is missing"):
+            self.validate()
+
+    def test_wrong_license_disposition_source_sha_or_tag_is_rejected(self):
+        original = json.loads(self.disposition.read_text(encoding="utf-8"))
+        cases = (
+            ("source_sha", "c" * 40, "exact source SHA"),
+            ("approved_tag", "v9.9.9", "approved_tag"),
+        )
+        for field, replacement, expected_error in cases:
+            document = dict(original)
+            document[field] = replacement
+            write_json(self.disposition, document)
+            self._refresh_provenance_and_manifest()
+            with self.subTest(field=field), self.assertRaisesRegex(
+                MODULE.ValidationError, expected_error
+            ):
+                self.validate()
+        write_json(self.disposition, original)
+        self._refresh_provenance_and_manifest()
+
+    def test_cargo_missing_license_text_is_rejected(self):
+        path = self.output / "cargo-license-inventory-missing-text.tsv"
+        path.write_text(
+            "name\\tversion\\tlicense_declared\\tsource\\tlicense_files\\n"
+            "clear-cargo\\t1.0.0\\tMIT\\tregistry+https://example.invalid\\tNOT_FOUND\\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(MODULE.ValidationError, "license/NOTICE text missing"):
+            MODULE.validate_cargo_inventory(path)
 
     def test_each_open_external_gate_is_rejected(self):
         original = self.rights.read_text(encoding="utf-8")
