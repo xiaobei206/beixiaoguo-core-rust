@@ -12655,3 +12655,93 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Complete one consolidated remediation batch for RGL-003 through RGL-008 on existing PR #9; keep RGL-001/RGL-002 and all four release gates OPEN. Then rerun exact-head CI and bundle validation and request a fresh independent audit. No merge/tag/public Release/DONE.
+
+
+# Latest live checkpoint — consolidated RGL remediation committed; exact-head CI/native builds still running
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-557e7ac-CI-IN-PROGRESS-20261208T152300Z
+recorded_at_utc: 2026-12-08T15:23:00Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: REMEDIATION_COMMITTED; EXACT_HEAD_CI_IN_PROGRESS; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: cb8c7965648601e49aa48709e56258c73546a6ae
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+candidate_docs_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+candidate_release_workflow_blob_sha: 79185fb972d8d52d662917d25649eafdc07a41c3
+candidate_rights_inventory_blob_sha: ad4074cb07977e7fd72920c572d9a900a774ce30
+candidate_diff_paths: 8
+latest_candidate_commits:
+  - 1141fab6c2fd8ba83908db7bedd5711712f3907c
+  - ee1ea8442a9d39122422303b919d461db20ad74e
+  - 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+remediation:
+  rgl_003: "Tag-only release checks now require a live GitHub main branch-protection response with >=1 approving PR review and enforce_admins enabled. Uses external RELEASE_POLICY_TOKEN (read-only Administration permission); branch protection itself has not been configured by this PR and API read remains unavailable to this connected integration."
+  rgl_004: "Added exact-SHA/tag independent license disposition schema, evidence SHA-256 validation, all-row Android/Gradle review-key coverage, complete unresolved exception ledger, toolchain/NOTICE review coverage, and publish-time revalidation."
+  rgl_005: "All third-party Actions in release.yml pinned to full immutable commit SHAs."
+  rgl_006: "Added synthetic fail-closed validator tests (11 test cases) for approval, SHA/tag, main policy, OPEN gates, Android row review/exception coverage, stale evidence hashes, Cargo NOASSERTION and tampered asset checksums."
+  rgl_007: "Candidate package version now comes from git rev-parse HEAD after checkout, not synthetic PR merge github.sha."
+  rgl_008: "PR #9 body updated to exact current SHA, current run IDs, failure causes, rights gates and no-merge/no-release status."
+  release_workflow_repair: "Removed accidental duplicated workflow definitions and restored one valid 471-line workflow with exactly one verify, android-aar, ios-xcframework, assemble-release-candidate and publish-release job."
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+failure_recovery:
+  prior_root_attempt_count: 211
+  root_attempt_count: 213
+  prior_strategy_switch_count: 34
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  new_failure_roots:
+    - "1141fab6: unsupported administration: read GITHUB_TOKEN permission caused workflow dispatch failure; replaced with separate policy token."
+    - "ee1ea844: malformed/duplicated release workflow caused workflow dispatch failure; replaced by one valid workflow definition."
+  interpretation: "Both were ordinary engineering/configuration failures, not infrastructure failures. Different roots; no retry or failure counters reset."
+current_exact_head_ci:
+  candidate_head_sha: 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd
+  release_core_sdk_pr:
+    run_id: 48091566087
+    verify_job: {id: 147566286424, status: completed, conclusion: success}
+    android_job: {id: 147568145139, status: in_progress, active_step: "Build and inspect release AAR"}
+    ios_job: {id: 147568145123, status: queued}
+  release_core_sdk_push:
+    run_id: 48091554015
+    verify_job: {id: 147566242898, status: completed, conclusion: success}
+    android_job: {id: 147567887414, status: in_progress, active_step: "Build and inspect release AAR"}
+    ios_job: {id: 147567887443, status: in_progress, active_step: "Build and validate iOS 15 device/simulator XCFramework"}
+  rust_fast_ci_pr:
+    run_id: 48091566050
+    job: {id: 147566284218, status: completed, conclusion: success}
+  mobile_bindings_ci_pr:
+    run_id: 48091566072
+    android_job: {id: 147566717147, status: in_progress, active_step: "Build and inspect Android AAR"}
+    ios_job: {id: 147566715881, status: in_progress, active_step: "Run iOS simulator ABI and client lifecycle smoke"}
+previous_exact_head_failures:
+  - {sha: 1141fab6c2fd8ba83908db7bedd5711712f3907c, run_id: 48089224462, cause: "Invalid GITHUB_TOKEN permission"}
+  - {sha: ee1ea8442a9d39122422303b919d461db20ad74e, run_id: 48089939064, cause: "Malformed and duplicated workflow definition"}
+candidate_bundle_validation: NOT_YET_AVAILABLE_FOR_557e7ac
+candidate_audit_status: NOT_YET_AUDITED_FOR_557e7ac
+prior_audit_reference:
+  reviewed_sha: 8a2b4a7e133c7e45d4f84c28cff5e4162ec706bf
+  report_blob_sha: 7b34ffd156c163a1fb1d1324a1aada29766a16d0
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1; P0=0; P1=4; P2=4
+  disposition: "RGL-003 through RGL-008 have remediation commits but require exact-head CI and fresh independent audit. RGL-001 and RGL-002 remain external OPEN blockers."
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: "Poll only exact candidate SHA 557e7aca9db2b35fcc7bdba781fdf0385fbcc3cd runs 48091566087, 48091554015, 48091566050 and 48091566072 until required PR/push Release, Rust Fast and Mobile Bindings checks finish. Diagnose any failed job from exact logs and repair in one batch on PR #9. When CI succeeds, download current push and PR release-candidate-bundle artifacts; independently verify exact 20-file bundle, every SHA256SUMS line, source metadata and equality between publish asset list and manifest. Update PR description with final evidence, then create a developer-to-auditor handoff for a fresh independent audit. Do not merge, create a tag or publish. Keep all rights, fixture, license and NOTICE gates OPEN; do not claim main branch protection is configured until an authorized live API read confirms it."
