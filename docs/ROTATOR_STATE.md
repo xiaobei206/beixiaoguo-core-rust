@@ -20151,3 +20151,72 @@ next_task: >-
   P0/P1/P2 IDs, path/line, evidence, impact, reproduction and closure standard. If any P0/P1 exist,
   return one remediation batch to DEVELOPER on this same branch/PR. Keep four external gates OPEN;
   no merge, tag, release, publication, rights-gate closure or DONE.
+
+---
+
+## Append-only Independent Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-08
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-2119AB5-RETURN-DEVELOPER-RGL025
+recorded_at_utc: "2026-12-08"
+role_at_checkpoint: AUDITOR
+next_role: DEVELOPER
+status: RETURN_TO_DEVELOPER_P1_REMEDIATION_BLOCKED_ON_RIGHTS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 9b2bd991e3bc2bfa0bc1bc24244ff1d22d929ec2
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 2119ab5657eaee968cb2a77b18b4b11a568069c4
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 2119ab5657eaee968cb2a77b18b4b11a568069c4
+candidate_pr_compare: 39_COMMITS_AHEAD_0_BEHIND_10_PATHS_PLUS4770_MINUS29
+root_attempt_count: 219
+strategy_switch_count: 36
+infra_failure_count: 3
+same_root_failure_streak: 0
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+audit_decision: RETURN_TO_DEVELOPER_P1_REMEDIATION
+audit_findings: {P0: 0, P1: 1, P2: 0}
+audit_finding_id: RGL-025
+audit_finding_severity: P1
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-2119ab5.md
+audit_report_blob_sha: dfd29e16cfb4cf757905cdb438bccb6b1d16a139
+auditor_to_developer_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-2119ab5.md
+auditor_to_developer_handoff_blob_sha: 87af6f45a4b8c91f3cd48c9b095daa1f10b4c875
+reviewed_code_sha: 2119ab5657eaee968cb2a77b18b4b11a568069c4
+reviewed_main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_artifact_id: 16227474828
+candidate_artifact_run_id: 48185984508
+candidate_artifact_outer_sha256: 15f09895348a745c39f4349b059e241f4785b3eb07f223433f434554848e74d0
+candidate_artifact_verification: PASS_OUTER_ZIP_20_OF_20_PAYLOAD_HASHES_AND_NESTED_ZIPS
+exact_head_ci:
+  rust_fast_pr_run: 48185984473
+  release_sdk_pr_run: 48185984508
+  mobile_bindings_pr_run: 48185984459
+  release_sdk_push_run: 48185977845
+  all_required_jobs_steps: SUCCESS
+  publish_only_jobs: SKIPPED_EXPECTED_NON_PUBLISHING_EVENTS
+verified_prior_findings: [RGL-021_FIX_VERIFIED, RGL-022_FIX_VERIFIED, RGL-023_FIX_VERIFIED, RGL-024_FIX_VERIFIED]
+external_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_rights_findings: [RGL-001_OPEN_P1, RGL-002_OPEN_P1, RGL-004_OPEN_P2]
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+main_branch_protection_api: NOT_VERIFIED_FORBIDDEN_403
+local_toolchains: NOT_RUN
+cleanup_status: CLEANUP_DEFERRED_NON_BLOCKING_FOR_MERGED_M6_M7_M8_REFS
+merge_release_publication_authorized: false
+done_authorized: false
+next_task: >-
+  DEVELOPER: fix RGL-025 as one complete batch on the existing branch rotator/release-pipeline-gates-20261208
+  and PR #9 only. Ensure parenthesized child node kinds propagate; reject invalid NONE/NOASSERTION
+  combinations, unknown bare SPDX identifiers and invalid WITH exception IDs; validate proper LicenseRef
+  and DocumentRef syntax and run a complete pinned SPDX 2.3 document/schema validator. Add focused positive
+  and negative tests without weakening existing tests, cargo-deny, limits, KEEP, fixture policy or rights
+  gates. Run all applicable exact-head CI, regenerate/inspect the frozen bundle, then hand off the new exact
+  SHA to an independent AUDITOR. Keep all four external gates OPEN; no merge, tag, release, publication,
+  rights-gate closure or DONE. Preserve historical counters and failure-group identity.
