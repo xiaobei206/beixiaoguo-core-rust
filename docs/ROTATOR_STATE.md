@@ -36,7 +36,7 @@ infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+code_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
-candidate_developer_code_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+candidate_pr_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+candidate_developer_code_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
 candidate_ci: RUST_FAST_AND_MOBILE_PLATFORM_CI_IN_PROGRESS
-candidate_workflow_sha: d8079767e1432538ae39f53f41723a448b597000
-candidate_ci_head_sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
-candidate_rust_fast_run_id: 47967636262
-candidate_mobile_bindings_run_id: 47967636235
+candidate_workflow_sha: 0ef199ada9097154a7e785b405a2ea9bfc53651e
+candidate_ci_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+candidate_rust_fast_run_id: 47967906979
+candidate_mobile_bindings_run_id: 47967907010
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -5103,4 +5103,92 @@ next_task: >-
   exact-head CI and artifact requirements pass should the PR/handoff be refreshed
   and the candidate handed to independent AUDITOR.
   
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER workflow syntax correction — documented avdmanager path flag (2026-12-08T02:05:41.128Z)
+
+checkpoint_kind: M7_DEVELOPER_AVDMANAGER_PATH_OPTION_CORRECTION
+checked_at_utc: "2026-12-08T02:05:41.128Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+verified_rotator_state_head_before_checkpoint: 18d36dc71d0c206208e1a2f72655f76cd19eb142
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+pr_changed_files: 38
+workflow_blob_sha: 0ef199ada9097154a7e785b405a2ea9bfc53651e
+workflow_only_delta_commit: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+workflow_delta_summary: "Use documented avdmanager -p path option; retain exported ANDROID_AVD_HOME and pre-launch .ini/config.ini checks."
+
+external_cli_contract_verification:
+  source: https://developer.android.com/tools/avdmanager
+  verified: "avdmanager create avd documents -p <path> as the option that sets the AVD files directory; the previous --path spelling was not listed in the documented syntax."
+  emulator_environment_source: https://developer.android.com/tools/variables
+  verified: "The emulator searches ANDROID_AVD_HOME before ANDROID_USER_HOME/avd and HOME/.android/avd."
+  response: "Changed the workflow to the documented -p flag. The check is a preventive source-driven correction before the current exact SHA CI has reached AVD creation; no CI failure on SHA e8e4ee4 is recorded here."
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47967906979
+    head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+    status_at_checkpoint: in_progress
+    conclusion: null
+  mobile_bindings:
+    run_id: 47967907010
+    head_sha: 0e60da89b5148a15fdcc5303bad88119e7b6cc4d
+    status_at_checkpoint: pending
+    conclusion: null
+    android_job_id: NOT_YET_RETURNED_AT_CHECKPOINT
+    ios_job_id: NOT_YET_RETURNED_AT_CHECKPOINT
+  artifacts_for_current_sha: NONE_AT_CHECKPOINT
+
+superseded_exact_sha_runs:
+  - sha: e8e4ee4778b1d9282b32de3c5a16668248a279b0
+    rust_fast_run: {id: 47967636262, conclusion: success}
+    mobile_bindings_run: {id: 47967636235, status_at_last_poll: in_progress, conclusion_at_last_poll: null}
+    reason_superseded: "A documentation cross-check identified that avdmanager documents -p, not --path; this syntax correction was pushed before the job reached AVD creation. Do not use this SHA as final platform evidence."
+  - sha: be977dfdaf744351c0f2880a8bc0cfb98195c9c2
+    rust_fast_run: {id: 47967576392, conclusion: success}
+    mobile_bindings_run: {id: 47967576427, conclusion: cancelled}
+
+counters_unchanged_by_syntax_correction:
+  root_attempt_count: 152
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  rationale: "No exact-head CI failure has been observed on e8e4ee4; the commit 0e60da8 is a preventive workflow syntax correction, not a failed retry."
+
+scope_and_gates:
+  current_pr_total_diff: "38 files; +6388 / -21"
+  only_new_commit_path: .github/workflows/mobile-bindings-ci.yml
+  production_code_changed: false
+  tests_or_assertions_weakened: false
+  docs/PARITY_MATRIX.md_changed: false
+  current_candidate_audit_sha: null
+  current_candidate_reviewed_sha: null
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+  retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+  retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+
+next_task: >-
+  DEVELOPER: Poll exact-head runs 47967906979 and 47967907010 on
+  0e60da89b5148a15fdcc5303bad88119e7b6cc4d. Confirm the new mobile workflow is
+  attached to that exact SHA, then verify the Android AVD .ini/config.ini checks,
+  bounded ADB/device registration and boot, packaged connectedDebugAndroidTest,
+  and AAR artifact; verify iOS 15 XCFramework build, simulator lifecycle smoke,
+  and artifact. Verify each artifact's size, SHA-256, expiry and workflow_run.head_sha.
+  The superseded e8e4ee4 run is not acceptance evidence. Any new real CI failure
+  must be diagnosed from the complete failed job/log and corrected in one batch.
+  No self-audit, Reviewer handoff, merge, tag or Release until current exact-head
+  platform evidence is complete and an independent AUDITOR passes.
+
 No background worker or future-session execution was started.
