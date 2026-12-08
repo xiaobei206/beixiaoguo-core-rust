@@ -303,7 +303,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                     archive.writestr(f"META-INF/INDEX-{index}.txt", b"irrelevant")
             with archive_path.open("r+b") as handle:
                 contents = handle.read()
-                eocd_position = contents.rfind(b"PK\\x05\\x06")
+                eocd_position = contents.rfind(b"PK\x05\x06")
                 self.assertGreaterEqual(eocd_position, 0)
                 handle.seek(eocd_position + 8)
                 handle.write((1).to_bytes(2, "little"))
