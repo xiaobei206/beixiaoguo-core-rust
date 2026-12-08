@@ -12257,3 +12257,66 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_role: DEVELOPER
 next_task: Resume by rereading live PR #9 and ROTATOR_STATE. Continue checking exact-head iOS XCFramework jobs 147507514938, 147507759316 and Mobile Bindings iOS job 147506422382. Inspect any failing job/step/log and batch any genuine source/workflow issue on the same PR. Once all required exact-head CI passes, verify the complete non-publishing release-candidate-bundle artifact and SHA256SUMS.txt against every expected file and source_sha; only then hand off to the independent AUDITOR. Keep all source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN; do not merge, tag, publish or mark DONE.
+
+
+# Latest live checkpoint — lipo inventory correction and Android/Gradle license evidence added
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-b419242-EXACT-HEAD-CI-20261208T140332Z
+recorded_at_utc: 2026-12-08T14:03:32.645Z
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: BLOCKED_ON_RIGHTS; EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 78e963e28387b4c1274b81cea3f361bf0de8045b
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: b419242dd43e85458dea5219a03d4b60d3a426c4
+candidate_docs_sha: b419242dd43e85458dea5219a03d4b60d3a426c4
+candidate_release_workflow_blob_sha: 1d4cecf01d61302df3044736ceed53ae88c62107
+candidate_diff: {commits: 6, files: 6, additions: 1463, deletions: 23, behind_by: 0}
+latest_engineering_remediation:
+  prior_failure_head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+  prior_failure_run_job: {run_id: 48074614116, job_id: 147507514938}
+  prior_failure_step: "Record resolved Apple build tool versions"
+  root_cause: "Xcode 16.4 lipo shim rejected lipo -version although XCFramework build/architecture validation had already succeeded."
+  fix_commit_sha: c0e2a0150fceb23e4bbc490efb02a311c3cb5b89
+  fix: "Replace lipo -version with echo LIPO_PATH=$(xcrun --find lipo); the live workflow file has this replacement."
+  classification: ENGINEERING_WORKFLOW_CONFIGURATION_NOT_INFRASTRUCTURE
+  current_head_extension_sha: b419242dd43e85458dea5219a03d4b60d3a426c4
+  extension: "Added bindings/scripts/collect-gradle-license-inventory.py and synthetic tests; collects exact resolved Maven/Gradle POM metadata, available license/notice texts, Android SDK package/license-acceptance hashes, and scope-aware tool inventories while review remains OPEN_PENDING_INDEPENDENT_REVIEW."
+current_exact_head_ci_run_queries:
+  release_core_sdk_push_runs_for_exact_sha: [{"id":48076699298,"name":"Release Core SDK","status":"in_progress","conclusion":null}]
+  pull_request_workflow_runs_for_exact_sha: [{"id":48076707684,"name":"Mobile Bindings CI","status":"queued","conclusion":null},{"id":48076707556,"name":"Release Core SDK","status":"in_progress","conclusion":null},{"id":48076707487,"name":"Rust Fast CI","status":"completed","conclusion":"success"}]
+  current_head: b419242dd43e85458dea5219a03d4b60d3a426c4
+  rust_fast_pr_run_id: 48076707487
+  release_core_sdk_pr_run_id: 48076707556
+  mobile_bindings_pr_run_id: 48076707684
+  known_job_state_at_checkpoint:
+    release_core_sdk_push_verify_job: {id: 147513479735, status: IN_PROGRESS}
+    release_core_sdk_pr_verify_job: {id: 147513509815, status: IN_PROGRESS}
+    mobile_bindings_android_job: {id: 147513697078, status: IN_PROGRESS}
+    mobile_bindings_ios_job: {id: 147513697476, status: QUEUED}
+superseded_prior_candidate_evidence:
+  head_sha: dd44ab01e0f37c3fd2aba2aec370194c9fa3adc2
+  rust_fast_run: {run_id: 48074627681, conclusion: SUCCESS}
+  mobile_android_smoke: {run_id: 48074627603, job_id: 147506421924, conclusion: SUCCESS}
+  release_android_assets: {artifact_id: 16174906868, aar_sha256: "991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4"}
+  note: "Prior-head evidence is historical and is not final proof for this head."
+candidate_artifact_bundle_status: NOT_YET_AVAILABLE_FOR_CURRENT_SHA
+candidate_review_status: NOT_YET_AUDITED
+rights_and_fixture_gates: OPEN; NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+root_attempt_count: 209
+strategy_switch_count: 34
+infra_failure_count: 2
+same_root_failure_streak: 1
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: Verify exact-head CI for b419242dd43e85458dea5219a03d4b60d3a426c4, including Release Core SDK push/PR, Rust Fast CI and Mobile Bindings CI. Inspect any failed step/log and remediate in one batch on the same PR. After all required current-head CI passes, validate the complete non-publishing release-candidate-bundle, required asset set, source_sha metadata and SHA256SUMS.txt against this exact SHA. Only then hand off to independent AUDITOR. Keep source-rights, fixture-origin, build-tool-license and NOTICE/attribution gates OPEN; no merge, tag, public Release or DONE.
