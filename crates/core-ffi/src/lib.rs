@@ -398,11 +398,11 @@ impl Client {
                     .get("actual_core_version")
                     .and_then(Value::as_str)
                     .ok_or_else(|| {
-                        ApiError::new(
-                            "invalid_update_asset",
-                            "actual_core_version must be a string.",
-                        )
-                    })?;
+                    ApiError::new(
+                        "invalid_update_asset",
+                        "actual_core_version must be a string.",
+                    )
+                })?;
                 let actual_abi_version = args
                     .get("actual_abi_version")
                     .and_then(Value::as_u64)
@@ -1136,8 +1136,8 @@ pub fn public_mobile_operations() -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::{
-        abi_version, invoke_call, invoke_close, invoke_create, lock_unpoison, lookup_client,
-        public_mobile_operations, validate_update_manifest, verify_update_asset, TestDispatchHook,
+        TestDispatchHook, abi_version, invoke_call, invoke_close, invoke_create, lock_unpoison,
+        lookup_client, public_mobile_operations, validate_update_manifest, verify_update_asset,
     };
     use serde_json::{Value, json};
     use std::sync::{Arc, Barrier, mpsc};
@@ -1499,8 +1499,7 @@ mod tests {
         );
         assert!(verify_update_asset(manifest, "ios", "x86_64", hash, 42, "0.1.0", 1).is_err());
         assert!(
-            verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 1)
-                .is_err()
+            verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 1).is_err()
         );
         assert!(
             verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.2.0", 1).is_err()
