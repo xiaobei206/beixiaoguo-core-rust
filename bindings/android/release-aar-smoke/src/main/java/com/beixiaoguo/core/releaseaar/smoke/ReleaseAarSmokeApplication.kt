@@ -12,6 +12,7 @@ class ReleaseAarSmokeApplication : Application() {
     // The manifest-owned Application retains this concrete app-owned adapter in the
     // minified target APK. Native code intentionally discovers its virtual methods
     // only through JNI GetMethodID, not Java/Kotlin call sites.
+    @JvmField
     val callbacks = MinifiedReleaseHostCallbacks()
 
     override fun onCreate() {
@@ -21,10 +22,15 @@ class ReleaseAarSmokeApplication : Application() {
 }
 
 class MinifiedReleaseHostCallbacks : BeixiaoguoHostCallbacks {
+    @JvmField
     val exchangeCalls = AtomicInteger()
+    @JvmField
     val signCalls = AtomicInteger()
+    @JvmField
     val registrationEncodeCalls = AtomicInteger()
+    @JvmField
     val cancelCalls = AtomicInteger()
+    @JvmField
     val closeCalls = AtomicInteger()
 
     override fun exchange(requestJSON: String): String {
