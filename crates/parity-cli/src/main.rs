@@ -1636,11 +1636,11 @@ mod tests {
     #[test]
     fn m8_fixture_url_guard_rejects_json_unicode_escaped_external_urls() {
         for content in [
-            r#"{"url":"\u0068ttps://outside.example.net/path"}"#,
-            r#"{"url":"https\u003a//outside.example.net/path"}"#,
-            r#"{"nested":[{"url":"\u0068ttps\u003a//outside.example.net/path"}]}"#,
-            r#"{"url":"https\u003x//outside.example.net/path"}"#,
-            r#"{"url":"\u0068ttps://outside.example.net/path"#,
+            r#"{"url":"\u0068ttps://outside.example.net.evil/path"}"#,
+            r#"{"url":"https\u003a//outside.example.net.evil/path"}"#,
+            r#"{"nested":[{"url":"\u0068ttps\u003a//outside.example.net.evil/path"}]}"#,
+            r#"{"url":"https\u003x//outside.example.net.evil/path"}"#,
+            r#"{"url":"\u0068ttps://outside.example.net.evil/path"#,
         ] {
             assert!(
                 !fixture_urls_are_reserved(content),
