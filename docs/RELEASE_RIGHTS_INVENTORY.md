@@ -43,6 +43,6 @@ Before any public tag/Release or public SDK asset is produced:
 
 - `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE`: **OPEN**.
 - `PM-FIXTURE-029_GLOBAL_AUDIT`: **OPEN pending independent Auditor decision**.
-- `AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED`: developer remediation is present in the candidate; independent review against the pinned Go behavior is required before closure.
-- `AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET`: candidate raises the published minimum to API 24; independent build/package/README/CI review is required before closure.
+- `AUD-M6-007_TECHNICALLY_REMEDIATED_REVIEWER_ACCEPTED`: the independent Reviewer accepted the Go-compatible Set-Cookie remediation and synthetic regression evidence. This technical compatibility disposition does not close source-rights or fixture-provenance gates.
+- `AUD-M7-018_ANDROID_API24_PACKAGE_ALTERNATIVE_REVIEWER_ACCEPTED`: the independent Reviewer accepted the documented API-24 package alternative (`minSdk = 24`, ABIs `arm64-v8a` and `x86_64`) based on the exact-head build/package and consumer smoke evidence. This is not a claim of API-23 or physical-device support.
 - Public Release, tag, publication and DONE remain unauthorized. M8 technical acceptance alone may result in no more than `RELEASE_CANDIDATE`.
