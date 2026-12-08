@@ -1260,12 +1260,8 @@ fn fixture_json_text_urls_are_reserved(content: &str, remaining_depth: usize) ->
     // Invalid JSON-looking text with escapes is ambiguous and must not become
     // a way to hide a further encoded URL layer.
     let trimmed = content.trim_start();
-    if (trimmed.starts_with('{') || trimmed.starts_with('[') || trimmed.starts_with('"'))
-        && content.contains('\\')
-    {
-        return false;
-    }
-    true
+    !((trimmed.starts_with('{') || trimmed.starts_with('[') || trimmed.starts_with('"'))
+        && content.contains('\\'))
 }
 
 fn fixture_urls_are_reserved(content: &str) -> bool {
