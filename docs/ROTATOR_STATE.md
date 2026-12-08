@@ -7928,3 +7928,72 @@ next_task: >-
   CI, collect exact artifacts, and update the acceptance ledger plus PR body only after
   these runs all pass. Re-run both required workflows for the final docs-bearing PR head,
   then hand that exact fully green head to a fresh independent AUDITOR. No merge or Release.
+
+
+## M7 developer live verification checkpoint — Rust Fast passed; platform jobs still running
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_CI_STATUS_RECHECK
+checked_at_utc: "2026-12-08T06:42:22.312Z"
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+candidate_ref_verified: true
+candidate_pr_head_verified: true
+
+exact_head_ci:
+  rust_fast:
+    run_id: 48003842883
+    job_id: 147265170612
+    workflow_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: completed
+    conclusion: success
+    steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 48003842913
+    workflow_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: in_progress
+    android:
+      job_id: 147265171052
+      status: in_progress
+      active_step: Build and inspect Android AAR
+      next_steps: [KVM, minified_Release_AAR_emulator_smoke_R8_callback_assertions, artifact_upload]
+    ios:
+      job_id: 147265171440
+      status: in_progress
+      active_step: Build and inspect iOS 15 XCFramework
+      next_steps: [simulator_ABI_client_lifecycle_smoke, artifact_upload]
+
+verified_facts:
+  - "Run metadata confirms both workflows are pull_request events for PR #7 with exact head_sha 80cd24023b8eb7aaec5d8689500aaae339683fc3 and base_sha 94bfada8ee78ce58521bb6b51f028b1546f7f006."
+  - "Rust Fast job completed successfully; panic/unsafe policy, Format, Clippy, Build, Test and dependency license/advisory steps all succeeded."
+  - "Mobile Bindings Android and iOS jobs remain in progress; no platform smoke-test result or artifact digest is claimed yet."
+  - "PR #6 is closed and merged at merge SHA cc506ea971d3c4599c87c7f04a8f02de94a52d37; M6 ref remains historical/RETIRED_MERGED and is not a gate."
+  - "Current remote branch set contains main, rotator-state, the retained M6 historical ref, and the single active M7 branch; no second open Milestone PR exists."
+
+failure_counters: {root_attempt_count: 185, strategy_switch_count: 26, infra_failure_count: 1, same_root_failure_streak: 1, last_deep_replan_at_root_attempt_count: 181}
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+merge_authorized: false
+release_authorized: false
+
+next_task: >-
+  DEVELOPER: continue from the same M7 branch/PR. Re-fetch exact-head Mobile Bindings
+  run 48003842913 and inspect both jobs/steps/logs. Android must complete Release AAR
+  consumer installation and minified R8 callback tests for exchange, sign,
+  registrationEncode, cancelAll and close; inspect mapping/merged rules and exact
+  artifacts. iOS must complete the simulator ABI/client lifecycle smoke and upload
+  the matching XCFramework. If both platform jobs pass, append the complete AUD-M7-015/016/017
+  developer evidence to docs/PARITY_ACCEPTANCE.md, update stale PR #7 metadata, then
+  verify CI on the resulting exact docs-bearing PR head before independent AUDITOR handoff.
+  If any job fails, inspect every failed step/log and perform one root-cause batch on this
+  same branch/PR. No merge, tag, Release or DONE.
