@@ -190,7 +190,7 @@ This append-only entry supersedes the earlier M7 developer-candidate note above 
 - Android artifact: `16130892227`, `1978727` bytes, `sha256:f91230342ec84f0f41412ea1567d51114bf6724d4db28707139f857e910b8029`.
 - iOS artifact: `16130776720`, `34810948` bytes, `sha256:cb04895b74d340e407e8a869b736a0f8a81b2e9459662f1065f108d3f0876cb7`.
 - Workflow definition blob on the code SHA: `dbf307759756924e66489bafa8b72ff249c5ab9f`.
-- The full current PR diff has 40 changed paths; it does not include `docs/PARITY_MATRIX.md`. The M7 parity matrix remains unchanged.
+- The full current PR diff has 41 changed paths; it does not include `docs/PARITY_MATRIX.md`. The M7 parity matrix remains unchanged.
 
 ### Documentation-only follow-up CI behavior
 
