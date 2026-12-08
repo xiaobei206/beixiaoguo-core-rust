@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_ANDROIDX_REMEDIATION_CI_IN_PROGRESS
+status: M7_SONAME_REMEDIATION_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M7_ANDROIDX_REMEDIATION_CI_RECHECK
+mode: M7_ELF_DT_NEEDED_REMEDIATION_CI_RECHECK
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 154
-strategy_switch_count: 19
+root_attempt_count: 155
+strategy_switch_count: 20
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+code_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
-candidate_developer_code_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
-candidate_developer_status: M7_ANDROIDX_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_SUCCESS_MOBILE_IN_PROGRESS
+candidate_pr_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+candidate_developer_code_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+candidate_developer_status: M7_SONAME_REMEDIATION_CI_IN_PROGRESS
+candidate_ci: ANDROID_PACKAGE_ELF_FIX_CI_PENDING
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
-candidate_ci_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
-candidate_rust_fast_run_id: 47970234618
-candidate_mobile_bindings_run_id: 47970234650
+candidate_ci_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+candidate_rust_fast_run_id: null
+candidate_mobile_bindings_run_id: null
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -5843,6 +5843,104 @@ next_task: >-
   every failed job/step/log, classify the root cause, and batch remediation on the same
   branch/PR. Do not hand off to AUDITOR until all platform gates and artifact evidence pass.
   Keep PR #7 draft; no self-audit, self-approval, merge, tag or Release.
+```
+
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER RCA and ELF packaging remediation checkpoint (2026-12-08T02:30:37.174Z)
+
+```yaml
+checkpoint_kind: M7_ANDROID_PACKAGED_JNI_DYNEEDED_RCA_AND_FIX
+checked_at_utc: "2026-12-08T02:30:37.174Z"
+role: DEVELOPER
+next_role: DEVELOPER
+verified_main_sha: "94bfada8ee78ce58521bb6b51f028b1546f7f006"
+verified_rotator_state_parent_sha: "85902afa59e629796896adc3adaf5da56353873b"
+verified_state_blob_sha_before: "a0578c72763268c7eada2713ce2835a0a804cc6b"
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+candidate_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+previous_failed_candidate_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+previous_mobile_run_id: 47970234650
+previous_android_job_id: 147154303639
+previous_android_step: "Boot Android emulator and execute packaged JNI smoke tests"
+failure_group_id: M7-FFI-MOBILE-001
+failure_root_id: M7_ANDROID_PACKAGED_JNI_DYNEEDED_ABSOLUTE_PATH
+failure_classification: ENGINEERING_PACKAGING_LINK_FAILURE_NOT_INFRASTRUCTURE
+failure_evidence:
+  - "Android AAR build and archive-entry checks succeeded on candidate b71807ac23fb43ec53dbe1875745b1476d0d8570."
+  - "GitHub-hosted runner had readable/writable /dev/kvm; emulator started and reported Boot completed in 30946 ms."
+  - "connectedDebugAndroidTest ran 3 tests, 1 failed with UnsatisfiedLinkError: libbxg_jni.so DT_NEEDED contains the absolute CI path /home/runner/work/beixiaoguo-core-rust/beixiaoguo-core-rust/bindings/android/beixiaoguo-core/src/main/cpp/../../../../../../build/native/android/x86_64/libcore_ffi.so."
+  - "Exact failing assertion: testPackagedJniAndRustCoreLifecycle; Android loader cannot resolve a build-tree path after installation even though both .so files are entries in the AAR."
+  - "The same Mobile Bindings workflow's iOS job was still queued and artifact upload was skipped; no artifact from candidate b71807ac is accepted."
+root_cause: >-
+  The imported Rust cdylib has no SONAME. CMake linked the imported library by its
+  full IMPORTED_LOCATION into libbxg_jni.so, recording the CI build-tree path as
+  DT_NEEDED. Archive listing only proved library entries existed and did not inspect
+  ELF dependency metadata, so the previous packaging gate was insufficient.
+remediation_batch:
+  parent_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+  candidate_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  atomic_commit: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+  changed_paths:
+    - bindings/android/beixiaoguo-core/src/main/cpp/CMakeLists.txt
+    - bindings/android/build-aar.sh
+  changes:
+    - "Set IMPORTED_NO_SONAME TRUE for the imported Rust library, directing CMake to link it by library name rather than absolute path."
+    - "Inspect the actual libbxg_jni.so extracted from the produced AAR for both arm64-v8a and x86_64 with the pinned NDK llvm-readelf."
+    - "Fail packaging validation unless DT_NEEDED contains the exact basename libcore_ffi.so and has no absolute-path Shared library entry."
+  assertions_or_tests_removed: false
+  local_preflight: UNAVAILABLE_CI_ONLY_NOT_CLAIMED
+  docs_reference: "CMake IMPORTED_NO_SONAME documents how an imported shared library lacking SONAME is linked by searchable library name; current policy still requires exact-head CI proof."
+failure_counters:
+  root_attempt_count: 155
+  strategy_switch_count: 20
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 155
+  prior_value: "root_attempt_count 154; strategy_switch_count 19; infra_failure_count 1."
+  delta:
+    root_attempt_count: "+1 for M7_ANDROID_PACKAGED_JNI_DYNEEDED_ABSOLUTE_PATH."
+    strategy_switch_count: "+1: after the third distinct M7 candidate CI failure, validation strategy now inspects ELF dynamic dependency names in the actual AAR before runtime smoke; this is an explicit RCA-driven strategy change."
+    infra_failure_count: "+0; the emulator booted and the test reached the Android dynamic loader, so this is not an infrastructure failure."
+  replan:
+    - "Stop treating AAR archive entry presence as sufficient. Verify packaged ELF DT_NEEDED dependencies with llvm-readelf for each Android ABI before emulator execution."
+    - "Keep the three Android instrumentation tests unchanged and require connectedDebugAndroidTest success on the exact new SHA."
+    - "Require Rust Fast, Android package+instrumentation, iOS device/simulator smoke and exact-head artifact metadata before independent AUDITOR handoff."
+ci_for_new_candidate:
+  rust_fast_run_id: null
+  mobile_bindings_run_id: null
+  status: PENDING_WORKFLOW_DISCOVERY
+  exact_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
+artifacts:
+  current_candidate_artifacts: []
+  sha_substitution: PROHIBITED
+audit:
+  candidate_audit_sha: null
+  independent_auditor: PENDING
+  candidate_reviewed_sha: null
+  independent_reviewer: PENDING
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Discover and poll workflows for exact candidate SHA cc576c045a9f420fc5bf1b2e16a1f30a821a1a11.
+  The previous b71807ac Mobile Bindings run had one engineering test failure:
+  absolute build path in libbxg_jni.so DT_NEEDED. Validate the CMake SONAME change and
+  the new per-ABI ELF inspection on the exact candidate. Remediate once as a batch if
+  required, then require exact-head Rust Fast, both platform CI jobs and artifacts.
+  Do not hand off to Auditor until every gate passes. Keep PR #7 draft; no self-audit,
+  merge, tag, or Release.
 ```
 
 No background worker or future-session execution was started.
