@@ -61,6 +61,9 @@ jobs:
       - name: Test
         if: steps.workspace.outputs.ready == 'true'
         run: cargo test --workspace --all-targets --locked
+      - name: M8 fixture provenance and Android package contract verifier
+        if: steps.workspace.outputs.ready == 'true'
+        run: cargo run --locked -p parity-cli -- verify-m8
       - name: Dependency license and advisory checks
         if: steps.workspace.outputs.ready == 'true' && hashFiles('deny.toml') != ''
         uses: EmbarkStudios/cargo-deny-action@v2

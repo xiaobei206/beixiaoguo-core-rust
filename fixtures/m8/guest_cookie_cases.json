@@ -1,0 +1,45 @@
+{
+  "fixture_kind": "synthetic-guest-cookie-contract",
+  "schema_version": 1,
+  "allowlist": [
+    "ttreq",
+    "store-region",
+    "store-region-src"
+  ],
+  "max_value_bytes": 4096,
+  "cases": [
+    {
+      "id": "mixed_case_allowlisted_names",
+      "description": "ASCII case-insensitive names update only the three allowlisted profile fields."
+    },
+    {
+      "id": "empty_values_preserve_existing",
+      "description": "An empty allowlisted value is ignored and does not erase prior state."
+    },
+    {
+      "id": "oversized_values_preserve_existing",
+      "value_bytes": 4097,
+      "description": "A value above the 4096-byte cap is ignored without failing the response."
+    },
+    {
+      "id": "control_characters_preserve_existing",
+      "value_sentinel": "bad\\u0001value",
+      "description": "A value containing a control character is ignored without failing the response."
+    },
+    {
+      "id": "semicolon_value_rejected",
+      "value_sentinel": "bad;value",
+      "description": "A parsed cookie value containing a semicolon is invalid and is not persisted."
+    },
+    {
+      "id": "non_allowlisted_cookie_ignored",
+      "cookie_name": "session",
+      "description": "Cookies outside the exact guest allowlist are never committed."
+    }
+  ],
+  "non_claims": [
+    "No live cookies, accounts, or service responses are used.",
+    "These cases test only the guest-cookie compatibility contract.",
+    "They do not establish production source rights or authorize release."
+  ]
+}

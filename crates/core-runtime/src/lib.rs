@@ -1265,6 +1265,13 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
     }
 }
 
+fn valid_guest_cookie_value(cookie_value: &str) -> bool {
+    !cookie_value.is_empty()
+        && cookie_value.len() <= 4096
+        && !cookie_value.chars().any(char::is_control)
+        && !cookie_value.contains(';')
+}
+
 fn merge_allowlisted_guest_cookies(
     profile: &mut DeviceProfile,
     headers: &[(String, String)],
@@ -1277,24 +1284,27 @@ fn merge_allowlisted_guest_cookies(
             continue;
         };
         let cookie_name = cookie_name.trim();
-        if !matches!(cookie_name, "ttreq" | "store-region" | "store-region-src") {
+        let canonical_cookie_name = if cookie_name.eq_ignore_ascii_case("ttreq") {
+            "ttreq"
+        } else if cookie_name.eq_ignore_ascii_case("store-region") {
+            "store-region"
+        } else if cookie_name.eq_ignore_ascii_case("store-region-src") {
+            "store-region-src"
+        } else {
             continue;
-        }
+        };
+        // Set-Cookie attributes are separated from the cookie value by the first
+        // semicolon. Validate only the parsed value, matching net/http's Cookie.Value
+        // semantics; malformed/empty guest values are ignored, never fatal.
         let cookie_value = raw_cookie_value
             .split(';')
             .next()
             .unwrap_or_default()
             .trim();
-        if cookie_value.len() > 4096
-            || cookie_value.chars().any(char::is_control)
-            || cookie_value.contains(';')
-        {
-            return Err(CoreError::new(
-                ErrorCode::DeviceRegistration,
-                "runtime.series_batch.guest_cookie_invalid",
-            ));
+        if !valid_guest_cookie_value(cookie_value) {
+            continue;
         }
-        match cookie_name {
+        match canonical_cookie_name {
             "ttreq" => profile.ttreq = cookie_value.to_owned(),
             "store-region" => profile.store_region = cookie_value.to_owned(),
             "store-region-src" => profile.store_region_src = cookie_value.to_owned(),
@@ -1753,9 +1763,70 @@ impl<T: ManagedRoundTripper> CoreRuntime<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError, RuntimeLimits};
+    use super::{
+        PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError, RuntimeLimits,
+        merge_allowlisted_guest_cookies, valid_guest_cookie_value,
+    };
     use core_protocol::V103CatalogProtocol;
     use std::time::Duration;
+
+    #[test]
+    fn m8_guest_cookie_allowlist_is_case_insensitive_and_ignores_invalid_values(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../fixtures/m8/guest_cookie_cases.json"
+        ))?;
+        let required_cases = [
+            "mixed_case_allowlisted_names",
+            "empty_values_preserve_existing",
+            "oversized_values_preserve_existing",
+            "control_characters_preserve_existing",
+            "semicolon_value_rejected",
+            "non_allowlisted_cookie_ignored",
+        ];
+        let cases = fixture["cases"]
+            .as_array()
+            .ok_or_else(|| std::io::Error::other("M8 guest-cookie cases are missing"))?;
+        for required in required_cases {
+            if !cases.iter().any(|case| case["id"].as_str() == Some(required)) {
+                return Err(std::io::Error::other(format!(
+                    "M8 guest-cookie fixture is missing case {required}"
+                ))
+                .into());
+            }
+        }
+        if fixture["max_value_bytes"].as_u64() != Some(4096) {
+            return Err(std::io::Error::other("M8 guest-cookie byte cap changed").into());
+        }
+
+        let mut profile = series_batch_test_profile(false)?;
+        profile.ttreq = "old-ttreq".to_owned();
+        profile.store_region = "old-region".to_owned();
+        profile.store_region_src = "old-source".to_owned();
+        let oversized = format!("STORE-REGION={}; Path=/", "x".repeat(4097));
+        let control = format!("store-region-src=bad\u{0001}value; Path=/");
+        let headers = vec![
+            ("sEt-CoOkIe".to_owned(), "TtReQ=fresh-ttreq; Path=/".to_owned()),
+            ("SET-COOKIE".to_owned(), "StOrE-ReGiOn=fresh-region; Path=/".to_owned()),
+            ("Set-Cookie".to_owned(), "STORE-REGION-SRC=fresh-source; Path=/".to_owned()),
+            ("Set-Cookie".to_owned(), "TTREQ=; Path=/".to_owned()),
+            ("Set-Cookie".to_owned(), "STORE-REGION=; Path=/".to_owned()),
+            ("Set-Cookie".to_owned(), oversized),
+            ("Set-Cookie".to_owned(), control),
+            ("Set-Cookie".to_owned(), "session=synthetic-session; Path=/".to_owned()),
+        ];
+
+        merge_allowlisted_guest_cookies(&mut profile, &headers)?;
+        assert_eq!(profile.ttreq, "fresh-ttreq");
+        assert_eq!(profile.store_region, "fresh-region");
+        assert_eq!(profile.store_region_src, "fresh-source");
+        assert!(!valid_guest_cookie_value(""));
+        assert!(!valid_guest_cookie_value(&"x".repeat(4097)));
+        assert!(!valid_guest_cookie_value("bad\u{0001}value"));
+        assert!(!valid_guest_cookie_value("bad;value"));
+        assert!(valid_guest_cookie_value("synthetic-valid-value"));
+        Ok(())
+    }
 
     #[test]
     fn operation_slots_are_bounded_and_close_cancels_before_waiting()

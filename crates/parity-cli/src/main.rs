@@ -1,5 +1,6 @@
-//! Fixture-driven M1-M7 compatibility verification.
+//! Fixture-driven M1-M8 compatibility verification.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
@@ -802,6 +803,164 @@ pub fn verify_m6(directory: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn git_blob_sha1(contents: &[u8]) -> String {
+    let header = format!("blob {}\0", contents.len());
+    let mut input = Vec::with_capacity(header.len().saturating_add(contents.len()));
+    input.extend_from_slice(header.as_bytes());
+    input.extend_from_slice(contents);
+    sha1_hex(&input)
+}
+
+fn sha1_hex(contents: &[u8]) -> String {
+    let bit_length = (contents.len() as u64).wrapping_mul(8);
+    let mut padded = contents.to_vec();
+    padded.push(0x80);
+    while padded.len() % 64 != 56 { padded.push(0); }
+    padded.extend_from_slice(&bit_length.to_be_bytes());
+    let mut state = [0x6745_2301_u32,0xefcd_ab89,0x98ba_dcfe,0x1032_5476,0xc3d2_e1f0];
+    for block in padded.chunks_exact(64) {
+        let mut words = [0_u32; 80];
+        for (index, word) in words.iter_mut().take(16).enumerate() {
+            let offset = index * 4;
+            *word = u32::from_be_bytes([block[offset],block[offset+1],block[offset+2],block[offset+3]]);
+        }
+        for index in 16..80 {
+            words[index] = (words[index-3]^words[index-8]^words[index-14]^words[index-16]).rotate_left(1);
+        }
+        let mut a=state[0]; let mut b=state[1]; let mut c=state[2]; let mut d=state[3]; let mut e=state[4];
+        for (index, word) in words.iter().enumerate() {
+            let (function, constant) = match index {
+                0..=19 => ((b&c)|((!b)&d),0x5a82_7999_u32),
+                20..=39 => (b^c^d,0x6ed9_eba1_u32),
+                40..=59 => ((b&c)|(b&d)|(c&d),0x8f1b_bcdc_u32),
+                _ => (b^c^d,0xca62_c1d6_u32),
+            };
+            let next=a.rotate_left(5).wrapping_add(function).wrapping_add(e).wrapping_add(constant).wrapping_add(*word);
+            e=d; d=c; c=b.rotate_left(30); b=a; a=next;
+        }
+        state[0]=state[0].wrapping_add(a); state[1]=state[1].wrapping_add(b);
+        state[2]=state[2].wrapping_add(c); state[3]=state[3].wrapping_add(d); state[4]=state[4].wrapping_add(e);
+    }
+    format!("{:08x}{:08x}{:08x}{:08x}{:08x}",state[0],state[1],state[2],state[3],state[4])
+}
+
+fn collect_m8_fixture_files(directory: &Path, files: &mut Vec<PathBuf>, total_bytes: &mut u64) -> Result<(), Box<dyn Error>> {
+    for result in fs::read_dir(directory)? {
+        let entry=result?; let file_type=entry.file_type()?; let path=entry.path();
+        if file_type.is_symlink() { return Err(io::Error::other("M8 fixture corpus must not contain symlinks").into()); }
+        if file_type.is_dir() { collect_m8_fixture_files(&path,files,total_bytes)?; }
+        else if file_type.is_file() {
+            let size=entry.metadata()?.len();
+            if size>1_048_576 { return Err(io::Error::other("M8 fixture exceeds the 1 MiB per-file limit").into()); }
+            *total_bytes=(*total_bytes).checked_add(size).ok_or_else(||io::Error::other("M8 fixture corpus size overflow"))?;
+            if *total_bytes>8*1024*1024 { return Err(io::Error::other("M8 fixture corpus exceeds the 8 MiB total limit").into()); }
+            files.push(path);
+        } else { return Err(io::Error::other("M8 fixture corpus contains a non-file entry").into()); }
+    }
+    Ok(())
+}
+
+fn fixture_urls_are_reserved(content: &str) -> bool {
+    for raw in content.split(|character: char| character.is_ascii_whitespace() || matches!(character,'" '|'\''|'\u{0060}'|'<'|'>')) {
+        let token=raw.trim_matches(|character: char|matches!(character,','|';'|'.'|')'|']'|'}'));
+        let authority=if let Some(rest)=token.strip_prefix("https://"){rest.split(['/','?','#']).next().unwrap_or_default()}
+            else if let Some(rest)=token.strip_prefix("http://"){rest.split(['/','?','#']).next().unwrap_or_default()}
+            else {continue};
+        let host_port=authority.rsplit('@').next().unwrap_or_default();
+        let host=host_port.split(':').next().unwrap_or_default().to_ascii_lowercase();
+        let reserved=host=="localhost"||host=="127.0.0.1"||host=="example.com"||host.ends_with(".example.com")
+            ||host=="example.net"||host.ends_with(".example.net")||host=="example.org"||host.ends_with(".example.org")
+            ||host=="invalid"||host.ends_with(".invalid");
+        if !reserved{return false}
+    }
+    true
+}
+
+fn fixture_has_obvious_secret_marker(content: &str) -> bool {
+    let lower=content.to_ascii_lowercase();
+    lower.contains("-----begin private key")||lower.contains("authorization: bearer ")
+        ||lower.contains("github_pat_")||lower.contains("ghp_")||content.contains("AKIA")
+}
+
+fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
+    if directory.file_name().and_then(|name|name.to_str())!=Some("m8") {
+        return Err(io::Error::other("verify-m8 expects the fixtures/m8 directory").into());
+    }
+    let fixture_root=directory.parent().ok_or_else(||io::Error::other("M8 fixture parent directory is missing"))?;
+    let repo_root=fixture_root.parent().ok_or_else(||io::Error::other("M8 repository root is missing"))?;
+    let manifest:Value=read_fixture(directory,"fixture_manifest.json")?;
+    if manifest["schema_version"].as_u64()!=Some(1)
+        ||manifest["manifest_kind"].as_str()!=Some("git-blob-pinned-synthetic-fixture-corpus")
+        ||manifest["base_commit_sha"].as_str()!=Some("5bf7a6325001b95307760f2cfc32022947fa1570") {
+        return Err(io::Error::other("M8 fixture manifest schema/base identity mismatch").into());
+    }
+    let entries=manifest["entries"].as_array().ok_or_else(||io::Error::other("M8 fixture manifest entries are missing"))?;
+    if manifest["file_count"].as_u64()!=Some(entries.len() as u64)||entries.is_empty(){return Err(io::Error::other("M8 fixture manifest file count mismatch").into())}
+    let mut expected=BTreeMap::<String,String>::new();
+    for entry in entries {
+        let path=entry["path"].as_str().ok_or_else(||io::Error::other("M8 fixture manifest path is missing"))?;
+        let milestone_dir=path.split('/').next().unwrap_or_default();
+        if !matches!(milestone_dir,"m1"|"m2"|"m3"|"m4"|"m5"|"m6"|"m7")||path.starts_with('/')||path.contains("..")||path.contains('\\') {
+            return Err(io::Error::other("M8 fixture manifest contains an unsafe path").into());
+        }
+        let expected_provenance=format!("{milestone_dir}/PROVENANCE.md");
+        if entry["provenance_document"].as_str()!=Some(expected_provenance.as_str()){return Err(io::Error::other("M8 fixture manifest provenance link mismatch").into())}
+        let is_provenance=path.ends_with("/PROVENANCE.md")||path=="m7/fixture_provenance.json";
+        let expected_kind=if is_provenance{"provenance_document"}else{"synthetic_fixture"};
+        if entry["kind"].as_str()!=Some(expected_kind){return Err(io::Error::other("M8 fixture manifest origin class mismatch").into())}
+        let blob_sha=entry["git_blob_sha1"].as_str().ok_or_else(||io::Error::other("M8 fixture manifest blob ID is missing"))?;
+        if blob_sha.len()!=40||!blob_sha.bytes().all(|byte|byte.is_ascii_hexdigit()&&!byte.is_ascii_uppercase()){return Err(io::Error::other("M8 fixture manifest has an invalid Git blob ID").into())}
+        if expected.insert(path.to_owned(),blob_sha.to_owned()).is_some(){return Err(io::Error::other("M8 fixture manifest contains a duplicate path").into())}
+    }
+    let mut files=Vec::new(); let mut total_bytes=0_u64;
+    for milestone in 1..=7 {
+        let root=fixture_root.join(format!("m{milestone}"));
+        if !root.is_dir(){return Err(io::Error::other("M8 fixture corpus is missing an M1-M7 directory").into())}
+        collect_m8_fixture_files(&root,&mut files,&mut total_bytes)?;
+    }
+    files.sort(); let mut actual_paths=BTreeSet::new();
+    for path in &files {
+        let relative=path.strip_prefix(fixture_root)?.to_string_lossy().replace('\\',"/");
+        let bytes=fs::read(path)?; let actual_blob=git_blob_sha1(&bytes);
+        if expected.get(&relative)!=Some(&actual_blob){return Err(io::Error::other(format!("M8 fixture bytes differ from the pinned Git blob: {relative}")).into())}
+        actual_paths.insert(relative.clone());
+        let content=std::str::from_utf8(&bytes)?;
+        if fixture_has_obvious_secret_marker(content){return Err(io::Error::other(format!("M8 fixture contains an obvious credential/private-key marker: {relative}")).into())}
+        if !fixture_urls_are_reserved(content){return Err(io::Error::other(format!("M8 fixture contains a non-reserved HTTP(S) URL: {relative}")).into())}
+    }
+    let expected_paths:BTreeSet<String>=expected.keys().cloned().collect();
+    if actual_paths!=expected_paths{return Err(io::Error::other("M8 fixture corpus path set differs from the manifest").into())}
+    for provenance in ["m1/PROVENANCE.md","m2/PROVENANCE.md","m3/PROVENANCE.md","m4/PROVENANCE.md","m5/PROVENANCE.md","m6/PROVENANCE.md","m7/PROVENANCE.md","m7/fixture_provenance.json"] {
+        let text=fs::read_to_string(fixture_root.join(provenance))?;
+        if !text.to_ascii_lowercase().contains("synthetic"){return Err(io::Error::other(format!("M8 provenance record does not state the synthetic boundary: {provenance}")).into())}
+    }
+    let cookie_fixture:Value=read_fixture(directory,"guest_cookie_cases.json")?;
+    if cookie_fixture["schema_version"].as_u64()!=Some(1)||cookie_fixture["fixture_kind"].as_str()!=Some("synthetic-guest-cookie-contract")
+        ||cookie_fixture["max_value_bytes"].as_u64()!=Some(4096){return Err(io::Error::other("M8 guest-cookie fixture contract mismatch").into())}
+    let allowlist=cookie_fixture["allowlist"].as_array().ok_or_else(||io::Error::other("M8 guest-cookie allowlist is missing"))?;
+    let expected_allowlist=["ttreq","store-region","store-region-src"];
+    if allowlist.len()!=expected_allowlist.len()||!expected_allowlist.iter().all(|expected|allowlist.iter().any(|actual|actual.as_str()==Some(expected))){
+        return Err(io::Error::other("M8 guest-cookie allowlist changed").into())
+    }
+    let cookie_cases=cookie_fixture["cases"].as_array().ok_or_else(||io::Error::other("M8 guest-cookie cases are missing"))?;
+    for required in ["mixed_case_allowlisted_names","empty_values_preserve_existing","oversized_values_preserve_existing","control_characters_preserve_existing","semicolon_value_rejected","non_allowlisted_cookie_ignored"] {
+        if !cookie_cases.iter().any(|case|case["id"].as_str()==Some(required)){return Err(io::Error::other(format!("M8 guest-cookie fixture missing case {required}")).into())}
+    }
+    let gradle=fs::read_to_string(repo_root.join("bindings/android/beixiaoguo-core/build.gradle.kts"))?;
+    let build_script=fs::read_to_string(repo_root.join("bindings/android/build-aar.sh"))?;
+    let android_docs=fs::read_to_string(repo_root.join("bindings/android/README.md"))?;
+    if !gradle.contains("minSdk = 24")||gradle.contains("minSdk = 23")
+        ||!build_script.contains("aarch64-linux-android24-clang")||!build_script.contains("x86_64-linux-android24-clang")
+        ||!android_docs.contains("minSdk 24")||!android_docs.contains("arm64-v8a")||!android_docs.contains("x86_64") {
+        return Err(io::Error::other("M8 Android minimum SDK/linker/package contract mismatch").into())
+    }
+    verify_m1(&fixture_root.join("m1"))?; verify_m2(&fixture_root.join("m2"))?; verify_m3(&fixture_root.join("m3"))?;
+    verify_m4(&fixture_root.join("m4"))?; verify_m5(&fixture_root.join("m5"))?; verify_m6(&fixture_root.join("m6"))?;
+    verify_m7(&fixture_root.join("m7"))?;
+    println!("M8 verification passed: M1-M7 semantic verifiers, {} Git-blob-pinned files, provenance/secret/URL scan, guest-cookie cases and Android API-24 package contract. Source-rights release gate remains separate.",entries.len());
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let m1_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m1");
@@ -811,6 +970,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let m5_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m5");
     let m6_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m6");
     let m7_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m7");
+    let m8_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m8");
 
     match arguments.as_slice() {
         [command] if command == "verify-m1" => verify_m1(&m1_directory),
@@ -827,8 +987,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [command, directory] if command == "verify-m6" => verify_m6(Path::new(directory)),
         [command] if command == "verify-m7" => verify_m7(&m7_directory),
         [command, directory] if command == "verify-m7" => verify_m7(Path::new(directory)),
+        [command] if command == "verify-m8" => verify_m8(&m8_directory),
+        [command, directory] if command == "verify-m8" => verify_m8(Path::new(directory)),
         _ => Err(io::Error::other(
-            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6|verify-m7 [fixture-directory]",
+            "usage: parity-cli verify-m1|verify-m2|verify-m3|verify-m4|verify-m5|verify-m6|verify-m7|verify-m8 [fixture-directory]",
         )
         .into()),
     }
@@ -836,8 +998,21 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7};
+    use super::{git_blob_sha1, verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7, verify_m8};
     use std::path::PathBuf;
+
+    #[test]
+    fn git_blob_sha1_matches_the_checked_in_fixture_object_id() {
+        let fixture = include_bytes!("../../../fixtures/m6/runtime_limits.json");
+        assert_eq!(git_blob_sha1(fixture), "803fe3c5c1457d04c76c0cc7b49845a040945356");
+    }
+
+    #[test]
+    fn verifies_checked_in_m8_global_fixture_manifest() {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/m8");
+        let result = verify_m8(&directory);
+        assert!(result.is_ok(), "M8 verification failed: {result:?}");
+    }
 
     #[test]
     fn verifies_checked_in_m1_golden_fixtures() {

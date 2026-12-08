@@ -8,7 +8,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        minSdk = 23
+        // Rust native libraries are linked against Android API 24; keep the
+        // published AAR minimum aligned with that ELF/API contract.
+        minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The native core is cross-compiled only for these two tested ABI targets.
         // Without this filter AGP also configures armeabi-v7a and asks CMake to link

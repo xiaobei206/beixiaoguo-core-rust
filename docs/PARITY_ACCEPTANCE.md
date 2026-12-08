@@ -286,3 +286,23 @@ These SHA-256 values identify the uploaded workflow archives; they are not claim
 - Required retained gates remain `PM-FIXTURE-029_GLOBAL_AUDIT`, `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` and `AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED`.
 - Evidence is limited to automated CI, synthetic fixtures and emulator/simulator smoke. It does not prove physical-device operation, live-upstream parity, production signing/credentials, DRM behavior, publisher authentication or production performance/RSS.
 - This entry records developer evidence only. No self-approval, merge, tag, Release or DONE is authorized. Both workflows must be checked again on the next docs-bearing PR head before handing to the independent AUDITOR.
+
+
+## M8 full audit and retained-gate remediation — developer candidate
+
+- Work item: `M8-FULL-AUDIT-RELEASE-GATES-001`.
+- Base SHA: `5bf7a6325001b95307760f2cfc32022947fa1570`.
+- Candidate source scope: M8 global fixture manifest/verifier; synthetic fixture provenance; M6 allowlisted guest-cookie compatibility; Android AAR minimum-SDK/package contract; CI/acceptance evidence.
+- M8 candidate uses `fixtures/m8/fixture_manifest.json` to pin the complete 120-file M1–M7 fixture/provenance set by Git blob object ID, enforce an exact path set and bounded file/corpus sizes, reject symlinks, and scan for non-reserved HTTP(S) URLs and obvious credential/private-key markers. The verifier calls the existing semantic `verify-m1` through `verify-m7` checks. Git blob identities detect byte drift; they are not signatures and do not prove lawful origin or redistribution rights.
+- New `fixtures/m1/PROVENANCE.md`, `m2/PROVENANCE.md`, `m3/PROVENANCE.md`, and `m7/PROVENANCE.md` document the intended synthetic-only status. Existing M4/M5/M6 and M7 JSON provenance records remain in the manifest. These are developer statements and must be critically reviewed by the independent AUDITOR; they do not establish upstream rights.
+- `AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED`: remediation normalizes allowlisted cookie names case-insensitively and ignores empty/oversized/control-character/invalid values without erasing previously retained profile fields or failing a successful device response. The M8 synthetic regression exercises mixed-case names, empty/oversized/control values and ignores a non-allowlisted session cookie. Verify this behavior independently against the pinned Go contract before closing the finding.
+- `AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET`: selected the audited alternative of raising Android AAR `minSdk` from 23 to 24, documenting supported ABI/package constraints and making `verify-m8` enforce consistency with API-24 linkers. This is candidate remediation only; the independent AUDITOR and REVIEWER must verify it before marking the P2 closed.
+- CI adds `cargo run --locked -p parity-cli -- verify-m8` to Rust Fast CI and to both platform workflows; platform workflows also run core-runtime tests. Exact final-candidate SHA, all jobs/steps and the new run logs are required before handoff.
+
+### Still-open release and audit decisions
+
+`PM-FIXTURE-029_GLOBAL_AUDIT` remains open until an independent Auditor reviews fixture-by-fixture origin/rights evidence, manifest completeness, semantic verifier coverage, and false positives/negatives in the scans. The verifier and provenance notes alone are not an independent global audit.
+
+`AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains open. The root MIT license and an MIT-only dependency policy do not grant authority to redistribute any upstream Go source, third-party contribution, upstream content, signatures, credentials, or other materials. No source-rights approval has been inferred or fabricated. A named, reviewable rights/licensing/NOTICE/attribution inventory and the required authorization decision must precede any public release.
+
+The M8 implementation and acceptance entry are developer-owned candidate evidence, not audit or review. No tag, GitHub Release, public AAR/XCFramework, or DONE state is authorized by this entry. On the exact final code SHA, Rust Fast CI and both platform workflows must pass, then independent AUDITOR and independent REVIEWER must complete their roles. Technical acceptance may produce at most `RELEASE_CANDIDATE`; release and DONE remain separately gated by the source-rights decision and verified published assets.

@@ -7,9 +7,10 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/core-ffi/**'
+      - 'crates/core-runtime/**'
       - 'crates/parity-cli/**'
       - 'bindings/**'
-      - 'fixtures/m7/**'
+      - 'fixtures/**'
       - 'docs/PARITY_ACCEPTANCE.md'
       - 'docs/GO_API_INVENTORY.md'
       - '.github/workflows/mobile-bindings-ci.yml'
@@ -19,9 +20,12 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'crates/core-ffi/**'
+      - 'crates/core-runtime/**'
       - 'crates/parity-cli/**'
       - 'bindings/**'
-      - 'fixtures/m7/**'
+      - 'fixtures/**'
+      - 'docs/PARITY_ACCEPTANCE.md'
+      - 'docs/GO_API_INVENTORY.md'
       - '.github/workflows/mobile-bindings-ci.yml'
   workflow_dispatch:
 
@@ -65,10 +69,12 @@ jobs:
         run: cargo install cbindgen --version 0.28.0 --locked
       - name: Verify generated C header symbols
         run: bash bindings/scripts/verify-headers.sh
-      - name: Run M7 Rust tests and fixture verifier
+      - name: Run native and M8 fixture contract tests
         run: |
           cargo test --locked -p core-ffi
+          cargo test --locked -p core-runtime
           cargo run --locked -p parity-cli -- verify-m7
+          cargo run --locked -p parity-cli -- verify-m8
       - name: Build and inspect Android AAR
         run: bash bindings/android/build-aar.sh --ci
       - name: Enable KVM access for Android emulator
@@ -277,10 +283,12 @@ jobs:
         run: cargo install cbindgen --version 0.28.0 --locked
       - name: Verify generated C header symbols
         run: bash bindings/scripts/verify-headers.sh
-      - name: Run M7 Rust tests and fixture verifier
+      - name: Run native and M8 fixture contract tests
         run: |
           cargo test --locked -p core-ffi
+          cargo test --locked -p core-runtime
           cargo run --locked -p parity-cli -- verify-m7
+          cargo run --locked -p parity-cli -- verify-m8
       - name: Build and inspect iOS 15 XCFramework
         run: bash bindings/ios/build-xcframework.sh --ci
       - name: Run iOS simulator ABI and client lifecycle smoke
