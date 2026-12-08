@@ -12867,3 +12867,113 @@ next_task: >-
   merge, tag, publish or mark DONE. Keep all four rights/fixture/license/NOTICE gates
   OPEN; do not claim main protection or RELEASE_POLICY_TOKEN is configured. Queue
   state alone is not counted as an infrastructure failure. Preserve all counters.
+
+
+# Latest DEVELOPER checkpoint — exact-head test suite expanded; superseded test-fixture failure RCA recorded
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-1d2be4c-CI-RERUN-20261208T153523Z
+recorded_at_utc: "2026-12-08T15:35:23Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: TEST_FIXTURE_RCA_REMEDIATED; EXACT_HEAD_CI_IN_PROGRESS; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_docs_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_commits_since_prior_candidate:
+  - 748a72931f2cc06956b944d79366a7226b26f914: added missing exact-tag/license/placeholder test cases; superseded after test harness defects were observed
+  - 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6: corrected test fixture encoding/assertions and added explicit missing-disposition ValidationError guard
+candidate_diff_paths:
+  - .github/workflows/release.yml
+  - bindings/scripts/collect-gradle-license-inventory.py
+  - bindings/scripts/package-headers-docs.sh
+  - bindings/scripts/test-gradle-license-inventory.py
+  - bindings/scripts/test-package-headers-docs.sh
+  - bindings/scripts/test-release-authorization.py
+  - bindings/scripts/validate-release-authorization.py
+  - docs/RELEASE_RIGHTS_INVENTORY.md
+superseded_candidate_failure:
+  failed_sha: 748a72931f2cc06956b944d79366a7226b26f914
+  release_pr_run: 48094646279
+  release_pr_verify_job: 147577329652
+  release_push_run: 48094623114
+  release_push_verify_job: 147577244156
+  conclusion: both_release_verify_jobs_failed_on_same_exact_sha_and_same_synthetic_test_root
+  failing_suite: bindings/scripts/test-release-authorization.py
+  test_result: Ran 15 tests; FAILED (failures=5, errors=1)
+  root_cause: >-
+    Flat approval fixture was rewritten using a literal backslash-n sequence rather than actual line breaks,
+    so all flat approval fields became one parse line; placeholder sample was shorter than the minimum
+    authorization-evidence length so it failed at the length check before placeholder detection; two
+    disposition/approval tag assertions expected stale labels instead of the validator's exact-tag message.
+  remediation: >-
+    Current candidate writes real newline/tab-separated fixture records; placeholder sample is longer than
+    the minimum field length; tag assertions match the validator's exact-tag error; missing license
+    disposition is checked before hashing and fails with ValidationError. These are test/evidence-boundary
+    corrections, not a production rights approval.
+  logs_reviewed: true
+  related_rust_fast_run: {id: 48094646667, conclusion: success}
+  related_mobile_bindings_run: {id: 48094646289, conclusion: cancelled, reason: PR head advanced; not an infrastructure failure}
+current_exact_head_ci:
+  candidate_head_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+  release_core_sdk_pr:
+    run_id: 48095020618
+    status: in_progress
+    verify_job: {id: 147578659131, status: in_progress}
+    last_active_steps: ["Test workspace", "Install pinned C header generator"]
+  release_core_sdk_push:
+    run_id: 48095000781
+    status: in_progress
+    verify_job: {id: 147578590959, status: in_progress}
+    last_active_steps: ["Set up job"]
+  rust_fast_ci_pr:
+    run_id: 48095020479
+    status: completed
+    conclusion: success
+    job_id: 147578755879
+  mobile_bindings_ci_pr:
+    run_id: 48095020502
+    status: in_progress
+    android_job: {id: 147578882939, status: in_progress}
+    ios_job: {id: 147578882402, status: in_progress}
+current_release_bundle_validation: PENDING_BOTH_PUSH_AND_PR_CANDIDATE_BUNDLE_ARTIFACTS
+pr_description: UPDATED_FOR_EXACT_CANDIDATE_SHA_AND_RCA; PR_REMAINS_OPEN_DRAFT
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counter_note: >-
+    Count the duplicated PR/push failures for 748a as one exact-candidate test-root attempt; there is no
+    evidence of an infrastructure failure. Corrected follow-up is 1d2be4c. No counters were reset.
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Poll exact candidate 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6 runs 48095020618, 48095000781,
+  48095020479 and 48095020502 until all required PR/push Release, Rust Fast and Mobile Bindings
+  checks conclude. Inspect the exact-head release-authorization test step and every failing job log.
+  If a root failure recurs, change the validation/test approach rather than repeating the same patch.
+  After the exact-head checks pass, download both push and PR release-candidate-bundle artifacts and
+  independently validate ZIP integrity, exact 20-file asset set, every SHA256SUMS entry, source/package
+  metadata and matching publish-file set. Then refresh PR evidence and create the developer-to-independent-
+  AUDITOR handoff for this exact SHA. Do not merge, tag, publish or mark DONE. Keep all four rights,
+  fixture, license and NOTICE gates OPEN; do not claim main protection or RELEASE_POLICY_TOKEN is
+  configured. A cancelled run caused by a new PR head and a queued/running runner are not infra failures.
