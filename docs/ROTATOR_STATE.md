@@ -7410,3 +7410,119 @@ next_task: >-
   exact PR head, then hand off for a fresh independent AUDITOR. If any job fails, collect
   complete failing step/log evidence and fix one combined root-cause batch on the same
   branch/PR. Do not merge, tag, release, or mark DONE.
+
+
+## M7 DEVELOPER live checkpoint — Android emulator post-boot harness failure isolated; exact-head CI rerun running
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_POST_BOOT_HARNESS_REMEDIATION_CI_IN_PROGRESS
+checked_at_utc: "2026-12-08T06:29:48.635Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 9cfbff54c2c6aeaf638b6172e23678094b34cf46
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+candidate_pr_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+candidate_pr_changed_files: 43
+candidate_pr_additions: 8273
+candidate_pr_deletions: 20
+candidate_pr_removed_paths: 0
+parity_matrix_changed: false
+
+previous_exact_head_ci:
+  rust_fast:
+    run_id: 48000684314
+    job_id: 147254767128
+    head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+    conclusion: success
+    tests: 253_passed_0_failed
+  mobile_bindings:
+    run_id: 48000684326
+    head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+    conclusion: failure
+    android_job_id: 147254767618
+    android_conclusion: failure
+    failing_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+    completed_before_failure: [Android AAR build, ELF inspection, KVM access, emulator ADB registration, sys.boot_completed]
+    evidence: "Android emulator log reports Boot completed in 38215 ms, then the step exits 1 before any Gradle connected test invocation or test result. The workflow had three nonessential adb shell settings put commands under set -e and no per-command diagnostics. The exact one of those optional setting writes is not distinguished by the log."
+    ios_job_id: 147254767180
+    ios_conclusion: success
+    ios_smoke: "Simulator ABI, ProfileJSON, Cancel and close/drain smoke passed."
+    ios_artifact:
+      id: 16142096423
+      name: beixiaoguo-core-ios15-xcframework
+      size_bytes: 35128326
+      archive_sha256: 5faf256a37597764a8c0b222d5d0b1f3c8f7582690934ff50a18f27cf7fed004
+      expires_at: "2026-12-22T06:24:05Z"
+
+failure_classification:
+  category: ENGINEERING_CI_HARNESS_OPTIONAL_ADB_SETTING_FAILURE
+  infra_failure: false
+  root_attempt_count: 184
+  strategy_switch_count: 26
+  infra_failure_count: 1
+  last_deep_replan_at_root_attempt_count: 181
+  same_root_failure_streak: 1
+  note: "Incremented root_attempt_count for this distinct failed candidate run; counters remain monotonic. No Runner/GitHub/network outage evidence."
+
+developer_remediation:
+  commit_sha: cc86caa0becd9157c5582240858d836f551842e7
+  parent_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+  changed_path: .github/workflows/mobile-bindings-ci.yml
+  change: "After bounded ADB boot verification, assert adb get-state; make the three animation-scale preferences best-effort with explicit warnings. They are performance-only and must not prevent actual emulator instrumentation. Gradle test failures remain fatal."
+  files_changed_in_this_commit: 1
+
+current_exact_head_ci:
+  rust_fast:
+    run_id: 48002510719
+    job_id: 147260801455
+    head_sha: cc86caa0becd9157c5582240858d836f551842e7
+    status: completed
+    conclusion: success
+    required_steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 48002510723
+    head_sha: cc86caa0becd9157c5582240858d836f551842e7
+    status: in_progress
+    android_job_id: 147260801510
+    android_status: in_progress
+    ios_job_id: 147260802009
+    ios_status: in_progress
+  exact_head_artifacts: pending
+
+previous_audit:
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  report_blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  audited_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  counts: {p0: 0, p1: 1, p2: 2}
+  fresh_audit_of_current_head: pending
+
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  DEVELOPER: continue inspecting Mobile Bindings run 48002510723 on exact head
+  cc86caa0becd9157c5582240858d836f551842e7, including all Android/iOS job steps and
+  logs. Android must complete both :beixiaoguo-core:connectedDebugAndroidTest and
+  :release-aar-smoke:connectedReleaseAndroidTest with the minified Release AAR,
+  preserve and invoke all five JNI callback names, inspect R8 mapping/merged rules,
+  and upload the AAR artifact. iOS must re-pass the simulator ABI/client lifecycle
+  smoke and upload the XCFramework. Verify the exact run/job/head SHAs and both
+  artifact archive digests/expiry. If successful, append AUD-M7-015/016/017 developer
+  evidence to docs/PARITY_ACCEPTANCE.md on this same PR, then rerun and verify both
+  workflows on the docs-bearing exact PR head before handing it to an independent
+  AUDITOR. If any platform job fails, collect complete logs and fix one combined
+  root-cause batch on this same branch and PR. No merge, tag, release or DONE.
+
