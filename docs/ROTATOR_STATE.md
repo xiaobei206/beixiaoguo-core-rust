@@ -17368,3 +17368,192 @@ next_task: >-
 - Corrected handoff blob SHA: fd565b7dd31a57454e68826905068d26571877cc
 - Prior state HEAD: dbac80ba27377acb792a32a563c2497fe4bfc40e
 - Next role remains DEVELOPER; RETURN_TO_DEVELOPER remains in force.
+
+
+---
+
+## Developer checkpoint — RGL-011/012/013 remediation committed; exact-head platform CI pending
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-9977ed-CI-PLATFORM-PENDING-20261208
+recorded_at_utc: "2026-12-08T19:49:16.255Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+status: REMEDIATION_COMMITTED_EXACT_HEAD_VERIFY_GREEN_PLATFORM_CI_PENDING
+previous_rotator_state_head: 80fdcbcac69abaaf8cc630c04674fbea30e0eaaa
+previous_rotator_state_file_blob: 436d77e87412033328eaea03ca7dcc6734dd0aca
+
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_body: REFRESHED_FOR_EXACT_HEAD_9977ed_WITH_CI_AND_METADATA_EVIDENCE
+
+remediation_commits:
+  - {sha: 91fff71c59a668138620c34bb71fa725df6b59cc, message: "fix(release): close license inventory audit findings"}
+  - {sha: 01e6fad68d757aa8972ea11d27eb3b10cfffef46, message: "fix(release): handle canonical ZIP directory entries"}
+  - {sha: e1c29ffd2294540497f0a4823eb371316de9d743, message: "test(release): correct report fixture newline encoding; superseded"}
+  - {sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc, message: "test(release): make report fixtures use real line breaks"}
+changed_paths:
+  bindings/scripts/collect-gradle-license-inventory.py: 47f388bbdde599b1fefce460c04f406c5135f105
+  bindings/scripts/test-gradle-license-inventory.py: e71f3a20b18d74dd6925828da69d3a3640ec1fb6
+  bindings/scripts/package-headers-docs.sh: 2e21e9547b1f5095302465dda0dc25762418944e
+  bindings/scripts/test-package-headers-docs.sh: feb6f2174f5deb7353de51f134a2e7fb3580c10c
+candidate_docs_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+validated_main_baselines:
+  policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c90d01c86593638d
+  parity_acceptance_sha: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+  go_api_inventory_sha: 58e26b15fdb83646de5e5ec8e93308cdef5e3dfc
+
+developer_remediation:
+  RGL-011:
+    status: IMPLEMENTED_PENDING_INDEPENDENT_AUDIT
+    details: >-
+      Reject noncanonical portable ZIP member names including backslash, forward traversal,
+      absolute/drive-prefixed paths, empty/dot/dotdot components and control characters.
+      Revalidate emitted outer archive paths and enforce expected root containment. Unsafe
+      archive members are omitted and surfaced as unresolved license evidence. Explicit safe
+      ZIP directory entries with trailing slash are recognized as directories, not false
+      unsafe-member evidence.
+    test: hostile ZIP names plus valid META-INF/ and licenses/ directory entries; collector integration confirms unsafe entry remains unresolved.
+  RGL-012:
+    status: IMPLEMENTED_PENDING_INDEPENDENT_AUDIT
+    details: >-
+      Record every eligible safe subtree pruned at the depth cap by relative path and mark the
+      license collection incomplete, independent of directory name. Keep all existing scan
+      depth, entry, file-count, individual file-size and aggregate byte caps.
+    test: synthetic package has root LICENSE and deep arbitrary-directory a/b/c/d/e/NOTICE; verifier asserts NOT_FOUND and exact skipped subtree evidence.
+  RGL-013:
+    status: IMPLEMENTED_PENDING_INDEPENDENT_AUDIT
+    details: >-
+      Derive review keys only from component_type, coordinate, version and scope. Retain
+      report filename/line evidence in the inventory; whole-report SHA-256 remains separately
+      stored in summary. Run-varying report footers/timing no longer churn review identity.
+    test: two reports with same resolved component but different completion timing/footer have distinct report hashes and identical source evidence/review keys; changed identity fields change the key.
+  test_fixture_followup:
+    status: IMPLEMENTED
+    details: >-
+      Construct true synthetic report line breaks explicitly using chr(10). This fixes the
+      previous KeyError caused by literal escaped backslash-n data. No KEEP, test or resource
+      limit was weakened or removed.
+
+exact_head_ci:
+  rust_fast_ci_pr:
+    run_id: 48145351936
+    job_id: 147757727990
+    head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    status: completed
+    conclusion: success
+    all_reported_steps_success_or_expected_skip: true
+  release_core_sdk_pr:
+    run_id: 48145351745
+    verify_job_id: 147757727564
+    verify_job_status: completed
+    verify_job_conclusion: success
+    verify_job_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    successful_steps: [Format, Clippy, Build workspace, Test workspace, Verify M1, Verify M2, Verify M3, Verify M4, Verify M5, Verify M6, Verify M7, Verify M8, Dependency advisories bans licenses and sources, Install pinned C header generator, Verify generated C header and ABI layout, Test release package generator, Test Android Gradle license inventory collector, Test fail-closed release authorization gates, Generate SDK docs resolved Cargo license inventory and SPDX SBOM, Upload artifact]
+    publish_job: {id: 147757729548, conclusion: skipped, reason: PR_NON_PUBLISHING_GUARD}
+    android_job: {id: 147759443915, status: in_progress, active_step: "Build and inspect release AAR", failed_steps: []}
+    ios_job: {id: 147759444017, status: queued, failed_steps: []}
+  release_core_sdk_push:
+    run_id: 48145337598
+    verify_job_id: 147757677884
+    verify_job_status: completed
+    verify_job_conclusion: success
+    verify_job_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    publish_job: {id: 147757681377, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH_GUARD}
+    android_job: {id: 147759391325, status: in_progress, active_step: "Build and inspect release AAR", failed_steps: []}
+    ios_job: {id: 147759391253, status: in_progress, active_step: "Build and validate iOS 15 device/simulator XCFramework", failed_steps: []}
+  mobile_bindings_ci_pr:
+    run_id: 48145351825
+    head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    status: queued
+    android_job: {id: 147757904315, status: in_progress, active_step: "Boot Android emulator and execute library plus minified Release AAR smoke tests", failed_steps: []}
+    android_preceding_steps: [Install pinned header generator, Verify generated C header symbols, Run native and M8 fixture contract tests, Build and inspect Android AAR, Enable KVM access]: ALL_SUCCESS
+    ios_job: {id: 147757905277, status: queued, failed_steps: []}
+  all_run_head_shas_match_candidate: true
+  candidate_exact_head_ci_complete: false
+  failed_jobs_or_steps_on_current_head: NONE_OBSERVED
+  audit_handoff: NOT_CREATED_PENDING_ALL_EXACT_HEAD_PLATFORM_CI
+  candidate_audit_report: NONE_PENDING_FRESH_INDEPENDENT_AUDIT
+  candidate_reviewed_sha: NONE
+  merge_authorized: false
+  release_authorized: false
+  tag_authorized: false
+  done_authorized: false
+
+metadata_artifacts:
+  pr: {run_id: 48145351745, artifact_id: 16207262855, archive_bytes: 93416, archive_sha256: 71505070046aaf84f38219b789879e78fa7bfd5c6e3a815344ce7a6b614d55ee, zip_integrity: PASS}
+  push: {run_id: 48145337598, artifact_id: 16207327873, archive_bytes: 93410, archive_sha256: 884f96f2e400a229c202e15f0ca504ec0709cd33007463e321904a3c7e877ce2, zip_integrity: PASS}
+  content_binding:
+    source_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    package_version: candidate-9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+    cargo_packages: 44
+    spdx_version: SPDX-2.3
+    spdx_packages: 44
+    third_party_notice_zip_integrity: PASS
+    third_party_notice_zip_entries: 76
+    unresolved_cargo_license_items: 40
+    depth_cap_omissions_recorded_by_relative_path: true
+    source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  artifact_scope: METADATA_ARTIFACTS_ONLY_FINAL_20_PAYLOAD_SDK_BUNDLE_NOT_YET_VERIFIED
+
+superseded_ci_failure:
+  head_sha: 01e6fad68d757aa8972ea11d27eb3b10cfffef46
+  pr_run_id: 48144553843
+  pr_failed_job_id: 147754895750
+  push_run_id: 48144538385
+  push_failed_job_id: 147754840850
+  failed_step: Test Android/Gradle license inventory collector
+  test: test_report_hash_changes_do_not_change_component_review_identity
+  root_cause: >-
+    The synthetic report fixture contained escaped backslash-n characters instead of actual
+    line separators; parse_report therefore failed to produce the resolved coordinate and
+    raised KeyError for org.example:demo-lib:1.2.3. The same defect appeared in PR and push
+    executions of the same candidate; this is one underlying engineering failure, not two
+    distinct root causes and not an infrastructure failure.
+  remediation: >-
+    Fixed report data to use explicit chr(10) line separators. The intervening e1c29 candidate's
+    Release Core SDK PR verification succeeded including the Gradle test; current 9977 candidate
+    Release Core SDK PR and push verification jobs also passed the Gradle test.
+  failure_count_increment: 1
+
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings: [RGL-001_P1_SOURCE_RIGHTS_OPEN, RGL-002_P1_FIXTURE_PROVENANCE_OPEN, RGL-004_P2_BUILD_TOOL_LICENSE_NOTICE_OPEN]
+reviewed_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+current_candidate_audit_sha: NONE_PENDING_FRESH_AUDIT
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  counters_changed_this_checkpoint: {root_attempt_count: +1, strategy_switch_count: 0, infra_failure_count: 0, same_root_failure_streak: cleared_after_intervening_success}
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: re-fetch the current branch and PR #9 head, then continue polling all exact-head
+  platform jobs for SHA 9977ed38736cd5e0aa8b56167c6317fc0f6204bc: Release Core SDK PR Android
+  and iOS, Mobile Bindings CI PR Android emulator/minified Release smoke and iOS, plus Release
+  Core SDK push Android/iOS. Collect complete job/step conclusions. If any fail, fetch every
+  failed job log, categorize root causes and implement one batch on the same branch/PR. Once
+  all required current-SHA CI jobs pass and any final bundle is available, verify exact source
+  SHA, 20-payload manifest path set and every payload hash in both PR/push artifacts; then
+  create a fresh Developer-to-Auditor handoff bound to this exact SHA and transition role to
+  AUDITOR. Keep the four rights/license gates OPEN; do not merge, tag, publish or mark DONE.
+
