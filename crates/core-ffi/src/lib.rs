@@ -20,7 +20,7 @@ pub mod verify;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -1742,6 +1742,8 @@ mod tests {
         struct ConcurrentLifecycleControls {
             block_registration: AtomicBool,
             block_heartbeat: AtomicBool,
+            registration_encodes: AtomicUsize,
+            heartbeat_encodes: AtomicUsize,
         }
 
         struct ConcurrentLifecycleContext {
@@ -1854,16 +1856,19 @@ mod tests {
                 Ok(value) => value,
                 Err(_) => return 1,
             };
-            match request
+            let operation = request
                 .get("operation")
                 .and_then(Value::as_str)
-                .unwrap_or_default()
-            {
-                "encode_registration"
-                    if context
-                        .controls
-                        .block_registration
-                        .swap(false, Ordering::SeqCst) =>
+                .unwrap_or_default();
+            if operation == "encode_registration" {
+                context
+                    .controls
+                    .registration_encodes
+                    .fetch_add(1, Ordering::SeqCst);
+                if context
+                    .controls
+                    .block_registration
+                    .swap(false, Ordering::SeqCst)
                 {
                     let _ = context.registration_entered.send(());
                     let release = match context.registration_release.lock() {
@@ -1872,11 +1877,15 @@ mod tests {
                     };
                     let _ = release.recv();
                 }
-                "encode_heartbeat"
-                    if context
-                        .controls
-                        .block_heartbeat
-                        .swap(false, Ordering::SeqCst) =>
+            } else if operation == "encode_heartbeat" {
+                context
+                    .controls
+                    .heartbeat_encodes
+                    .fetch_add(1, Ordering::SeqCst);
+                if context
+                    .controls
+                    .block_heartbeat
+                    .swap(false, Ordering::SeqCst)
                 {
                     let _ = context.heartbeat_entered.send(());
                     let release = match context.heartbeat_release.lock() {
@@ -1885,7 +1894,6 @@ mod tests {
                     };
                     let _ = release.recv();
                 }
-                _ => {}
             }
 
             let response = if request.get("operation").and_then(Value::as_str) == Some("x_ss_stub")
@@ -1931,6 +1939,8 @@ mod tests {
             let controls = Arc::new(ConcurrentLifecycleControls {
                 block_registration: AtomicBool::new(false),
                 block_heartbeat: AtomicBool::new(false),
+                registration_encodes: AtomicUsize::new(0),
+                heartbeat_encodes: AtomicUsize::new(0),
             });
             let context = Box::new(ConcurrentLifecycleContext {
                 controls: Arc::clone(&controls),
@@ -2014,6 +2024,16 @@ mod tests {
                 "the waiting cold-start caller must reuse the activated profile, not receive concurrency_limit"
             );
             join_lifecycle_worker(second)?;
+            assert_eq!(
+                controls.registration_encodes.load(Ordering::SeqCst),
+                1,
+                "concurrent cold-start callers must share one registration"
+            );
+            assert_eq!(
+                controls.heartbeat_encodes.load(Ordering::SeqCst),
+                0,
+                "initial registration must not trigger a duplicate heartbeat"
+            );
             assert!(invoke_close(handle, 2_000).is_ok());
             Ok(())
         }
@@ -2031,7 +2051,14 @@ mod tests {
             ) = create_concurrent_lifecycle_client()?;
 
             // Establish a registered + activated synthetic profile before making its TTL stale.
-            assert!(invoke_call(handle, "EnsureActiveDevice", "{}").is_ok());
+            assert!(
+                invoke_call(
+                    handle,
+                    "SearchCatalog",
+                    r#"{"query":"concurrent-lifecycle","cursor":"","page_size":10}"#
+                )
+                .is_ok()
+            );
             crate::lookup_client(handle)?
                 .last_active_check_ms
                 .store(0, Ordering::Release);
@@ -2075,6 +2102,11 @@ mod tests {
                 "the waiting revalidation caller must reuse the refreshed TTL state"
             );
             join_lifecycle_worker(second)?;
+            assert_eq!(
+                controls.heartbeat_encodes.load(Ordering::SeqCst),
+                1,
+                "concurrent stale-profile callers must share one heartbeat"
+            );
             assert!(invoke_close(handle, 2_000).is_ok());
             Ok(())
         }
