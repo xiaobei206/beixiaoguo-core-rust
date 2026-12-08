@@ -1139,8 +1139,13 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
         fs::read_to_string(repo_root.join("bindings/android/beixiaoguo-core/build.gradle.kts"))?;
     let build_script = fs::read_to_string(repo_root.join("bindings/android/build-aar.sh"))?;
     let android_docs = fs::read_to_string(repo_root.join("bindings/android/README.md"))?;
+    let smoke_gradle = fs::read_to_string(
+        repo_root.join("bindings/android/release-aar-smoke/build.gradle.kts"),
+    )?;
     if !gradle.contains("minSdk = 24")
         || gradle.contains("minSdk = 23")
+        || !smoke_gradle.contains("minSdk = 24")
+        || smoke_gradle.contains("minSdk = 23")
         || !build_script.contains("aarch64-linux-android24-clang")
         || !build_script.contains("x86_64-linux-android24-clang")
         || !android_docs.contains("minSdk = 24")
