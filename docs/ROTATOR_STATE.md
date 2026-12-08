@@ -2,8 +2,8 @@
 
 state_version: 2
 status: M7_REMEDIATION_REQUIRED
-role: AUDITOR
-mode: M7_INDEPENDENT_AUDIT_HANDOFF
+role: DEVELOPER
+mode: M7_REMEDIATION_HANDOFF
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -48,7 +48,7 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
 candidate_developer_code_sha: 822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997
-candidate_developer_status: IMPLEMENTATION_AND_FINAL_PR_HEAD_CI_PASS_AWAITING_INDEPENDENT_AUDIT
+candidate_developer_status: RETURNED_TO_DEVELOPER_P1_REMEDIATION_REQUIRED
 candidate_ci: FINAL_PR_HEAD_ALL_REQUIRED_CI_PASS
 candidate_workflow_sha: dbf307759756924e66489bafa8b72ff249c5ab9f
 candidate_ci_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
@@ -65,8 +65,11 @@ candidate_mobile_ios_artifact_size_bytes: 34810942
 candidate_mobile_ios_artifact_sha256: sha256:734dec98df3abcbc6b9e1a5936d3023ba2050cfb1a96f1dfe90d831f1bf0b2af
 candidate_final_pr_head_ci_status: PASS
 candidate_final_pr_head_ci_verified_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
-candidate_audit_sha: null
+candidate_audit_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
 candidate_reviewed_sha: null
+candidate_audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+candidate_audit_counts: {p0: 0, p1: 1, p2: 1}
+candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
 merge_authorized: false
 release_authorized: false
 
@@ -6544,3 +6547,86 @@ next_task: >-
   error semantics and scope. Persist an audit report and handoff to rotator-state. If P0/P1
   is nonzero, return one remediation batch to DEVELOPER. If P0/P1=0 and approved, hand
   off to an independent REVIEWER; do not self-approve or merge.
+
+
+## M7 Independent AUDITOR decision — return exact candidate to DEVELOPER (2026-12-08 UTC)
+
+checkpoint_kind: M7_AUDITOR_RETURN_TO_DEVELOPER_P1_REMEDIATION
+checked_at_utc: 2026-12-08
+role: DEVELOPER
+previous_role: AUDITOR
+next_role: DEVELOPER
+status: M7_REMEDIATION_REQUIRED
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 30c6e58e8338511bcc9a8b1d15be6063bf9f8574
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 822816c0a4f7f98ba49b7bc2ef4bbf3ee515c997
+candidate_pr_head_sha_audited: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+candidate_changed_files: 41
+parity_matrix_changed: false
+candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
+candidate_audit_report_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
+candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-ff96244a.md
+candidate_audit_handoff_sha: d387e8bf35aae35b3f47465ffb49388e95ef835a
+audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+audit_counts: {p0: 0, p1: 1, p2: 1}
+audit_findings:
+  - AUD-M7-013: P1 — synchronous host cancel_all/close callbacks can outlive/bypass the Close grace deadline.
+  - AUD-M7-014: P2 — ensure_active_profile holds lifecycle_lock while invoking foreign callbacks, enabling same-client re-entry deadlock.
+previous_findings:
+  AUD-M7-009: RESOLVED
+  AUD-M7-010: ORIGINAL_CALL_ADMISSION_FINDING_RESOLVED; related lifecycle callback liveness defect recorded as AUD-M7-013
+  AUD-M7-011: RESOLVED
+  AUD-M7-012: RESOLVED
+candidate_ci:
+  rust_fast:
+    run_id: 47977673575
+    job_id: 147179006900
+    head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+    conclusion: success
+    tests: 247_passed_0_failed
+    cargo_deny: advisories_bans_licenses_sources_ok
+  mobile_bindings:
+    run_id: 47977673561
+    head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+    conclusion: success
+    android_job_id: 147179121182
+    android_exact_release_aar_smoke: pass
+    android_artifact_id: 16131697389
+    android_artifact_size_bytes: 1978727
+    android_artifact_sha256: sha256:9c347e7f5214f2c6a1b47a5f380027a360b71df10fea4fd1c5cfcb8e879463b2
+    ios_job_id: 147179120653
+    ios_15_xcframework_simulator_smoke: pass
+    ios_artifact_id: 16132270078
+    ios_artifact_size_bytes: 34810942
+    ios_artifact_sha256: sha256:734dec98df3abcbc6b9e1a5936d3023ba2050cfb1a96f1dfe90d831f1bf0b2af
+candidate_ci_head_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+candidate_final_pr_head_ci_status: PASS
+candidate_final_pr_head_ci_verified_sha: ff96244aa0d524b72a76b80c8a6c3939b7b87c82
+candidate_audit_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
+candidate_reviewed_sha: null
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+failure_counters:
+  root_attempt_count: 158
+  strategy_switch_count: 22
+  infra_failure_count: 1
+  last_deep_replan_at_root_attempt_count: 158
+  same_root_failure_streak: 0
+handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-ff96244a.md
+handoff_sha: d387e8bf35aae35b3f47465ffb49388e95ef835a
+next_task: >-
+  DEVELOPER must remediate AUD-M7-013 and AUD-M7-014 in one complete batch on the existing
+  M7 branch and PR #7. Preserve all KEEPs and counters. Add blocked lifecycle callback and
+  same-client re-entry regressions, run the required Rust/M7/license checks, update the same
+  PR atomically, and verify Rust Fast and Mobile Bindings CI plus artifact metadata on the
+  exact new PR head. Then hand off the exact candidate to an independent AUDITOR. Do not
+  create a new branch/PR, self-approve, merge, tag or Release.
