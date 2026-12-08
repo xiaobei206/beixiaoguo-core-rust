@@ -13319,3 +13319,77 @@ next_task: >-
   Do not merge, tag, publish, or mark DONE. Keep all four rights/fixture/license/NOTICE gates OPEN.
   Queue state is not an infrastructure failure.
 
+# Latest DEVELOPER checkpoint — PR Release iOS job started on the exact candidate SHA
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-1d2be4c-PR-IOS-IN-PROGRESS-20261208154857170
+recorded_at_utc: "2026-12-08T15:48:57.170Z"
+role_at_checkpoint: DEVELOPER
+status_at_checkpoint: PR_RELEASE_IOS_IN_PROGRESS; PR_BUNDLE_PENDING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+candidate_docs_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+exact_head_ci:
+  release_core_sdk_pr:
+    run_id: 48095020618
+    run_status: IN_PROGRESS
+    head_sha: 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6
+    verify_job: {id: 147578659131, conclusion: success}
+    android_job: {id: 147580572823, conclusion: success}
+    ios_job:
+      id: 147580572731
+      status: in_progress
+      conclusion: null
+      active_step: "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+    bundle_assembly: NOT_STARTED_PENDING_IOS
+    full_candidate_bundle: NOT_YET_AVAILABLE
+  release_core_sdk_push:
+    run_id: 48095000781
+    conclusion: success
+    bundle_assembly_job: 147582902167
+    publish_job: {id: 147583171953, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+  rust_fast_ci_pr: {run_id: 48095020479, conclusion: success}
+  mobile_bindings_ci_pr: {run_id: 48095020502, conclusion: success}
+push_bundle:
+  artifact_id: 16182373362
+  archive_sha256: f0ce188a50b96e48d1cc07cdf6fece6f8c3139e08793d4c52ab9d70a9aada4dc
+  integrity: PASS
+  manifest: 20_OF_20_HASHES_PASS; EXACT_ASSET_SET_MATCH
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_CONFIGURED_OR_NOT_VERIFIED
+  RELEASE_POLICY_TOKEN_secret: REQUIRED_FOR_TAG_PATH; NOT_VERIFIED
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  changed_this_checkpoint: false
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  In the next Rotator invocation, re-fetch Release PR run 48095020618 and iOS job 147580572731
+  for exact head 1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. On success, verify the PR bundle assembly
+  and retrieve its release-candidate-bundle artifact. Independently check ZIP integrity, exact
+  20-file manifest, every SHA-256, exact asset set, source SHA/package version, and PR/push asset
+  equality against push artifact 16182373362. If a job fails, inspect every failed job/step/log and
+  repair in one batch on PR #9. Only after PR/push bundles match, update PR evidence and create a
+  fresh independent AUDITOR handoff for this exact SHA. Do not merge, tag, publish, or mark DONE.
+  Keep the four rights/fixture/license/NOTICE gates OPEN. A running job is not an infrastructure
+  failure; no background worker is active.
+
