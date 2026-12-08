@@ -15340,3 +15340,98 @@ handoff_status: CREATED_AND_POST_WRITE_READBACK_VERIFIED
 previous_checkpoint_placeholder: "NEEDS_POST_WRITE_READBACK"
 correction: "The handoff was re-fetched from rotator-state and verified after its creation; this addendum supersedes the pending readback marker in the preceding checkpoint."
 
+
+
+# Independent Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDIT-f420fc7-RETURN-TO-DEVELOPER-202612081801
+recorded_at_utc: "2026-12-08T18:01:55Z"
+role: AUDITOR
+work_item: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+audit_decision: RETURN_TO_DEVELOPER
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f420fc7.md
+audit_report_status: CREATED_IN_THIS_COMMIT
+auditor_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-f420fc7.md
+auditor_handoff_status: CREATED_IN_THIS_COMMIT
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_docs_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_diff: 8_FILES_PLUS_3002_MINUS_29_NO_DELETIONS
+rotator_state_parent_sha: 22590f4f991d5f5ef33f8e621499b5ec0222334a
+rotator_state_blob_before_append: 90f40b62e19bc46a1aa7dec7199783432b161e43
+findings:
+  P0: 0
+  P1: 1
+  P2: 2
+  - RGL-008: P1; check_main_protection does not require dismiss_stale_reviews / require_last_push_approval.
+  - RGL-009: P2; top-level rights Status is counted but not interpreted; contradictory OPEN summary can coexist with CLOSED gate rows.
+  - RGL-010: P2; Cargo collector scans only direct manifest children and ignores manifest license_file/nested NOTICE.
+prior_remediation:
+  RGL-005: TECHNICALLY_REMEDIATED_ON_EXACT_CANDIDATE
+  RGL-006: TECHNICALLY_REMEDIATED_ON_EXACT_CANDIDATE
+  RGL-007: TECHNICALLY_REMEDIATED_ON_EXACT_CANDIDATE
+ci_exact_sha:
+  head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+  rust_fast_ci_pr: 48115590577
+  release_core_sdk_pr: 48115590465
+  mobile_bindings_pr_attempt_2: 48115590204
+  release_core_sdk_push_attempt_2: 48115570158
+  exact_head_jobs_and_relevant_steps: SUCCESS
+  publish_jobs: SKIPPED_BY_NON_PUBLISHING_EVENT_GUARDS
+  local_rust_cargo_gradle_xcode_toolchains: UNAVAILABLE_NOT_CLAIMED
+bundle_evidence:
+  pr_run: 48115590465
+  pr_artifact_id: 16191429225
+  pr_archive_sha256: d2584c9bb8bebc57c30aa5c4f3241d1d550c4d629905776c30cc9ca45be2298b
+  push_run: 48115570158
+  push_artifact_id: 16194099425
+  push_archive_sha256: 094a502e96cc6676bb015331d3f44cfd6ce74d8891c9d0259b8d8594a154d1d3
+  integrity: BOTH_ZIPS_VALID_EXACT_20_PAYLOAD_MANIFEST_AND_SHA256_MATCH
+  publish_eligibility: NEITHER; PR_AND_BRANCH_PUSH_ARE_NOT_MAIN_WORKFLOW_DISPATCH_BUILDS
+  cross_run_variance: 8_IDENTICAL_12_DIFFERENT
+  xcframework_inner_payloads: ALL_7_REGULAR_FILES_IDENTICAL
+  android_inventory_rows_with_source_evidence_and_dependent_review_key_changes: 23
+  correction: PREVIOUS_HANDOFF_INACCURATELY_CLAIMED_REVIEW_KEY_UNCHANGED; KEY_HASHES_SOURCE_EVIDENCE
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED_HTTP_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  repository_rulesets_api: EMPTY_AT_OBSERVATION
+  RELEASE_POLICY_TOKEN: NOT_READABLE_BY_CURRENT_CONNECTOR
+  maintainer_rights_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+  tag: NOT_CREATED
+  repository_release: NOT_CREATED
+  public_assets: NONE
+retained_external_findings:
+  RGL-001: P1_OPEN_SOURCE_RIGHTS_UNESTABLISHED
+  RGL-002: P1_OPEN_FIXTURE_RIGHTS_UNREVIEWED
+  RGL-004: P2_OPEN_BUILD_TOOL_LICENSE_AND_NOTICE_REVIEW
+failure_counters_preserved:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_lifecycle:
+  active_release_branch: rotator/release-pipeline-gates-20261208
+  active_release_pr_number: 9
+  retired_merged_refs: M6_M7_M8
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  active_milestone_branch: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+candidate_files_modified_by_auditor: false
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  On the existing release branch/PR #9, implement one complete remediation batch for RGL-008, RGL-009 and RGL-010: fail-closed protection validation for stale approval/latest reviewable push (with negative and positive tests); canonical top-level rights Status consistency parsing/tests; bounded deterministic nested Cargo license/NOTICE collection honoring package license_file with synthetic fixtures. Preserve counters and all OPEN rights gates. Push one completed candidate SHA, verify all relevant CI against that exact SHA, then request a new independent Auditor review. No new branch/PR, merge, tag or publication.
