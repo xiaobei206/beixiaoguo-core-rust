@@ -150,7 +150,7 @@ static JNIEnv *host_get_env(HostContext *host, int *attached) {
         return env;
     }
     if (state != JNI_EDETACHED ||
-        (*host->vm)->AttachCurrentThread(host->vm, &env, NULL != JNI_OK) {
+        (*host->vm)->AttachCurrentThread(host->vm, &env, NULL) != JNI_OK) {
         return NULL;
     }
     *attached = 1;

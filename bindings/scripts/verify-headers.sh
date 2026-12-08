@@ -3,14 +3,37 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TEMP_HEADER="$(mktemp)"
+FIXED_HEADER="$(mktemp)"
 GENERATED_NORMALIZED="$(mktemp)"
 CHECKED_NORMALIZED="$(mktemp)"
 MUTATED_NORMALIZED="$(mktemp)"
 LAYOUT_CHECK="$(mktemp).c"
-trap 'rm -f "$TEMP_HEADER" "$GENERATED_NORMALIZED" "$CHECKED_NORMALIZED" "$MUTATED_NORMALIZED" "$LAYOUT_CHECK"' EXIT
+trap 'rm -f "$TEMP_HEADER" "$FIXED_HEADER" "$GENERATED_NORMALIZED" "$CHECKED_NORMALIZED" "$MUTATED_NORMALIZED" "$LAYOUT_CHECK"' EXIT
 cd "$ROOT"
 
 cbindgen --config bindings/cbindgen.toml --crate core-ffi --output "$TEMP_HEADER"
+
+# cbindgen 0.28 renders Option<extern "C" fn> as opaque Option_* records.
+# Rust's nullable function-pointer Option has the C function-pointer representation.
+# Rewrite only those two known wrappers; fail closed if cbindgen output changes.
+perl -0777 -e '
+  my $text = do { local $/; <> };
+  $text =~ s/typedef\s+struct\s+Option_BxgHostJsonCallback\s+Option_BxgHostJsonCallback\s*;\s*//s
+    or die "cbindgen Option_BxgHostJsonCallback marker missing\\n";
+  $text =~ s/typedef\s+struct\s+Option_BxgHostVoidCallback\s+Option_BxgHostVoidCallback\s*;\s*//s
+    or die "cbindgen Option_BxgHostVoidCallback marker missing\\n";
+  $text =~ s/Option_BxgHostJsonCallback/BxgHostJsonCallback/g;
+  $text =~ s/Option_BxgHostVoidCallback/BxgHostVoidCallback/g;
+  my $json = "";
+  my $void = "";
+  $text =~ s/(typedef\s+int32_t\s*\(\s*\*\s*BxgHostJsonCallback\s*\)\s*\([^;]*;\s*)//s
+    and $json = $1 or die "cbindgen JSON callback typedef missing\\n";
+  $text =~ s/(typedef\s+void\s*\(\s*\*\s*BxgHostVoidCallback\s*\)\s*\([^;]*;\s*)//s
+    and $void = $1 or die "cbindgen void callback typedef missing\\n";
+  $text =~ s/(typedef\s+struct\s*\{)/$json$void$1/s
+    or die "cbindgen callback table declaration missing\\n";
+  print $text;
+' "$TEMP_HEADER" > "$FIXED_HEADER"
 
 # Compare every declaration and field, not a hand-picked list of symbols.
 # Comments and formatting whitespace are non-ABI metadata; declaration token
@@ -18,7 +41,7 @@ cbindgen --config bindings/cbindgen.toml --crate core-ffi --output "$TEMP_HEADER
 normalize_header() {
     perl -0777 -pe 's{/\*.*?\*/}{}gs; s{//[^\n]*}{}g; s/\s+//g' "$1" > "$2"
 }
-normalize_header "$TEMP_HEADER" "$GENERATED_NORMALIZED"
+normalize_header "$FIXED_HEADER" "$GENERATED_NORMALIZED"
 normalize_header bindings/include/beixiaoguo_core.h "$CHECKED_NORMALIZED"
 if ! cmp -s "$GENERATED_NORMALIZED" "$CHECKED_NORMALIZED"; then
     echo "Generated C header differs from the checked-in ABI header." >&2
@@ -83,5 +106,6 @@ _Static_assert(sizeof(BxgHostCallbacks) ==
                    offsetof(BxgHostCallbacks, close) + sizeof(BxgHostVoidCallback),
                "BxgHostCallbacks size drift");
 EOF
+
 cc -std=c11 -Werror -fsyntax-only -I bindings/include "$LAYOUT_CHECK"
 echo "Generated header, full ABI declarations, and BxgHostCallbacks layout verified."

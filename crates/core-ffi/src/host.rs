@@ -117,9 +117,6 @@ impl CallbackHost {
         output_capacity: usize,
         operation: &'static str,
     ) -> Result<String, CoreError> {
-        if self.closed.load(Ordering::Acquire) {
-            return Err(CoreError::new(ErrorCode::Canceled, operation));
-        }
         if input.len() > MAX_CALLBACK_INPUT_BYTES
             || output_capacity == 0
             || output_capacity > MAX_CALLBACK_OUTPUT_BYTES
@@ -915,10 +912,13 @@ mod callback_lifecycle_tests {
         host.close();
         assert_eq!(context.cancel_count.load(Ordering::SeqCst), 1);
         assert_eq!(context.close_count.load(Ordering::SeqCst), 0);
+        assert!(host.exchange("{}", 2).is_err());
 
         release_tx.send(())?;
         assert_eq!(
-            worker.join().map_err(|_| std::io::Error::other("callback worker panicked"))??,
+            worker
+                .join()
+                .map_err(|_| std::io::Error::other("callback worker panicked"))??,
             "{}"
         );
         assert_eq!(context.close_count.load(Ordering::SeqCst), 1);

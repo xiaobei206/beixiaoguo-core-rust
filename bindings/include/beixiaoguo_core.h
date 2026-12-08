@@ -1,14 +1,11 @@
 #ifndef BEIXIAOGUO_CORE_H
 #define BEIXIAOGUO_CORE_H
 
+#include <stdarg.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-uint32_t bxg_abi_version(void);
+#include <stdlib.h>
 
 #define BXG_HOST_CALLBACKS_ABI_VERSION 1
 
@@ -20,7 +17,7 @@ typedef int32_t (*BxgHostJsonCallback)(void *context,
                                       size_t *output_len);
 typedef void (*BxgHostVoidCallback)(void *context);
 
-typedef struct BxgHostCallbacks {
+typedef struct {
     uint32_t abi_version;
     size_t struct_size;
     void *context;
@@ -31,6 +28,11 @@ typedef struct BxgHostCallbacks {
     BxgHostVoidCallback close;
 } BxgHostCallbacks;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+uint32_t bxg_abi_version(void);
 char *bxg_client_create_json(const uint8_t *device_json, size_t device_json_len,
                              const uint8_t *profile_json, size_t profile_json_len);
 char *bxg_client_create_json_with_host(const uint8_t *device_json,
