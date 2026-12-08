@@ -20,3 +20,10 @@
 # it resolves reflectively/from the instrumentation class loader.
 -keep class kotlin.jvm.internal.** { *; }
 -keep interface kotlin.jvm.functions.** { *; }
+
+# AndroidX Test's AppComponentFactoryRegistry and runner monitor use additional
+# top-level kotlin.* runtime classes (for example kotlin.LazyKt) from the target
+# process. The CI-only Release consumer must retain the whole Kotlin runtime while
+# the separate test APK instruments this minified target.
+-keep class kotlin.** { *; }
+-keep interface kotlin.** { *; }

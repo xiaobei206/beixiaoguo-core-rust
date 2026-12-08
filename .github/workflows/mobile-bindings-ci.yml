@@ -221,7 +221,9 @@ jobs:
           # Kotlin-based AppComponentFactoryRegistry; ensure its required runtime survived R8.
           grep -Fq -- 'kotlin.jvm.internal.**' "$MERGED_RULES"
           grep -Fq -- 'kotlin.jvm.functions.**' "$MERGED_RULES"
+          grep -Fq -- 'kotlin.**' "$MERGED_RULES"
           grep -Fq -- 'kotlin.jvm.internal.Intrinsics -> kotlin.jvm.internal.Intrinsics:' "$MAPPING_FILE"
+          grep -Fq -- 'kotlin.LazyKt -> kotlin.LazyKt:' "$MAPPING_FILE"
           grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
           grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
 
