@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
 candidate_developer_code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_JOBS_IN_PROGRESS
+candidate_ci: RUST_FAST_PASS_BOTH_PLATFORM_RUNTIME_SMOKES_IN_PROGRESS
 candidate_workflow_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
 candidate_ci_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
 candidate_rust_fast_run_id: 47958375840
@@ -3169,3 +3169,68 @@ next_task: >-
   On failure, collect all failing job/step/log evidence and remediate on the same
   branch/PR. On success, create a fresh developer-to-AUDITOR handoff and request
   independent audit of this exact SHA. Do not self-audit, merge or release.
+
+
+## M7 developer progress — both platform packages built; runtime smoke steps executing (2026-12-08 UTC)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_PLATFORM_PACKAGES_BUILT_RUNTIME_SMOKES_ACTIVE
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_REMEDIATION_CI_IN_PROGRESS
+
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47958375840
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+  mobile_bindings:
+    run_id: 47958375370
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    android:
+      job_id: 147114175875
+      package_build_and_inspection: completed/success
+      emulator_packaged_jni_runtime_smoke: in_progress
+      artifact_upload: pending
+    ios:
+      job_id: 147114176651
+      ios15_device_and_simulator_xcframework_build: completed/success
+      simulator_abi_and_client_lifecycle_smoke: in_progress
+      artifact_upload: pending
+    artifacts_verified: []
+    failures_observed: []
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Re-fetch Mobile Bindings CI run 47958375370, exact head
+  869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. Both package builds and inspections
+  have succeeded; Android emulator JNI smoke and iOS simulator ABI/client lifecycle
+  smoke are still in progress, and uploads have not yet run. Inspect each final step,
+  logs and artifacts. If all succeed, create an exact-SHA developer-to-AUDITOR handoff
+  and request independent re-audit. If any fails, capture all failing evidence and
+  perform the next consolidated remediation on this same branch/PR. No self-audit,
+  merge or release.
