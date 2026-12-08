@@ -40,4 +40,7 @@ dependencies {
     implementation(files("../beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar"))
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    // AndroidX Test references these runtime-visible annotation types during the minified test APK pass.
+    // Pin the Apache-2.0 annotation artifact instead of suppressing R8 missing-class diagnostics.
+    androidTestImplementation("com.google.errorprone:error_prone_annotations:2.53.0")
 }
