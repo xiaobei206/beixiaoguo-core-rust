@@ -1,0 +1,302 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+VERSION="${1:-candidate}"
+OUT_DIR="${2:-$ROOT/dist/release-output}"
+
+if [[ ! "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ || "$VERSION" == *".."* ]]; then
+  echo "Invalid package version. Use a version/tag label without slashes or path traversal." >&2
+  exit 2
+fi
+
+for required in \
+  Cargo.toml Cargo.lock LICENSE README.md \
+  bindings/include/beixiaoguo_core.h \
+  bindings/include/module.modulemap \
+  bindings/README.md \
+  bindings/android/README.md \
+  bindings/ios/README.md \
+  bindings/ios/Sources/BeixiaoguoCore/Client.swift \
+  docs/PROJECT_CHARTER.md \
+  docs/RELEASE_RIGHTS_INVENTORY.md; do
+  if [[ ! -f "$ROOT/$required" ]]; then
+    echo "Required SDK packaging input is missing: $required" >&2
+    exit 1
+  fi
+done
+
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
+ROOT_REAL="$(cd "$ROOT" && pwd -P)"
+if [[ "$OUT_DIR" == "/" || "$OUT_DIR" == "$ROOT_REAL" ]]; then
+  echo "Refusing to use the filesystem root or repository root as the package output directory." >&2
+  exit 2
+fi
+
+rm -rf \
+  "$OUT_DIR/headers" "$OUT_DIR/docs" "$OUT_DIR/licenses" "$OUT_DIR/meta" \
+  "$OUT_DIR/beixiaoguo_core.h" "$OUT_DIR/beixiaoguo-core-sdk-docs.zip" \
+  "$OUT_DIR/beixiaoguo-core-sbom.spdx.json" \
+  "$OUT_DIR/cargo-license-inventory.tsv" \
+  "$OUT_DIR/THIRD_PARTY_LICENSES_AND_NOTICES.md" \
+  "$OUT_DIR/THIRD_PARTY_LICENSES_AND_NOTICES.zip" \
+  "$OUT_DIR/release-package-metadata.json"
+
+mkdir -p "$OUT_DIR/headers" "$OUT_DIR/docs" "$OUT_DIR/licenses" "$OUT_DIR/meta"
+cargo metadata --all-features --format-version 1 --locked > "$OUT_DIR/meta/cargo-metadata.json"
+cp "$ROOT/bindings/include/beixiaoguo_core.h" "$OUT_DIR/beixiaoguo_core.h"
+cp "$ROOT/bindings/include/beixiaoguo_core.h" "$OUT_DIR/headers/beixiaoguo_core.h"
+cp "$ROOT/bindings/include/module.modulemap" "$OUT_DIR/headers/module.modulemap"
+cp "$ROOT/LICENSE" "$OUT_DIR/licenses/PROJECT-LICENSE-MIT.txt"
+
+mkdir -p "$OUT_DIR/docs/bindings" "$OUT_DIR/docs/android" "$OUT_DIR/docs/ios" "$OUT_DIR/docs/reference"
+cp "$ROOT/README.md" "$OUT_DIR/docs/README.md"
+cp "$ROOT/bindings/README.md" "$OUT_DIR/docs/bindings/README.md"
+cp "$ROOT/bindings/android/README.md" "$OUT_DIR/docs/android/README.md"
+cp "$ROOT/bindings/ios/README.md" "$OUT_DIR/docs/ios/README.md"
+cp "$ROOT/bindings/ios/Sources/BeixiaoguoCore/Client.swift" "$OUT_DIR/docs/reference/Client.swift"
+
+SOURCE_SHA="$(git -C "$ROOT" rev-parse HEAD)"
+cat > "$OUT_DIR/docs/SDK.md" <<EOF
+# Beixiaoguo Core SDK
+
+Package version: $VERSION
+Source commit: $SOURCE_SHA
+Minimum iOS version: 15.0
+Minimum Android API: 24
+Android native ABIs: arm64-v8a, x86_64
+
+This package contains SDK reference documentation and the public C ABI header.
+The Android AAR and iOS XCFramework are built in platform-specific CI jobs from
+the same source commit. Network-backed operations require an authorized host
+adapter; this SDK does not claim live-upstream or physical-device playback
+verification.
+
+The Cargo SPDX document and dependency-license inventory describe the resolved
+Cargo package graph. The separate toolchain inventory records the build host
+versions observed for this workflow run. These machine-generated inventories
+do not constitute a legal opinion or source-rights authorization.
+EOF
+
+python3 - "$ROOT" "$OUT_DIR" "$VERSION" <<'PY'
+import csv
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tomllib
+from datetime import datetime, timezone
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
+
+root = Path(sys.argv[1]).resolve()
+out = Path(sys.argv[2]).resolve()
+version = sys.argv[3]
+source_sha = subprocess.run(
+    ["git", "-C", str(root), "rev-parse", "HEAD"],
+    check=True, text=True, capture_output=True,
+).stdout.strip()
+metadata = json.loads((out / "meta/cargo-metadata.json").read_text(encoding="utf-8"))
+lock_data = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))
+lock_checksums = {
+    (entry.get("name"), entry.get("version"), entry.get("source")): entry.get("checksum")
+    for entry in lock_data.get("package", [])
+}
+packages = metadata.get("packages", [])
+inventory_rows = []
+spdx_packages = []
+unresolved = []
+copied_license_files = []
+
+def safe_component(value):
+    return "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
+
+for package in packages:
+    name = package["name"]
+    package_version = package["version"]
+    source = package.get("source")
+    declared_license = package.get("license") or "NOASSERTION"
+    key = (name, package_version, source)
+    checksum = lock_checksums.get(key, "")
+    manifest_dir = Path(package["manifest_path"]).parent
+    try:
+        manifest_dir.relative_to(root)
+        is_workspace = source is None
+    except ValueError:
+        is_workspace = False
+
+    package_license_files = []
+    if is_workspace and declared_license != "NOASSERTION":
+        package_license_files = ["licenses/PROJECT-LICENSE-MIT.txt"]
+    elif not is_workspace and manifest_dir.is_dir():
+        candidates = []
+        for entry in manifest_dir.iterdir():
+            low = entry.name.lower()
+            if entry.is_file() and (
+                low.startswith(("license", "copying", "notice", "patents", "copyright"))
+                and entry.stat().st_size <= 1_000_000
+            ):
+                candidates.append(entry)
+        if candidates:
+            target_dir = out / "licenses" / "cargo" / f"{safe_component(name)}-{safe_component(package_version)}"
+            target_dir.mkdir(parents=True, exist_ok=True)
+            for entry in sorted(candidates, key=lambda p: p.name.lower()):
+                target = target_dir / entry.name
+                shutil.copy2(entry, target)
+                package_license_files.append(target.relative_to(out).as_posix())
+                copied_license_files.append(target.relative_to(out).as_posix())
+
+    license_files_field = ";".join(package_license_files) if package_license_files else "NOT_FOUND"
+    if declared_license == "NOASSERTION":
+        unresolved.append(f"{name}@{package_version}: declared license missing")
+    if source and not package_license_files:
+        unresolved.append(f"{name}@{package_version}: no license/notice text copied from resolved source")
+
+    inventory_rows.append({
+        "name": name,
+        "version": package_version,
+        "license_declared": declared_license,
+        "source": source or ("workspace" if is_workspace else "local-path"),
+        "cargo_lock_sha256": checksum or "NOT_IN_CARGO_LOCK",
+        "license_files": license_files_field,
+    })
+
+    package_id = "SPDXRef-Package-" + hashlib.sha256(
+        package.get("id", f"{name}@{package_version}").encode("utf-8")
+    ).hexdigest()[:16]
+    external_refs = [{
+        "referenceCategory": "PACKAGE-MANAGER",
+        "referenceType": "purl",
+        "referenceLocator": f"pkg:cargo/{name}@{package_version}",
+    }]
+    checksums = [{"algorithm": "SHA256", "checksumValue": checksum}] if checksum else []
+    spdx_packages.append({
+        "name": name,
+        "SPDXID": package_id,
+        "versionInfo": package_version,
+        "downloadLocation": source or "NOASSERTION",
+        "filesAnalyzed": False,
+        "licenseConcluded": "NOASSERTION",
+        "licenseDeclared": declared_license,
+        "copyrightText": "NOASSERTION",
+        "checksums": checksums,
+        "externalRefs": external_refs,
+        "sourceInfo": "Resolved from Cargo metadata and Cargo.lock; see cargo-license-inventory.tsv.",
+    })
+
+inventory_path = out / "cargo-license-inventory.tsv"
+with inventory_path.open("w", encoding="utf-8", newline="") as handle:
+    writer = csv.DictWriter(
+        handle,
+        fieldnames=["name", "version", "license_declared", "source", "cargo_lock_sha256", "license_files"],
+        delimiter="\t",
+        lineterminator="\n",
+    )
+    writer.writeheader()
+    writer.writerows(sorted(inventory_rows, key=lambda row: (row["name"].lower(), row["version"])))
+
+notice_lines = [
+    "# Machine-generated Cargo dependency license and notice inventory",
+    "",
+    f"Package version: {version}",
+    f"Source commit: {source_sha}",
+    f"Generated UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}",
+    "",
+    "This inventory is generated from cargo metadata --all-features --locked and Cargo.lock.",
+    "Declared license expressions are metadata, not an independent legal conclusion.",
+    "Available package LICENSE, COPYING, NOTICE, PATENTS and COPYRIGHT files are copied",
+    "into the cargo subdirectory when present. Missing metadata or texts remain unresolved;",
+    "a technical CI pass does not authorize source reuse or public distribution.",
+    "",
+    "## Resolved packages",
+    "",
+]
+for row in sorted(inventory_rows, key=lambda item: (item["name"].lower(), item["version"])):
+    notice_lines.append(
+        f"- {row['name']}@{row['version']}: declared license {row['license_declared']}; "
+        f"source {row['source']}; license files {row['license_files']}."
+    )
+notice_lines.extend([
+    "",
+    "## Items requiring human review",
+    "",
+])
+notice_lines.extend(f"- {item}" for item in sorted(set(unresolved)))
+if not unresolved:
+    notice_lines.append("- No missing declared Cargo licenses or package license texts were detected by this script.")
+notice_lines.extend([
+    "",
+    "This generated inventory does not cover every Gradle plugin, Kotlin/AndroidX component,",
+    "Java distribution, Android SDK/NDK/CMake component, Xcode/Swift component, or the legal",
+    "rights in upstream implementation and fixtures. See the separate release toolchain",
+    "inventories and docs/RELEASE_RIGHTS_INVENTORY.md. Public distribution remains gated",
+    "on independent source-rights, fixture-provenance and license/NOTICE review.",
+    "",
+])
+notice_path = out / "THIRD_PARTY_LICENSES_AND_NOTICES.md"
+notice_path.write_text("\n".join(notice_lines), encoding="utf-8")
+
+spdx = {
+    "spdxVersion": "SPDX-2.3",
+    "dataLicense": "CC0-1.0",
+    "SPDXID": "SPDXRef-DOCUMENT",
+    "name": f"beixiaoguo-core-rust-{version}",
+    "documentNamespace": f"https://spdx.org/spdxdocs/beixiaoguo-core-rust-{safe_component(version)}-{source_sha}",
+    "creationInfo": {
+        "creators": ["Tool: beixiaoguo-release-pipeline"],
+        "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    },
+    "packages": spdx_packages,
+    "relationships": [
+        {
+            "spdxElementId": "SPDXRef-DOCUMENT",
+            "relationshipType": "DESCRIBES",
+            "relatedSpdxElement": package["SPDXID"],
+        }
+        for package in spdx_packages
+    ],
+}
+(out / "beixiaoguo-core-sbom.spdx.json").write_text(
+    json.dumps(spdx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+)
+
+with ZipFile(out / "beixiaoguo-core-sdk-docs.zip", "w", ZIP_DEFLATED) as archive:
+    for folder_name in ("docs", "headers"):
+        for path in sorted((out / folder_name).rglob("*")):
+            if path.is_file():
+                archive.write(path, path.relative_to(out).as_posix())
+
+with ZipFile(out / "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "w", ZIP_DEFLATED) as archive:
+    archive.write(notice_path, notice_path.name)
+    archive.write(inventory_path, inventory_path.name)
+    for path in sorted((out / "licenses").rglob("*")):
+        if path.is_file():
+            archive.write(path, path.relative_to(out).as_posix())
+
+package_meta = {
+    "schema_version": 1,
+    "package_version": version,
+    "source_sha": source_sha,
+    "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "cargo_metadata": "meta/cargo-metadata.json",
+    "cargo_package_count": len(packages),
+    "spdx_sbom": "beixiaoguo-core-sbom.spdx.json",
+    "cargo_license_inventory": "cargo-license-inventory.tsv",
+    "copied_package_license_files": sorted(copied_license_files),
+    "unresolved_cargo_items": sorted(set(unresolved)),
+    "source_rights_status": "OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION",
+}
+(out / "release-package-metadata.json").write_text(
+    json.dumps(package_meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+)
+print(f"Packaged SDK headers/docs and SPDX SBOM for {version} from {source_sha}.")
+print(f"Cargo packages inventoried: {len(packages)}; unresolved license items: {len(set(unresolved))}.")
+PY
+
+test -s "$OUT_DIR/beixiaoguo_core.h"
+test -s "$OUT_DIR/beixiaoguo-core-sdk-docs.zip"
+test -s "$OUT_DIR/beixiaoguo-core-sbom.spdx.json"
+test -s "$OUT_DIR/THIRD_PARTY_LICENSES_AND_NOTICES.zip"
+echo "SDK headers/docs, resolved Cargo inventory, notices archive and SPDX SBOM generated in $OUT_DIR."

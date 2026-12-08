@@ -1,8 +1,12 @@
-# M8 Release Source-Rights and License Inventory — pending decision
+# Release Source-Rights and License Inventory — pending decision
 
 Status: **OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION**  
-Work item: `M8-FULL-AUDIT-RELEASE-GATES-001`  
-Base SHA: `5bf7a6325001b95307760f2cfc32022947fa1570`
+AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN  
+PM-FIXTURE-029_GLOBAL_AUDIT: OPEN  
+resolved_build_tool_license_gate: OPEN  
+NOTICE_ATTRIBUTION_GATE: OPEN  
+Work item: `RELEASE-RIGHTS-LICENSE-GATES-001`  
+Release-pipeline remediation base SHA: `8e713ab94963be450059e11098081e382c3ea08a`
 
 This document is an inventory for independent review, not a legal opinion, license grant, or maintainer authorization. No unresolved item below may be interpreted as approved by omission.
 
@@ -46,3 +50,16 @@ Before any public tag/Release or public SDK asset is produced:
 - `AUD-M6-007_TECHNICALLY_REMEDIATED_REVIEWER_ACCEPTED`: the independent Reviewer accepted the Go-compatible Set-Cookie remediation and synthetic regression evidence. This technical compatibility disposition does not close source-rights or fixture-provenance gates.
 - `AUD-M7-018_ANDROID_API24_PACKAGE_ALTERNATIVE_REVIEWER_ACCEPTED`: the independent Reviewer accepted the documented API-24 package alternative (`minSdk = 24`, ABIs `arm64-v8a` and `x86_64`) based on the exact-head build/package and consumer smoke evidence. This is not a claim of API-23 or physical-device support.
 - Public Release, tag, publication and DONE remain unauthorized. M8 technical acceptance alone may result in no more than `RELEASE_CANDIDATE`.
+
+
+## 6. Release-pipeline generated evidence and retained decisions
+
+The release candidate pipeline now defines machine-generated evidence for the exact source commit; it does not turn the evidence into a legal decision.
+
+- The package step resolves the Cargo graph using `cargo metadata --all-features --locked` plus the checked-in `Cargo.lock`. It emits an SPDX 2.3 JSON SBOM, a TSV containing the declared license expression/source/checksum and discovered package license/notice text paths, and an archive containing copied license/notice texts found in resolved Cargo source directories.
+- The Android runner records the actual Rust/Java/Gradle/CMake/Android SDK and NDK versions reported during the build, plus Gradle build-environment and release/runtime dependency reports. The iOS runner records the actual macOS, Xcode, Swift, Rust and iOS/iOS Simulator SDK versions reported during the XCFramework build. These are runner-time observations; moving runner images or action tags may change them.
+- The assembled candidate job requires the AAR, XCFramework archive, C header, SDK documentation archive, SPDX SBOM and the license/toolchain inventories, verifies the package containers, calculates SHA-256 for every assembled top-level file, and uploads a non-publishing Actions artifact. A checksum file attached to a future Release is intended to describe the exact attached files, not the workflow ZIP or source tree.
+- A public tag build additionally rejects unresolved Cargo license identifiers or missing license/notice text discovered for registry/Git packages. This check cannot prove that every external build tool's terms have been satisfied, that all notices are legally sufficient, or that any upstream source/fixture has redistribution rights. The Android, Apple and action/toolchain inventories still require independent human license/NOTICE review against the exact candidate and asset set.
+- The pipeline deliberately does not create `docs/RELEASE_RIGHTS_APPROVAL.md`, set an approval status, create a tag, or publish from a branch push, pull request or manual dispatch. Tag publication remains fail-closed unless a separately authorized approval document binds `status: APPROVED`, the exact code SHA, the exact tag, a substantive scope and reviewable authorization evidence.
+
+The retained gates are unchanged: `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION and `PM-FIXTURE-029_GLOBAL_AUDIT` remains OPEN until independent per-file origin/authorship/rights review is complete.
