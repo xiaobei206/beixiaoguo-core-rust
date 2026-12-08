@@ -9933,3 +9933,58 @@ next_task: >-
   81d6043c01e09326491225afee6b2a04e29990b5 plus docs/PR head SHA
   c2f6de7d5a885f76e593e698f23d051f1782b859. Do not merge, tag, publish or mark DONE.
   No background worker exists.
+
+
+## M8 Developer checkpoint — docs-head Rust green; Android green; iOS job queued
+
+checkpoint_kind: M8_DEVELOPER_DOCS_HEAD_ANDROID_PASS_IOS_QUEUED
+checked_after_utc: "2026-12-08T10:45Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+rotator_state_parent_head: 333827526fdaf7638c24d7281831ce4e32549feb
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_draft: false
+candidate_pr_base_sha: 5bf7a6325001b95307760f2cfc32022947fa1570
+candidate_code_sha: 81d6043c01e09326491225afee6b2a04e29990b5
+candidate_docs_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_acceptance_blob_sha: 1d116e297a76dbb2b7cf2dfd5871985241b1c25e
+candidate_pr_head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859
+candidate_pr_changed_files: 17
+candidate_pr_additions: 1816
+candidate_pr_deletions: 21
+candidate_compare_main: {status: ahead, ahead_by: 13, behind_by: 0}
+rust_fast_ci: {run_id: 48041856327, job_id: 147392927509, head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859, status: completed, conclusion: success, steps: [panic_unsafe_policy, format, clippy, build, test, verify_m8, cargo_deny]}
+mobile_bindings_ci: {run_id: 48041856346, head_sha: c2f6de7d5a885f76e593e698f23d051f1782b859, status_at_refresh: queued, conclusion: null}
+android_job: {job_id: 147392927346, status: completed, conclusion: success, steps: [setup, checkout, rust_toolchain, java, android_sdk_ndk_cmake, gradle, pinned_header_generator, header_symbols, native_m8_fixture_tests, aar_build_inspection, kvm, emulator_and_minified_release_consumer_smoke, artifact_upload], all_steps_success: true}
+android_artifact: {id: 16160216109, name: beixiaoguo-core-android-aar, bytes: 2031124, sha256: "2d873264b515fe033c27e5a659e4835ed3970d9a60a82251f9d4ed771e755682", expires_at: "2026-12-22T10:45:06Z"}
+ios_job: {job_id: 147392927805, status: queued, conclusion: null, steps: not_started}
+ios_artifact: {available: false}
+ci_observation: "The Mobile Bindings run and iOS job were still queued at this refresh; Android completed successfully and its exact-run artifact is present. No queued/pending status is counted as a failure."
+local_validation: "Local Cargo/Gradle/Xcode toolchains were unavailable to this API execution node; outcomes above are GitHub Actions evidence only."
+root_attempt_count: 204
+strategy_switch_count: 34
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 204
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT, AUD-M7-018_ANDROID_API23_MINIMUM_VS_API24_CORE_BUILD_TARGET_PENDING_AUDIT]
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: recheck Mobile Bindings run 48041856346 against exact PR head
+  c2f6de7d5a885f76e593e698f23d051f1782b859. Android job 147392927346 is completed
+  success through emulator/minified Release consumer smoke and artifact upload; verify
+  its recorded artifact if needed. iOS job 147392927805 is queued and has not started.
+  When iOS starts/completes, inspect every step including XCFramework build/inspection,
+  simulator ABI/client lifecycle smoke and artifact upload. If any step fails, collect
+  complete failed-step logs and batch-remediate on this same branch/PR. Only after both
+  Android and iOS jobs/artifacts pass, update PARITY_ACCEPTANCE.md with exact docs-head
+  evidence and create a fresh developer-to-independent-AUDITOR handoff. Do not merge,
+  tag, publish, or mark DONE; prior independent audit reviewed an older SHA only.
