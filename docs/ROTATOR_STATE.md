@@ -11501,3 +11501,131 @@ failure_counters_preserved:
   last_deep_replan_at_root_attempt_count: 208
 next_task: >-
   REVIEWER: independently re-read live main, rotator-state, the complete PR #8 patch, exact code SHA 97ca3a392391449e572501e9412d7d97128b3a43 and exact docs head ce07b83ea9eb59d271527229a5d1999ba1322518. Verify the exact-head Rust Fast and Android/iOS Mobile Bindings jobs/artifact metadata; confirm P0/P1=0; formally disposition AUD-M6-007 and AUD-M7-018; decide whether to require or explicitly accept P2 AUD-M8-005; keep PM-FIXTURE-029 and AUD-M0-002 open until their separate source-rights/provenance evidence and authorization exist. No Auditor merge/Release/tag/DONE approval. If the Reviewer approves technical M8, at most enter RELEASE_CANDIDATE; do not publish without the full source-rights, license/NOTICE, maintainer-authorization and published-asset verification gates.
+
+
+## M8 independent REVIEWER checkpoint — P2 inventory wording returned to Developer
+
+checkpoint_kind: M8_REVIEWER_RETURN_P2_STATUS_LABELS
+checked_after_utc: "2026-12-08T13:15:00Z"
+role: REVIEWER
+previous_role: AUDITOR
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "5a854c2c1f52386448aa2eef3057591a6efc9b4d"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_draft: false
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_head_sha_reviewed: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2519
+candidate_pr_deletions: 28
+parity_matrix_blob_sha: "27354bd84ee3c1fc9a62dee9c90d01c86593638d"
+
+live_reconciliation:
+  main_head: "5bf7a6325001b95307760f2cfc32022947fa1570"
+  active_milestone_branch: rotator/m8-full-audit-release-gates-20261208
+  open_prs: [8]
+  retired_merged_prs: [6, 7]
+  retained_m6_m7_refs: CLEANUP_DEFERRED_NOT_A_GATE
+
+exact_code_head_ci:
+  code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  rust_fast: {run_id: 48059799106, job_id: 147454621810, conclusion: success}
+  mobile_bindings:
+    run_id: 48059799145
+    android_job: {job_id: 147454776557, conclusion: success}
+    ios_job: {job_id: 147454777313, conclusion: success}
+  artifacts:
+    android: {artifact_id: 16168560143, bytes: 2031172, archive_sha256: "9a3f48f29ba4084f2db79ab67826002e1363c3116546abd7336e650372c169c9"}
+    ios15: {artifact_id: 16167352558, bytes: 35134482, archive_sha256: "9d817950b3a23f5080bfcdd02310465362db4a40d5f90f6d90e6b5480fa12e0"}
+  all_jobs_current: true
+
+exact_docs_head_ci:
+  docs_head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  rust_fast: {run_id: 48061740183, job_id: 147461292157, conclusion: success}
+  mobile_bindings:
+    run_id: 48061740198
+    android_job: {job_id: 147461292738, conclusion: success}
+    ios_job: {job_id: 147461293378, conclusion: success}
+  artifacts:
+    android: {artifact_id: 16167653217, bytes: 2031172, archive_sha256: "1da0c834f8a54b0b6bb3a78020d49d798ccbe96f5d14ec0c82bc166bdb69d0ec"}
+    ios15: {artifact_id: 16168601867, bytes: 35134476, archive_sha256: "86e6c5651df23f1f85313d63a971f8af1c2bfbb6717a0ab26c227f0e6ac03607"}
+  all_jobs_current: true
+  artifact_digest_scope: WORKFLOW_ZIP_ARCHIVES_ONLY_NOT_EXTRACTED_OR_PUBLISHED_ASSETS
+
+audit:
+  report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-ce07b83.md
+  report_blob_sha: "743dfc23cb5d079dde17009b577d1d60b3f86970"
+  decision: AUDIT_PASS_WITH_P2_FOLLOW_UP
+  counts: {P0: 0, P1: 0, P2: 1}
+  fixed_and_verified: [AUD-M8-001, AUD-M8-004]
+
+reviewer:
+  report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-reviewer-ce07b83.md
+  report_blob_sha: "27e4817a9039be7866d65ae24595f5f849e54c7b"
+  handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-reviewer-to-developer-ce07b83.md
+  handoff_blob_sha: "61ac58596dec3bf44d6b01a5d0fb12f36e18c965"
+  reviewed_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  reviewed_docs_head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  decision: RETURN_TO_DEVELOPER_FOR_P2_DOCUMENTATION_REMEDIATION
+  p0: 0
+  p1: 0
+  p2: 1
+  p2_required: AUD-M8-005
+  p2_path: docs/RELEASE_RIGHTS_INVENTORY.md
+  p2_line: 46
+  p2_reason: "AUD-M6-007 status still says M8_FOLLOW_UP_NOT_FIXED despite Reviewer-accepted technical remediation; adjacent AUD-M7-018 package status must also be updated to reflect Reviewer acceptance."
+  formal_dispositions:
+    AUD-M6-007: TECHNICAL_REMEDIATION_ACCEPTED_BY_REVIEWER
+    AUD-M7-018: API24_PACKAGE_ALTERNATIVE_ACCEPTED_BY_REVIEWER
+  required_remediation_batch:
+    - "Update AUD-M6-007 inventory wording to technically-remediated / Reviewer-accepted."
+    - "Update AUD-M7-018 inventory wording to reflect Reviewer-accepted API-24 package alternative."
+    - "Keep PM-FIXTURE-029_GLOBAL_AUDIT OPEN."
+    - "Keep AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION."
+    - "No production, test, fixture, manifest, KEEP or workflow changes."
+  reviewer_next_task: "After the docs-only correction, return directly to REVIEWER for focused recheck; retain code_sha and document the new docs SHA separately."
+
+retained_open_gates:
+  - PM-FIXTURE-029_GLOBAL_AUDIT
+  - AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  - source/reuse rights
+  - fixture origin and authorship
+  - dependency/build-tool licenses and NOTICE/attribution
+  - maintainer authorization
+  - final published Release asset SHA-256 verification
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_commands_claimed: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+pr_body_updated: true
+
+next_task: >-
+  DEVELOPER: make one documentation-only remediation on the existing branch
+  rotator/m8-full-audit-release-gates-20261208 / PR #8. Update
+  docs/RELEASE_RIGHTS_INVENTORY.md so AUD-M6-007 accurately reflects that its
+  technical remediation is Reviewer-accepted and AUD-M7-018 accurately reflects
+  acceptance of the API-24 package alternative. Preserve PM-FIXTURE-029 and
+  AUD-M0-002 as explicitly OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION. Do not
+  change production code, tests, fixtures, manifest, KEEP rows or workflow
+  gates. Keep code_sha 97ca3a392391449e572501e9412d7d97128b3a43 separate from the
+  new documentation SHA. Recheck applicable CI path filters and do not claim a
+  new-head run unless it exists. After the batch, hand off directly to REVIEWER
+  for a focused inventory/diff/current-head check. No merge, tag, publication,
+  DONE, branch cleanup gate or background worker.
