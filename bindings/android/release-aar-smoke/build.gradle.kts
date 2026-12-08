@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.beixiaoguo.core.releaseaar.smoke"
     compileSdk = 35
-    testBuildType = "release"
+    testBuildType = "debug"
 
     defaultConfig {
         applicationId = "com.beixiaoguo.core.releaseaar.smoke"
@@ -27,12 +27,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // The instrumentation APK is a separate minified artifact. Preserve the
-            // Kotlin runtime classes used by AndroidX Test's monitor during runner startup.
-            testProguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "test-proguard-rules.pro"
-            )
+            // The release consumer app stays minified; its instrumentation APK is deliberately
+            // built as Debug so AndroidX Test's own runtime is not separately R8-shrunk.
         }
     }
 
@@ -51,9 +47,9 @@ dependencies {
     implementation(files("../beixiaoguo-core/build/outputs/aar/beixiaoguo-core-release.aar"))
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    // The separately packaged/minified androidTest APK must carry Kotlin runtime classes
-    // used while AndroidJUnitRunner initializes; the target app's runtime is not a substitute.
-    androidTestRuntimeOnly("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
+    // AndroidX Test's runner is executed from the separate Debug instrumentation APK.
+    // Include Kotlin runtime explicitly; only the Release consumer target APK is minified.
+    androidTestImplementation("org.jetbrains.kotlin:kotlin-stdlib:2.0.21")
     // AndroidX Test references these runtime-visible annotation types during the minified test APK pass.
     // Pin the Apache-2.0 annotation artifact instead of suppressing R8 missing-class diagnostics.
     androidTestImplementation("com.google.errorprone:error_prone_annotations:2.53.0")

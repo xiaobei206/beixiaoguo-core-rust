@@ -184,14 +184,45 @@ jobs:
           done
 
           set +e
-          timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace :beixiaoguo-core:connectedDebugAndroidTest :release-aar-smoke:connectedReleaseAndroidTest
+          timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace :beixiaoguo-core:connectedDebugAndroidTest :release-aar-smoke:assembleRelease :release-aar-smoke:assembleDebugAndroidTest
           TEST_STATUS=$?
           set -e
           if [[ "$TEST_STATUS" -ne 0 ]]; then
-            echo "Android library or minified Release AAR emulator smoke failed or exceeded its 25-minute bound (exit=$TEST_STATUS)." >&2
+            echo "Android library tests or Release consumer APK assembly failed or exceeded its 25-minute bound (exit=$TEST_STATUS)." >&2
             timeout 20s adb -s "$ADB_SERIAL" logcat -d -t 3000 || true
             tail -n 300 "$EMULATOR_LOG" || true
             exit "$TEST_STATUS"
+          fi
+
+          # Keep the instrumentation APK unminified, but install it against the separately
+          # built, R8-minified Release consumer target. This isolates target-app R8 behavior
+          # from AndroidX Test's own Kotlin runtime, which otherwise gets stripped from a
+          # separately minified test APK before AndroidJUnitRunner can start.
+          RELEASE_APK="release-aar-smoke/build/outputs/apk/release/release-aar-smoke-release.apk"
+          DEBUG_TEST_APK="release-aar-smoke/build/outputs/apk/androidTest/debug/release-aar-smoke-debug-androidTest.apk"
+          test -s "$RELEASE_APK"
+          test -s "$DEBUG_TEST_APK"
+          timeout 90s adb -s "$ADB_SERIAL" install -r "$RELEASE_APK"
+          timeout 90s adb -s "$ADB_SERIAL" install -r "$DEBUG_TEST_APK"
+
+          INSTRUMENTATION_LINE="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list instrumentation | tr -d '\\r' | grep 'target=com.beixiaoguo.core.releaseaar.smoke' | head -n 1)"
+          if [[ -z "$INSTRUMENTATION_LINE" ]]; then
+            echo "Release AAR smoke instrumentation package is not registered for the minified target app." >&2
+            timeout 10s adb -s "$ADB_SERIAL" shell pm list instrumentation || true
+            exit 1
+          fi
+          INSTRUMENTATION_COMPONENT="${INSTRUMENTATION_LINE#instrumentation:}"
+          INSTRUMENTATION_COMPONENT="${INSTRUMENTATION_COMPONENT%% *}"
+          TEST_OUTPUT="${RUNNER_TEMP:-/tmp}/bxg-m7-release-aar-instrumentation.log"
+          set +e
+          timeout --signal=TERM --kill-after=30s 10m adb -s "$ADB_SERIAL" shell am instrument -w -r "$INSTRUMENTATION_COMPONENT" 2>&1 | tee "$TEST_OUTPUT"
+          TEST_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [[ "$TEST_STATUS" -ne 0 ]] || ! grep -Fq "OK (2 tests)" "$TEST_OUTPUT" || ! grep -Fq "INSTRUMENTATION_CODE: -1" "$TEST_OUTPUT"; then
+            echo "Minified Release AAR consumer instrumentation failed or did not execute both assertions (exit=$TEST_STATUS)." >&2
+            timeout 20s adb -s "$ADB_SERIAL" logcat -d -t 3000 || true
+            tail -n 300 "$EMULATOR_LOG" || true
+            exit 1
           fi
 
           timeout 10s adb -s "$ADB_SERIAL" emu kill || true
