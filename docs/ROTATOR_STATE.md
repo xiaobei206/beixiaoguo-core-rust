@@ -6239,7 +6239,7 @@ failure_counters:
   same_root_failure_streak: 1
   last_deep_replan_at_root_attempt_count: 155
 handoff_path: "handoffs/M7-FFI-MOBILE-001-2026-12-08-developer-to-auditor-cc576c04.md"
-handoff_blob_sha: "HANDOFF_BLOB_SHA_INSERTED_AFTER_BLOB_CREATION"
+handoff_blob_sha: "a504f230b31196d3e05fe3aeccb7df6841c97a5f"
 audit_status: PENDING_INDEPENDENT_AUDITOR
 review_status: PENDING_INDEPENDENT_REVIEWER
 merge_authorized: false
