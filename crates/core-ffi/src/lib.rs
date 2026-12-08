@@ -25,7 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::host::{CallbackHost, CallbackRoundTripper};
 use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
-use core_playback::PlaybackIdentityCache;
+use core_playback::{CancellationToken as PlaybackCancellationToken, PlaybackIdentityCache};
 use core_runtime::{CoreRuntime, RuntimeLimits};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -104,11 +104,65 @@ struct Client {
     lifecycle_lock: Mutex<()>,
     activated_identity: Mutex<Option<(String, String)>>,
     playback_identity_cache: PlaybackIdentityCache,
+    active_playback: Mutex<HashMap<u64, PlaybackCancellationToken>>,
+    next_playback_operation_id: AtomicU64,
     last_active_check_ms: AtomicU64,
     closed: AtomicBool,
 }
 
+struct PlaybackCancellationGuard<'a> {
+    registry: &'a Mutex<HashMap<u64, PlaybackCancellationToken>>,
+    operation_id: u64,
+}
+
+impl Drop for PlaybackCancellationGuard<'_> {
+    fn drop(&mut self) {
+        lock_unpoison(self.registry).remove(&self.operation_id);
+    }
+}
+
 impl Client {
+    fn register_playback_cancellation(
+        &self,
+        cancellation: PlaybackCancellationToken,
+    ) -> ApiResult<PlaybackCancellationGuard<'_>> {
+        let operation_id = self
+            .next_playback_operation_id
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+                if current == 0 { None } else { current.checked_add(1) }
+            })
+            .map_err(|_| {
+                ApiError::new(
+                    "operation_id_exhausted",
+                    "No additional playback operation identifiers can be allocated.",
+                )
+            })?;
+        {
+            let mut active = lock_unpoison(&self.active_playback);
+            if active.contains_key(&operation_id) {
+                return Err(ApiError::new(
+                    "operation_id_collision",
+                    "A playback operation identifier was already active.",
+                ));
+            }
+            active.insert(operation_id, cancellation);
+        }
+        Ok(PlaybackCancellationGuard {
+            registry: &self.active_playback,
+            operation_id,
+        })
+    }
+
+    fn cancel_active_playback(&self) {
+        let active = lock_unpoison(&self.active_playback)
+            .values()
+            .cloned()
+            .collect::<Vec<_>>();
+        for cancellation in active {
+            cancellation.cancel();
+        }
+    }
+
     fn profile_json(&self) -> ApiResult<String> {
         let profile = self.profile_snapshot()?;
         serde_json::to_string(&profile)
@@ -141,6 +195,7 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "Cancel" => {
+                self.cancel_active_playback();
                 if let Some(host) = &self.host {
                     host.cancel_all();
                 }
@@ -149,6 +204,7 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
+                self.cancel_active_playback();
                 if let Some(host) = &self.host {
                     host.cancel_all();
                 }
@@ -337,6 +393,8 @@ fn create_client(
         lifecycle_lock: Mutex::new(()),
         activated_identity: Mutex::new(None),
         playback_identity_cache,
+        active_playback: Mutex::new(HashMap::new()),
+        next_playback_operation_id: AtomicU64::new(1),
         last_active_check_ms: AtomicU64::new(0),
         closed: AtomicBool::new(false),
     });
@@ -394,6 +452,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
 
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
+    client.cancel_active_playback();
     if let Some(host) = &client.host {
         host.cancel_all();
     }
@@ -575,9 +634,7 @@ pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest
         if !matches!(asset.platform.as_str(), "android" | "ios")
             || asset.architecture.is_empty()
             || asset.architecture.len() > 64
-            || !asset.url.starts_with("https://")
-            || asset.url.contains('@')
-            || asset.url.chars().any(char::is_control)
+            || !valid_https_asset_url(&asset.url)
             || asset.sha256.len() != 64
             || !asset
                 .sha256
@@ -594,6 +651,141 @@ pub(crate) fn validate_update_manifest(source: &str) -> ApiResult<UpdateManifest
         }
     }
     Ok(manifest)
+}
+
+/// Strict, dependency-free RFC 3986 HTTPS URI subset for update assets.
+/// Authority syntax is validated separately so user-info and empty hosts cannot pass.
+fn valid_https_asset_url(raw: &str) -> bool {
+    if raw.is_empty()
+        || raw.len() > 2_048
+        || !raw.is_ascii()
+        || raw.bytes().any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\')
+    {
+        return false;
+    }
+
+    let Some((scheme, remainder)) = raw.split_once("://") else {
+        return false;
+    };
+    if !scheme.eq_ignore_ascii_case("https") {
+        return false;
+    }
+
+    let authority_end = remainder
+        .find(|character| matches!(character, '/' | '?' | '#'))
+        .unwrap_or(remainder.len());
+    let authority = &remainder[..authority_end];
+    if !valid_https_authority(authority) {
+        return false;
+    }
+
+    // Fragments are not sent in HTTP requests and are not part of an asset locator.
+    let suffix = &remainder[authority_end..];
+    if suffix.contains('#') || !valid_uri_component(suffix) {
+        return false;
+    }
+    suffix.is_empty() || suffix.starts_with('/') || suffix.starts_with('?')
+}
+
+fn valid_https_authority(authority: &str) -> bool {
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+
+    if let Some(bracketed) = authority.strip_prefix('[') {
+        let Some((address, suffix)) = bracketed.split_once(']') else {
+            return false;
+        };
+        if address.parse::<std::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        return suffix.is_empty()
+            || suffix
+                .strip_prefix(':')
+                .map(valid_uri_port)
+                .unwrap_or(false);
+    }
+
+    if authority.matches(':').count() > 1 {
+        return false;
+    }
+    let (host, port) = match authority.split_once(':') {
+        Some((host, port)) => (host, Some(port)),
+        None => (authority, None),
+    };
+    valid_dns_or_ipv4_host(host) && port.map(valid_uri_port).unwrap_or(true)
+}
+
+fn valid_uri_port(port: &str) -> bool {
+    !port.is_empty()
+        && port.bytes().all(|byte| byte.is_ascii_digit())
+        && port.parse::<u16>().is_ok()
+        && port != "0"
+}
+
+fn valid_dns_or_ipv4_host(host: &str) -> bool {
+    if host.parse::<std::net::Ipv4Addr>().is_ok() {
+        return true;
+    }
+    if host.is_empty() || host.len() > 253 {
+        return false;
+    }
+    let host = host.strip_suffix('.').unwrap_or(host);
+    !host.is_empty()
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label.as_bytes().first().is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label.as_bytes().last().is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+}
+
+fn valid_uri_component(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'%' {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
+                return false;
+            }
+            index += 3;
+            continue;
+        }
+        let allowed = byte.is_ascii_alphanumeric()
+            || matches!(
+                byte,
+                b'-' | b'.'
+                    | b'_'
+                    | b'~'
+                    | b'!'
+                    | b'$'
+                    | b'&'
+                    | b'\''
+                    | b'('
+                    | b')'
+                    | b'*'
+                    | b'+'
+                    | b','
+                    | b';'
+                    | b'='
+                    | b':'
+                    | b'@'
+                    | b'/'
+                    | b'?'
+            );
+        if !allowed {
+            return false;
+        }
+        index += 1;
+    }
+    true
 }
 
 pub(crate) fn validate_manifest_for_verifier(source: &str) -> Result<Value, String> {
@@ -857,6 +1049,44 @@ mod tests {
             "Close",
         ];
         assert_eq!(public_mobile_operations(), required);
+    }
+
+    #[test]
+    fn update_manifest_validates_https_uri_authority_and_components() {
+        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"ios","architecture":"arm64","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+
+        for url in [
+            "https://updates.example.invalid/a.aar",
+            "HTTPS://updates.example.invalid:443/release/a.aar?channel=stable&build=7",
+            "https://[2001:db8::1]:8443/releases/core.xcframework.zip",
+            "https://127.0.0.1:8080/@private/a.aar",
+            "https://updates.example.invalid/%40release/a.aar",
+            "https://xn--bcher-kva.example/a.aar",
+        ] {
+            let candidate = base.replace("https://updates.example.invalid/a.aar", url);
+            assert!(validate_update_manifest(&candidate).is_ok(), "valid URL rejected: {url}");
+        }
+
+        for url in [
+            "https://",
+            "https:///asset.aar",
+            "https://user:secret@updates.example.invalid/a.aar",
+            "https://updates.example.invalid:/a.aar",
+            "https://updates.example.invalid:65536/a.aar",
+            "https://updates.example.invalid:0/a.aar",
+            "https://updates..example.invalid/a.aar",
+            "https://-updates.example.invalid/a.aar",
+            "https://updates.example.invalid/a%2",
+            "https://updates.example.invalid/a%GG",
+            "https://updates.example.invalid/a b",
+            "https://updates.example.invalid\\\\evil/a.aar",
+            "https://[:::]/a.aar",
+            "http://updates.example.invalid/a.aar",
+            "https://updates.example.invalid/a.aar#fragment",
+        ] {
+            let candidate = base.replace("https://updates.example.invalid/a.aar", url);
+            assert!(validate_update_manifest(&candidate).is_err(), "invalid URL accepted: {url}");
+        }
     }
 
     #[test]

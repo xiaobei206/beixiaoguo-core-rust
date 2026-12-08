@@ -36,7 +36,7 @@ jobs:
   android-aar:
     name: Android AAR (arm64-v8a + x86_64)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -53,10 +53,11 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
           set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" "emulator" "system-images;android-35;google_apis;x86_64"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -70,6 +71,33 @@ jobs:
           cargo run --locked -p parity-cli -- verify-m7
       - name: Build and inspect Android AAR
         run: bash bindings/android/build-aar.sh --ci
+      - name: Boot Android emulator and execute packaged JNI smoke tests
+        working-directory: bindings/android
+        shell: bash
+        run: |
+          SDK_ROOT="$ANDROID_SDK_ROOT"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          AVDMANAGER="$(dirname "$SDKMANAGER")/avdmanager"
+          echo "no" | "$AVDMANAGER" create avd --force --name bxg-m7-smoke --device pixel_2 \
+            -k "system-images;android-35;google_apis;x86_64"
+          emulator -avd bxg-m7-smoke -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -no-metrics > /tmp/bxg-m7-emulator.log 2>&1 &
+          adb wait-for-device
+          BOOTED=""
+          for attempt in $(seq 1 90); do
+            BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+            if [[ "$BOOTED" == "1" ]]; then break; fi
+            sleep 4
+          done
+          if [[ "$BOOTED" != "1" ]]; then
+            cat /tmp/bxg-m7-emulator.log
+            echo "Android emulator did not finish booting." >&2
+            exit 1
+          fi
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          gradle --no-daemon --stacktrace :beixiaoguo-core:connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         with:
           name: beixiaoguo-core-android-aar
@@ -80,7 +108,7 @@ jobs:
   ios-xcframework:
     name: iOS 15 XCFramework (device + simulator)
     runs-on: macos-15 # macos-14 GitHub-hosted runners retired on 2026-11-02
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -94,6 +122,8 @@ jobs:
           cargo run --locked -p parity-cli -- verify-m7
       - name: Build and inspect iOS 15 XCFramework
         run: bash bindings/ios/build-xcframework.sh --ci
+      - name: Run iOS simulator ABI and client lifecycle smoke
+        run: bash bindings/ios/simulator-smoke.sh
       - uses: actions/upload-artifact@v4
         with:
           name: beixiaoguo-core-ios15-xcframework

@@ -23,7 +23,7 @@ use core_runtime::protocol::{
     DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, SigningInput, V103CatalogProtocol,
     V103DeviceProtocol, V103Signer,
 };
-use core_runtime::{DeviceLifecycleAction, SeriesBatchDeviceLifecycleHost};
+use core_runtime::{DeviceLifecycleAction, RuntimeError, SeriesBatchDeviceLifecycleHost};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -957,6 +957,18 @@ impl Client {
         };
 
         let profile = self.ensure_active_profile(false)?;
+        let runtime_lease = self.runtime.runtime().begin_operation().map_err(|error| match error {
+            RuntimeError::Saturated => ApiError::new(
+                "concurrency_limit",
+                "The client operation concurrency limit has been reached.",
+            ),
+            RuntimeError::Closed => ApiError::new("closed", "The client runtime is closed."),
+            _ => ApiError::new(
+                "invalid_argument",
+                "The client could not allocate a playback operation.",
+            ),
+        })?;
+        let runtime_context = runtime_lease.context();
         let host = self.require_host()?;
         let round_tripper = std::sync::Arc::new(super::CallbackRoundTripper::new(
             Some(host),
@@ -983,6 +995,15 @@ impl Client {
             )
         })?;
         let cancellation = PlaybackCancellationToken::new();
+        let _cancellation_registration =
+            self.register_playback_cancellation(cancellation.clone())?;
+        if self.closed.load(Ordering::Acquire) || runtime_context.is_cancelled() {
+            cancellation.cancel();
+            return Err(ApiError::new(
+                "canceled",
+                "Playback was canceled before the operation started.",
+            ));
+        }
         let now_ms = Self::timestamp_ms()?;
         let playback_profile = FfiPlaybackProfile::new(profile);
         let identity_provider = core_playback::PassportMiniReelIdentityProvider::system();
@@ -997,6 +1018,11 @@ impl Client {
                     .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?,
                 &cancellation,
             );
+        // The Runtime lease remains alive for the entire resolver/fallback sequence.
+        // Runtime cancellation is also mirrored by Client::cancel_active_playback.
+        if runtime_context.is_cancelled() {
+            cancellation.cancel();
+        }
 
         let playback_value = match resolved.resolution.playback.as_ref() {
             Some(playback) => serde_json::to_value(playback).map_err(|_| {
@@ -1064,6 +1090,7 @@ impl Client {
     pub(super) fn replace_profile_candidate(&self) -> ApiResult<String> {
         let original = self.profile_snapshot()?;
         let host = self.require_host()?;
+        self.cancel_active_playback();
         host.cancel_all();
         self.runtime.runtime().cancel_all();
         self.runtime.runtime().cancel_prefetch();

@@ -5,7 +5,7 @@
 //! the opaque context for the full client lifetime and must make callbacks thread-safe.
 
 use std::ffi::c_void;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -64,7 +64,24 @@ pub struct CallbackHost {
     registration_encode: Option<BxgHostJsonCallback>,
     cancel_all: Option<BxgHostVoidCallback>,
     close: Option<BxgHostVoidCallback>,
-    closed: Arc<AtomicBool>,
+    lifecycle: Mutex<CallbackLifecycle>,
+}
+
+#[derive(Default)]
+struct CallbackLifecycle {
+    closing: bool,
+    active_callbacks: usize,
+    close_called: bool,
+}
+
+struct CallbackLease<'a> {
+    host: &'a CallbackHost,
+}
+
+impl Drop for CallbackLease<'_> {
+    fn drop(&mut self) {
+        self.host.finish_callback();
+    }
 }
 
 unsafe impl Send for CallbackHost {}
@@ -89,7 +106,7 @@ impl CallbackHost {
             registration_encode: callbacks.registration_encode,
             cancel_all: callbacks.cancel_all,
             close: callbacks.close,
-            closed: Arc::new(AtomicBool::new(false)),
+            lifecycle: Mutex::new(CallbackLifecycle::default()),
         }))
     }
 
@@ -119,6 +136,7 @@ impl CallbackHost {
                 operation,
             )
         })?;
+        let _lease = self.enter_callback(operation)?;
         let mut output = vec![0_u8; output_capacity];
         let mut output_len = 0_usize;
         let code = unsafe {
@@ -158,26 +176,84 @@ impl CallbackHost {
         )
     }
 
-    pub fn cancel_all(&self) {
-        if !self.closed.load(Ordering::Acquire) {
-            if let Some(callback) = self.cancel_all {
-                unsafe { callback(self.context) };
+    fn enter_callback(&self, operation: &'static str) -> Result<CallbackLease<'_>, CoreError> {
+        let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
+        if lifecycle.closing {
+            return Err(CoreError::new(ErrorCode::Canceled, operation));
+        }
+        lifecycle.active_callbacks = lifecycle.active_callbacks.checked_add(1).ok_or_else(|| {
+            CoreError::new(ErrorCode::ConcurrencyLimit, operation)
+        })?;
+        Ok(CallbackLease { host: self })
+    }
+
+    fn finish_callback(&self) {
+        let close_callback = {
+            let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
+            lifecycle.active_callbacks = lifecycle.active_callbacks.saturating_sub(1);
+            if lifecycle.closing && lifecycle.active_callbacks == 0 && !lifecycle.close_called {
+                lifecycle.close_called = true;
+                self.close
+            } else {
+                None
             }
+        };
+        if let Some(callback) = close_callback {
+            // The platform context is released only after the final admitted callback
+            // has stopped using it. Never invoke host code while holding lifecycle.
+            unsafe { callback(self.context) };
         }
     }
 
-    pub fn close(&self) {
-        if !self.closed.swap(true, Ordering::AcqRel) {
-            if let Some(callback) = self.close {
-                unsafe { callback(self.context) };
+    fn finish_close_if_idle(&self) {
+        let close_callback = {
+            let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
+            if lifecycle.closing && lifecycle.active_callbacks == 0 && !lifecycle.close_called {
+                lifecycle.close_called = true;
+                self.close
+            } else {
+                None
             }
+        };
+        if let Some(callback) = close_callback {
+            unsafe { callback(self.context) };
         }
+    }
+
+    pub fn cancel_all(&self) {
+        let Some(callback) = self.cancel_all else {
+            return;
+        };
+        let Ok(_lease) = self.enter_callback("host.cancel") else {
+            return;
+        };
+        unsafe { callback(self.context) };
+    }
+
+    pub fn close(&self) {
+        {
+            let mut lifecycle = lock_callback_lifecycle(&self.lifecycle);
+            if lifecycle.closing {
+                return;
+            }
+            lifecycle.closing = true;
+        }
+        // The owning Client sends cancel_all before closing its runtime. This
+        // method only closes admission and defers context release until callbacks drain.
+        self.finish_close_if_idle();
     }
 }
 
 impl Drop for CallbackHost {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+fn lock_callback_lifecycle(mutex: &Mutex<CallbackLifecycle>) -> MutexGuard<'_, CallbackLifecycle> {
+    match mutex.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
     }
 }
 
@@ -742,3 +818,105 @@ mod callback_ownership_tests {
         Ok(())
     }
 }
+    struct BlockingContext {
+        entered: std::sync::mpsc::Sender<()>,
+        release: Mutex<std::sync::mpsc::Receiver<()>>,
+        close_count: AtomicUsize,
+        cancel_count: AtomicUsize,
+    }
+
+    unsafe extern "C" fn blocking_exchange(
+        context: *mut c_void,
+        _input: *const u8,
+        _input_len: usize,
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+    ) -> i32 {
+        if context.is_null() || output.is_null() || output_len.is_null() || output_capacity < 2 {
+            return 4;
+        }
+        // SAFETY: the test owns BlockingContext until the host is dropped.
+        let state = unsafe { &*(context as *const BlockingContext) };
+        if state.entered.send(()).is_err() {
+            return 3;
+        }
+        let released = match state.release.lock() {
+            Ok(receiver) => receiver.recv().is_ok(),
+            Err(poisoned) => poisoned.into_inner().recv().is_ok(),
+        };
+        if !released {
+            return 3;
+        }
+        // SAFETY: the callback caller provided an output buffer of at least two bytes.
+        unsafe {
+            *output = b'{';
+            *output.add(1) = b'}';
+            *output_len = 2;
+        }
+        0
+    }
+
+    unsafe extern "C" fn count_blocking_cancel(context: *mut c_void) {
+        if !context.is_null() {
+            // SAFETY: the test owns BlockingContext until the host is dropped.
+            let state = unsafe { &*(context as *const BlockingContext) };
+            state.cancel_count.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    unsafe extern "C" fn count_blocking_close(context: *mut c_void) {
+        if !context.is_null() {
+            // SAFETY: the test owns BlockingContext until the host is dropped.
+            let state = unsafe { &*(context as *const BlockingContext) };
+            state.close_count.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn cancel_remains_admissible_and_close_defers_context_release_until_callback_drains()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let context = Box::new(BlockingContext {
+            entered: entered_tx,
+            release: Mutex::new(release_rx),
+            close_count: AtomicUsize::new(0),
+            cancel_count: AtomicUsize::new(0),
+        });
+        let context_pointer = (&*context as *const BlockingContext) as *mut c_void;
+        let callbacks = BxgHostCallbacks {
+            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+            context: context_pointer,
+            exchange: Some(blocking_exchange),
+            sign: Some(unused_json_callback),
+            registration_encode: None,
+            cancel_all: Some(count_blocking_cancel),
+            close: Some(count_blocking_close),
+        };
+        let host = CallbackHost::new(callbacks)?;
+        let worker_host = Arc::clone(&host);
+        let worker = std::thread::spawn(move || worker_host.exchange("{}", 2));
+        entered_rx.recv()?;
+
+        // A concurrent Cancel reaches its callback without waiting for the blocked exchange.
+        host.cancel_all();
+        assert_eq!(context.cancel_count.load(Ordering::SeqCst), 1);
+
+        // Close signals cancellation but must not release the host context yet.
+        host.close();
+        assert_eq!(context.cancel_count.load(Ordering::SeqCst), 1);
+        assert_eq!(context.close_count.load(Ordering::SeqCst), 0);
+
+        release_tx.send(())?;
+        assert_eq!(
+            worker.join().map_err(|_| std::io::Error::other("callback worker panicked"))??,
+            "{}"
+        );
+        assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
+        drop(host);
+        assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+

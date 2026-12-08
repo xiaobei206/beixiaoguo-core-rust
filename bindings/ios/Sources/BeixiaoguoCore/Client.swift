@@ -1,6 +1,42 @@
 import Foundation
 import BeixiaoguoCoreC
 
+internal protocol ClientBridge {
+    func call(handle: UInt64, operation: String, argumentsJSON: String) throws -> String
+    func close(handle: UInt64, graceMillis: UInt32) throws -> String
+}
+
+private func takeCoreString(_ raw: UnsafeMutablePointer<CChar>?) throws -> String {
+    guard let raw else {
+        throw BeixiaoguoCoreError(code: "invalid_response", message: "Core returned a null response pointer.")
+    }
+    defer { bxg_free_string(raw) }
+    return String(cString: raw)
+}
+
+private final class NativeClientBridge: ClientBridge {
+    func call(handle: UInt64, operation: String, argumentsJSON: String) throws -> String {
+        let operationBytes = Array(operation.utf8)
+        let argumentsData = Data(argumentsJSON.utf8)
+        let raw = operationBytes.withUnsafeBufferPointer { operationBuffer in
+            argumentsData.withUnsafeBytes { argumentBuffer in
+                bxg_client_call_json(
+                    handle,
+                    operationBuffer.baseAddress,
+                    operationBuffer.count,
+                    argumentBuffer.bindMemory(to: UInt8.self).baseAddress,
+                    argumentBuffer.count
+                )
+            }
+        }
+        return try takeCoreString(raw)
+    }
+
+    func close(handle: UInt64, graceMillis: UInt32) throws -> String {
+        try takeCoreString(bxg_client_close(handle, graceMillis))
+    }
+}
+
 public struct BeixiaoguoCoreError: Error, CustomStringConvertible {
     public let code: String
     public let message: String
@@ -110,8 +146,11 @@ private func bxgSwiftHostClose(_ opaque: UnsafeMutableRawPointer?) {
 
 public final class BeixiaoguoClient {
     public static let abiVersion: UInt32 = 1
-    private let lock = NSLock()
+    private let condition = NSCondition()
+    private let bridge: ClientBridge
     private var handle: UInt64 = 0
+    private var activeCalls = 0
+    private var closing = false
 
     public convenience init(
         deviceJSON: String,
@@ -159,30 +198,33 @@ public final class BeixiaoguoClient {
               value.uint64Value > 0 else {
             throw BeixiaoguoCoreError(code: "invalid_handle", message: "Core returned an invalid client handle.")
         }
-        self.init(handle: value.uint64Value)
+        self.init(handle: value.uint64Value, bridge: NativeClientBridge())
     }
 
-    private init(handle: UInt64) {
+    internal init(handle: UInt64, bridge: ClientBridge) {
         self.handle = handle
+        self.bridge = bridge
     }
 
     deinit {
+        condition.lock()
         let oldHandle = handle
-        if oldHandle != 0, let raw = bxg_client_close(oldHandle, 0) {
-            bxg_free_string(raw)
+        handle = 0
+        condition.unlock()
+        if oldHandle != 0 {
+            _ = try? bridge.close(handle: oldHandle, graceMillis: 0)
         }
     }
 
     private static func takeString(_ raw: UnsafeMutablePointer<CChar>?) throws -> String {
-        guard let raw else {
-            throw BeixiaoguoCoreError(code: "invalid_response", message: "Core returned a null response pointer.")
-        }
-        defer { bxg_free_string(raw) }
-        return String(cString: raw)
+        try takeCoreString(raw)
     }
 
     private static func unwrapEnvelope(_ raw: UnsafeMutablePointer<CChar>?) throws -> String {
-        let text = try takeString(raw)
+        try unwrapEnvelope(takeString(raw))
+    }
+
+    private static func unwrapEnvelope(_ text: String) throws -> String {
         guard let data = text.data(using: .utf8),
               let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let ok = envelope["ok"] as? Bool else {
@@ -202,25 +244,44 @@ public final class BeixiaoguoClient {
     }
 
     private func call(_ operation: String, _ arguments: [String: Any] = [:]) throws -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        guard handle != 0 else {
+        let argumentsData = try JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys])
+        guard let argumentsJSON = String(data: argumentsData, encoding: .utf8) else {
+            throw BeixiaoguoCoreError(code: "serialization_error", message: "Operation arguments could not be encoded.")
+        }
+
+        condition.lock()
+        guard handle != 0 && !closing else {
+            condition.unlock()
             throw BeixiaoguoCoreError(code: "closed", message: "Client is closed.")
         }
-        let operationBytes = Array(operation.utf8)
-        let argumentsData = try JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys])
-        let raw = operationBytes.withUnsafeBufferPointer { operationBuffer in
-            argumentsData.withUnsafeBytes { argumentBuffer in
-                bxg_client_call_json(
-                    handle,
-                    operationBuffer.baseAddress,
-                    operationBuffer.count,
-                    argumentBuffer.bindMemory(to: UInt8.self).baseAddress,
-                    argumentBuffer.count
-                )
-            }
+        let activeHandle = handle
+        activeCalls += 1
+        condition.unlock()
+
+        defer {
+            condition.lock()
+            activeCalls -= 1
+            if activeCalls == 0 { condition.broadcast() }
+            condition.unlock()
         }
-        return try Self.unwrapEnvelope(raw)
+
+        let raw = try bridge.call(handle: activeHandle, operation: operation, argumentsJSON: argumentsJSON)
+        guard let data = raw.data(using: .utf8),
+              let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let ok = envelope["ok"] as? Bool else {
+            throw BeixiaoguoCoreError(code: "invalid_response", message: "Core returned a malformed response envelope.")
+        }
+        if !ok {
+            let error = envelope["error"] as? [String: Any]
+            throw BeixiaoguoCoreError(
+                code: error?["code"] as? String ?? "unknown_error",
+                message: error?["message"] as? String ?? "Core call failed."
+            )
+        }
+        guard let value = envelope["result"] else { return "" }
+        if let value = value as? String { return value }
+        let result = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys])
+        return String(data: result, encoding: .utf8) ?? ""
     }
 
     public func searchCatalog(query: String, cursor: String, pageSize: Int32) throws -> String {
@@ -280,11 +341,51 @@ public final class BeixiaoguoClient {
     public func cancel() throws { _ = try call("Cancel") }
 
     public func close(graceMillis: UInt32 = 5_000) throws {
-        lock.lock()
-        defer { lock.unlock() }
-        guard handle != 0 else { return }
+        condition.lock()
+        if handle == 0 {
+            while closing { condition.wait() }
+            condition.unlock()
+            return
+        }
+        closing = true
         let oldHandle = handle
         handle = 0
-        try Self.unwrapEnvelope(bxg_client_close(oldHandle, graceMillis))
+        condition.unlock()
+
+        var cancellationFailure: Error?
+        do {
+            let raw = try bridge.call(handle: oldHandle, operation: "Cancel", argumentsJSON: "{}")
+            _ = try Self.unwrapEnvelope(raw)
+        } catch {
+            cancellationFailure = error
+        }
+
+        condition.lock()
+        let deadline = Date().addingTimeInterval(Double(graceMillis) / 1_000.0)
+        while activeCalls > 0 && condition.wait(until: deadline) {}
+        let operationsDrained = activeCalls == 0
+        condition.unlock()
+
+        var closeFailure: Error?
+        do {
+            let raw = try bridge.close(handle: oldHandle, graceMillis: graceMillis)
+            _ = try Self.unwrapEnvelope(raw)
+        } catch {
+            closeFailure = error
+        }
+
+        condition.lock()
+        closing = false
+        condition.broadcast()
+        condition.unlock()
+
+        if let closeFailure { throw closeFailure }
+        if let cancellationFailure { throw cancellationFailure }
+        if !operationsDrained {
+            throw BeixiaoguoCoreError(
+                code: "close_timeout",
+                message: "The client closed, but active calls did not drain before the grace deadline."
+            )
+        }
     }
 }

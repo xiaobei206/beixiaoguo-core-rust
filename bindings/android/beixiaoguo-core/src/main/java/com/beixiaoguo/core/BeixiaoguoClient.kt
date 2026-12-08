@@ -4,6 +4,20 @@ import org.json.JSONObject
 
 class CoreException(val code: String, message: String) : IllegalStateException(message)
 
+internal interface ClientBridge {
+    fun call(handle: Long, operation: String, argumentsJson: String): String
+    fun close(handle: Long, graceMillis: Int): String
+}
+
+private class JniClientBridge : ClientBridge {
+    private val native = NativeBridge.instance
+    override fun call(handle: Long, operation: String, argumentsJson: String): String =
+        native.nativeCall(handle, operation, argumentsJson)
+
+    override fun close(handle: Long, graceMillis: Int): String =
+        native.nativeClose(handle, graceMillis)
+}
+
 /**
  * Supplies platform-owned HTTP, signing and registration-envelope operations.
  * Implementations must be thread-safe because native worker threads may invoke callbacks concurrently.
@@ -16,9 +30,14 @@ interface BeixiaoguoHostCallbacks {
     fun close()
 }
 
-class BeixiaoguoClient private constructor(private var handle: Long) : AutoCloseable {
-    private val lock = Any()
-    private val bridge = NativeBridge.instance
+class BeixiaoguoClient internal constructor(
+    private var handle: Long,
+    private val bridge: ClientBridge
+) : AutoCloseable {
+    private val stateLock = java.util.concurrent.locks.ReentrantLock()
+    private val drained = stateLock.newCondition()
+    private var activeCalls = 0
+    private var closing = false
 
     companion object {
         const val ABI_VERSION: Long = 1L
@@ -35,7 +54,7 @@ class BeixiaoguoClient private constructor(private var handle: Long) : AutoClose
             if (handle <= 0L) {
                 throw CoreException("invalid_handle", "Core returned an invalid client handle.")
             }
-            return BeixiaoguoClient(handle)
+            return BeixiaoguoClient(handle, JniClientBridge())
         }
 
         private fun bridgeCreate(
@@ -66,15 +85,32 @@ class BeixiaoguoClient private constructor(private var handle: Long) : AutoClose
         }
     }
 
-    private fun call(operation: String, vararg values: Pair<String, Any?>): String = synchronized(lock) {
-        checkOpen()
-        val args = JSONObject()
-        values.forEach { (key, value) -> args.put(key, value ?: JSONObject.NULL) }
-        unwrapEnvelope(bridge.nativeCall(handle, operation, args.toString()))
-    }
-
-    private fun checkOpen() {
-        if (handle <= 0L) throw CoreException("closed", "Client is closed.")
+    private fun call(operation: String, vararg values: Pair<String, Any?>): String {
+        val activeHandle = stateLock.run {
+            lock()
+            try {
+                if (handle <= 0L || closing) {
+                    throw CoreException("closed", "Client is closed.")
+                }
+                activeCalls += 1
+                handle
+            } finally {
+                unlock()
+            }
+        }
+        try {
+            val args = JSONObject()
+            values.forEach { (key, value) -> args.put(key, value ?: JSONObject.NULL) }
+            return unwrapEnvelope(bridge.call(activeHandle, operation, args.toString()))
+        } finally {
+            stateLock.lock()
+            try {
+                activeCalls -= 1
+                if (activeCalls == 0) drained.signalAll()
+            } finally {
+                stateLock.unlock()
+            }
+        }
     }
 
     fun searchCatalog(query: String, cursor: String, pageSize: Int): String =
@@ -127,11 +163,78 @@ class BeixiaoguoClient private constructor(private var handle: Long) : AutoClose
     }
 
     override fun close() {
-        synchronized(lock) {
-            if (handle <= 0L) return
-            val oldHandle = handle
-            handle = 0L
-            unwrapEnvelope(bridge.nativeClose(oldHandle, 5_000))
+        val oldHandle = stateLock.run {
+            lock()
+            try {
+                if (handle <= 0L) {
+                    while (closing) drained.await()
+                    return
+                }
+                closing = true
+                val previous = handle
+                handle = 0L
+                previous
+            } finally {
+                unlock()
+            }
+        }
+
+        var cancellationFailure: RuntimeException? = null
+        try {
+            unwrapEnvelope(bridge.call(oldHandle, "Cancel", "{}"))
+        } catch (error: RuntimeException) {
+            cancellationFailure = error
+        }
+
+        var operationsDrained = false
+        stateLock.lock()
+        try {
+            var remaining = java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+            while (activeCalls > 0 && remaining > 0) {
+                remaining = try {
+                    drained.awaitNanos(remaining)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    if (cancellationFailure == null) {
+                        cancellationFailure = CoreException(
+                            "close_interrupted",
+                            "Close was interrupted while waiting for active calls to drain."
+                        )
+                    }
+                    0L
+                }
+            }
+            operationsDrained = activeCalls == 0
+        } finally {
+            stateLock.unlock()
+        }
+
+        var closeFailure: RuntimeException? = null
+        try {
+            unwrapEnvelope(bridge.close(oldHandle, 5_000))
+        } catch (error: RuntimeException) {
+            closeFailure = error
+        } finally {
+            stateLock.lock()
+            try {
+                closing = false
+                drained.signalAll()
+            } finally {
+                stateLock.unlock()
+            }
+        }
+
+        val failure = closeFailure
+        if (failure != null) {
+            cancellationFailure?.let { failure.addSuppressed(it) }
+            throw failure
+        }
+        cancellationFailure?.let { throw it }
+        if (!operationsDrained) {
+            throw CoreException(
+                "close_timeout",
+                "The client closed, but active calls did not drain before the grace deadline."
+            )
         }
     }
 }

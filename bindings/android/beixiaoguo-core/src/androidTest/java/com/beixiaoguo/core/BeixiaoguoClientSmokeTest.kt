@@ -1,0 +1,134 @@
+package com.beixiaoguo.core
+
+import android.test.InstrumentationTestCase
+import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+class BeixiaoguoClientSmokeTest : InstrumentationTestCase() {
+    fun testPackagedJniAndRustCoreLifecycle() {
+        assertEquals(1L, BeixiaoguoClient.ABI_VERSION)
+        val client = BeixiaoguoClient.newClient(DEVICE_JSON)
+        try {
+            val profile = JSONObject(client.profileJSON())
+            assertEquals(1, profile.optInt("schema_version"))
+            assertEquals("Synthetic", profile.getJSONObject("device").optString("brand"))
+        } finally {
+            client.close()
+        }
+    }
+
+    fun testCancelCanRunWhileAnotherNativeCallIsBlocked() {
+        val bridge = BlockingBridge()
+        val client = BeixiaoguoClient(7L, bridge)
+        val operationFailure = arrayOfNulls<Throwable>(1)
+        val operation = Thread {
+            try {
+                client.profileJSON()
+            } catch (error: Throwable) {
+                operationFailure[0] = error
+            }
+        }
+        operation.start()
+        assertTrue("blocked operation did not start", bridge.started.await(2, TimeUnit.SECONDS))
+
+        val cancelFailure = arrayOfNulls<Throwable>(1)
+        val cancel = Thread {
+            try {
+                client.cancel()
+            } catch (error: Throwable) {
+                cancelFailure[0] = error
+            }
+        }
+        cancel.start()
+        assertTrue(
+            "Cancel was serialized behind the blocked operation",
+            bridge.cancelCalled.await(2, TimeUnit.SECONDS)
+        )
+        bridge.release.countDown()
+        cancel.join(2_000)
+        operation.join(2_000)
+        assertFalse("Cancel thread remained blocked", cancel.isAlive)
+        assertFalse("operation thread remained blocked", operation.isAlive)
+        assertNull(cancelFailure[0])
+        assertNull(operationFailure[0])
+    }
+
+    fun testCloseCancelsAndCallsNativeCloseAfterBlockedCallReturns() {
+        val bridge = BlockingBridge()
+        val client = BeixiaoguoClient(8L, bridge)
+        val operationFailure = arrayOfNulls<Throwable>(1)
+        val operation = Thread {
+            try {
+                client.profileJSON()
+            } catch (error: Throwable) {
+                operationFailure[0] = error
+            }
+        }
+        operation.start()
+        assertTrue("blocked operation did not start", bridge.started.await(2, TimeUnit.SECONDS))
+
+        val closeFailure = arrayOfNulls<Throwable>(1)
+        val closer = Thread {
+            try {
+                client.close()
+            } catch (error: Throwable) {
+                closeFailure[0] = error
+            }
+        }
+        closer.start()
+        assertTrue(
+            "Close did not issue cancellation independently of the blocked call",
+            bridge.cancelCalled.await(2, TimeUnit.SECONDS)
+        )
+        bridge.release.countDown()
+        closer.join(7_000)
+        operation.join(2_000)
+        assertFalse("close thread remained blocked", closer.isAlive)
+        assertFalse("operation thread remained blocked", operation.isAlive)
+        assertTrue("native close did not run", bridge.closeCalled.get())
+        assertTrue("native close ran before the blocked native call returned", bridge.profileReturned.get())
+        assertNull(closeFailure[0])
+        assertNull(operationFailure[0])
+    }
+
+    private class BlockingBridge : ClientBridge {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cancelCalled = CountDownLatch(1)
+        val profileReturned = AtomicBoolean(false)
+        val closeCalled = AtomicBoolean(false)
+
+        override fun call(handle: Long, operation: String, argumentsJson: String): String =
+            when (operation) {
+                "ProfileJSON" -> {
+                    started.countDown()
+                    if (!release.await(8, TimeUnit.SECONDS)) {
+                        throw IllegalStateException("test callback timed out")
+                    }
+                    profileReturned.set(true)
+                    success("{\"schema_version\":1,\"device\":{\"brand\":\"Synthetic\"}}")
+                }
+                "Cancel" -> {
+                    cancelCalled.countDown()
+                    release.countDown()
+                    success("")
+                }
+                else -> success("")
+            }
+
+        override fun close(handle: Long, graceMillis: Int): String {
+            closeCalled.set(true)
+            return success("")
+        }
+
+        private fun success(result: String): String =
+            JSONObject().put("ok", true).put("result", result).toString()
+    }
+
+    private companion object {
+        const val DEVICE_JSON =
+            """{"brand":"Synthetic","model":"M7-Emulator","os_version":"15","os_api":35,"build":"M7-SMOKE","resolution":"2400*1080","dpi":420,"channel":"ci"}"""
+    }
+}
