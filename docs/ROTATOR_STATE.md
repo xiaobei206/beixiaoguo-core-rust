@@ -4023,3 +4023,115 @@ next_task: >-
   Reviewer, merge, tag or release.
 
 No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER exact-head CI recheck — Android emulator packaged-JNI smoke still active (2026-12-08 UTC)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_ANDROID_EMULATOR_SMOKE_IN_PROGRESS
+checked_at_utc: "2026-12-08T01:36:30Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: f51ca1c0b8d2975a24a4dec865a59ad193436189
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_updated_at_utc: "2026-12-08T00:57:20Z"
+pr_compare: ahead_by_35; behind_by_0; changed_files=38; additions=6335; deletions=21
+scope: "All 38 changed paths remain within the M7/shared authorized scope; docs/PARITY_MATRIX.md is absent."
+
+exact_head_ci:
+  rust_fast:
+    workflow: Rust Fast CI
+    run_id: 47958375840
+    job_id: 147114053043
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+    passed_tests: 242
+    failed_tests: 0
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    dependency_license_advisory: "advisories=ok; bans=ok; licenses=ok; sources=ok"
+    skipped_steps: [M0_seed_report_not_applicable]
+  mobile_bindings:
+    workflow: Mobile Bindings CI
+    run_id: 47958375370
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    conclusion: null
+    android:
+      job_id: 147114175875
+      status: in_progress
+      started_at_utc: "2026-12-08T00:57:42Z"
+      timeout_minutes: 55
+      active_step: "Boot Android emulator and execute packaged JNI smoke tests"
+      active_step_number: 11
+      active_step_started_at_utc: "2026-12-08T01:01:58Z"
+      steps_1_through_10: completed_success
+      artifact_upload_step_number: 12
+      artifact_upload_status: pending
+      artifact: NOT_YET_PRESENT
+    ios:
+      job_id: 147114176651
+      status: completed
+      conclusion: success
+      simulator_smoke: "PASS — exact XCFramework ABI, ProfileJSON, concurrent Cancel, and close/drain"
+      artifact:
+        id: 16122961583
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 34736100
+        sha256: d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8
+        workflow_run_id: 47958375370
+        workflow_run_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+        expired: false
+    job_log_fetch:
+      attempted_at_utc: "2026-12-08T01:36:30Z"
+      response: BlobNotFound_while_job_in_progress
+      classification: NOT_A_CONFIRMED_JOB_FAILURE_OR_INFRA_FAILURE
+    exact_head_required_ci: INCOMPLETE_UNTIL_ANDROID_JOB_AND_WORKFLOW_COMPLETE
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+  rationale: "Rust Fast CI and iOS platform CI are green on the exact PR head. Android emulator packaged-JNI smoke remains active within its configured 55-minute job timeout; step 11 has no conclusion yet. BlobNotFound occurred only while the job was in_progress, so it is not classified as failure. No counter changes."
+
+candidate_audit_sha: null
+historical_prior_audit:
+  audited_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  findings: {P0: 0, P1: 4, P2: 4}
+  disposition: HISTORICAL_ONLY_NOT_AN_AUDIT_OF_CURRENT_SHA
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_ACCEPTED_AS_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: On the next invocation, re-fetch Mobile Bindings run 47958375370
+  and Android job 147114175875 on exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c. While the Android step is
+  in_progress, do not classify BlobNotFound as a failure and do not retry or alter
+  the candidate. Once the Android job completes, fetch its full job log and verify
+  the packaged JNI emulator smoke result, Android job conclusion, whole workflow
+  conclusion, and Android AAR artifact ID/size/SHA-256/workflow_run.head_sha. Confirm
+  the iOS XCFramework and Android AAR are both tied to this exact SHA. If a real
+  failed step appears, collect all failed job/step/log evidence and prepare one
+  remediation batch on the same branch/PR. Only after all exact-head required CI and
+  both platform artifacts are successful should the PR body/handoff be refreshed
+  and the candidate handed to independent AUDITOR. No self-audit, Reviewer handoff,
+  merge, tag, or Release.
+
+No background worker or future-session execution was started.
