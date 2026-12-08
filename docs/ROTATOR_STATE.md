@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_REMEDIATION_REQUIRED
+status: M7_REMEDIATION_CI_IN_PROGRESS
 role: DEVELOPER
-mode: M7_BATCH_REMEDIATION
+mode: M7_SINGLE_BATCH_REMEDIATION_CI_RECHECK
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -30,13 +30,13 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Preserve monotonic counters; recent candidate CI failures were engineering failures, not infrastructure.
-root_attempt_count: 143
-strategy_switch_count: 15
+root_attempt_count: 150
+strategy_switch_count: 17
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 142
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
+code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
 patch_sha: null
 acceptance_doc_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
@@ -44,14 +44,14 @@ candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
-candidate_developer_code_sha: 621f15a2a265608051c93d7787c28d6a2a59c1ea
-candidate_developer_status: M7_AWAITING_INDEPENDENT_AUDIT
-candidate_ci: RUST_FAST_AND_MOBILE_EXACT_HEAD_PASS
-candidate_workflow_sha: ad53125bf72f39e07a6147078f4289069109dc47
-candidate_ci_head_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
-candidate_rust_fast_run_id: 47945779644
-candidate_mobile_bindings_run_id: 47945779698
+candidate_pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+candidate_developer_code_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
+candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_JOBS_IN_PROGRESS
+candidate_workflow_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
+candidate_ci_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+candidate_rust_fast_run_id: 47958375840
+candidate_mobile_bindings_run_id: 47958375370
 candidate_audit_sha: null
 candidate_reviewed_sha: null
 merge_authorized: false
@@ -3045,3 +3045,127 @@ next_task: >-
   Do not merge or release.
 
 No background worker or future-session execution was started.
+
+
+## M7 developer progress — exact-head Rust CI green; platform runtime smoke in progress (2026-12-08 UTC)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_EXACT_HEAD_RUST_GREEN_PLATFORM_SMOKE_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_REMEDIATION_CI_IN_PROGRESS
+mode: M7_SINGLE_BATCH_REMEDIATION_CI_RECHECK
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_changed_files: 38
+pr_additions: 6335
+pr_deletions: 21
+current_changed_paths: M7-authorized paths only; shared Cargo/lock/acceptance allowlist retained
+workflow_path: .github/workflows/mobile-bindings-ci.yml
+workflow_blob_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
+acceptance_blob_sha: c8058b4da6fa63b71ec99590b94117b17d74fc2a
+
+remediation_from_audited_head:
+  prior_audited_sha: adc414620eb0ec9779c0786ef75e8fe32aef6e84
+  prior_audit_report: audits/M7-FFI-MOBILE-001-2026-12-07-audit-adc41462.md
+  prior_audit_report_blob_sha: f0aa2a10703dc44953e50a8179ff8127a6215415
+  prior_findings: {P0: 0, P1: 4, P2: 4}
+  commits_after_audit:
+    - bd5b0500b09da8fc679dd968d0d08c7ca8fb66f0
+    - bf51b099b3884e997320f4b0103189b917c16754
+    - 2b24bcac2a1b3e2042ab0e36a28e5df5af482c08
+    - bd95ccd9504586ea177b9c605e4ada1d8e0d344b
+    - d57348986874781f0c6f54a4fb9b0aa38a37cb72
+    - f0a3f0fd68b992c80bef47436dab943f7f527e25
+    - 4459e6fbfb2a96fd8c3d479ba7a701cf0876c0b9
+    - 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+  status: IMPLEMENTATION_BATCH_PRESENT; INDEPENDENT_REAUDIT_PENDING
+  implemented_scope: >-
+    Wrapper call-state synchronization and concurrent Cancel/Close tests; callback
+    admission leases and in-flight drain with exact-once close; Runtime operation
+    lease and registered cancellation for ResolvePlayback; Android emulator and iOS
+    simulator package-linked runtime smoke; JNI AttachCurrentThread type correction;
+    explicit Swift unused-result discard; full normalized cbindgen-header comparison
+    and ABI layout/symbol checks; standards-based HTTPS URL parsing and negative tests.
+  no_audit_or_acceptance_claim: true
+
+exact_head_ci:
+  head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+  rust_fast:
+    run_id: 47958375840
+    job_id: 147114053043
+    status: completed
+    conclusion: success
+    steps:
+      - Verify release panic and unsafe policy: success
+      - Format: success
+      - Clippy: success
+      - Build: success
+      - Test: success
+      - Dependency license and advisory checks: success
+      - Report M0 seed state: skipped (not applicable)
+  mobile_bindings:
+    run_id: 47958375370
+    status: in_progress
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    android:
+      job_id: 147114175875
+      status: in_progress
+      completed_steps:
+        - SDK/NDK/CMake setup
+        - Gradle setup
+        - pinned cbindgen installation
+        - generated header validation
+        - core-ffi tests
+        - parity-cli verify-m7
+      active_step: Build and inspect Android AAR
+      pending_steps:
+        - Android emulator packaged JNI runtime smoke
+        - Android AAR artifact upload
+    ios:
+      job_id: 147114176651
+      status: in_progress
+      completed_steps:
+        - pinned cbindgen installation
+        - generated header validation
+        - core-ffi tests
+        - parity-cli verify-m7
+        - iOS 15 device and simulator XCFramework build
+      active_step: iOS simulator ABI and client lifecycle smoke
+      pending_steps:
+        - iOS XCFramework artifact upload
+    artifacts_verified: []
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+
+local_preflight: NOT_RUN; no local cargo/rustfmt/Android SDK/Xcode execution is claimed.
+candidate_audit_sha: null
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Re-fetch Rust Fast CI run 47958375840 and Mobile Bindings CI run
+  47958375370 on exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c.
+  Rust Fast is already completed/success. Inspect the final Android AAR build,
+  Android emulator JNI smoke and upload; inspect the iOS simulator smoke and upload;
+  inspect every final job step and the artifacts. Do not hand off until Mobile
+  Bindings CI and both runtime smoke steps complete successfully on this exact SHA.
+  On failure, collect all failing job/step/log evidence and remediate on the same
+  branch/PR. On success, create a fresh developer-to-AUDITOR handoff and request
+  independent audit of this exact SHA. Do not self-audit, merge or release.
