@@ -47,7 +47,7 @@ candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: a2c257aee4e1916939759a5c3934438c69432963
 candidate_developer_code_sha: a2c257aee4e1916939759a5c3934438c69432963
 candidate_developer_status: M7_REMEDIATION_CI_IN_PROGRESS
-candidate_ci: EXACT_SHA_RUST_AND_MOBILE_CI_RUNNING_AFTER_BOUNDED_ADB_FIX
+candidate_ci: RUST_FAST_PASS_MOBILE_PLATFORM_CI_IN_PROGRESS
 candidate_workflow_sha: 819122f8a6fa40e635297895a7375783c4b1d6a8
 candidate_ci_head_sha: a2c257aee4e1916939759a5c3934438c69432963
 candidate_rust_fast_run_id: 47966562431
@@ -4781,5 +4781,94 @@ next_task: >-
   and remediate on this same M7 branch/PR in one batch. Do not self-audit, hand off
   to Reviewer, merge, tag or release. Hand off to independent AUDITOR only after
   all required exact-head evidence and both platform artifacts pass.
+
+No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER progress checkpoint — Rust Fast green; both platform jobs advancing (2026-12-08T01:57:16Z)
+
+checkpoint_kind: M7_DEVELOPER_RUST_FAST_PASS_MOBILE_CI_ACTIVE
+checked_at_utc: "2026-12-08T01:57:16Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: a2c257aee4e1916939759a5c3934438c69432963
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: a2c257aee4e1916939759a5c3934438c69432963
+pr_changed_files: 38
+pr_additions: 6388
+pr_deletions: 21
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47966562431
+    job_id: 147141745090
+    status: completed
+    conclusion: success
+    head_sha: a2c257aee4e1916939759a5c3934438c69432963
+    test_count: 242
+    failed_tests: 0
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    dependency_check: "advisories=ok; bans=ok; licenses=ok; sources=ok"
+  mobile_bindings:
+    run_id: 47966562449
+    status: in_progress
+    conclusion: null
+    head_sha: a2c257aee4e1916939759a5c3934438c69432963
+    android:
+      job_id: 147141745158
+      status: in_progress
+      conclusion: null
+      completed_success_steps: [setup, checkout, rust_toolchain, java17, android_sdk_ndk_cmake, gradle_setup, pinned_cbindgen_install, generated_header_symbol_verification]
+      active_step_number: 9
+      active_step: "Run M7 Rust tests and fixture verifier"
+      required_android_smoke_step_number: 11
+      artifact_upload_step_number: 12
+      artifact: NOT_YET_PRESENT
+    ios:
+      job_id: 147141745549
+      status: in_progress
+      conclusion: null
+      head_sha: a2c257aee4e1916939759a5c3934438c69432963
+      completed_success_steps: [setup, checkout, rust_toolchain, pinned_cbindgen_install, generated_header_symbol_verification, verify_m7]
+      active_step_number: 7
+      active_step: "Build and inspect iOS 15 XCFramework"
+      simulator_smoke_step_number: 8
+      artifact_upload_step_number: 9
+      artifact: NOT_YET_PRESENT
+  exact_head_mobile_acceptance: PENDING_BOTH_PLATFORM_JOBS_AND_ARTIFACTS
+
+reviews_and_audit:
+  pr_reviews: []
+  review_threads: []
+  issue_comments: []
+  candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+failure_counters:
+  root_attempt_count: 151
+  strategy_switch_count: 18
+  infra_failure_count: 1
+  same_root_failure_streak: 2
+  delta_this_checkpoint: 0
+  rationale: "The last failure was remediated and new exact-SHA CI is active. Rust Fast is green; platform jobs have no failure conclusion. Do not alter counters while jobs remain active."
+
+next_task: >-
+  DEVELOPER: Continue checking exact-SHA Mobile Bindings run 47966562449 and both
+  platform jobs. Require Android AAR packaging plus the bounded ADB readiness path,
+  packaged JNI instrumentation smoke and uploaded artifact; require iOS 15 XCFramework
+  and simulator ABI/client lifecycle smoke plus uploaded artifact. Verify both artifacts'
+  digest/expiry/workflow_run.head_sha. If the new ADB path reports a bounded readiness
+  or test failure, inspect full job logs and perform one new root-cause-led batch on this
+  same branch/PR. Do not hand off to AUDITOR until all exact-head required CI and both
+  platform artifacts are successful; do not self-audit, hand off to Reviewer, merge, tag
+  or Release.
 
 No background worker or future-session execution was started.
