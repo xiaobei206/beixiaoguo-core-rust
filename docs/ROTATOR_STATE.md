@@ -15027,3 +15027,94 @@ next_task: >-
   source/version/provenance; compare its full payload against the PR bundle including nested XCFramework contents.
   Then refresh PR evidence and create a new exact-SHA DEVELOPER-to-AUDITOR handoff. Do not reuse the audit for prior SHA
   1d2be4c7e1717fbbe80958a8ef65bed0acb458a6. No merge, tag, publication, gate closure, rights approval or DONE.
+
+ 
+# Latest DEVELOPER checkpoint — both exact-SHA iOS jobs running; build and simulator smoke phases
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-BOTH-IOS-RUNNING-202612081839
+recorded_at_utc: "2026-12-08T17:39:00Z"
+role_at_checkpoint: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status_at_checkpoint: RUST_AND_RELEASE_PR_GREEN; MOBILE_BINDINGS_IOS_SIMULATOR_SMOKE_RUNNING; RELEASE_PUSH_IOS_BUILD_RUNNING; BUNDLE_ASSEMBLY_PENDING; AUDITOR_HANDOFF_PENDING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: b5af601c9b7c9bc7451a615e891210d7202def22
+rotator_state_file_parent_blob_sha: 2c61f7fd0f792a38940d1c38f5f810f338c820d9
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_docs_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_exact_head_ci:
+  mobile_bindings_pr:
+    run_id: 48115590204
+    workflow_id: 442972752
+    event: pull_request
+    attempt: 2
+    head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    workflow_status: in_progress
+    android_job: {id: 147665258127, conclusion: success}
+    ios_job:
+      id: 147665253187
+      status: in_progress
+      conclusion: null
+      completed_successful_steps: [setup, checkout, Rust toolchain, pinned header generator, generated C header symbols, native and M8 fixture contract tests, iOS 15 XCFramework build and inspection]
+      active_step: Run iOS simulator ABI and client lifecycle smoke
+      pending_steps: [upload artifact]
+  release_core_sdk_branch_push:
+    run_id: 48115570158
+    workflow_id: 442972753
+    event: push
+    attempt: 2
+    head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    workflow_status: in_progress
+    verify_job: {id: 147665362302, conclusion: success, format_clippy_build_test_m1_m8_license_sbom_steps: successful_or_expected_skip}
+    android_job: {id: 147665264095, conclusion: success}
+    ios_job:
+      id: 147665260065
+      status: in_progress
+      conclusion: null
+      completed_successful_steps: [setup, checkout, Rust toolchain]
+      active_step: Build and validate iOS 15 device/simulator XCFramework
+      pending_steps: [record Apple build tools, upload artifact]
+    publish_job: {id: 147665262175, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH}
+    bundle_assembly: PENDING_IOS_AND_ASSEMBLY
+  exact_head_ci_failures: NONE_OBSERVED_ON_ATTEMPT_2
+candidate_bundles:
+  pr_bundle:
+    artifact_id: 16191429225
+    run_id: 48115590465
+    github_digest: sha256:d2584c9bb8bebc57c30aa5c4f3241d1d550c4d629905776c30cc9ca45be2298b
+    prior_integrity: ZIP_OK; 21_ENTRIES; 20_PAYLOADS; EXACT_MANIFEST_SET; ALL_20_HASHES_VALID
+    source_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    package_version: candidate-f420fc73b3f79aedc832103e538c47f81a3cc67d
+    classification: PR_CI_EVIDENCE_ONLY_NOT_PUBLISHABLE
+  push_bundle: NOT_YET_CREATED
+  push_android_artifact: {id: 16192293345, digest: sha256:98bb0137e2c11334e05a9c662e9eacfb2d4951ae1f102cd53553e500bb1ba298}
+  push_metadata_artifact: {id: 16191143943, digest: sha256:5927fe11fd41e83ef69e090eff1cd490cdda7af7aca55fa579df73704c661d6d}
+cross_run_bundle_comparison: PENDING_FULL_PUSH_BUNDLE
+rights_and_fixture_gates: [AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE=OPEN, PM-FIXTURE-029_GLOBAL_AUDIT=OPEN, resolved_build_tool_license_gate=OPEN, NOTICE_ATTRIBUTION_GATE=OPEN]
+failure_counters: {root_attempt_count: 214, strategy_switch_count: 35, infra_failure_count: 2, same_root_failure_streak: 1}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+active_release_branch: rotator/release-pipeline-gates-20261208
+active_release_pr_number: 9
+active_release_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+active_milestone_branch: NONE
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on exact SHA f420fc73b3f79aedc832103e538c47f81a3cc67d. Re-fetch Mobile Bindings PR run 48115590204 / iOS job 147665253187
+  and Release Core SDK branch-push run 48115570158 / iOS job 147665260065. The former is at simulator ABI/client
+  lifecycle smoke; the latter is building the iOS 15 device/simulator XCFramework. When both iOS jobs and the
+  subsequent artifact/bundle assembly steps complete successfully, validate the push bundle digest, ZIP
+  integrity, exact 20-payload manifest file set, all hashes and source/version/provenance; compare all payloads
+  against the PR bundle including nested XCFramework contents. Then refresh PR #9 evidence and create a fresh
+  exact-SHA DEVELOPER-to-AUDITOR handoff/report. No audit from the prior SHA is reusable. Keep all four rights
+  gates OPEN; no merge, tag, publication, approvals, gate closure or DONE.
