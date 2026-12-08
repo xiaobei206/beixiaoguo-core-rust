@@ -14,3 +14,9 @@
     public java.util.concurrent.atomic.AtomicInteger cancelCalls;
     public java.util.concurrent.atomic.AtomicInteger closeCalls;
 }
+
+# AndroidJUnitRunner's Kotlin-based AppComponentFactoryRegistry executes in the
+# minified target application's process. Keep the stdlib runtime entry points
+# it resolves reflectively/from the instrumentation class loader.
+-keep class kotlin.jvm.internal.** { *; }
+-keep interface kotlin.jvm.functions.** { *; }

@@ -217,6 +217,11 @@ jobs:
           grep -Fq -- 'registrationEncode(java.lang.String)' "$MERGED_RULES"
           grep -Fq -- 'cancelAll()' "$MERGED_RULES"
           grep -Fq -- 'close()' "$MERGED_RULES"
+          # The target APK is the class-loader boundary for AndroidJUnitRunner's
+          # Kotlin-based AppComponentFactoryRegistry; ensure its required runtime survived R8.
+          grep -Fq -- 'kotlin.jvm.internal.**' "$MERGED_RULES"
+          grep -Fq -- 'kotlin.jvm.functions.**' "$MERGED_RULES"
+          grep -Fq -- 'kotlin.jvm.internal.Intrinsics -> kotlin.jvm.internal.Intrinsics:' "$MAPPING_FILE"
           grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
           grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
 
