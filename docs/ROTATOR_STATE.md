@@ -5650,3 +5650,89 @@ next_task: >-
   Keep PR #7 draft; do not self-audit, merge, tag or release.
 
 No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER live checkpoint — AndroidX remediation exact-head CI progress (2026-12-08T02:24Z)
+
+checkpoint_kind: M7_ANDROIDX_REMEDIATION_CI_PROGRESS
+checked_at_utc: "2026-12-08T02:24:00Z"
+role: DEVELOPER
+next_role: DEVELOPER
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: c64a0ab587ea19dea93599d2160c81aabc4b6169
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+pr_number: 7
+pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+pr_description_updated_at: "2026-12-08T02:23:39Z"
+candidate_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+candidate_parent_sha: ab2659b4259813b39b16ac1db7bbe51e222d7eea
+ci:
+  rust_fast:
+    run_id: 47970234618
+    head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+    status: completed
+    conclusion: success
+    job_id: 147154174377
+    completed_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - Dependency license and advisory checks
+    tests_passed: 242
+    tests_failed: 0
+    cargo_deny: advisories_ok_bans_ok_licenses_ok_sources_ok
+  mobile_bindings:
+    run_id: 47970234650
+    head_sha: b71807ac23fb43ec53dbe1875745b1476d0d8570
+    status: queued
+    conclusion: null
+    android_job_id: 147154303639
+    android_status: in_progress
+    android_current_steps: ["Run M7 Rust tests and fixture verifier"]
+    android_completed_failures: []
+    ios_job_id: 147154303014
+    ios_status: queued
+    ios_current_steps: []
+    ios_completed_failures: []
+  exact_head_artifacts:
+    current_run_artifacts: 0
+    status: NOT_YET_AVAILABLE
+    verified_ids: []
+    sha_substitution: PROHIBITED
+failure_counters:
+  root_attempt_count: 154
+  strategy_switch_count: 19
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 142
+  note: "No additional failure observed on b71807ac; counters unchanged."
+audit:
+  independent_auditor: PENDING
+  candidate_audit_sha: null
+  independent_reviewer: PENDING
+  reviewed_sha: null
+  reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: Continue polling exact-head Mobile Bindings run 47970234650 for
+  b71807ac23fb43ec53dbe1875745b1476d0d8570. Android must pass cbindgen/header verification, M7 Rust verifier, AAR
+  packaging, KVM, emulator ADB boot and connectedDebugAndroidTest using the new
+  AndroidX runner; iOS must pass iOS 15 device/simulator XCFramework build and
+  simulator ABI/client lifecycle smoke. Verify the uploaded AAR and XCFramework
+  artifacts have exact workflow_run.head_sha b71807ac23fb43ec53dbe1875745b1476d0d8570, and record each artifact ID,
+  byte size, digest and expiry. Only after all exact-head required CI and artifact
+  evidence passes may DEVELOPER hand off to AUDITOR. Current Rust Fast exact-head run
+  is completed/success with 242 passed/0 failed; Mobile run remains queued.
+  Keep PR #7 draft. No self-audit, self-approval, merge, tag, or release.
+
