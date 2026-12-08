@@ -7997,3 +7997,96 @@ next_task: >-
   verify CI on the resulting exact docs-bearing PR head before independent AUDITOR handoff.
   If any job fails, inspect every failed step/log and perform one root-cause batch on this
   same branch/PR. No merge, tag, Release or DONE.
+
+## M7 Developer status refresh — Android Release/R8 and iOS lifecycle smoke still running
+
+checkpoint_kind: M7_DEVELOPER_EXACT_HEAD_CI_STATUS_REFRESH
+checked_at_utc: "2026-12-08T06:44:41.169Z"
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+candidate_code_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+candidate_pr_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+candidate_ref_verified: true
+candidate_pr_head_verified: true
+
+exact_head_ci:
+  rust_fast:
+    run_id: 48003842883
+    job_id: 147265170612
+    head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: completed
+    conclusion: success
+    successful_steps: [panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+  mobile_bindings:
+    run_id: 48003842913
+    head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: in_progress
+    updated_at: "2026-12-08T06:38:19Z"
+    android:
+      job_id: 147265171052
+      status: "in_progress"
+      conclusion: null
+      active_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+      passed_before_active: [configure_android_sdk_ndk_cmake, setup_gradle, header_verification, m7_rust_tests_verify_m7, build_and_inspect_android_aar, enable_kvm]
+    ios:
+      job_id: 147265171440
+      status: "in_progress"
+      conclusion: null
+      active_step: "Run iOS simulator ABI and client lifecycle smoke"
+      passed_before_active: [header_verification, m7_rust_tests_verify_m7, build_and_inspect_ios15_xcframework]
+
+developer_static_remediation_evidence_pending_ci:
+  AUD-M7-015: >-
+    Current Release-consumer source includes the five JNI callback consumer keep rules
+    and the minified Release-AAR instrumentation test checks runtime method names,
+    exercises newClient(hostCallbacks), EnsureActiveDevice and SearchCatalog, and
+    asserts exchange/sign/registrationEncode/cancelAll/close callback counts. Exact
+    emulator pass, R8 mapping/merged-rules logs and artifact still pending.
+  AUD-M7-016: >-
+    Kotlin Close computes one System.nanoTime deadline, accounts for synchronous
+    Cancel and active-call drain, and passes only remaining milliseconds to native
+    close. Android instrumentation includes a deterministic injected BlockingBridge
+    test that asserts native grace is less than 5000 ms and end-to-end Close stays
+    below 5500 ms. Swift uses a single uptime deadline and an analogous simulator
+    BlockingClientBridge smoke asserting remaining grace and bounded total duration.
+    Current iOS simulator smoke result still pending.
+  AUD-M7-017: >-
+    Rust lifecycle transition lock now rejects only same-thread same-client recursive
+    callback re-entry; independent transition callers serialize and re-check state.
+    Deterministic tests cover two independent cold-start callers sharing one registration
+    and two independent due-revalidation callers sharing one heartbeat; the nested
+    ReplaceDeviceProfile registration callback still receives concurrency_limit.
+    These tests are part of the exact-head M7 Rust suite executed in both Mobile jobs.
+
+execution_boundary:
+  - "Run 48003842883 is exact-head Rust Fast success; no local cargo/rustc/rustfmt execution is claimed."
+  - "Run 48003842913 remains in progress; do not claim Android Release/R8 instrumentation, iOS simulator lifecycle smoke, or platform artifact success until terminal job evidence is fetched."
+  - "Job-log endpoint returned GitHub BlobNotFound for both active jobs; this is not classified as infrastructure failure because steps are still running and no terminal logs are available."
+  - "No branch/PR mutation was made during the in-progress exact-head validation."
+
+failure_counters: {root_attempt_count: 185, strategy_switch_count: 26, infra_failure_count: 1, same_root_failure_streak: 1, last_deep_replan_at_root_attempt_count: 181}
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+merge_authorized: false
+release_authorized: false
+
+next_task: >-
+  DEVELOPER: re-fetch exact-head Mobile Bindings run 48003842913 and inspect each
+  terminal job's steps/logs. Confirm Android minified Release AAR emulator installation,
+  five JNI callback names/counters and mapping/merged rules; confirm iOS simulator ABI
+  and close-budget smoke; verify both artifacts and digests. If all checks pass,
+  append complete AUD-M7-015/016/017 developer evidence to docs/PARITY_ACCEPTANCE.md
+  and update stale PR #7 body, then check both Rust Fast and Mobile Bindings CI on the
+  resulting exact docs-bearing PR head before fresh independent AUDITOR handoff.
+  If any finding/test fails, collect all failing logs and remediate in one batch on
+  this same branch/PR. Do not merge, tag, Release or mark DONE.
