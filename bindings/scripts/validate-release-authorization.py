@@ -61,7 +61,6 @@ EVIDENCE_FILES = (
     "THIRD_PARTY_LICENSES_AND_NOTICES.zip",
     "beixiaoguo-core-sbom.spdx.json",
     "release-package-metadata.json",
-    "SHA256SUMS.txt",
 )
 
 TOOLCHAIN_REVIEW_FILES = (
@@ -357,7 +356,7 @@ def validate_checksums(output: Path) -> None:
     require(set(parsed) == actual, "SHA256SUMS.txt does not exactly match the assembled release asset set")
     for filename, expected in parsed.items():
         require(sha256_file(output / filename) == expected, f"SHA-256 mismatch for release asset {filename}")
-    require(set(parsed) == set(BUNDLE_FILES), "Published release asset set differs from the required 20-file contract")
+    require(set(parsed) == (set(BUNDLE_FILES) - {"SHA256SUMS.txt"}), "Published release asset set differs from the required 20-file contract")
 
 
 def validate_cargo_inventory(path: Path) -> None:

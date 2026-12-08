@@ -256,7 +256,7 @@ def safe_zip_write(archive: ZipFile, name: str, data: bytes) -> None:
 
 def review_key_for_row(row: dict[str, str]) -> str:
     identity_fields = ("component_type", "coordinate", "version", "scope", "source_evidence")
-    identity = "\\0".join(row.get(field, "") for field in identity_fields)
+    identity = "\0".join(row.get(field, "") for field in identity_fields)
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 

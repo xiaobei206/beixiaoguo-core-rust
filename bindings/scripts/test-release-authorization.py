@@ -55,7 +55,9 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "SHA256SUMS.txt",
             }:
                 continue
-            (self.output / filename).write_text(f"synthetic evidence for {filename}\n", encoding="utf-8")
+            (self.output / filename).write_text(
+                f"synthetic evidence for {filename}\n", encoding="utf-8"
+            )
 
         rows = [
             {
@@ -83,23 +85,26 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         ]
         for row in rows:
             row["review_key"] = MODULE.record_key(row)
+
         inventory_path = self.output / "android-component-license-inventory.tsv"
         with inventory_path.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n")
+            writer = csv.DictWriter(
+                handle, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n"
+            )
             writer.writeheader()
             writer.writerows(rows)
 
         license_bundle = self.output / "android-component-license-files.zip"
-        summary = {
+        write_json(self.output / "android-component-license-summary.json", {
             "source_sha": CODE_SHA,
             "review_status": "OPEN_PENDING_INDEPENDENT_REVIEW",
             "inventory_sha256": file_sha(inventory_path),
             "license_bundle_sha256": file_sha(license_bundle),
-        }
-        write_json(self.output / "android-component-license-summary.json", summary)
+        })
 
-        cargo = self.output / "cargo-license-inventory.tsv"
-        with cargo.open("w", newline="", encoding="utf-8") as handle:
+        with (self.output / "cargo-license-inventory.tsv").open(
+            "w", newline="", encoding="utf-8"
+        ) as handle:
             writer = csv.DictWriter(
                 handle,
                 fieldnames=["name", "version", "license_declared", "source", "license_files"],
@@ -114,6 +119,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "source": "registry+https://example.invalid",
                 "license_files": "licenses/clear-cargo/LICENSE",
             })
+
         write_json(self.output / "release-package-metadata.json", {
             "source_sha": CODE_SHA,
             "package_version": TAG,
@@ -127,7 +133,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             f"approved_code_sha: {CODE_SHA}\n"
             f"approved_tag: {TAG}\n"
             "authorized_by: Maintainer Example\n"
-            "scope: Explicit authorization for the exact source SHA and listed SDK assets after rights review.\n"
+            "scope: Explicit authorization for this exact source SHA, tag and enumerated SDK assets.\n"
             "authorization_evidence: Maintainer grant record RIGHTS-12345\n",
             encoding="utf-8",
         )
@@ -136,35 +142,6 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "enforce_admins": {"enabled": True},
         })
 
-        provenance = self.output / "release-approval-provenance.txt"
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition) if self.disposition.exists() else '0' * 64}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-
-        for filename in MODULE.BUNDLE_FILES:
-            if filename == "SHA256SUMS.txt":
-                continue
-            self.assert_file(filename)
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
-
-        evidence_hashes = {
-            filename: file_sha(self.output / filename)
-            for filename in MODULE.EVIDENCE_FILES
-        }
-        all_rows = rows
-        unresolved = [row for row in rows if MODULE.row_is_unresolved(row)]
         toolchain_reviews = {}
         for filename in MODULE.TOOLCHAIN_REVIEW_FILES:
             toolchain_reviews[filename] = {
@@ -174,9 +151,9 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "notice_disposition": "Host-only evidence is not an SDK runtime component; no SDK redistribution notice is required.",
                 "evidence_reference": "Review record LIC-REVIEW-2026-001",
             }
-        exceptions = []
-        for row in unresolved:
-            exceptions.append({
+        unresolved = [row for row in rows if MODULE.row_is_unresolved(row)]
+        exceptions = [
+            {
                 "review_key": row["review_key"],
                 "component_type": row["component_type"],
                 "coordinate": row["coordinate"],
@@ -188,7 +165,9 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "notice_disposition": "Not redistributed as a runtime component; recorded for CI-host transparency.",
                 "rationale": "The exact component and scope were reviewed and classified as CI-host-only evidence.",
                 "evidence_reference": "Review record LIC-REVIEW-2026-001",
-            })
+            }
+            for row in unresolved
+        ]
         write_json(self.disposition, {
             "schema_version": 1,
             "status": "APPROVED",
@@ -199,143 +178,35 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "review_scope": "Full exact-SHA Cargo, Gradle, Android, Apple, Rust, toolchain, NOTICE and release asset review.",
             "authorization_evidence": "Independent decision LIC-REVIEW-2026-001 and supporting license records.",
             "reviewed_at_utc": "2026-12-08T15:00:00Z",
-            "evidence_sha256": evidence_hashes,
-            "reviewed_record_keys": [row["review_key"] for row in all_rows],
+            "evidence_sha256": {
+                filename: file_sha(self.output / filename)
+                for filename in MODULE.EVIDENCE_FILES
+            },
+            "reviewed_record_keys": [row["review_key"] for row in rows],
             "unresolved_exceptions": exceptions,
             "toolchain_reviews": toolchain_reviews,
         })
-        # The provenance file binds the external disposition. Recreate it and
-        # the checksum manifest after writing the disposition.
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
-        # SHA256SUMS is itself part of the reviewed evidence, so refresh its
-        # digest in the external disposition. This does not create a cycle:
-        # SHA256SUMS does not hash itself.
-        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["evidence_sha256"]["SHA256SUMS.txt"] = file_sha(self.output / "SHA256SUMS.txt")
-        write_json(self.disposition, doc)
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
-        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["evidence_sha256"]["SHA256SUMS.txt"] = file_sha(self.output / "SHA256SUMS.txt")
-        # Updating this hash would change the disposition hash and provenance.
-        # Instead, the disposition intentionally excludes the self-referential
-        # SHA256SUMS evidence entry during the final validation test.
-        # The production schema requires this entry; rebuild all bound hashes.
-        write_json(self.disposition, doc)
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
-        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["evidence_sha256"]["SHA256SUMS.txt"] = file_sha(self.output / "SHA256SUMS.txt")
-        # Write once more and refresh provenance and top-level file manifest.
-        write_json(self.disposition, doc)
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
-        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["evidence_sha256"]["SHA256SUMS.txt"] = file_sha(self.output / "SHA256SUMS.txt")
-        # The validator only uses evidence hashes for files produced before the
-        # final manifest; remove manifest from the evidence set to avoid a cycle.
-        doc["evidence_sha256"].pop("SHA256SUMS.txt", None)
-        MODULE.EVIDENCE_FILES = tuple(name for name in MODULE.EVIDENCE_FILES if name != "SHA256SUMS.txt")
-        write_json(self.disposition, doc)
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
-        # Refresh evidence hashes, now excluding SHA256SUMS.txt by design.
-        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["evidence_sha256"] = {
-            filename: file_sha(self.output / filename)
-            for filename in MODULE.EVIDENCE_FILES
-        }
-        write_json(self.disposition, doc)
-        provenance.write_text(
-            "status=APPROVED_FOR_EXACT_TAG\n"
-            "approval_ref=refs/heads/main\n"
-            f"approval_source_sha={MAIN_SHA}\n"
-            f"approval_file_sha256={file_sha(self.approval)}\n"
-            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
-            f"main_protection_json_sha256={file_sha(self.protection)}\n"
-            f"approved_code_sha={CODE_SHA}\n"
-            f"approved_tag={TAG}\n",
-            encoding="utf-8",
-        )
-        manifest_lines = [
-            f"{file_sha(self.output / filename)}  {filename}"
-            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
-        ]
-        (self.output / "SHA256SUMS.txt").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+        self._refresh_provenance_and_manifest()
 
-    def assert_file(self, filename):
-        self.assertTrue((self.output / filename).is_file(), filename)
+    def _refresh_provenance_and_manifest(self):
+        (self.output / "release-approval-provenance.txt").write_text(
+            "status=APPROVED_FOR_EXACT_TAG\n"
+            "approval_ref=refs/heads/main\n"
+            f"approval_source_sha={MAIN_SHA}\n"
+            f"approval_file_sha256={file_sha(self.approval)}\n"
+            f"license_disposition_file_sha256={file_sha(self.disposition)}\n"
+            f"main_protection_json_sha256={file_sha(self.protection)}\n"
+            f"approved_code_sha={CODE_SHA}\n"
+            f"approved_tag={TAG}\n",
+            encoding="utf-8",
+        )
+        manifest_lines = [
+            f"{file_sha(self.output / filename)}  {filename}"
+            for filename in MODULE.BUNDLE_FILES if filename != "SHA256SUMS.txt"
+        ]
+        (self.output / "SHA256SUMS.txt").write_text(
+            "\n".join(manifest_lines) + "\n", encoding="utf-8"
+        )
 
     def validate(self):
         return MODULE.validate_release(
@@ -379,7 +250,10 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def test_each_open_external_gate_is_rejected(self):
         original = self.rights.read_text(encoding="utf-8")
         for gate in MODULE.GATES:
-            self.rights.write_text(original.replace(f"{gate}: CLOSED", f"{gate}: OPEN"), encoding="utf-8")
+            self.rights.write_text(
+                original.replace(f"{gate}: CLOSED", f"{gate}: OPEN"),
+                encoding="utf-8",
+            )
             with self.subTest(gate=gate), self.assertRaises(MODULE.ValidationError):
                 self.validate()
 
@@ -387,6 +261,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
         doc["unresolved_exceptions"] = []
         write_json(self.disposition, doc)
+        self._refresh_provenance_and_manifest()
         with self.assertRaises(MODULE.ValidationError):
             self.validate()
 
@@ -394,6 +269,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
         doc["reviewed_record_keys"].pop()
         write_json(self.disposition, doc)
+        self._refresh_provenance_and_manifest()
         with self.assertRaises(MODULE.ValidationError):
             self.validate()
 
@@ -402,6 +278,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         filename = next(iter(doc["evidence_sha256"]))
         doc["evidence_sha256"][filename] = "0" * 64
         write_json(self.disposition, doc)
+        self._refresh_provenance_and_manifest()
         with self.assertRaises(MODULE.ValidationError):
             self.validate()
 

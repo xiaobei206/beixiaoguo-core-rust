@@ -31,7 +31,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      administration: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -39,10 +38,12 @@ jobs:
       - name: Verify enforced main review policy for public-tag builds
         if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          POLICY_TOKEN: ${{ secrets.RELEASE_POLICY_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
+          test -n "$POLICY_TOKEN" || { echo "RELEASE_POLICY_TOKEN secret is required for the main protection API check." >&2; exit 1; }
+          export GH_TOKEN="$POLICY_TOKEN"
           gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
           python3 bindings/scripts/validate-release-authorization.py check-main-protection --file "$RUNNER_TEMP/main-protection.json"
       - name: Fail closed on public-tag source-rights authorization
@@ -377,7 +378,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      administration: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -393,10 +393,12 @@ jobs:
           path: release-output
       - name: Re-verify exact-main protection, rights, license disposition and asset hashes
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          POLICY_TOKEN: ${{ secrets.RELEASE_POLICY_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
+          test -n "$POLICY_TOKEN" || { echo "RELEASE_POLICY_TOKEN secret is required for the main protection API check." >&2; exit 1; }
+          export GH_TOKEN="$POLICY_TOKEN"
           gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
           main_source_sha="$(git -C authorization rev-parse HEAD)"
           python3 source/bindings/scripts/validate-release-authorization.py validate \
