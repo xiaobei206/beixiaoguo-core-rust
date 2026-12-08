@@ -11274,3 +11274,119 @@ next_task: >-
   Keep PM-FIXTURE-029 and AUD-M0-002 open, and preserve AUD-M7-018's pending
   Reviewer disposition. Do not merge, tag, publish, or mark DONE. No background
   worker exists.
+
+## M8 DEVELOPER handoff — current documentation-bearing head green; fresh independent AUDITOR next
+
+checkpoint_kind: M8_DEVELOPER_TO_INDEPENDENT_AUDITOR_EXACT_DOCS_HEAD_GREEN
+checked_after_utc: "2026-12-08T12:50:54Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: AUDITOR
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "8b30a63f3810fb856a89ae71386120e2167de183"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_draft: false
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_implementation_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_pr_head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2519
+candidate_pr_deletions: 28
+candidate_compare_main: {status: ahead, ahead_by: 23, behind_by: 0}
+candidate_compare_code_to_docs_head: {status: ahead, ahead_by: 1, behind_by: 0, changed_paths: [docs/PARITY_ACCEPTANCE.md]}
+parity_matrix_changed: false
+main_parity_matrix_blob_sha: "27354bd84ee3c1fc9a62dee9c90d01c86593638d"
+automation_policy_main_blob_sha: "07a1b8a0f75e8ddec729cee506679f70a8fdc1ea"
+roadmap_main_blob_sha: "f253016efb6e9f028188d860b87def78e515cfff"
+
+exact_docs_head_rust_fast_ci:
+  run_id: 48061740183
+  job_id: 147461292157
+  head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  status: completed
+  conclusion: success
+  successful_steps: [release_panic_unsafe_policy, format, clippy, workspace_build, workspace_test, verify_m8, cargo_deny]
+  workspace_test_summaries: 12
+  workspace_tests: "268 passed / 0 failed"
+  m8_verifier: "M1-M7 semantic checks and 120 Git-blob-pinned fixture files; provenance/secret/URL scan; guest-cookie cases; Android API-24 contract all passed"
+  dependency_checks: "advisories, bans, licenses, sources all ok"
+exact_docs_head_mobile_bindings_ci:
+  run_id: 48061740198
+  head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  status: completed
+  conclusion: success
+  android_job:
+    job_id: 147461292738
+    conclusion: success
+    all_steps_success: true
+    header_abi: "generated header, full ABI declarations and BxgHostCallbacks layout verified"
+    package: "arm64-v8a and x86_64 AAR built and JNI dynamic dependencies verified"
+    minified_release_consumer_smoke: "OK (2 tests), INSTRUMENTATION_CODE: -1"
+    artifact: {id: 16167653217, name: beixiaoguo-core-android-aar, bytes: 2031172, archive_sha256: "1da0c834f8a54b0b6bb3a78020d49d798ccbe96f5d14ec0c82bc166bdb69d0ec", expires_at: "2026-12-22T12:45:47Z"}
+  ios_job:
+    job_id: 147461293378
+    conclusion: success
+    all_steps_success: true
+    header_abi: "generated header, full ABI declarations and BxgHostCallbacks layout verified"
+    ffi_tests: "27 passed / 0 failed"
+    runtime_tests: "17 passed / 0 failed"
+    simulator_smoke: "PASS ABI, ProfileJSON, Cancel and close/drain"
+    artifact: {id: 16168601867, name: beixiaoguo-core-ios15-xcframework, bytes: 35134476, archive_sha256: "86e6c5651df23f1f85313d63a971f8af1c2bfbb6717a0ab26c227f0e6ac03607", expires_at: "2026-12-22T12:45:56Z"}
+artifact_digest_scope: "GitHub uploaded workflow ZIP archive bytes only; not extracted AAR/XCFramework payloads or published Release assets"
+all_current_head_ci_failures: 0
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_cargo_gradle_xcode_commands: NOT_RUN
+
+prior_independent_audit:
+  report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-f833c385.md
+  report_blob_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+  reviewed_code_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+  reviewed_docs_head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+  counts: {p0: 0, p1: 2, p2: 1}
+remediation_batch_for_fresh_audit:
+  implementation_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  findings: [AUD-M8-001, AUD-M8-004, AUD-M6-007]
+  summary: "nested JSON URL scan depth <=8 and <=1 MiB; bounded decoded JSON PEM marker scan for generic/encrypted/RSA/EC/DSA/OpenSSH labels; Go 1.26 net/http Set-Cookie quote/whitespace parser semantics"
+  preserved_prior_fixes: [AUD-M8-002, AUD-M8-003]
+  inherited_fixture_bytes_changed: false
+  fixture_manifest_changed_in_batch: false
+retained_pending_reviewer_disposition: [AUD-M7-018]
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE, AUD-M6-007_PENDING_FRESH_AUDIT, AUD-M8-001_PENDING_FRESH_AUDIT, AUD-M8-004_PENDING_FRESH_AUDIT, AUD-M7-018_PENDING_REVIEWER_DISPOSITION]
+release_rights_inventory: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+current_audit_report_sha: null
+current_reviewed_sha: null
+review_decision: PENDING
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+handoff_path: handoffs/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-developer-to-auditor-ce07b83.md
+handoff_blob_sha: e7f8b5333930d1934c9fc0f774448f5bce3a595f
+pr_body_updated: true
+pr_metadata_update_preserved_branch_base_and_head: true
+next_task: >-
+  AUDITOR: independently re-read live main, rotator-state, the complete PR #8
+  patch and exact code SHA 97ca3a392391449e572501e9412d7d97128b3a43 plus docs head
+  ce07b83ea9eb59d271527229a5d1999ba1322518. Verify all exact-head Rust Fast and
+  Android/iOS CI runs, steps, logs and artifacts. Independently re-audit
+  AUD-M8-001, AUD-M8-004 and AUD-M6-007; preserve AUD-M8-002/AUD-M8-003;
+  examine all KEEPs, the 120-file manifest, 116 inherited blob identities, four
+  provenance supplements, Go cookie semantics, Android API-24 package contract,
+  FFI/JNI/security/bounds and all source/license/right gates. PM-FIXTURE-029
+  and AUD-M0-002 remain open until independently resolved with evidence and
+  authorized disposition. If P0/P1 remain, return one batch to DEVELOPER on
+  this same M8 branch/PR. If P0/P1 are zero, persist the independent audit and
+  hand off to a separate REVIEWER. Do not merge, tag, publish or mark DONE.
+  No background worker exists.
