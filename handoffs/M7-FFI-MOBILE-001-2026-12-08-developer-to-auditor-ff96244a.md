@@ -46,7 +46,7 @@ Key implementation blob SHAs:
 - crates/core-ffi/src/verify.rs: e02fa3bf92b9c27b036d80b19575f010fcabd571
 - Kotlin wrapper: a9ad16080af65c4b5f262b0dc7b521e2384f3778
 - Swift wrapper: d2b155ed799604bd829b6dd41a0b31c968d3b3d2
-- Binding README: 78a91895d10712b3230e479caa8fd98e30050065
+- Binding README: 78a91895d10784647f95470e0f31e9672913cb35
 - Android Release AAR smoke Gradle: 8c478ff65c5de372db74b944c41420cc594ef998
 - Android Release AAR smoke instrumentation: 225a5efd2ede91bd23a5225dc1bf8724e0f4648e
 
