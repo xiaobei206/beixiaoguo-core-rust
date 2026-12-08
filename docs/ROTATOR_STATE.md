@@ -20517,3 +20517,93 @@ background_worker: NONE
 next_role: DEVELOPER
 next_task: >-
   Re-fetch current live refs and exact-head CI for 959b618e04a4ae3eb95268614bdcd92783e6f6eb. Inspect all job/step conclusions and failed logs if applicable. The added SPDX dependency install was deliberately moved before the package-generator test because that test invokes the SBOM validator; verify this order in the run. Do not use any 0e6b1eec intermediate runs/artifacts for acceptance. On any current-head failure, remediate all known causes in one batch on the same branch and keep counters monotonic. When all exact-head CI passes, inspect the current PR frozen bundle and hand off exact SHA to independent AUDITOR. Keep all four external rights/license gates OPEN; no merge/tag/release/publication/approval/gate closure/DONE.
+
+
+---
+
+## Append-only Developer RCA and exact-head CI checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-RCA-579D8A11-20261208
+recorded_at_utc: "2026-12-08T23:56:00Z"
+role_at_checkpoint: DEVELOPER
+status: CANDIDATE_COMMITTED_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+previous_failed_candidate_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+candidate_branch_head_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+candidate_pr_head_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+code_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+patch_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+changed_path: bindings/scripts/spdx_sbom.py
+root_cause_analysis:
+  failed_exact_sha: 959b618e04a4ae3eb95268614bdcd92783e6f6eb
+  PR_run: {run_id: 48190704309, job_id: 147917445691, failed_step: "Test SPDX 2.3 expression and document validation", step_number: 22}
+  branch_push_run: {run_id: 48190697053, job_id: 147917423077, failed_step: "Test SPDX 2.3 expression and document validation", step_number: 22}
+  error: "SpdxValidationError: malformed SPDX LicenseRef identifier: 'LicenseRef-Custom-License.1'"
+  classification: ENGINEERING_FAILURE_NOT_INFRASTRUCTURE
+  cause: >-
+    Both raw regex strings encoded a double backslash before Z, so the regex
+    looked for a literal backslash-Z suffix; fullmatch therefore rejected
+    valid local/external LicenseRef identifiers. This was a source defect,
+    reproduced identically in PR and branch-push CI, not a package-install
+    or network failure.
+  fix: >-
+    Commit 579d8a113f3002dbd2dc1f766ab3339e81d212be removes the malformed
+    anchors from both reference patterns; call sites still use fullmatch,
+    and the existing synthetic test suite explicitly covers the failed local
+    reference, a valid external reference and invalid underscore references.
+    No test or assertion was removed or weakened.
+exact_head_ci:
+  candidate_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+  rust_fast_ci_pr: {run_id: 48191409093, job_id: 147919887618, status: IN_PROGRESS}
+  release_core_sdk_pr: {run_id: 48191409020, job_id: 147919887241, status: IN_PROGRESS}
+  release_core_sdk_push: {run_id: 48191401718, job_id: 147919862422, status: IN_PROGRESS}
+  mobile_bindings_ci_pr: {run_id: 48191409053, jobs: NOT_YET_RETURNED_BY_ACTIONS_API}
+  publishing_jobs: SKIPPED_EXPECTED_NON_PUBLISHING_GUARDS
+  old_sha_959b_runs_and_any_prior_sha_artifacts: NOT_ACCEPTANCE_EVIDENCE_FOR_579D8A1
+candidate_bundle:
+  current_candidate_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+  frozen_PR_bundle: PENDING_EXACT_HEAD_RELEASE_FREEZE_JOB
+  prior_SHA_2119ab_bundle_not_valid_for_current_SHA: true
+uncompleted_items:
+  - Re-poll all four exact-head workflows and inspect every required job/step conclusion.
+  - Fetch full logs and repair all failures in a single batch if any current-head CI fails.
+  - After exact-head CI succeeds, independently verify the current-SHA release-candidate bundle, provenance, exact manifest, every payload SHA-256 and nested archives.
+  - Keep all four source-rights/license gates OPEN and retained RGL-001/RGL-002/RGL-004 unresolved pending independent evidence/authorization.
+failure_counters:
+  root_attempt_count: 220
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 1
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+merge_release_tag_publication_done_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue only against exact candidate SHA 579d8a113f3002dbd2dc1f766ab3339e81d212be.
+  Require exact-SHA success for Rust Fast CI, Release Core SDK PR and branch-push
+  workflows, and Mobile Bindings CI Android/iOS. Do not accept prior SHA results
+  or reuse the 2119ab frozen bundle. If any current job fails, inspect complete
+  logs and fix all known causes in one batch on the existing branch/PR while
+  preserving counters. After all applicable exact-head CI is green, verify the
+  new non-publishing frozen bundle by source provenance, exact asset set,
+  manifest and every SHA-256, then persist a SHA-bound handoff to independent
+  AUDITOR. Keep PR #9 DRAFT and all four external rights/license gates OPEN;
+  do not merge, tag, publish, create approval/disposition records or mark DONE.
