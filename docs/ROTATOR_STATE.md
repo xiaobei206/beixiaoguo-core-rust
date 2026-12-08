@@ -4280,3 +4280,117 @@ next_task: >-
   No self-audit, Reviewer handoff, merge, tag or Release.
 
 No background worker or future-session execution was started.
+
+
+## M7 DEVELOPER live CI recheck — Android packaged JNI smoke still running (2026-12-08T01:45:00Z)
+
+checkpoint_kind: M7_DEVELOPER_PROGRESS_ANDROID_PACKAGED_JNI_SMOKE_IN_PROGRESS
+checked_at_utc: "2026-12-08T01:45:00Z"
+role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+verified_main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+verified_rotator_state_head_before_checkpoint: 46b05084d5e0f3034d2b4229090c120acbbb0448
+rotator_state_blob_before_checkpoint: 873aaa9ebed904ae52b4336fee6b0db757120880
+active_branch: rotator/m7-ffi-mobile-bindings-20261207
+active_branch_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+active_pr_number: 7
+active_pr_state: OPEN_DRAFT
+pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+pr_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+pr_changed_files: 38
+pr_added_lines: 6335
+pr_deleted_lines: 21
+mobile_workflow_blob_sha: f4e63ba01a574d616c58aa0cf354ccaf698305df
+
+exact_head_ci:
+  rust_fast:
+    run_id: 47958375840
+    job_id: 147114053043
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: completed
+    conclusion: success
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, dependency_license_advisory]
+    passed_tests: 242
+    failed_tests: 0
+  mobile_bindings:
+    run_id: 47958375370
+    workflow: Mobile Bindings CI
+    event: pull_request
+    head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    status: in_progress
+    conclusion: null
+    ios:
+      job_id: 147114176651
+      status: completed
+      conclusion: success
+      artifact_id: 16122961583
+      artifact_name: beixiaoguo-core-ios15-xcframework
+      artifact_size_bytes: 34736100
+      artifact_sha256: d564fa93471a98ae76cd8f77a715566e744f1d232a8da8fb048b124388072ea8
+      artifact_expired: false
+      artifact_workflow_run_head_sha: 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c
+    android:
+      job_id: 147114175875
+      status: in_progress
+      conclusion: null
+      completed_success_steps: [setup, checkout, rust_toolchain, setup_java, android_sdk_ndk_cmake, gradle_setup, install_cbindgen, header_validation, verify_m7, aar_build_inspection]
+      active_step_number: 11
+      active_step: "Boot Android emulator and execute packaged JNI smoke tests"
+      active_step_status: in_progress
+      artifact_upload_step_number: 12
+      artifact_upload_status: pending
+      artifact: NOT_YET_PRESENT
+  required_mobile_ci: INCOMPLETE_UNTIL_ANDROID_JOB_AND_WORKFLOW_COMPLETE
+
+combined_commit_status:
+  contexts: []
+  authoritative_evidence: exact_head_GitHub_Actions_run_job_step_records
+
+reviews_and_audit:
+  current_candidate_audit_sha: null
+  candidate_reviewed_sha: null
+  reviewer_handoff_authorized: false
+  merge_authorized: false
+  release_authorized: false
+
+branch_classification:
+  permanent: [main, rotator-state]
+  active_milestone: [rotator/m7-ffi-mobile-bindings-20261207]
+  historical_retired: [rotator/m6-runtime-rpc-20261207]
+  m6_pr_state: MERGED
+  m6_merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+
+counters:
+  root_attempt_count: 150
+  strategy_switch_count: 17
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  delta_this_checkpoint: 0
+  rationale: "Android packaged JNI smoke is in_progress; no failed step or confirmed infrastructure error exists. Counters remain unchanged."
+
+local_validation:
+  rust_toolchain: UNAVAILABLE_CI_ONLY
+  local_cargo_claim: NONE
+  local_android_sdk_claim: NONE
+  local_xcode_claim: NONE
+  physical_device_claim: NONE
+
+next_task: >-
+  DEVELOPER: Re-fetch Mobile Bindings CI run 47958375370 and Android job
+  147114175875 on exact head 869cb48973b7c4c1b3ce0da3ee1df054a135eb9c.
+  Do not modify the candidate or classify unavailable live logs as failure while
+  packaged JNI smoke remains in_progress. Once the job completes, inspect every
+  step and its full job log; require Android job and the overall Mobile Bindings
+  workflow completed/success; verify the Android AAR artifact ID, size, SHA-256,
+  expiry and workflow_run.head_sha. Confirm the AAR and iOS XCFramework both
+  belong to this exact SHA. Only then refresh the PR description, write the
+  Developer-to-AUDITOR handoff, and persist the DEVELOPER-to-AUDITOR transition.
+  If a real step fails, collect every failed job/step/log and remediate all known
+  causes in one batch on this existing M7 branch/PR, then rerun exact-head CI.
+  No self-audit, Reviewer handoff, merge, tag, or Release.
+
+No background worker or future-session execution was started.
