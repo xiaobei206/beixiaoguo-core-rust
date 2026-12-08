@@ -308,13 +308,13 @@ def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
 
 
 def iter_cached_archive_paths(version_dir: Path):
-    """Yield a bounded archive subset using depth-first native directory order.
+    """Yield a deterministic bounded subset without materializing the cache tree.
 
-    The walk never materializes or globally sorts the cache tree. It visits at most
-    MAX_CACHE_ENTRIES_PER_COMPONENT entries and yields at most
-    MAX_ARCHIVE_FILES_PER_COMPONENT archive paths. The traversal policy is depth-first
-    using each directory's os.scandir iteration order; hitting either cap or an
-    enumeration error is reported as an incomplete scan by the caller.
+    For each directory, direct children are collected only up to the remaining global
+    entry budget plus one, then sorted by (case-folded name, original name). Direct
+    archive files are yielded in that order; child directories are then visited
+    depth-first in the same sorted order. If a directory exceeds the remaining budget,
+    none of that directory's partial listing is trusted and the scan stops as incomplete.
     """
     pending_directories = [version_dir]
     visited_entries = 0
@@ -323,46 +323,62 @@ def iter_cached_archive_paths(version_dir: Path):
 
     while pending_directories:
         current_directory = pending_directories.pop()
+        remaining_entries = MAX_CACHE_ENTRIES_PER_COMPONENT - visited_entries
+        children = []
         try:
             with os.scandir(current_directory) as entries:
                 for entry in entries:
-                    visited_entries += 1
-                    if visited_entries > MAX_CACHE_ENTRIES_PER_COMPONENT:
-                        yield (
-                            None,
-                            "cache path enumeration cap "
-                            f"{MAX_CACHE_ENTRIES_PER_COMPONENT} reached; remaining paths were not scanned",
-                        )
-                        return
                     try:
-                        if entry.is_dir(follow_symlinks=False):
-                            pending_directories.append(Path(entry.path))
-                            continue
-                        if not entry.is_file(follow_symlinks=False):
-                            continue
-                        if Path(entry.name).suffix.lower() not in archive_suffixes:
-                            continue
-                        archive_count += 1
-                        if archive_count > MAX_ARCHIVE_FILES_PER_COMPONENT:
-                            yield (
-                                None,
-                                "cached archive-file scan cap "
-                                f"{MAX_ARCHIVE_FILES_PER_COMPONENT} reached; remaining archives were not scanned",
-                            )
-                            return
-                        yield Path(entry.path), None
+                        is_directory = entry.is_dir(follow_symlinks=False)
+                        is_file = (
+                            not is_directory and entry.is_file(follow_symlinks=False)
+                        )
                     except OSError:
                         yield (
                             None,
                             f"{entry.name}: cached artifact path could not be inspected; cache scan is incomplete",
                         )
                         return
+                    children.append(
+                        (entry.name, Path(entry.path), is_directory, is_file)
+                    )
+                    if len(children) > remaining_entries:
+                        break
         except OSError:
             yield (
                 None,
                 f"{current_directory.name}: cache directory could not be enumerated; cache scan is incomplete",
             )
             return
+
+        if len(children) > remaining_entries:
+            yield (
+                None,
+                "cache path enumeration cap "
+                f"{MAX_CACHE_ENTRIES_PER_COMPONENT} reached; remaining paths were not scanned",
+            )
+            return
+
+        visited_entries += len(children)
+        children.sort(key=lambda item: (item[0].casefold(), item[0]))
+        child_directories = []
+        for name, path, is_directory, is_file in children:
+            if is_directory:
+                child_directories.append(path)
+                continue
+            if not is_file or path.suffix.lower() not in archive_suffixes:
+                continue
+            archive_count += 1
+            if archive_count > MAX_ARCHIVE_FILES_PER_COMPONENT:
+                yield (
+                    None,
+                    "cached archive-file scan cap "
+                    f"{MAX_ARCHIVE_FILES_PER_COMPONENT} reached; remaining archives were not scanned",
+                )
+                return
+            yield path, None
+
+        pending_directories.extend(reversed(child_directories))
 
 
 def read_zip_member_bounded(archive: ZipFile, info: ZipInfo) -> bytes:
