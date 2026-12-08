@@ -7727,3 +7727,137 @@ next_task: >-
   failed step/log evidence and make one combined root-cause fix on the same branch
   and PR. Preserve all KEEPs, unchanged docs/PARITY_MATRIX.md, failure counters and
   retained gates. Do not merge, tag, release or mark DONE.
+
+
+## M7 DEVELOPER RCA checkpoint — minified release consumer APK was unsigned; signing remediation committed
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_RELEASE_SMOKE_UNSIGNED_APK_RCA_AND_FIX_CI_PENDING
+checked_at_utc: "2026-12-08T06:38:00Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_ANDROID_SIGNED_CONSUMER_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+main_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+rotator_state_parent_sha: 23ade5b1dbcbd17c360f8d822c6caafd04c92bd4
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+previous_candidate_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+candidate_implementation_code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+candidate_current_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+candidate_changed_files: 43
+candidate_additions: 8278
+candidate_deletions: 20
+candidate_removed_paths: 0
+candidate_head_commit_files: [bindings/android/release-aar-smoke/build.gradle.kts]
+candidate_head_commit_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+candidate_head_commit_blob_sha: 5cb8e4e440b839b7f4cf36c00408475f8eacb807
+
+previous_exact_head_ci_failure:
+  mobile_bindings_run_id: 48002510723
+  exact_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+  conclusion: failure
+  android_job_id: 147260801510
+  ios_job_id: 147260802009
+  android_job_conclusion: failure
+  ios_job_conclusion: success
+  android_failed_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+  android_failed_gradle_task: ":release-aar-smoke:connectedReleaseAndroidTest"
+  android_root_cause: >-
+    The emulator boot completed. The library's :beixiaoguo-core:connectedDebugAndroidTest
+    task completed all 3 tests successfully. Both R8 minification tasks completed
+    successfully, including :release-aar-smoke:minifyReleaseWithR8 and
+    :release-aar-smoke:minifyReleaseAndroidTestWithR8. The separate Release consumer
+    target was emitted as release-aar-smoke-release-unsigned.apk; AndroidX Test then
+    failed to install that target APK with INSTALL_PARSE_FAILED_NO_CERTIFICATES
+    ("Failed to collect certificates ... Attempt to get length of null array").
+    No minified consumer instrumentation test started (Finished 0 tests).
+  classification: ENGINEERING_ANDROID_SMOKE_FIXTURE_SIGNING_CONFIGURATION
+  infra_failure: false
+  failed_step_log_evidence: >-
+    Job 147260801510 log: connectedDebugAndroidTest started and finished 3 tests;
+    R8 minification/package tasks succeeded; connectedReleaseAndroidTest failed in
+    AndroidTestApkInstallerPlugin while installing
+    bindings/android/release-aar-smoke/build/outputs/apk/release/release-aar-smoke-release-unsigned.apk
+    with INSTALL_PARSE_FAILED_NO_CERTIFICATES; the workflow's upload-artifact step was skipped.
+  ios_job:
+    status: completed
+    conclusion: success
+    artifact:
+      id: 16140644563
+      name: beixiaoguo-core-ios15-xcframework
+      size_bytes: 35128326
+      archive_sha256: sha256:2b1abfe4e53d5b1934d6a3d538359f84bd5a8b5d6b646673e5759a23c3fcc081
+      exact_head_sha: cc86caa0becd9157c5582240858d836f551842e7
+      expires_at: "2026-12-22T06:33:26Z"
+  rust_fast:
+    run_id: 48002510719
+    job_id: 147260801455
+    head_sha: cc86caa0becd9157c5582240858d836f551842e7
+    conclusion: success
+  mobile_run:
+    run_id: 48002510723
+    head_sha: cc86caa0becd9157c5582240858d836f551842e7
+    conclusion: failure
+
+combined_root_cause_remediation:
+  path: bindings/android/release-aar-smoke/build.gradle.kts
+  change: >-
+    Set the CI-only release-aar-smoke application variant's signingConfig to
+    the Android Gradle Plugin built-in debug signing config. This signs the
+    minified test consumer APK so the emulator can install it for
+    connectedReleaseAndroidTest. It uses no production key and does not change
+    the library AAR's signing/distribution configuration. R8 minification and
+    the callback assertions remain enabled; the Android product AAR remains
+    a separate unsigned library artifact.
+  commit_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+  parent_sha: cc86caa0becd9157c5582240858d836f551842e7
+  changed_blob_sha: 5cb8e4e440b839b7f4cf36c00408475f8eacb807
+  verification: >-
+    Branch ref and PR #7 were re-read after commit. PR remains OPEN_DRAFT,
+    base is still main SHA 94bfada8ee78ce58521bb6b51f028b1546f7f006,
+    head exactly matches this commit, 43 changed paths, no deleted paths.
+    Compare against the immediate parent reports exactly one changed path and
+    one commit. The new exact-head CI run has not yet been returned by
+    fetch_commit_workflow_runs at checkpoint time.
+
+failure_counters:
+  root_attempt_count: 185
+  strategy_switch_count: 26
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+  last_deep_replan_at_root_attempt_count: 181
+  classification_note: "One additional engineering CI candidate failure counted. This unsigned Release consumer APK root differs from the prior optional ADB animation-setting abort; no infrastructure failure or strategy-switch threshold reached."
+
+previous_audit:
+  report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-fbf94af0.md
+  report_blob_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
+  reviewed_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  counts: {p0: 0, p1: 1, p2: 2}
+  current_head_fresh_audit: pending
+  merge_authorized: false
+
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: verify Rust Fast CI and Mobile Bindings CI on exact candidate head
+  80cd24023b8eb7aaec5d8689500aaae339683fc3. The Android run must complete the
+  three library debug instrumentation tests and the minified release-aar-smoke
+  instrumentation tests against the exact Release AAR; prove all five JNI host
+  callback names and counters (exchange, sign, registrationEncode, cancelAll,
+  close) survive R8 and are invoked. Inspect the exact R8 mapping/merged rules
+  and artifact metadata. iOS must also pass on this exact head and upload the
+  matching XCFramework. If the candidate CI passes, append complete AUD-M7-015/016/017
+  developer evidence to docs/PARITY_ACCEPTANCE.md, correct stale PR #7 body metadata,
+  then re-run both required workflows on the new docs-bearing exact PR head.
+  Only after those exact-head runs pass, hand the candidate to a fresh independent
+  AUDITOR. If a run fails, collect all failed jobs/steps/logs and apply one
+  batch on this same branch/PR. Do not merge, tag, Release, or mark DONE.
