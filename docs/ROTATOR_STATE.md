@@ -10967,3 +10967,97 @@ next_task: >-
   and only then create a fresh independent AUDITOR handoff. All findings and
   release/provenance rights gates remain open pending independent review.
   Do not merge, tag, publish or mark DONE. No background worker exists.
+
+## M8 DEVELOPER checkpoint — exact code CI/artifacts passed; docs-head revalidation running
+
+checkpoint_kind: M8_DEVELOPER_CODE_PASS_DOCS_HEAD_CI_IN_PROGRESS
+checked_after_utc: "2026-12-08T12:38Z"
+role: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+work_item_id: M8-FULL-AUDIT-RELEASE-GATES-001
+failure_group_id: M8-FULL-AUDIT-RELEASE-GATES-001
+
+main_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+rotator_state_parent_head: "ee3d5132b5f9170e41e1edc23e8007a876f4eb69"
+candidate_branch: rotator/m8-full-audit-release-gates-20261208
+candidate_pr_number: 8
+candidate_pr_state: OPEN
+candidate_pr_base_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+candidate_code_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+candidate_docs_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_head_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+candidate_pr_changed_files: 17
+candidate_pr_additions: 2519
+candidate_pr_deletions: 28
+candidate_compare_main: {status: ahead, ahead_by: 23, behind_by: 0}
+
+exact_head_code_ci:
+  head_sha: "97ca3a392391449e572501e9412d7d97128b3a43"
+  rust_fast: {run_id: 48059799106, job_id: 147454621810, conclusion: success}
+  mobile_bindings:
+    run_id: 48059799145
+    android_job: {job_id: 147454776557, conclusion: success}
+    ios_job: {job_id: 147454777313, conclusion: success}
+  rust_tests: "268 passed / 0 failed across 11 non-empty summaries"
+  m8_verifier: "M1-M7 semantic checks; 120 Git-blob-pinned fixture files; provenance/secret/URL scan; guest-cookie vectors; Android API-24 package contract passed"
+  cargo_deny: "advisories/bans/licenses/sources all ok"
+  android_smoke: "R8-minified Release AAR consumer instrumentation: OK (2 tests), INSTRUMENTATION_CODE: -1"
+  ios_smoke: "PASS: simulator executed XCFramework ABI, ProfileJSON, Cancel and close/drain smoke; core-ffi 27/0, core-runtime 17/0"
+  artifacts:
+    android: {artifact_id: 16168560143, bytes: 2031172, archive_sha256: "9a3f48f29ba4084f2db79ab67826002e1363c3116546abd7336e650372c169c9", expires_at: "2026-12-22T12:34:20Z"}
+    ios15: {artifact_id: 16167352558, bytes: 35134482, archive_sha256: "9d817950b3a23f5080b0fcdd02310465362db4a40d5f90f6d90e6b5480fa12e0", expires_at: "2026-12-22T12:32:16Z"}
+  artifact_digest_semantics: "SHA-256 values were calculated over downloaded GitHub workflow ZIP archives; not extracted payload hashes or published Release-asset hashes."
+
+docs_bearing_head_revalidation:
+  docs_commit_sha: "ce07b83ea9eb59d271527229a5d1999ba1322518"
+  acceptance_blob_sha: "a0d215b68892cca89e6707a224f0b72c7891d9fc"
+  rust_fast_run: {run_id: 48061740183, status: in_progress, conclusion: null}
+  mobile_bindings_run: {run_id: 48061740198, status: in_progress, conclusion: null}
+  android_job: PENDING_RUN_DISCOVERY
+  ios_job: PENDING_RUN_DISCOVERY
+  platform_artifacts: PENDING
+  reason: "docs/PARITY_ACCEPTANCE.md is included in both PR workflow path filters; revalidate the docs-bearing PR head rather than reusing older code-head runs."
+
+prior_audit_report_path: audits/M8-FULL-AUDIT-RELEASE-GATES-001-2026-12-08-audit-f833c385.md
+prior_audit_report_sha: "5a9e88a39e1b9a463c94be4ed9af4589c6e97c37"
+prior_reviewed_code_sha: "630aa127f06dcfa6b249791136454c0c27cb013f"
+prior_reviewed_docs_head_sha: "f833c38550c19212035f5996ac2e084ebbb92c94"
+current_audit_report_sha: null
+current_reviewed_sha: null
+current_audit_decision: PENDING_FRESH_INDEPENDENT_AUDIT
+current_findings_to_revalidate:
+  P1: [AUD-M8-001, AUD-M8-004]
+  P2: [AUD-M6-007]
+  pending_reviewer_disposition: [AUD-M7-018]
+verified_prior_fixes_preserved: [AUD-M8-002, AUD-M8-003]
+retained_open_gates:
+  - PM-FIXTURE-029_GLOBAL_AUDIT
+  - AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE
+  - AUD-M6-007_M8_REMEDIATION_PENDING_AUDIT
+  - AUD-M7-018_ANDROID_API23_MINIMUM_VS_CORE_BUILD_TARGET_PENDING_AUDIT
+
+root_attempt_count: 209
+strategy_switch_count: 36
+infra_failure_count: 1
+same_root_failure_streak: 0
+last_deep_replan_at_root_attempt_count: 208
+local_toolchain: UNAVAILABLE_CI_ONLY
+local_cargo_gradle_xcode_commands: NOT_RUN
+artifact_sha256: VERIFIED_LOCALLY_FROM_DOWNLOADED_WORKFLOW_ZIPS
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: M6_AND_M7_RETIRED_MERGED_REFS_CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: poll Rust Fast run 48061740183 and Mobile Bindings run 48061740198
+  for exact docs-bearing PR head ce07b83ea9eb59d271527229a5d1999ba1322518.
+  Verify all job conclusions, every step/log and the docs-head platform artifacts.
+  If any job fails, gather all failing evidence and make one remediation batch on
+  the same M8 branch/PR. After all docs-head jobs pass, create a fresh independent
+  AUDITOR handoff for exact PR head ce07b83ea9eb59d271527229a5d1999ba1322518.
+  Keep all findings, fixture-origin and source-rights gates open. No merge, tag,
+  Release or DONE. No background worker exists.
