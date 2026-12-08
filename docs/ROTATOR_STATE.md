@@ -14563,3 +14563,97 @@ local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
   DEVELOPER: continue by re-fetching Mobile Bindings PR run 48115590204 / iOS job 147651995529 and Release Core SDK push run 48115570158 / iOS job 147653661841. Both remain queued at this observation; no failed exact-head job/step is present. On successful completion, validate the new push bundle (artifact digest, ZIP integrity, exact 20-payload set, source SHA/package version/provenance and all manifest hashes), compare all payloads with PR bundle including nested XCFramework contents, then hand the exact SHA f420fc73b3f79aedc832103e538c47f81a3cc67d to an independent AUDITOR using a fresh report/handoff on rotator-state. Do not reuse audit evidence from d9f176334dffa7699ccf828e258d785097301e71. If a real CI failure appears, inspect all failed logs and perform one consolidated remediation batch on this same branch/PR. Keep all four rights gates OPEN; no merge, tag, publish, rights approval, reviewer acceptance or DONE. No background worker.
+
+
+# Latest DEVELOPER checkpoint — initial iOS jobs cancelled before execution; exact-SHA retries queued
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-f420fc7-IOS-RETRY-20261208173210
+recorded_at_utc: "2026-12-08T17:32:10Z"
+role_at_checkpoint: DEVELOPER
+previous_role: DEVELOPER
+next_role: DEVELOPER
+status_at_checkpoint: EXACT_HEAD_RUST_AND_RELEASE_PR_GREEN; IOS_RETRIES_QUEUED; AUDITOR_HANDOFF_PENDING; RIGHTS_GATES_OPEN
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 3652edd07e5d98cdf6f2d7475d1add6849de33ec
+rotator_state_file_parent_blob_sha: 804182ea08d188716c243708e97af639539e26a3
+main_sha_checked: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_code_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_docs_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+candidate_pr_diff: {changed_files: 8, additions: 3002, deletions: 29}
+candidate_pr_review_state: NO_REVIEWS; NO_REVIEW_THREADS; NO_REVIEW_COMMENTS
+candidate_exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48115590577, attempt: 1, workflow_id: 442972754, head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d, status: completed, conclusion: success, job_id: 147651994510, required_steps: ALL_SUCCESS}
+  release_core_sdk_pr: {run_id: 48115590465, attempt: 1, workflow_id: 442972753, head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d, status: completed, conclusion: success, verify_job: 147651995232, android_job: 147653213046, ios_job: 147653213183, bundle_job: 147655976197, publish_job: 147651999176_SKIPPED_BY_PR_GUARD}
+  mobile_bindings_pr:
+    run_id: 48115590204
+    workflow_id: 442972752
+    head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    previous_attempt: {attempt: 1, conclusion: failure, android_job: 147651994588_SUCCESS, ios_job: 147651995529_CANCELLED_BEFORE_STEP_EXECUTION}
+    cancellation_evidence: {ios_steps: NONE, job_log_api: 404_BLOB_NOT_FOUND, code_or_test_failure_observed: false}
+    current_attempt: {attempt: 2, run_status: queued, android_job: 147665258127, android_conclusion: success, ios_job: 147665253187, ios_status: queued, ios_conclusion: NONE}
+  release_core_sdk_branch_push:
+    run_id: 48115570158
+    workflow_id: 442972753
+    head_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    previous_attempt: {attempt: 1, conclusion: failure, verify_job: 147651925856_SUCCESS, android_job: 147653662050_SUCCESS, ios_job: 147653661841_CANCELLED_BEFORE_STEP_EXECUTION, bundle_job: 147664484745_SKIPPED}
+    cancellation_evidence: {ios_steps: NONE, job_log_api: 404_BLOB_NOT_FOUND, code_or_test_failure_observed: false}
+    current_attempt: {attempt: 2, run_status: queued, verify_job: 147665362302, verify_conclusion: success, android_job: 147665264095, android_conclusion: success, ios_job: 147665260065, ios_status: queued, ios_conclusion: NONE}
+  exact_head_failures: NO_COMPILATION_OR_TEST_FAILURE_OBSERVED; INITIAL_IOS_JOB_CANCELLATIONS_UNDIAGNOSED
+candidate_bundles:
+  pr:
+    run_id: 48115590465
+    artifact_id: 16191429225
+    artifact_name: release-candidate-bundle
+    size_bytes: 36591332
+    github_digest: sha256:d2584c9bb8bebc57c30aa5c4f3241d1d550c4d629905776c30cc9ca45be2298b
+    prior_independent_validation: ZIP_OK; 21_ENTRIES; 20_PAYLOADS; 20_OF_20_SHA256_MATCH; EXACT_MANIFEST_FILE_SET; SOURCE_SHA_AND_PACKAGE_VERSION_MATCH
+    classification: PR_CI_EVIDENCE_ONLY_NOT_PUBLISHABLE
+  branch_push:
+    candidate_bundle: NOT_YET_CREATED; iOS_JOB_AND_ASSEMBLY_PENDING
+  mobile_license_evidence:
+    source_sha: f420fc73b3f79aedc832103e538c47f81a3cc67d
+    inventory_rows: 185
+    resolved_gradle_coordinates: 171
+    cached_license_notice_texts_copied: 81
+    noassertion_license_rows: 18
+    modules_without_copied_license_text: 111
+    sdk_packages_found: 5_OF_5
+    review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+rights_and_fixture_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+external_configuration:
+  main_branch_protection: NOT_VERIFIED; API_READ_403_RESOURCE_NOT_ACCESSIBLE_BY_INTEGRATION
+  RELEASE_POLICY_TOKEN_secret: NOT_VERIFIED; NOT_READABLE_BY_CURRENT_CONNECTOR
+  maintainer_exact_tag_approval: NOT_CREATED
+  independent_license_disposition: NOT_CREATED
+  repository_releases_api: EMPTY
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 214
+  strategy_switch_count: 35
+  infra_failure_count: 2
+  same_root_failure_streak: 1
+  counters_changed_this_checkpoint: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  Continue DEVELOPER on exact SHA f420fc73b3f79aedc832103e538c47f81a3cc67d using the existing branch and PR #9.
+  Poll the second attempts of Mobile Bindings PR run 48115590204 (currently attempt 2; iOS job 147665253187)
+  and Release Core SDK branch-push run 48115570158 (currently attempt 2; iOS job 147665260065).
+  Re-fetch each exact-SHA workflow/job/step; if a step actually fails, collect all failed logs and perform one consolidated remediation batch without resetting counters.
+  The first attempts' iOS jobs were cancelled before any step executed; no job logs were generated. The cancellation cause is unknown and must not be guessed.
+  Once both retries complete successfully, verify the push bundle artifact digest, ZIP integrity, exact 20-payload manifest set, all payload hashes, source SHA/package version/provenance, then compare PR and push payloads including nested XCFramework contents.
+  After all exact-head CI and bundle comparisons pass, write a fresh exact-SHA DEVELOPER-to-AUDITOR handoff/report to rotator-state. Do not reuse the audit on d9f176334dffa7699ccf828e258d785097301e71.
+  Keep all four rights gates OPEN; no merge, tag, publication, rights approval, Reviewer acceptance or DONE. No background worker.
