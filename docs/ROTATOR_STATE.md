@@ -19971,3 +19971,19 @@ next_task: >-
   four findings. Preserve RGL-017/018/019/020 closures and all KEEP/rights gates. Run exact-head CI,
   rebuild and hash the candidate bundle, then hand the new exact SHA back to independent AUDITOR.
   No branch/PR split, force push, merge, tag, publication, rights-gate closure or DONE.
+
+
+---
+
+## Auditor report/state read-back verification — 2026-12-08T23:03:00Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-7C455AA-READBACK-VERIFY-20261208T230300Z
+verified_parent_state_commit: 45ff69f40c59e2c92109cb07fc1fbee292595257
+verified_audit_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-7c455aa.md
+verified_audit_blob_sha: 4a64c508d298704dec474e7a527872c685da0132
+verified_audit_report_contains_findings: [RGL-021, RGL-022, RGL-023, RGL-024]
+verified_rotator_state_blob_sha_before_this_checkpoint: 66c85b17ed66338bb421f47a55e3ebf609f081d9
+verified_report_decision: RETURN_TO_DEVELOPER_P1_AND_P2_BATCH
+verified_state_checkpoint: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-7C455AA-RETURN-DEVELOPER-20261208T230200Z
+verification_result: PASS_REPORT_AND_STATE_READ_BACK_MATCH_EXACT_CANDIDATE_SHA
+next_role: DEVELOPER
