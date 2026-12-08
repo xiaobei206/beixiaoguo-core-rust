@@ -677,9 +677,7 @@ fn valid_https_asset_url(raw: &str) -> bool {
         return false;
     }
 
-    let authority_end = remainder
-        .find(['/', '?', '#'])
-        .unwrap_or(remainder.len());
+    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
     let authority = &remainder[..authority_end];
     if !valid_https_authority(authority) {
         return false;
