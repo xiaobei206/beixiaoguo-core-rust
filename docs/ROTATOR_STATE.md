@@ -17557,3 +17557,119 @@ next_task: >-
   create a fresh Developer-to-Auditor handoff bound to this exact SHA and transition role to
   AUDITOR. Keep the four rights/license gates OPEN; do not merge, tag, publish or mark DONE.
 
+
+
+---
+
+## Developer checkpoint — push bundle frozen and verified; PR iOS gates remain pending
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-9977ed-BUNDLE-VERIFIED-PR-IOS-PENDING-20261208
+recorded_at_utc: "2026-12-08T19:51:39.733Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+previous_rotator_state_head: dab063937f33cf6e839300d04f95af0ebf5b2540
+previous_rotator_state_file_blob: 0f10951a48f9b46db63d2ce751b0e905283e28b5
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_branch_head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_pr_body: REFRESHED_WITH_PUSH_BUNDLE_SHA256_MANIFEST_VALIDATION_AND_CURRENT_CI_STATUS
+
+latest_exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48145351936, job_id: 147757727990, head_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc, status: completed, conclusion: success}
+  release_core_sdk_pr:
+    run_id: 48145351745
+    exact_source_job: {id: 147757727564, conclusion: success}
+    android_job: {id: 147759443915, conclusion: success}
+    ios_job: {id: 147759444017, status: queued, conclusion: null}
+    publish_job: {id: 147757729548, conclusion: skipped, reason: PR_NON_PUBLISHING_GUARD}
+  mobile_bindings_ci_pr:
+    run_id: 48145351825
+    android_job: {id: 147757904315, conclusion: success, aar_build: success, emulator_smoke: success, minified_release_smoke: success}
+    ios_job: {id: 147757905277, status: in_progress, active_step: "Build and inspect iOS 15 XCFramework", failed_steps: []}
+  release_core_sdk_push:
+    run_id: 48145337598
+    exact_source_job: {id: 147757677884, conclusion: success}
+    android_job: {id: 147759391325, conclusion: success}
+    ios_job: {id: 147759391253, conclusion: success}
+    freeze_bundle_job: {id: 147762367777, conclusion: success}
+    publish_job: {id: 147757681377, conclusion: skipped, reason: NON_TAG_BRANCH_PUSH_GUARD}
+  all_code_heads_equal_candidate_sha: true
+  current_sha_failed_steps: NONE_OBSERVED
+  current_sha_required_pr_platform_work_remaining: [Release_Core_SDK_PR_iOS, Mobile_Bindings_CI_PR_iOS]
+  auditor_handoff: PENDING_BOTH_PR_IOS_JOBS_AND_FINAL_PR_BUNDLE_VERIFICATION
+
+push_release_bundle:
+  artifact_id: 16208249949
+  artifact_name: release-candidate-bundle
+  archive_bytes: 36591526
+  archive_sha256: 1616e98f0facbc4aca8c342bfd4c0d256419c2f00c0da1aa8351298cd5445001
+  source_sha: 9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+  provenance_status: BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW
+  outer_zip_integrity: PASS
+  payload_paths: 20
+  manifest_paths_equal_archive_payload_paths: true
+  payload_hashes_pass: 20_of_20
+  aar:
+    path: beixiaoguo-core-android.aar
+    bytes: 2032891
+    nested_zip_integrity: PASS
+    native_libraries: [jni/arm64-v8a/libbxg_jni.so, jni/arm64-v8a/libcore_ffi.so, jni/x86_64/libbxg_jni.so, jni/x86_64/libcore_ffi.so]
+    asset_sha256: 991d57a8b83147c6289755154d127a949889870756e336ae0e52747638a423a4
+  xcframework:
+    path: BeixiaoguoCore.xcframework.zip
+    bytes: 34500436
+    nested_zip_integrity: PASS
+    available_libraries:
+      - {identifier: ios-arm64, platform: ios, architectures: [arm64]}
+      - {identifier: ios-arm64_x86_64-simulator, platform: ios, architectures: [arm64, x86_64], variant: simulator}
+    asset_sha256: 3c31fae0ddd06e06787f34346e89ce7642951d4d4848c7e6e4031a4f50c9d3e2
+  third_party_notice_archive: {zip_integrity: PASS, entries: 76}
+  sbom: {spdx_version: SPDX-2.3, packages: 44}
+  cargo_inventory: {packages: 44, unresolved_items: 40, skipped_depth_subtrees_recorded: true}
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+  bundle_is_nonpublishing: true
+  sha256_manifest_path_count: 20
+  sha256_manifest_validation: ALL_20_PAYLOADS_PASS
+
+release_metadata_artifacts:
+  pr: {run_id: 48145351745, artifact_id: 16207262855, sha256: 71505070046aaf84f38219b789879e78fa7bfd5c6e3a815344ce7a6b614d55ee}
+  push: {run_id: 48145337598, artifact_id: 16207327873, sha256: 884f96f2e400a229c202e15f0ca504ec0709cd33007463e321904a3c7e877ce2}
+  both_zip_integrity: PASS
+  package_version: candidate-9977ed38736cd5e0aa8b56167c6317fc0f6204bc
+  source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+
+rights_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings: [RGL-001_P1_SOURCE_RIGHTS_OPEN, RGL-002_P1_FIXTURE_PROVENANCE_OPEN, RGL-004_P2_BUILD_TOOL_LICENSE_NOTICE_OPEN]
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-f09a801.md
+audit_report_blob_sha: 26b7a1f3caca22c3d5b745a5803c4049c8bc252d
+previous_audit_reviewed_sha: f09a80131b9778493b4859e40b8c0a3bc7662e51
+current_candidate_audit_report: NONE_PENDING_FRESH_INDEPENDENT_AUDIT
+current_candidate_reviewed_sha: NONE
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+failure_counters:
+  root_attempt_count: 216
+  strategy_switch_count: 35
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RESULTS_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  DEVELOPER: continue exact-head polling for 9977ed38736cd5e0aa8b56167c6317fc0f6204bc.
+  Required remaining jobs are Release Core SDK PR iOS 147759444017 and Mobile Bindings CI PR
+  iOS 147757905277. Confirm all steps and conclusions, collect logs if any failure occurs.
+  Once both are complete and green, verify the PR-run release bundle, including source SHA,
+  exact 20-path manifest set and all payload hashes. Then create a fresh SHA-bound
+  Developer-to-Auditor handoff on rotator-state and transition to AUDITOR. Preserve all
+  four rights/license gates OPEN; no merge, release, tag or DONE.
