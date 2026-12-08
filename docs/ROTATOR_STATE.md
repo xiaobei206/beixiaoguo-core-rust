@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_DEVELOPER_ANDROID_R8_FIX_CI_IN_PROGRESS
+status: M7_DEVELOPER_ANDROID_KOTLIN_STDLIB_FIX_CI_IN_PROGRESS
 role: DEVELOPER
 mode: M7_SINGLE_BATCH_REMEDIATION
 milestone: M7
@@ -30,33 +30,33 @@ automation_policy:
   authorization_to_resume_is_gate: false
 
 # Monotonic M7 remediation counters; no counter reset or infrastructure-failure reclassification.
-root_attempt_count: 183
+root_attempt_count: 186
 strategy_switch_count: 26
 infra_failure_count: 1
 last_deep_replan_at_root_attempt_count: 181
 
 base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
+code_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
 patch_sha: null
 acceptance_doc_sha: 686f950e39f1f8371260bb45953b71d818429a53
-candidate_docs_head_sha: fbf94af0c1d8c1e5359bc5a29830d33625bb0c6f
+candidate_docs_head_sha: null
 candidate_rust_workflow_sha: c6b364018c39f2fa736d54aee4ccdba5152964d2
 main_acceptance_doc_sha: 4c3d2010d8d6b95764999b5d32b0f8bd0b1960ea
 candidate_pr_number: 7
 candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
 candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
-candidate_pr_head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
-candidate_developer_code_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
-candidate_developer_status: RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS
-candidate_ci: RUST_FAST_PASS_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
+candidate_pr_head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_developer_code_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_developer_status: EXACT_HEAD_CI_IN_PROGRESS_AFTER_ANDROID_TEST_RUNTIME_FIX
+candidate_ci: RUST_FAST_AND_MOBILE_BINDINGS_IN_PROGRESS_ON_EXACT_PR_HEAD
 candidate_workflow_sha: dbf307759756924e66489bafa8b72ff249c5ab9f
-candidate_ci_head_sha: 861cb754cceed4e7f51cc8b61448d26c41c2139d
-candidate_rust_fast_run_id: 48000684314
-candidate_mobile_bindings_run_id: 48000684326
-candidate_rust_fast_job_id: 147254767128
-candidate_mobile_android_job_id: 147254767618
-candidate_mobile_ios_job_id: 147254767180
+candidate_ci_head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_rust_fast_run_id: 48005375527
+candidate_mobile_bindings_run_id: 48005375536
+candidate_rust_fast_job_id: 147270225924
+candidate_mobile_android_job_id: 147270226164
+candidate_mobile_ios_job_id: 147270226608
 candidate_mobile_android_artifact_id: null
 candidate_mobile_android_artifact_size_bytes: null
 candidate_mobile_android_artifact_sha256: null
@@ -65,16 +65,16 @@ candidate_mobile_ios_artifact_id: null
 candidate_mobile_ios_artifact_size_bytes: null
 candidate_mobile_ios_artifact_sha256: null
 candidate_mobile_ios_artifact_digest_scope: WORKFLOW_ARTIFACT_ARCHIVE
-candidate_rust_fast_conclusion: success
-candidate_rust_fast_tests: 253
+candidate_rust_fast_conclusion: null
+candidate_rust_fast_tests: null
 candidate_rust_fast_failed_tests: 0
 candidate_mobile_bindings_status: IN_PROGRESS
 candidate_mobile_android_smoke_status: IN_PROGRESS
 candidate_mobile_ios_smoke_status: IN_PROGRESS
-candidate_final_pr_head_ci_status: PENDING_MOBILE_BINDINGS
+candidate_final_pr_head_ci_status: PENDING_EXACT_HEAD_RUST_AND_MOBILE_CI
 candidate_final_pr_head_ci_verified_sha: null
 candidate_pr_changed_files: 43
-candidate_pr_additions: 8268
+candidate_pr_additions: 8281
 candidate_pr_deletions: 20
 candidate_pr_added_paths: 37
 candidate_pr_modified_paths: 6
@@ -83,7 +83,7 @@ parity_matrix_changed: false
 candidate_audit_sha: a3b71ec94a0c33ad2f1a9efe13f72f86478db331
 previous_candidate_audit_sha: 98f91741f1d3f5269523fcea50d94da0cc8891e1
 candidate_reviewed_sha: null
-candidate_audit_decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+candidate_audit_decision: PENDING_FRESH_INDEPENDENT_REAUDIT_ON_CURRENT_HEAD
 candidate_previous_audit_counts: {p0: 0, p1: 1, p2: 1}
 previous_candidate_audit_report_path: audits/M7-FFI-MOBILE-001-2026-12-08-audit-ff96244a.md
 previous_candidate_audit_handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-ff96244a.md
@@ -103,17 +103,21 @@ historical_branches:
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 next_task: >-
-  DEVELOPER: verify Mobile Bindings CI run 48000684326 on exact PR head
-  861cb754cceed4e7f51cc8b61448d26c41c2139d (Android job 147254767618; iOS job
-  147254767180). Rust Fast CI run 48000684314/job 147254767128 is already complete and
-  passed. Once both mobile jobs complete, inspect every step and the Android minified
-  Release consumer instrumentation result. If all required checks pass, append the new
-  AUD-M7-015/016/017 developer evidence to docs/PARITY_ACCEPTANCE.md, re-run both
-  required workflows on that docs-bearing exact PR head, and only then prepare a fresh
-  independent Auditor handoff. If a job fails, collect its exact failure logs and make
-  one root-cause remediation batch on this same M7 branch/PR. Preserve all KEEPs,
-  unchanged docs/PARITY_MATRIX.md, old audit findings as pending re-audit, and retained
-  gates. Do not merge, tag, release or mark DONE.
+  DEVELOPER: verify exact-head Rust Fast run 48005375527/job 147270225924 and
+  Mobile Bindings run 48005375536 (Android job 147270226164; iOS job 147270226608)
+  on PR #7 head b60a8beff480449e8dbd3c160533d1a48eac93d9. The previous head
+  80cd24023b8eb7aaec5d8689500aaae339683fc3 passed Rust Fast and iOS, but its Android
+  minified Release instrumentation crashed before executing tests because the test APK
+  could not resolve kotlin.jvm.internal.Lambda. The single-batch remediation explicitly
+  adds Kotlin stdlib 2.0.21 to androidTestImplementation in the Release-AAR smoke app.
+  Confirm Android connectedReleaseAndroidTest now launches and executes all tests,
+  verify five JNI callback names/counters under R8 and inspect mapping/merged rules;
+  verify iOS simulator smoke and exact-head XCFramework artifact/digest; verify Rust
+  Fast CI. If all pass, append the AUD-M7-015/016/017 evidence to docs/PARITY_ACCEPTANCE.md,
+  update PR #7 body with the live exact head and current CI, rerun both workflows on the
+  docs-bearing exact PR head, then hand that exact candidate to a fresh independent
+  AUDITOR. If any job fails, inspect all failed steps/logs and batch-remediate on this
+  same branch/PR. No merge, tag, Release or DONE.
 handoff_path: handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-fbf94af0.md
 handoff_sha: 1045f9b5813d1b2c16397faed40a766114bcdb14
 handoff_parent_rotator_state_sha: 4fbd33ade7538cec60b05d31528e8ab15458fc8d
@@ -8090,3 +8094,125 @@ next_task: >-
   resulting exact docs-bearing PR head before fresh independent AUDITOR handoff.
   If any finding/test fails, collect all failing logs and remediate in one batch on
   this same branch/PR. Do not merge, tag, Release or mark DONE.
+
+## M7 Developer checkpoint — Android Release test runtime dependency remediation; exact-head CI pending
+
+checkpoint_kind: M7_DEVELOPER_ANDROID_RELEASE_TEST_RUNTIME_REMEDIATION
+checked_at_utc: "2026-12-08T06:49Z"
+role: DEVELOPER
+next_role: DEVELOPER
+status: M7_DEVELOPER_ANDROID_KOTLIN_STDLIB_FIX_CI_IN_PROGRESS
+work_item_id: M7-FFI-MOBILE-001
+failure_group_id: M7-FFI-MOBILE-001
+
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
+previous_candidate_head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+candidate_code_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_pr_head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+candidate_ref_verified: true
+candidate_pr_head_verified: true
+candidate_pr_changed_files: 43
+candidate_pr_additions: 8281
+candidate_pr_deletions: 20
+candidate_pr_added_paths: 37
+candidate_pr_modified_paths: 6
+candidate_pr_removed_paths: 0
+parity_matrix_changed: false
+
+previous_exact_head_ci:
+  rust_fast:
+    run_id: 48003842883
+    job_id: 147265170612
+    head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: completed
+    conclusion: success
+  mobile_bindings:
+    run_id: 48003842913
+    head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+    status: completed
+    conclusion: failure
+    android:
+      job_id: 147265171052
+      status: completed
+      conclusion: failure
+      failed_step_number: 12
+      failed_step: "Boot Android emulator and execute library + minified Release AAR smoke tests"
+      gradle_task: ":release-aar-smoke:connectedReleaseAndroidTest"
+      log_evidence:
+        - "release target and androidTest Kotlin compilation succeeded."
+        - "minifyReleaseWithR8 and minifyReleaseAndroidTestWithR8 both succeeded."
+        - "Instrumentation started 0 tests and process crashed during AndroidJUnitRunner initialization."
+        - "java.lang.NoClassDefFoundError: kotlin/jvm/internal/Lambda"
+        - "Caused by: java.lang.ClassNotFoundException: kotlin.jvm.internal.Lambda"
+        - "Log lines 1396-1416 in job 147265171052."
+      classification: ENGINEERING_DEPENDENCY_GAP_NOT_INFRASTRUCTURE
+      artifact_upload: skipped; no Android AAR artifact published by this run.
+    ios:
+      job_id: 147265171440
+      status: completed
+      conclusion: success
+      steps: [header_verification, M7_tests_verify_m7, iOS15_device_simulator_XCFramework_build_inspection, simulator_ABI_client_lifecycle_smoke, artifact_upload]
+      artifact:
+        id: 16142673885
+        name: beixiaoguo-core-ios15-xcframework
+        size_bytes: 35128332
+        archive_sha256: "sha256:67b4fad05e9651a835f9af566ee5375895caddb2ee9557359eb459c71bc2b2ad"
+        head_sha: 80cd24023b8eb7aaec5d8689500aaae339683fc3
+  failure_counters:
+    root_attempt_count: 186
+    strategy_switch_count: 26
+    infra_failure_count: 1
+    same_root_failure_streak: 1
+    last_deep_replan_at_root_attempt_count: 181
+
+remediation_commit:
+  sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+  message: "fix(android): package Kotlin stdlib in release test APK"
+  changed_path: bindings/android/release-aar-smoke/build.gradle.kts
+  prior_blob_sha: 5cb8e4e440b839b7f4cf36c00408475f8eacb807
+  new_blob_sha: 0d62c6038c71f072ffc28649189f6a071093f251
+  change: "Add org.jetbrains.kotlin:kotlin-stdlib:2.0.21 to androidTestImplementation, matching the Kotlin Android plugin; the target APK runtime does not satisfy the instrumentation APK's runner class loading."
+  push_method: "blob + tree + single parent commit; fast-forward update_ref with expected old SHA"
+  post_push_branch_head_verified: true
+  local_toolchain: UNAVAILABLE_CI_ONLY
+  local_commands_claimed: none
+
+current_exact_head_ci:
+  head_sha: b60a8beff480449e8dbd3c160533d1a48eac93d9
+  rust_fast:
+    run_id: 48005375527
+    job_id: 147270225924
+    status: in_progress
+    conclusion: null
+  mobile_bindings:
+    run_id: 48005375536
+    android:
+      job_id: 147270226164
+      status: in_progress
+      conclusion: null
+    ios:
+      job_id: 147270226608
+      status: in_progress
+      conclusion: null
+ci_run_head_sha_verified: true
+
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+merge_authorized: false
+release_authorized: false
+background_worker: NONE
+
+next_task: >-
+  DEVELOPER: verify the two exact-head workflows on b60a8beff480449e8dbd3c160533d1a48eac93d9.
+  Android's Release-AAR smoke must get past runner initialization and execute both
+  tests, including the five JNI callback retention/invocation assertions; inspect the
+  R8 mapping and merged consumer rules. Confirm the iOS simulator and XCFramework
+  artifact, plus the Rust Fast steps/test total and dependency/license checks. Do not
+  update the acceptance ledger, revise the PR body, or hand to AUDITOR until both
+  workflows are green on the final candidate head. Then append full AUD-M7-015/016/017
+  evidence, update PR metadata, rerun both workflows on the docs-bearing exact head,
+  and provide a fresh independent AUDITOR handoff. No merge, tag, Release or DONE.
