@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: M7_READY_FOR_INDEPENDENT_AUDIT
-role: AUDITOR
-mode: M7_INDEPENDENT_AUDIT_HANDOFF
+status: M7_REMEDIATION_REQUIRED
+role: DEVELOPER
+mode: M7_AUDIT_RETURN_TO_DEVELOPER
 milestone: M7
 work_item_id: M7-FFI-MOBILE-001
 failure_group_id: M7-FFI-MOBILE-001
@@ -46,13 +46,13 @@ candidate_pr_state: OPEN_DRAFT
 candidate_pr_base_sha: 94bfada8ee78ce58521bb6b51f028b1546f7f006
 candidate_pr_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_developer_code_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
-candidate_developer_status: M7_DEVELOPER_COMPLETE_PENDING_AUDITOR
+candidate_developer_status: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
 candidate_ci: ALL_REQUIRED_EXACT_HEAD_CI_PASS
 candidate_workflow_sha: d0482e4f90b486dc53579777de5f429ab8dc02e4
 candidate_ci_head_sha: cc576c045a9f420fc5bf1b2e16a1f30a821a1a11
 candidate_rust_fast_run_id: 47971337629
 candidate_mobile_bindings_run_id: 47971337684
-candidate_audit_sha: null
+candidate_audit_sha: d133434d1793fab046b0f01ad3d236d6a6f3eac9
 candidate_reviewed_sha: null
 merge_authorized: false
 release_authorized: false
@@ -6257,6 +6257,96 @@ next_task: >-
   code/tests, self-approve, merge, tag or release. If P0/P1 exists, return one remediation
   batch to DEVELOPER on the same M7 branch. If audit passes, transfer to the independent
   REVIEWER for a fresh exact-head review and separate merge decision.
+```
+
+No background worker or future-session execution was started.
+
+
+## M7 AUDITOR decision — return exact candidate to DEVELOPER (2026-12-08T02:43:00Z)
+
+```yaml
+checkpoint_kind: M7_AUDITOR_RETURN_TO_DEVELOPER
+checked_at_utc: "2026-12-08T02:43:00Z"
+role: DEVELOPER
+previous_role: AUDITOR
+next_role: DEVELOPER
+main_sha: "94bfada8ee78ce58521bb6b51f028b1546f7f006"
+rotator_state_parent_sha: "c0418c5b14898ab87324854b51e4f05b68ea7a9e"
+candidate_branch: rotator/m7-ffi-mobile-bindings-20261207
+candidate_pr_number: 7
+candidate_pr_state: OPEN_DRAFT
+candidate_pr_base_sha: "94bfada8ee78ce58521bb6b51f028b1546f7f006"
+candidate_pr_head_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11"
+candidate_code_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11"
+candidate_workflow_sha: "d0482e4f90b486dc53579777de5f429ab8dc02e4"
+candidate_ci_head_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11"
+rust_fast:
+  run_id: 47971337629
+  job_id: 147158098999
+  head_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11"
+  status: completed
+  conclusion: success
+  tests: 242_passed_0_failed
+mobile_bindings:
+  run_id: 47971337684
+  head_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11"
+  status: completed
+  conclusion: success
+  android:
+    job_id: 147158052899
+    conclusion: success
+    aar_artifact_id: 16128022858
+    aar_size_bytes: 1970547
+    aar_digest: "sha256:01ca6d979cede6b1fe0f3f943c7ee43b8163c57b3335eed4075a2b781560563d"
+    elf_dt_needed_checks: [arm64-v8a_pass, x86_64_pass]
+    emulator_debug_variant_smoke: pass
+    exact_release_aar_runtime_smoke: P2_GAP_AUD-M7-012
+  ios:
+    job_id: 147158052349
+    conclusion: success
+    xcframework_artifact_id: 16128334209
+    xcframework_size_bytes: 34736100
+    xcframework_digest: "sha256:f1d7f3157f894819cff15255fff58b7228ade5c640a84e4e27e6507b2b74b84e"
+    device_and_simulator_xcframework_build: pass
+    simulator_abi_client_lifecycle_smoke: pass
+artifacts_exact_head_verified: true
+audit:
+  path: "audits/M7-FFI-MOBILE-001-2026-12-08-audit-cc576c04.md"
+  blob_sha: "d133434d1793fab046b0f01ad3d236d6a6f3eac9"
+  commit_sha: "6a8eb757a9170ff491b6689378b4397af0159156"
+  audited_code_sha: "cc576c045a9f420fc5bf1b2e16a1f30a821a1a11"
+  decision: AUDIT_RETURN_TO_DEVELOPER_P1_BLOCKER
+  p0: 0
+  p1: 2
+  p2: 2
+  open_p1: [AUD-M7-009, AUD-M7-010]
+  open_p2: [AUD-M7-011, AUD-M7-012]
+handoff:
+  path: "handoffs/M7-FFI-MOBILE-001-2026-12-08-auditor-to-developer-cc576c04.md"
+  blob_sha: "928cd9994815f20a248513261d7811f79f3ddfeb"
+  commit_sha: "c0418c5b14898ab87324854b51e4f05b68ea7a9e"
+  next_role: DEVELOPER
+candidate_reviewed_sha: null
+reviewer_handoff_authorized: false
+merge_authorized: false
+release_authorized: false
+failure_counters:
+  root_attempt_count: 155
+  strategy_switch_count: 20
+  infra_failure_count: 1
+  same_root_failure_streak: 1
+retained_follow_up: AUD-M6-007_M8_FOLLOW_UP_NOT_FIXED
+retained_open_gates: [PM-FIXTURE-029_GLOBAL_AUDIT, AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE]
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_REF; not a gate
+local_toolchain: UNAVAILABLE_CI_ONLY
+background_worker: NONE
+next_task: >-
+  DEVELOPER must resolve AUD-M7-009 and AUD-M7-010 as P1 acceptance/lifecycle blockers and
+  include AUD-M7-011/AUD-M7-012 in the same remediation batch on the existing M7 branch/PR #7.
+  Preserve all KEEP rows, do not change docs/PARITY_MATRIX.md, and re-run required Rust Fast
+  and Mobile Bindings CI on the exact resulting PR HEAD. Re-read all failed/passing jobs, step
+  logs and artifact SHA/head metadata. Return the fresh exact candidate to independent AUDITOR;
+  do not self-approve, merge, tag or release.
 ```
 
 No background worker or future-session execution was started.
