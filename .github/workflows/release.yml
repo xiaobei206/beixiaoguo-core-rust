@@ -465,6 +465,7 @@ jobs:
             .github/workflows/release.yml \
             bindings/scripts/validate-release-authorization.py \
             bindings/scripts/package-headers-docs.sh \
+            bindings/scripts/release_license_copy.py \
             bindings/scripts/collect-gradle-license-inventory.py \
             bindings/scripts/bounded_scan.py \
             bindings/scripts/spdx_sbom.py; do

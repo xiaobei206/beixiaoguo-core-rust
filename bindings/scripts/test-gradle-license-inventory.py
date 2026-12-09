@@ -89,6 +89,69 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertTrue(source.startswith("POM_SCAN_INCOMPLETE"))
         self.assertIn("entry cap", source)
 
+    def test_oversized_sparse_pom_fails_closed_before_hash_or_xml_parse(self):
+        with tempfile.TemporaryDirectory() as temp:
+            version_dir = Path(temp) / "cache" / "org.example" / "large-lib" / "1.0.0"
+            hash_dir = version_dir / "hash-a"
+            hash_dir.mkdir(parents=True)
+            pom = hash_dir / "large-lib-1.0.0.pom"
+            with pom.open("wb") as handle:
+                handle.truncate(MODULE.MAX_POM_FILE_BYTES + 1)
+
+            declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                Path(temp) / "cache", "org.example", "large-lib", "1.0.0"
+            )
+
+        self.assertEqual(declared, "NOASSERTION")
+        self.assertEqual(urls, "")
+        self.assertEqual(pom_hash, "")
+        self.assertTrue(source.startswith("POM_SCAN_INCOMPLETE"), source)
+        self.assertIn(f"{MODULE.MAX_POM_FILE_BYTES}-byte", source)
+
+    @unittest.skipUnless(
+        hasattr(MODULE.os, "mkfifo")
+        and hasattr(MODULE.os, "O_NONBLOCK")
+        and hasattr(MODULE.os, "O_NOFOLLOW")
+        and MODULE.os.open in getattr(MODULE.os, "supports_dir_fd", set()),
+        "requires POSIX FIFO and no-follow dir_fd open support",
+    )
+    def test_regular_to_fifo_replacement_is_nonblocking_and_descriptor_is_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            version_dir = Path(temp) / "cache" / "org.example" / "fifo-lib" / "1.0.0"
+            hash_dir = version_dir / "hash-a"
+            hash_dir.mkdir(parents=True)
+            pom = hash_dir / "fifo-lib-1.0.0.pom"
+            pom.write_text(
+                "<project><licenses><license><name>MIT</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+
+            real_open = MODULE.os.open
+            captured = {"attempted": False, "flags": None, "fd": None}
+
+            def replace_with_fifo(path, flags, mode=0o777, *, dir_fd=None):
+                if path == pom.name and dir_fd is not None and not captured["attempted"]:
+                    captured["attempted"] = True
+                    pom.unlink()
+                    MODULE.os.mkfifo(pom)
+                    captured["flags"] = flags
+                    captured["fd"] = real_open(path, flags, mode, dir_fd=dir_fd)
+                    return captured["fd"]
+                return real_open(path, flags, mode, dir_fd=dir_fd)
+
+            with patch.object(MODULE.os, "open", side_effect=replace_with_fifo):
+                declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                    Path(temp) / "cache", "org.example", "fifo-lib", "1.0.0"
+                )
+
+            self.assertTrue(captured["attempted"])
+            self.assertTrue(captured["flags"] & MODULE.os.O_NONBLOCK)
+            self.assertEqual(declared, "NOASSERTION")
+            self.assertEqual(pom_hash, "")
+            self.assertTrue(source.startswith("POM_SCAN_INCOMPLETE"), source)
+            with self.assertRaises(OSError):
+                MODULE.os.fstat(captured["fd"])
+
     def test_bounded_scandir_stops_at_limit_plus_one(self):
         class FakeEntry:
             def __init__(self, name):

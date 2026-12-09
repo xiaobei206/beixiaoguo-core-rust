@@ -132,6 +132,7 @@ from bounded_scan import (
     bounded_sorted_scandir,
     safe_portable_relative_path as portable_relative_path,
 )
+from release_license_copy import copy_file_beneath, open_package_root
 from spdx_sbom import (
     normalize_spdx_license_expression,
     spdx_download_location_for_cargo_source,
@@ -196,6 +197,7 @@ SKIPPED_SCAN_DIRECTORIES = {".git", ".hg", ".svn", ".cargo", "target", "build", 
 
 
 def safe_declared_license_path(package_root: Path, declared_path: str) -> tuple[str, Path]:
+    """Validate lexical path syntax only; the later descriptor open validates the object."""
     portable_declared = portable_relative_path(declared_path)
     if portable_declared is None:
         raise ValueError("non-portable or unsafe relative path")
@@ -207,21 +209,7 @@ def safe_declared_license_path(package_root: Path, declared_path: str) -> tuple[
         raise ValueError("path leaves package root") from error
     if not relative.parts or portable_relative_path(relative.as_posix()) is None:
         raise ValueError("unsafe relative path")
-    current = package_root
-    for part in relative.parts:
-        current = current / part
-        if current.is_symlink():
-            raise ValueError("symlink path")
-    resolved = current.resolve(strict=True)
-    try:
-        resolved.relative_to(package_root)
-    except ValueError as error:
-        raise ValueError("resolved path leaves package root") from error
-    if not resolved.is_file():
-        raise ValueError("not a regular file")
-    if resolved.stat().st_size > MAX_LICENSE_FILE_BYTES:
-        raise ValueError("license file exceeds size cap")
-    return relative.as_posix(), resolved
+    return relative.as_posix(), relative
 
 
 def is_conventional_license_path(relative: Path) -> bool:
@@ -365,20 +353,17 @@ for package in packages:
                 try:
                     resolved_source = source_path.resolve(strict=True)
                     resolved_source.relative_to(package_root)
-                    size = resolved_source.stat().st_size
+                    if not resolved_source.is_file():
+                        raise ValueError("not a regular file")
                 except (OSError, RuntimeError, ValueError):
                     collection_incomplete = True
                     unresolved.append(
                         f"{name}@{package_version}: unsafe conventional license/NOTICE path skipped"
                     )
                     continue
-                if size > MAX_LICENSE_FILE_BYTES:
-                    collection_incomplete = True
-                    unresolved.append(
-                        f"{name}@{package_version}: conventional license/NOTICE file exceeds size cap"
-                    )
-                    continue
-                candidates[relative.as_posix()] = resolved_source
+                # Keep only the relative name. Actual bytes are opened once later
+                # beneath a retained package-root FD with no-follow/nonblocking flags.
+                candidates[relative.as_posix()] = relative
             pending_directories.extend(reversed(safe_directories))
 
         if scan_truncated:
@@ -405,37 +390,56 @@ for package in packages:
             ordered_candidates = ordered_candidates[:MAX_LICENSE_FILES_PER_PACKAGE]
 
         copied_bytes = 0
-        for relative_name, source_path in ordered_candidates:
-            copied_relative = (
-                Path("licenses")
-                / "cargo"
-                / f"{safe_component(name)}-{safe_component(package_version)}"
-                / Path(relative_name)
+        try:
+            package_root_fd = open_package_root(package_root)
+        except (OSError, RuntimeError, ValueError) as error:
+            package_root_fd = None
+            collection_incomplete = True
+            unresolved.append(
+                f"{name}@{package_version}: package root could not be opened safely for license copying ({error})"
             )
-            copied_path = copied_relative.as_posix()
-            if (
-                portable_relative_path(relative_name) is None
-                or portable_relative_path(copied_path) is None
-            ):
-                collection_incomplete = True
-                unresolved.append(
-                    f"{name}@{package_version}: unsafe non-portable destination license/NOTICE path omitted: "
-                    f"{copied_path}"
-                )
-                continue
-            size = source_path.stat().st_size
-            if copied_bytes + size > MAX_LICENSE_TOTAL_BYTES:
-                collection_incomplete = True
-                unresolved.append(
-                    f"{name}@{package_version}: nested license/NOTICE files exceed the {MAX_LICENSE_TOTAL_BYTES}-byte package cap"
-                )
-                continue
-            target = out / copied_relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source_path, target)
-            copied_bytes += size
-            package_license_files.append(copied_path)
-            copied_license_files.append(copied_path)
+
+        if package_root_fd is not None:
+            try:
+                for relative_name, source_relative in ordered_candidates:
+                    copied_relative = (
+                        Path("licenses")
+                        / "cargo"
+                        / f"{safe_component(name)}-{safe_component(package_version)}"
+                        / Path(relative_name)
+                    )
+                    copied_path = copied_relative.as_posix()
+                    if (
+                        portable_relative_path(relative_name) is None
+                        or portable_relative_path(copied_path) is None
+                    ):
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: unsafe non-portable destination license/NOTICE path omitted: "
+                            f"{copied_path}"
+                        )
+                        continue
+                    target = out / copied_relative
+                    try:
+                        copied_size = copy_file_beneath(
+                            package_root_fd,
+                            source_relative.parts,
+                            target,
+                            max_file_bytes=MAX_LICENSE_FILE_BYTES,
+                            max_total_bytes=MAX_LICENSE_TOTAL_BYTES - copied_bytes,
+                        )
+                    except (OSError, RuntimeError, ValueError) as error:
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: license/NOTICE source was not copied safely "
+                            f"({relative_name}: {error})"
+                        )
+                        continue
+                    copied_bytes += copied_size
+                    package_license_files.append(copied_path)
+                    copied_license_files.append(copied_path)
+            finally:
+                os.close(package_root_fd)
 
 
 

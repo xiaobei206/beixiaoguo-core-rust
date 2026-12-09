@@ -44,6 +44,7 @@ MAX_CACHE_ENTRIES_PER_COMPONENT = 16384
 MAX_POM_SCAN_ENTRIES_PER_COMPONENT = 16384
 MAX_POM_SCAN_DEPTH_PER_COMPONENT = 32
 MAX_POM_FILES_PER_COMPONENT = 256
+MAX_POM_FILE_BYTES = 1024 * 1024
 MAX_ZIP_MEMBER_READ_CHUNK_BYTES = 64 * 1024
 _ZIP_EOCD_SIGNATURE = b"PK\x05\x06"
 _ZIP_CENTRAL_DIRECTORY_SIGNATURE = b"PK\x01\x02"
@@ -226,28 +227,35 @@ def directory_fd_path(directory_fd: int) -> Path | None:
 
 
 def open_regular_file_beneath(
-    directory_fd: int, relative_parts: tuple[str, ...] | list[str]
+    directory_fd: int,
+    relative_parts: tuple[str, ...] | list[str],
+    max_file_bytes: int = MAX_POM_FILE_BYTES,
 ):
-    """Open a regular file relative to a trusted directory FD, rejecting every symlink."""
+    """Open a bounded regular file relative to a trusted directory FD, rejecting links."""
     if not relative_parts:
         return None, "empty relative cache file path"
     if (
         not hasattr(os, "O_NOFOLLOW")
         or not hasattr(os, "O_DIRECTORY")
+        or not hasattr(os, "O_NONBLOCK")
         or os.open not in getattr(os, "supports_dir_fd", set())
         or os.stat not in getattr(os, "supports_dir_fd", set())
     ):
-        return None, "safe no-follow file traversal is unavailable on this platform"
+        return None, "safe no-follow/nonblocking file traversal is unavailable on this platform"
 
     directory_flags = (
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     )
-    file_flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    file_flags = (
+        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
+    )
     current_fd = os.dup(directory_fd)
+    file_fd = None
     try:
         for component in relative_parts[:-1]:
             if safe_portable_relative_path(component) is None or "/" in component or "\\" in component:
                 return None, "unsafe parent path component omitted"
+            next_fd = None
             try:
                 component_stat = os.stat(
                     component, dir_fd=current_fd, follow_symlinks=False
@@ -255,7 +263,14 @@ def open_regular_file_beneath(
                 if stat_module.S_ISLNK(component_stat.st_mode) or not stat_module.S_ISDIR(component_stat.st_mode):
                     return None, f"symlink/non-directory parent component omitted: {component}"
                 next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+                opened_directory_stat = os.fstat(next_fd)
+                if not stat_module.S_ISDIR(opened_directory_stat.st_mode):
+                    os.close(next_fd)
+                    next_fd = None
+                    return None, f"non-directory parent component omitted: {component}"
             except OSError as exc:
+                if next_fd is not None:
+                    os.close(next_fd)
                 return None, f"parent directory could not be opened without following links ({type(exc).__name__})"
             os.close(current_fd)
             current_fd = next_fd
@@ -264,18 +279,23 @@ def open_regular_file_beneath(
         if safe_portable_relative_path(leaf) is None or "/" in leaf or "\\" in leaf:
             return None, "unsafe cache file name omitted"
         try:
-            leaf_stat = os.stat(leaf, dir_fd=current_fd, follow_symlinks=False)
-            if stat_module.S_ISLNK(leaf_stat.st_mode) or not stat_module.S_ISREG(leaf_stat.st_mode):
-                return None, f"symlink/non-regular cache file omitted: {leaf}"
             file_fd = os.open(leaf, file_flags, dir_fd=current_fd)
+            opened_stat = os.fstat(file_fd)
         except OSError as exc:
-            return None, f"cache file could not be opened without following links ({type(exc).__name__})"
-        opened_stat = os.fstat(file_fd)
+            return None, f"cache file could not be opened/inspected safely ({type(exc).__name__})"
         if not stat_module.S_ISREG(opened_stat.st_mode):
-            os.close(file_fd)
             return None, f"non-regular cache file omitted: {leaf}"
-        return os.fdopen(file_fd, "rb"), None
+        if opened_stat.st_size > max_file_bytes:
+            return None, (
+                f"POM file size cap {max_file_bytes} bytes exceeded: "
+                f"observed {opened_stat.st_size} bytes"
+            )
+        handle = os.fdopen(file_fd, "rb")
+        file_fd = None
+        return handle, None
     finally:
+        if file_fd is not None:
+            os.close(file_fd)
         os.close(current_fd)
 
 
@@ -397,8 +417,18 @@ def pom_license_metadata(
 
     with pom:
         try:
-            pom_sha = sha256_open_file_and_rewind(pom)
-            root = ET.parse(pom).getroot()
+            # fstat bounds the opened object; limit+1 bounds concurrent growth too.
+            pom_bytes = pom.read(MAX_POM_FILE_BYTES + 1)
+            if len(pom_bytes) > MAX_POM_FILE_BYTES:
+                return (
+                    "NOASSERTION",
+                    "",
+                    "",
+                    f"POM_SCAN_INCOMPLETE: {pom_source}: POM grew beyond "
+                    f"{MAX_POM_FILE_BYTES}-byte file cap",
+                )
+            pom_sha = hashlib.sha256(pom_bytes).hexdigest()
+            root = ET.fromstring(pom_bytes)
         except (OSError, ET.ParseError):
             return "NOASSERTION", "", "", f"POM_UNREADABLE:{pom_source}"
 
