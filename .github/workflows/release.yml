@@ -441,8 +441,6 @@ jobs:
           ref: main
           path: authorization
           fetch-depth: 0
-      - name: Install pinned SPDX 2.3 validator and identifier data
-        run: python3 -m pip install --disable-pip-version-check --no-input --requirement source/bindings/scripts/requirements-spdx-validation.txt
       - name: Validate publish-only inputs, approved tag and immutable pipeline code
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -480,6 +478,8 @@ jobs:
             }
           done
           echo "MAIN_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+      - name: Install pinned SPDX 2.3 validator and identifier data after source verification
+        run: python3 -m pip install --disable-pip-version-check --no-input --requirement authorization/bindings/scripts/requirements-spdx-validation.txt
       - name: Verify the exact successful build run and artifact identity
         id: artifact
         env:
