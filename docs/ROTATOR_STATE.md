@@ -111,6 +111,24 @@ current_status_recheck:
     OWNER_ACCEPTED_UNVERIFIED license disposition and rights approval; do not create a
     tag, publish, or mark DONE until the protected-main and publish-only validators pass.
 
+
+ci_status_refresh:
+  observed_at_utc: "2026-12-09T09:19:54.892Z"
+  main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rust_fast_ci:
+    run_id: 48268264403
+    head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    status: completed
+    conclusion: success
+  mobile_bindings_ci:
+    run_id: 48268264379
+    head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    status: in_progress
+    conclusion: null
+    android_job: {id: 148179134026, status: completed, conclusion: success}
+    ios_job: {id: 148179134545, status: in_progress, conclusion: null, last_active_step: "Complete job"}
+    failed_steps: []
+
 reviewer_decision:
   decision: APPROVE_FOR_MERGE_WITH_P2_FOLLOW_UP
   findings: {P0: 0, P1: 0, P2: 1}
