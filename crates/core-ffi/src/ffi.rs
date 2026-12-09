@@ -431,7 +431,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod catalog_device_recovery_integration_tests {
     use std::ffi::c_void;
@@ -621,10 +620,15 @@ mod catalog_device_recovery_integration_tests {
         let Some(url) = request.get("url").and_then(Value::as_str) else {
             return 1;
         };
-        write_callback_json(output, output_capacity, output_len, &json!({
-            "url": url,
-            "headers": []
-        }))
+        write_callback_json(
+            output,
+            output_capacity,
+            output_len,
+            &json!({
+                "url": url,
+                "headers": []
+            }),
+        )
     }
 
     unsafe extern "C" fn registration_encode(
@@ -708,7 +712,9 @@ mod catalog_device_recovery_integration_tests {
         let client = create_client(2, None)?;
         let result = invoke_call(client.handle, "SearchCatalog", SEARCH_ARGS);
         let error = match result {
-            Ok(_) => return Err("catalog request unexpectedly succeeded after two rejections".into()),
+            Ok(_) => {
+                return Err("catalog request unexpectedly succeeded after two rejections".into());
+            }
             Err(error) => error,
         };
         assert_eq!(error.code, "device_registration");
@@ -724,13 +730,11 @@ mod catalog_device_recovery_integration_tests {
         let barrier = Arc::new(Barrier::new(2));
         let client = create_client(2, Some(barrier))?;
         let handle_a = client.handle;
-        let first = std::thread::spawn(move || {
-            invoke_call(handle_a, "SearchCatalog", SEARCH_ARGS)
-        });
+        let first =
+            std::thread::spawn(move || invoke_call(handle_a, "SearchCatalog", SEARCH_ARGS));
         let handle_b = client.handle;
-        let second = std::thread::spawn(move || {
-            invoke_call(handle_b, "SearchCatalog", SEARCH_ARGS)
-        });
+        let second =
+            std::thread::spawn(move || invoke_call(handle_b, "SearchCatalog", SEARCH_ARGS));
 
         let first_result = first
             .join()
