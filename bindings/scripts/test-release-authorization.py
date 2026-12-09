@@ -134,7 +134,10 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         ) as handle:
             writer = csv.DictWriter(
                 handle,
-                fieldnames=["name", "version", "license_declared", "source", "license_files"],
+                fieldnames=[
+                    "name", "version", "license_declared", "source",
+                    "cargo_lock_sha256", "license_files",
+                ],
                 delimiter="\t",
                 lineterminator="\n",
             )
@@ -144,13 +147,38 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 "version": "1.0.0",
                 "license_declared": "MIT",
                 "source": "registry+https://example.invalid",
+                "cargo_lock_sha256": "c" * 64,
                 "license_files": "licenses/clear-cargo/LICENSE",
             })
+
+        write_json(self.output / "beixiaoguo-core-sbom.spdx.json", {
+            "spdxVersion": "SPDX-2.3",
+            "packages": [{
+                "name": "clear-cargo",
+                "SPDXID": "SPDXRef-Package-clear-cargo",
+                "versionInfo": "1.0.0",
+                "licenseDeclared": "MIT",
+                "checksums": [{"algorithm": "SHA256", "checksumValue": "c" * 64}],
+                "externalRefs": [{
+                    "referenceCategory": "PACKAGE-MANAGER",
+                    "referenceType": "purl",
+                    "referenceLocator": "pkg:cargo/clear-cargo@1.0.0",
+                }],
+            }],
+        })
+        with ZipFile(self.output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "w", ZIP_DEFLATED) as archive:
+            archive.writestr("licenses/clear-cargo/LICENSE", "synthetic copied Cargo license\n")
 
         write_json(self.output / "release-package-metadata.json", {
             "source_sha": CODE_SHA,
             "package_version": TAG,
+            "spdx_sbom": "beixiaoguo-core-sbom.spdx.json",
+            "cargo_package_count": 1,
+            "copied_package_license_files": ["licenses/clear-cargo/LICENSE"],
+            "unresolved_cargo_items": [],
         })
+
+
         (self.output / "release-build-provenance.txt").write_text(
             "status=BUILD_COMPLETE_AWAITING_OWNER_DISPOSITION\n"
             f"source_sha={CODE_SHA}\n"
@@ -215,18 +243,104 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         })
         self._capture_main_authorization()
 
-    def _set_unresolved_cargo_inventory(self) -> None:
-        path = self.output / "cargo-license-inventory.tsv"
-        path.write_text(
-            "name\tversion\tlicense_declared\tsource\tlicense_files\n"
-            "unresolved-cargo\t9.9.9\tNOASSERTION\tregistry+https://example.invalid\tNOT_FOUND\n",
-            encoding="utf-8",
+    def _rewrite_cargo_evidence(
+        self,
+        *,
+        name: str,
+        version: str,
+        license_declared: str,
+        source: str,
+        license_files: str,
+        spdx_license: str,
+        diagnostics: list[str],
+    ) -> None:
+        lock_checksum = "d" * 64 if source.startswith("registry+") else "NOT_IN_CARGO_LOCK"
+        with (self.output / "cargo-license-inventory.tsv").open(
+            "w", newline="", encoding="utf-8"
+        ) as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=[
+                    "name", "version", "license_declared", "source",
+                    "cargo_lock_sha256", "license_files",
+                ],
+                delimiter="\t",
+                lineterminator="\n",
+            )
+            writer.writeheader()
+            writer.writerow({
+                "name": name,
+                "version": version,
+                "license_declared": license_declared,
+                "source": source,
+                "cargo_lock_sha256": lock_checksum,
+                "license_files": license_files,
+            })
+
+        checksums = (
+            [{"algorithm": "SHA256", "checksumValue": lock_checksum}]
+            if lock_checksum != "NOT_IN_CARGO_LOCK" else []
         )
+        write_json(self.output / "beixiaoguo-core-sbom.spdx.json", {
+            "spdxVersion": "SPDX-2.3",
+            "packages": [{
+                "name": name,
+                "SPDXID": "SPDXRef-Package-" + name,
+                "versionInfo": version,
+                "licenseDeclared": spdx_license,
+                "checksums": checksums,
+                "externalRefs": [{
+                    "referenceCategory": "PACKAGE-MANAGER",
+                    "referenceType": "purl",
+                    "referenceLocator": f"pkg:cargo/{name}@{version}",
+                }],
+            }],
+        })
+
+        with ZipFile(self.output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip", "w", ZIP_DEFLATED) as archive:
+            archive.writestr("THIRD_PARTY_LICENSES_AND_NOTICES.md", "synthetic Cargo evidence\n")
+            if license_files not in {"", "NOT_FOUND"}:
+                for relative in license_files.split(";"):
+                    archive.writestr(relative, "synthetic copied LICENSE text\n")
+
+        write_json(self.output / "release-package-metadata.json", {
+            "source_sha": CODE_SHA,
+            "package_version": TAG,
+            "spdx_sbom": "beixiaoguo-core-sbom.spdx.json",
+            "cargo_package_count": 1,
+            "copied_package_license_files": (
+                [] if license_files in {"", "NOT_FOUND"} else license_files.split(";")
+            ),
+            "unresolved_cargo_items": sorted(set(diagnostics)),
+        })
+
         self._write_manifest()
-        document = json.loads(self.disposition.read_text(encoding="utf-8"))
-        document["bundle_manifest_sha256"] = file_sha(self.output / "SHA256SUMS.txt")
-        document["evidence_sha256"]["cargo-license-inventory.tsv"] = file_sha(path)
-        write_json(self.disposition, document)
+        disposition = json.loads(self.disposition.read_text(encoding="utf-8"))
+        disposition["bundle_manifest_sha256"] = file_sha(self.output / "SHA256SUMS.txt")
+        for filename in (
+            "cargo-license-inventory.tsv",
+            "beixiaoguo-core-sbom.spdx.json",
+            "release-package-metadata.json",
+            "THIRD_PARTY_LICENSES_AND_NOTICES.zip",
+        ):
+            disposition["evidence_sha256"][filename] = file_sha(self.output / filename)
+        write_json(self.disposition, disposition)
+
+    def _set_unresolved_cargo_inventory(self) -> None:
+        self._rewrite_cargo_evidence(
+            name="unresolved-cargo",
+            version="9.9.9",
+            license_declared="NOASSERTION",
+            source="registry+https://example.invalid",
+            license_files="NOT_FOUND",
+            spdx_license="NOASSERTION",
+            diagnostics=[
+                "unresolved-cargo@9.9.9: declared license missing",
+                "unresolved-cargo@9.9.9: no license/notice text copied from resolved source",
+            ],
+        )
+
+
 
     def _capture_main_authorization(self) -> None:
         MODULE.create_authorization_provenance(
@@ -602,8 +716,8 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def test_cargo_unknown_license_metadata_is_reported_as_unresolved(self):
         path = self.output / "cargo-license-inventory.tsv"
         path.write_text(
-            "name\tversion\tlicense_declared\tsource\tlicense_files\n"
-            "unknown\t1.0\tNOASSERTION\tregistry+https://example.invalid\tNOT_FOUND\n",
+            "name\tversion\tlicense_declared\tsource\tcargo_lock_sha256\tlicense_files\n"
+            "unknown\t1.0\tNOASSERTION\tregistry+https://example.invalid\tNOT_IN_CARGO_LOCK\tNOT_FOUND\n",
             encoding="utf-8",
         )
         unresolved = MODULE.validate_cargo_inventory(path)
@@ -614,6 +728,66 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def test_independent_approval_rejects_unresolved_cargo_license_rows(self):
         self._use_independent_disposition()
         self._set_unresolved_cargo_inventory()
+        with self.assertRaisesRegex(MODULE.ValidationError, "unresolved Cargo license/NOTICE"):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_independent_approval_rejects_invalid_nonempty_spdx_expression_with_copied_license(self):
+        self._use_independent_disposition()
+        copied_license = "licenses/cargo/invalid-expression-1.0.0/LICENSE"
+        self._rewrite_cargo_evidence(
+            name="invalid-expression",
+            version="1.0.0",
+            license_declared="MIT/Unknown-License",
+            source="registry+https://example.invalid",
+            license_files=copied_license,
+            spdx_license="NOASSERTION",
+            diagnostics=[
+                "invalid-expression@1.0.0: raw Cargo license expression 'MIT/Unknown-License' cannot be emitted as SPDX 2.3; licenseDeclared set to NOASSERTION"
+            ],
+        )
+        with ZipFile(self.output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
+            self.assertIn(copied_license, archive.namelist())
+        with self.assertRaisesRegex(MODULE.ValidationError, "unresolved Cargo license/NOTICE"):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_independent_approval_rejects_unresolved_package_metadata_diagnostics(self):
+        self._use_independent_disposition()
+        self._rewrite_cargo_evidence(
+            name="diagnostic-cargo",
+            version="1.0.0",
+            license_declared="MIT",
+            source="registry+https://example.invalid",
+            license_files="licenses/cargo/diagnostic-cargo-1.0.0/LICENSE",
+            spdx_license="MIT",
+            diagnostics=[
+                "diagnostic-cargo@1.0.0: license evidence scan was incomplete"
+            ],
+        )
+        with self.assertRaisesRegex(MODULE.ValidationError, "unresolved Cargo license/NOTICE"):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_independent_approval_rejects_missing_local_path_license_text(self):
+        self._use_independent_disposition()
+        self._rewrite_cargo_evidence(
+            name="local-path-cargo",
+            version="2.0.0",
+            license_declared="MIT",
+            source="local-path",
+            license_files="NOT_FOUND",
+            spdx_license="MIT",
+            diagnostics=[
+                "local-path-cargo@2.0.0: no license/notice text copied from resolved source"
+            ],
+        )
         with self.assertRaisesRegex(MODULE.ValidationError, "unresolved Cargo license/NOTICE"):
             MODULE.validate_license_disposition(
                 self.disposition, self.output, CODE_SHA, TAG, self._rows(),

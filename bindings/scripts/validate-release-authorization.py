@@ -93,6 +93,10 @@ RECORD_KEY_FIELDS = (
     "scope",
 )
 LICENSE_TEXT_COPIED = "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
+CARGO_LEGACY_LICENSE_ALIASES = {
+    "MIT/Apache-2.0": "MIT OR Apache-2.0",
+    "Apache-2.0/MIT": "Apache-2.0 OR MIT",
+}
 PLACEHOLDERS = re.compile(
     r"\b(?:TODO|PLACEHOLDER|PENDING|NOT APPROVED|TBD|UNKNOWN|UNRESOLVED)\b",
     re.IGNORECASE,
@@ -384,7 +388,13 @@ def validate_license_disposition(
                 f"License disposition has an invalid SHA-256 for {filename}")
         require(sha256_file(path) == expected, f"License disposition evidence hash mismatch: {filename}")
 
-    cargo_unresolved = validate_cargo_inventory(output / "cargo-license-inventory.tsv")
+    cargo_unresolved = validate_cargo_inventory(
+        output / "cargo-license-inventory.tsv",
+        output / "beixiaoguo-core-sbom.spdx.json",
+        output / "release-package-metadata.json",
+        code_sha,
+        tag,
+    )
     if owner_accepted:
         # Explicit owner risk acceptance; evidence hashes still bind to the exact
         # immutable bundle, but no per-row or third-party compliance review is claimed.
@@ -504,27 +514,178 @@ def validate_checksums(output: Path) -> None:
     require(set(parsed) == (set(BUNDLE_FILES) - {"SHA256SUMS.txt"}), "Published release asset set differs from the required 20-file contract")
 
 
-def validate_cargo_inventory(path: Path) -> list[str]:
-    """Return unresolved Cargo license evidence without upgrading it to approval."""
+def validate_cargo_inventory(
+    path: Path,
+    sbom_path: Path | None = None,
+    package_metadata_path: Path | None = None,
+    expected_source_sha: str | None = None,
+    expected_package_version: str | None = None,
+) -> list[str]:
+    """Validate Cargo rows and bind them to the exact SBOM and generator diagnostics."""
     require(path.is_file(), "Cargo license inventory is missing")
-    with path.open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle, delimiter="\t"))
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle, delimiter="\t"))
+    except (OSError, UnicodeError, csv.Error) as error:
+        raise ValidationError(f"Cannot parse Cargo license inventory: {error}") from error
     require(rows, "Cargo license inventory is empty")
-    required = {"name", "version", "license_declared", "source", "license_files"}
+    required = {
+        "name", "version", "license_declared", "source",
+        "cargo_lock_sha256", "license_files",
+    }
     require(required.issubset(rows[0].keys()), "Cargo license inventory schema is incomplete")
+
     unresolved: list[str] = []
+    cargo_by_identity: dict[tuple[str, str], dict[str, str]] = {}
     for row in rows:
+        name = (row.get("name") or "").strip()
+        version = (row.get("version") or "").strip()
+        require(name and version, "Cargo license inventory contains a package without name/version")
+        identity = (name, version)
+        require(
+            identity not in cargo_by_identity,
+            f"Cargo inventory has an ambiguous duplicate package identity: {name}@{version}",
+        )
+        cargo_by_identity[identity] = row
+
         license_id = (row.get("license_declared") or "").strip()
         license_files = (row.get("license_files") or "").strip()
         source = (row.get("source") or "").strip()
-        package = f"{row.get('name') or '<unnamed>'}@{row.get('version') or '<unknown>'}"
+        package = f"{name}@{version}"
+        if not source:
+            unresolved.append(f"{package}: Cargo package source missing")
         if not license_id or license_id == "NOASSERTION":
             unresolved.append(f"{package}: declared license missing")
-        if source.startswith(("registry+", "git+")) and license_files in {"", "NOT_FOUND"}:
+        # The collector reports missing copy evidence for every non-workspace
+        # source. Do not exempt local-path or future source kinds here.
+        if license_files in {"", "NOT_FOUND"}:
             unresolved.append(f"{package}: license/NOTICE text missing")
-    # The owner-accepted route retains these items as explicitly UNVERIFIED.
-    # The independent APPROVED route must not silently treat them as reviewed.
+
+    contextual_inputs = (
+        sbom_path, package_metadata_path, expected_source_sha, expected_package_version
+    )
+    if any(value is not None for value in contextual_inputs):
+        require(
+            all(value is not None for value in contextual_inputs),
+            "Cargo validation requires SBOM, package metadata, source SHA and package version together",
+        )
+        sbom = read_json(sbom_path, "Cargo SPDX SBOM")
+        require(sbom.get("spdxVersion") == "SPDX-2.3", "Cargo SPDX SBOM must use SPDX-2.3")
+        spdx_packages = sbom.get("packages")
+        require(isinstance(spdx_packages, list) and spdx_packages, "Cargo SPDX SBOM packages are missing")
+
+        spdx_by_identity: dict[tuple[str, str], dict[str, Any]] = {}
+        for package_record in spdx_packages:
+            require(isinstance(package_record, dict), "Cargo SPDX SBOM contains a malformed package record")
+            name = package_record.get("name")
+            version = package_record.get("versionInfo")
+            require(
+                isinstance(name, str) and name and isinstance(version, str) and version,
+                "Cargo SPDX SBOM package identity is missing name/version",
+            )
+            identity = (name, version)
+            require(
+                identity not in spdx_by_identity,
+                f"Cargo SPDX SBOM has an ambiguous duplicate package identity: {name}@{version}",
+            )
+            spdx_by_identity[identity] = package_record
+
+        require(
+            set(spdx_by_identity) == set(cargo_by_identity),
+            "Cargo license inventory package identities do not exactly match SPDX SBOM packages",
+        )
+
+        for identity, row in cargo_by_identity.items():
+            package_record = spdx_by_identity[identity]
+            name, version = identity
+            package = f"{name}@{version}"
+            expected_purl = f"pkg:cargo/{name}@{version}"
+            external_refs = package_record.get("externalRefs")
+            require(isinstance(external_refs, list), f"SPDX package {package} has no externalRefs array")
+            purls = [
+                entry.get("referenceLocator")
+                for entry in external_refs
+                if isinstance(entry, dict)
+                and entry.get("referenceCategory") == "PACKAGE-MANAGER"
+                and entry.get("referenceType") == "purl"
+            ]
+            require(
+                purls.count(expected_purl) == 1,
+                f"SPDX Cargo package URL does not bind to inventory row {package}",
+            )
+
+            raw_license = (row.get("license_declared") or "").strip()
+            expected_spdx_license = CARGO_LEGACY_LICENSE_ALIASES.get(
+                raw_license, raw_license or "NOASSERTION"
+            )
+            sbom_license = package_record.get("licenseDeclared")
+            require(
+                isinstance(sbom_license, str),
+                f"SPDX package {package} has no licenseDeclared value",
+            )
+            if sbom_license != expected_spdx_license:
+                unresolved.append(
+                    f"{package}: Cargo SPDX expression {raw_license!r} does not match "
+                    f"SBOM licenseDeclared {sbom_license!r}; the expression may be invalid "
+                    "or have been downgraded to NOASSERTION"
+                )
+
+            lock_checksum = (row.get("cargo_lock_sha256") or "").strip()
+            checksum_records = package_record.get("checksums", [])
+            require(isinstance(checksum_records, list), f"SPDX package {package} checksums must be an array")
+            spdx_checksums = [
+                entry.get("checksumValue")
+                for entry in checksum_records
+                if isinstance(entry, dict) and entry.get("algorithm") == "SHA256"
+            ]
+            if lock_checksum == "NOT_IN_CARGO_LOCK":
+                if (row.get("source") or "").strip().startswith("registry+"):
+                    unresolved.append(f"{package}: registry package is missing its Cargo.lock checksum")
+                if spdx_checksums:
+                    unresolved.append(f"{package}: SPDX SBOM has a checksum absent from Cargo inventory")
+            elif re.fullmatch(r"[0-9a-f]{64}", lock_checksum) is None or spdx_checksums != [lock_checksum]:
+                unresolved.append(f"{package}: Cargo.lock checksum does not match SPDX SBOM")
+
+        metadata = read_json(package_metadata_path, "Cargo release package metadata")
+        require(
+            metadata.get("source_sha") == expected_source_sha,
+            "Cargo package metadata source SHA mismatch",
+        )
+        require(
+            metadata.get("package_version") == expected_package_version,
+            "Cargo package metadata version mismatch",
+        )
+        require(
+            metadata.get("spdx_sbom") == "beixiaoguo-core-sbom.spdx.json",
+            "Cargo package metadata SPDX path mismatch",
+        )
+        require(
+            type(metadata.get("cargo_package_count")) is int
+            and metadata.get("cargo_package_count") == len(rows),
+            "Cargo package metadata package count does not match the inventory",
+        )
+        diagnostics = metadata.get("unresolved_cargo_items")
+        require(
+            isinstance(diagnostics, list)
+            and all(isinstance(item, str) and item.strip() for item in diagnostics),
+            "Cargo package metadata unresolved_cargo_items must be an array of non-empty strings",
+        )
+        require(
+            diagnostics == sorted(set(diagnostics)),
+            "Cargo package metadata diagnostics are not canonical",
+        )
+        package_prefixes = tuple(f"{name}@{version}:" for name, version in cargo_by_identity)
+        for diagnostic in diagnostics:
+            require(
+                diagnostic.startswith(package_prefixes),
+                "Cargo package metadata diagnostic cannot be bound to a Cargo inventory package",
+            )
+            unresolved.append(f"release-package-metadata.json: {diagnostic}")
+
+    # Owner acceptance retains all unresolved evidence as explicitly UNVERIFIED.
+    # The independent APPROVED route rejects the complete returned set.
     return unresolved
+
 def check_rights_inventory(rights_inventory: Path) -> str:
     try:
         rights_text = rights_inventory.read_text(encoding="utf-8")
@@ -620,7 +781,13 @@ def create_authorization_provenance(
         license_disposition_file, output, code_sha, tag, inventory_rows,
         build_run_id, build_artifact_id, build_artifact_digest,
     )
-    validate_cargo_inventory(output / "cargo-license-inventory.tsv")
+    validate_cargo_inventory(
+        output / "cargo-license-inventory.tsv",
+        output / "beixiaoguo-core-sbom.spdx.json",
+        output / "release-package-metadata.json",
+        code_sha,
+        tag,
+    )
     validate_checksums(output)
 
     values = {
@@ -727,7 +894,13 @@ def validate_release(
     require(summary.get("license_bundle_sha256") == sha256_file(output / "android-component-license-files.zip"),
             "Android component license bundle hash does not match the summary")
     rows = parse_inventory(inventory_path)
-    validate_cargo_inventory(output / "cargo-license-inventory.tsv")
+    validate_cargo_inventory(
+        output / "cargo-license-inventory.tsv",
+        output / "beixiaoguo-core-sbom.spdx.json",
+        output / "release-package-metadata.json",
+        code_sha,
+        tag,
+    )
     validate_checksums(output)
     validate_build_provenance(output, code_sha, tag, build_run_id)
     validate_license_disposition(
