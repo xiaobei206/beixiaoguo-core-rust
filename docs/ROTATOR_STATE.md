@@ -28586,3 +28586,15 @@ This checkpoint records the maintainer's express governance decision and the pro
   - Release Core SDK run `48362046695`, exact-source validation job `148510949824`: in_progress; immutable bundle publication job `148510952237`: skipped as intended for this non-release PR.
 - No CI success is claimed yet. Local Rust/Cargo toolchain is unavailable.
 - PR remains Draft and unmerged. Next Developer action: inspect all exact-head workflow jobs/logs; fix any failure in this same PR; once required CI is green, hand off to independent AUDITOR and then REVIEWER. Do not merge, tag, or release.
+
+
+### Rustfmt remediation update — 2026-12-10
+
+- Initial candidate `4633dc05edb2f202c455e03344b66e7d840c4b6a` failed Rust Fast CI and Release Core SDK at the Format step only. The exact `rustfmt --check` diff was inspected and applied.
+- Formatting-only follow-up commit: `c8887c8ff17c3e50130f2a85b8e7b62cd6dd55c6`; this is the current exact PR #11 head.
+- Current exact-head runs:
+  - Rust Fast CI `48362353773`: in_progress.
+  - Mobile Bindings CI `48362353749`: in_progress/queued at job level.
+  - Release Core SDK `48362353735`: in_progress; Format completed/success and Clippy in_progress. Publish job skipped as intended.
+- Previous SHA `4633dc0...` runs are superseded and must not be treated as current acceptance evidence.
+- Next: inspect exact-head clippy/build/test/parity/license and Android/iOS smoke outcomes; if any fail, diagnose and fix in PR #11 before independent audit/review. PR remains Draft; no merge or release.
