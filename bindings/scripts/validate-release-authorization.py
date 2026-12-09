@@ -93,10 +93,6 @@ RECORD_KEY_FIELDS = (
     "scope",
 )
 LICENSE_TEXT_COPIED = "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT"
-CARGO_LEGACY_LICENSE_ALIASES = {
-    "MIT/Apache-2.0": "MIT OR Apache-2.0",
-    "Apache-2.0/MIT": "Apache-2.0 OR MIT",
-}
 PLACEHOLDERS = re.compile(
     r"\b(?:TODO|PLACEHOLDER|PENDING|NOT APPROVED|TBD|UNKNOWN|UNRESOLVED)\b",
     re.IGNORECASE,
@@ -535,7 +531,15 @@ def validate_cargo_inventory(
     }
     require(required.issubset(rows[0].keys()), "Cargo license inventory schema is incomplete")
 
+    try:
+        from spdx_sbom import normalize_spdx_license_expression
+    except ImportError as error:
+        raise ValidationError(
+            "Pinned SPDX parser is unavailable; install requirements-spdx-validation.txt"
+        ) from error
+
     unresolved: list[str] = []
+    normalized_licenses: dict[tuple[str, str], str] = {}
     cargo_by_identity: dict[tuple[str, str], dict[str, str]] = {}
     for row in rows:
         name = (row.get("name") or "").strip()
@@ -556,6 +560,12 @@ def validate_cargo_inventory(
             unresolved.append(f"{package}: Cargo package source missing")
         if not license_id or license_id == "NOASSERTION":
             unresolved.append(f"{package}: declared license missing")
+        normalized_license, expression_error = normalize_spdx_license_expression(license_id)
+        normalized_licenses[identity] = normalized_license
+        if expression_error:
+            unresolved.append(
+                f"{package}: invalid Cargo SPDX expression {license_id!r}: {expression_error}"
+            )
         # The collector reports missing copy evidence for every non-workspace
         # source. Do not exempt local-path or future source kinds here.
         if license_files in {"", "NOT_FOUND"}:
@@ -614,10 +624,7 @@ def validate_cargo_inventory(
                 f"SPDX Cargo package URL does not bind to inventory row {package}",
             )
 
-            raw_license = (row.get("license_declared") or "").strip()
-            expected_spdx_license = CARGO_LEGACY_LICENSE_ALIASES.get(
-                raw_license, raw_license or "NOASSERTION"
-            )
+            expected_spdx_license = normalized_licenses[identity]
             sbom_license = package_record.get("licenseDeclared")
             require(
                 isinstance(sbom_license, str),

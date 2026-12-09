@@ -441,6 +441,8 @@ jobs:
           ref: main
           path: authorization
           fetch-depth: 0
+      - name: Install pinned SPDX 2.3 validator and identifier data
+        run: python3 -m pip install --disable-pip-version-check --no-input --requirement source/bindings/scripts/requirements-spdx-validation.txt
       - name: Validate publish-only inputs, approved tag and immutable pipeline code
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
