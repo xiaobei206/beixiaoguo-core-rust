@@ -632,7 +632,7 @@ def validate_cargo_inventory(
             )
             if sbom_license != expected_spdx_license:
                 unresolved.append(
-                    f"{package}: Cargo SPDX expression {raw_license!r} does not match "
+                    f"{package}: Cargo SPDX expression {(row.get('license_declared') or '').strip()!r} does not match "
                     f"SBOM licenseDeclared {sbom_license!r}; the expression may be invalid "
                     "or have been downgraded to NOASSERTION"
                 )
