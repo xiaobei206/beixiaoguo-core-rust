@@ -198,7 +198,7 @@ reviewed_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
 candidate_review_decision: APPROVE_FOR_MERGE_WITH_P2_FOLLOW_UP
 candidate_review_report_path: reviews/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-review-ff74a5e.md
 candidate_review_report_blob_sha: 2d3e5b1cb6f4c44247178a694dd1d9cc116332e4
-candidate_review_report_commit_sha: PENDING_CHECKPOINT_COMMIT
+candidate_review_report_commit_sha: 9881cf9440ba550c82d30cfac4e6a3c30d8d430a
 candidate_review_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-reviewer-to-maintainer-ff74a5e.md
 candidate_review_handoff_blob_sha: ade984c2131d653ff1d028ed8f378efd27d2de0c
 next_role: MAINTAINER
