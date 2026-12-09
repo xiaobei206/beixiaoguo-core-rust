@@ -28571,3 +28571,18 @@ This checkpoint records the maintainer's express governance decision and the pro
 - Local Rust toolchain execution is unavailable in this execution environment. Do not claim local `cargo fmt`, `clippy`, `build`, `test`, `verify-m1`–`verify-m8`, or `cargo deny` success. Required CI must be checked against the exact final PR head and every required job must complete successfully.
 - Independent AUDITOR and REVIEWER remain separate roles. Do not self-approve, merge, or release this PR from the Developer role.
 
+
+
+### Batch 1 execution update — 2026-12-10
+
+- Work branch created: `rotator/full-audit-remediation-20261210`.
+- Single Draft PR created: [#11](https://github.com/xiaobei206/beixiaoguo-core-rust/pull/11).
+- Exact candidate code SHA: `4633dc05edb2f202c455e03344b66e7d840c4b6a`; parent/base SHA remains `ad3fdbad53710750e1bf7476bc66f18fcaf1cd69`.
+- Tree SHA: `7027d266729ab4e6774ae6d40fbd8f3fe3489125`.
+- PR changed-file audit returned exactly 10 paths: 9 source/test files plus deletion of `.github/workflows/rotator-format-m2.yml`. No fixtures, M8 fixture manifest, or Cargo.lock changed.
+- Exact-head GitHub Actions:
+  - Rust Fast CI run `48362046596`, job `148510948771`: in_progress.
+  - Mobile Bindings CI run `48362046525`, jobs `148510948306` (iOS 15 XCFramework) and `148510948990` (Android AAR): in_progress.
+  - Release Core SDK run `48362046695`, exact-source validation job `148510949824`: in_progress; immutable bundle publication job `148510952237`: skipped as intended for this non-release PR.
+- No CI success is claimed yet. Local Rust/Cargo toolchain is unavailable.
+- PR remains Draft and unmerged. Next Developer action: inspect all exact-head workflow jobs/logs; fix any failure in this same PR; once required CI is green, hand off to independent AUDITOR and then REVIEWER. Do not merge, tag, or release.
