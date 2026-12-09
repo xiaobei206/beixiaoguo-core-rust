@@ -22635,3 +22635,114 @@ next_task: >-
   independent AUDITOR. Keep PR #9 DRAFT; all four external rights/license
   gates OPEN. No merge, approval/disposition files, branch-protection changes,
   tag, publication or DONE.
+
+
+---
+
+## Developer handoff checkpoint — exact candidate f86c199 — 2026-12-09
+
+```yaml
+role_at_checkpoint: DEVELOPER
+last_completed_role: DEVELOPER
+next_role: AUDITOR
+work_item: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr: 9
+pr_state: OPEN_DRAFT_UNMERGED
+base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+code_sha: f86c1993464ba7765e244c796bcc8e1b030f186d
+reviewed_sha: NONE_FOR_F86C199
+historical_reviewed_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+audit_sha: PENDING_FRESH_INDEPENDENT_AUDIT
+historical_audit_sha: 62612350efeccb7fb0ed6de2658b518a94f4e226
+candidate_diff_paths: 14
+candidate_docs:
+  release_workflow_blob: 1212e7594ce5f8ec172007344eee23da1c0fad4e
+  release_rights_inventory_blob: edbed85a8a539a0e261c89db2c049d3b5f0bbbc8
+  gradle_collector_blob: 6d794066e7b388e08b3fb2841f2842e18580a763
+  gradle_tests_blob: fbbb547d8427d08d7494f013dbc1d3f41cb9f054
+  cargo_packager_blob: 7bdc161c1cff2c3f1d3753828d1193d06e659067
+  cargo_copy_helper_blob: ec87a669f5ebdf44a9590f2b3088ad9ad682dcf0
+  cargo_copy_race_tests_blob: aaac2a614eef9ae69f1caeaf650244663db0b2c0
+  package_test_entrypoint_blob: b385ba536d4e7fc7579fd507bf91f09ef797550c
+exact_sha_ci:
+  release_core_sdk_pr: {run_id: 48229075625, head_sha: f86c1993464ba7765e244c796bcc8e1b030f186d, conclusion: SUCCESS}
+  release_pr_verify_job: {id: 148048011314, conclusion: SUCCESS, steps: 29/29 complete, failures: 0}
+  release_pr_android_job: {id: 148049080861, conclusion: SUCCESS, steps: 14/14 complete}
+  release_pr_ios_job: {id: 148049080980, conclusion: SUCCESS, steps: 8/8 complete}
+  release_pr_freeze_job: {id: 148050603496, conclusion: SUCCESS, steps: 10/10 complete}
+  release_pr_publish_guard: {id: 148048013700, conclusion: SKIPPED_EXPECTED_PR_PUBLICATION_GUARD}
+  release_core_sdk_push: {run_id: 48229070029, head_sha: f86c1993464ba7765e244c796bcc8e1b030f186d, conclusion: SUCCESS}
+  release_push_verify_job: {id: 148047992952, conclusion: SUCCESS, steps: 29/29 complete, failures: 0}
+  release_push_android_job: {id: 148049087854, conclusion: SUCCESS, steps: 14/14 complete}
+  release_push_ios_job: {id: 148049087878, conclusion: SUCCESS, steps: 8/8 complete}
+  release_push_freeze_job: {id: 148050739167, conclusion: SUCCESS, steps: 10/10 complete}
+  release_push_publish_guard: {id: 148047995825, conclusion: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+  rust_fast_ci_pr: {run_id: 48229075653, head_sha: f86c1993464ba7765e244c796bcc8e1b030f186d, conclusion: SUCCESS, job_id: 148048011841}
+  mobile_bindings_ci_pr: {run_id: 48229075627, head_sha: f86c1993464ba7765e244c796bcc8e1b030f186d, conclusion: SUCCESS}
+  mobile_ios_job: {id: 148048166808, conclusion: SUCCESS, simulator_abi_client_lifecycle_smoke: SUCCESS}
+  mobile_android_job: {id: 148048167039, conclusion: SUCCESS, emulator_minified_release_aar_smoke: SUCCESS}
+  all_exact_sha_runs_terminal: true
+  all_required_jobs_and_steps_passed: true
+  all_run_heads_match_candidate: true
+non_publishing_bundles:
+  pr_bundle:
+    run_id: 48229075625
+    artifact_id: 16248622774
+    size_bytes: 36567023
+    sha256: 0467279d2792fe0b942f54f74cb131e1ddcce25b25e809b11586c9f9e41fcc27
+    payload_count: 20
+    payload_hashes: 20/20
+    nested_archives_valid: true
+    provenance_build_sha: 7da41e2febadd73333fdb216a89a6631967c5882
+  branch_push_bundle:
+    run_id: 48229070029
+    artifact_id: 16249318864
+    size_bytes: 36567003
+    sha256: d831f7c0e6640a34fc79b0a3377236837e3ab19ae44bc8a8ec51021b39f18835
+    payload_count: 20
+    payload_hashes: 20/20
+    nested_archives_valid: true
+    provenance_build_sha: f86c1993464ba7765e244c796bcc8e1b030f186d
+  cargo_packages: 44
+  unresolved_cargo_items: 40
+  android_inventory_rows: 182
+  android_noassertion_rows: 15
+  android_unresolved_items: 166
+  android_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+source_rights_status: OPEN_NOT_APPROVED_FOR_PUBLIC_DISTRIBUTION
+main_branch_protection: {protected: false, approval_file: ABSENT_404, license_disposition_file: ABSENT_404}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+failure_counters:
+  root_attempt_count: 223
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-f86c199.md
+handoff_blob_sha: 6ad89b659f42ddae04c0e7ecd2fe6fe0c0167116
+next_task: >-
+  AUDITOR: independently re-read all live GitHub refs and PR #9, exact candidate
+  f86c1993464ba7765e244c796bcc8e1b030f186d, complete PR diff, KEEP controls, prior audit/reviewer chain,
+  precise RGL-031/RGL-032 implementation, exact-SHA CI and both non-publishing
+  bundle artifacts. Produce a fresh independent audit report with P0/P1/P2
+  findings, paths/lines/evidence/impact/reproduction/closure criteria. Do not
+  modify production code/tests and do not merge. Keep all external legal gates
+  OPEN and PR #9 DRAFT. Forward to independent REVIEWER only if P0/P1 are zero.
+```
