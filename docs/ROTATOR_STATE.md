@@ -20955,3 +20955,106 @@ next_task: >-
   this exact SHA, every manifest path and SHA-256, nested archives and provenance, then hand off
   to an independent AUDITOR. Keep PR #9 Draft, the four external rights/license gates Open,
   and do not merge, tag, publish, create approval/disposition records or mark DONE.
+
+
+---
+
+## Append-only exact-head release bundle and remaining CI checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-BUNDLE-VERIFIED-MOBILE-IOS-PENDING-20261209T0009Z
+recorded_at_utc: "2026-12-09T00:09:00Z"
+role_at_checkpoint: DEVELOPER
+status: RELEASE_PR_PUSH_GREEN_BUNDLE_HASHES_VERIFIED_MOBILE_IOS_SMOKE_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 2858b0de3c631a128e4963aaf5fe8c9973b6d8de
+rotator_state_blob_before_write: 93c9424a5ee81d74aef75336dd78a7efd6412d32
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+code_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+candidate_release_workflow_blob_sha: 42f7ca15bb9cbf8f0d89600ecb787e0d3d247556
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48192161240, job_id: 147922510367, conclusion: SUCCESS, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a}
+  release_core_sdk_pr:
+    run_id: 48192161376
+    overall_conclusion: SUCCESS
+    verify_job: {id: 147922510481, conclusion: SUCCESS}
+    android_job: {id: 147923753859, conclusion: SUCCESS}
+    ios_job: {id: 147923753293, conclusion: SUCCESS}
+    freeze_job: {id: 147925899962, conclusion: SUCCESS}
+    bundle_artifact_id: 16232660587
+    publish_only_job: SKIPPED_EXPECTED_NON_PUBLISHING_GUARD
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  release_core_sdk_push:
+    run_id: 48192149912
+    overall_conclusion: SUCCESS
+    verify_job: {id: 147922474738, conclusion: SUCCESS}
+    android_job: {id: 147923821908, conclusion: SUCCESS}
+    ios_job: {id: 147923821785, conclusion: SUCCESS}
+    freeze_job: {id: 147925658363, conclusion: SUCCESS}
+    bundle_artifact_id: 16232397404
+    publish_only_job: SKIPPED_EXPECTED_NON_PUBLISHING_GUARD
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  mobile_bindings_ci_pr:
+    run_id: 48192161243
+    overall_status: IN_PROGRESS
+    android_job: {id: 147922673718, conclusion: SUCCESS}
+    ios_job: {id: 147922674040, status: IN_PROGRESS, current_step: "Run iOS simulator ABI and client lifecycle smoke"}
+    earlier_ios_steps_success: [generated_header_symbols, native_M8_fixture_contract_tests, build_and_inspect_xcframework]
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    observed_failures: NONE
+
+candidate_bundle_verification:
+  source_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  pr_artifact_id: 16232660587
+  push_artifact_id: 16232397404
+  both_artifacts: 21_zip_entries_each_including_SHA256SUMS; 20_payload_entries_each
+  exact_manifest_set_match: true
+  payload_sha256_failures: 0
+  outer_zip_integrity: PASS
+  nested_archives:
+    - {name: beixiaoguo-core-sdk-docs.zip, entries: 8, integrity: PASS, duplicate_paths: 0}
+    - {name: THIRD_PARTY_LICENSES_AND_NOTICES.zip, entries: 76, integrity: PASS, duplicate_paths: 0}
+    - {name: BeixiaoguoCore.xcframework.zip, entries: 12, integrity: PASS, duplicate_paths: 0}
+    - {name: android-component-license-files.zip, entries: 74, integrity: PASS, duplicate_paths: 0}
+  provenance: PASS_SOURCE_SHA_AND_PACKAGE_VERSION_MATCH; source SHA is exact candidate; PR event GITHUB_SHA is a merge ref, recorded separately from checked-out source SHA
+  android_license_inventory: GENERATED_BUT_HAS_UNRESOLVED_COMPONENT_AND_TOOL_LICENSE_TEXT; NOT_A_LEGAL_APPROVAL
+  rights_gates: REMAIN_OPEN_AS_REQUIRED
+  independent_audit: PENDING
+
+failure_counters:
+  root_attempt_count: 221
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+merge_release_tag_publication_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Re-query Mobile Bindings CI run 48192161243 for exact head SHA 7a140e176c15d15cd770862b0c43eea859711f0a.
+  Wait for iOS job 147922674040 (simulator ABI and client lifecycle smoke) and the entire run to complete.
+  If it fails, fetch full completed job logs, determine whether the cause is engineering or infrastructure,
+  preserve counters and repair one complete batch on the existing branch/PR. If it succeeds, re-verify the
+  exact current SHA and all four workflow conclusions, then hand the exact candidate plus both current-SHA
+  frozen bundles, manifest/hash validation evidence, source-rights inventory and unresolved RGL findings to
+  the independent AUDITOR. Keep PR #9 Draft/unmerged and all four external gates Open; no tag, publication,
+  approval/disposition creation, gate closure or DONE.
