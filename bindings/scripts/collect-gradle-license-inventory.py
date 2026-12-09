@@ -314,7 +314,7 @@ def coordinate_cache_dir(cache_root: Path, group: str, artifact: str, version: s
 
 
 def find_pom(cache_root: Path, group: str, artifact: str, version: str):
-    """Find a POM with bounded scanning and no-follow coordinate/file traversal."""
+    """Find a unique POM using bounded no-follow traversal; ambiguity fails closed."""
     version_fd, coordinate_error = open_coordinate_cache_directory(
         cache_root, group, artifact, version
     )
@@ -330,8 +330,11 @@ def find_pom(cache_root: Path, group: str, artifact: str, version: str):
     pending_directories = [(version_dir, 0)]
     scanned_entries = 0
     scanned_poms = 0
-    first_pom_handle = None
-    first_pom_source = None
+    expected_handle = None
+    expected_source = None
+    fallback_handle = None
+    fallback_source = None
+    fallback_ambiguous = False
     expected_name = f"{artifact}-{version}.pom"
     try:
         while pending_directories:
@@ -340,8 +343,10 @@ def find_pom(cache_root: Path, group: str, artifact: str, version: str):
             entries, scan_error = bounded_sorted_scandir(current_directory, remaining_entries)
             relative_directory = current_directory.relative_to(version_dir).as_posix() or "."
             if scan_error is not None or entries is None:
-                if first_pom_handle is not None:
-                    first_pom_handle.close()
+                if expected_handle is not None:
+                    expected_handle.close()
+                if fallback_handle is not None:
+                    fallback_handle.close()
                 return None, (
                     "POM_SCAN_INCOMPLETE: "
                     f"{MAX_POM_SCAN_ENTRIES_PER_COMPONENT}-entry cap or enumeration failure "
@@ -353,13 +358,17 @@ def find_pom(cache_root: Path, group: str, artifact: str, version: str):
                 relative_path = entry.path.relative_to(version_dir)
                 relative_label = relative_path.as_posix()
                 if entry.is_symlink:
-                    if first_pom_handle is not None:
-                        first_pom_handle.close()
+                    if expected_handle is not None:
+                        expected_handle.close()
+                    if fallback_handle is not None:
+                        fallback_handle.close()
                     return None, f"POM_SCAN_INCOMPLETE: symlink cache entry omitted: {relative_label}"
                 if entry.is_directory:
                     if depth >= MAX_POM_SCAN_DEPTH_PER_COMPONENT:
-                        if first_pom_handle is not None:
-                            first_pom_handle.close()
+                        if expected_handle is not None:
+                            expected_handle.close()
+                        if fallback_handle is not None:
+                            fallback_handle.close()
                         return None, (
                             "POM_SCAN_INCOMPLETE: "
                             f"depth-{MAX_POM_SCAN_DEPTH_PER_COMPONENT} cap skipped {relative_label}"
@@ -370,28 +379,57 @@ def find_pom(cache_root: Path, group: str, artifact: str, version: str):
                     continue
                 scanned_poms += 1
                 if scanned_poms > MAX_POM_FILES_PER_COMPONENT:
-                    if first_pom_handle is not None:
-                        first_pom_handle.close()
+                    if expected_handle is not None:
+                        expected_handle.close()
+                    if fallback_handle is not None:
+                        fallback_handle.close()
                     return None, f"POM_SCAN_INCOMPLETE: {MAX_POM_FILES_PER_COMPONENT}-POM file cap exceeded"
                 handle, open_error = open_regular_file_beneath(version_fd, relative_path.parts)
                 if handle is None:
-                    if first_pom_handle is not None:
-                        first_pom_handle.close()
+                    if expected_handle is not None:
+                        expected_handle.close()
+                    if fallback_handle is not None:
+                        fallback_handle.close()
                     return None, f"POM_SCAN_INCOMPLETE: {relative_label}: {open_error}"
                 source = f"{group}/{artifact}/{version}/{relative_label}"
                 if entry.name == expected_name:
-                    if first_pom_handle is not None:
-                        first_pom_handle.close()
-                    return handle, source
-                if first_pom_handle is None:
-                    first_pom_handle = handle
-                    first_pom_source = source
-                else:
+                    if expected_handle is not None:
+                        handle.close()
+                        expected_handle.close()
+                        if fallback_handle is not None:
+                            fallback_handle.close()
+                        return None, (
+                            "POM_SCAN_INCOMPLETE: ambiguous competing expected POM files: "
+                            f"{expected_source}; {source}"
+                        )
+                    expected_handle = handle
+                    expected_source = source
+                    if fallback_handle is not None:
+                        fallback_handle.close()
+                        fallback_handle = None
+                        fallback_source = None
+                    fallback_ambiguous = False
+                elif expected_handle is not None or fallback_ambiguous:
                     handle.close()
+                elif fallback_handle is None:
+                    fallback_handle = handle
+                    fallback_source = source
+                else:
+                    fallback_handle.close()
+                    fallback_handle = None
+                    fallback_source = None
+                    handle.close()
+                    fallback_ambiguous = True
             pending_directories.extend(reversed(child_directories))
 
-        if first_pom_handle is not None:
-            return first_pom_handle, first_pom_source
+        if expected_handle is not None:
+            if fallback_handle is not None:
+                fallback_handle.close()
+            return expected_handle, expected_source
+        if fallback_ambiguous:
+            return None, "POM_SCAN_INCOMPLETE: ambiguous competing fallback POM files"
+        if fallback_handle is not None:
+            return fallback_handle, fallback_source
         return None, "POM_NOT_FOUND"
     finally:
         os.close(version_fd)
@@ -869,6 +907,16 @@ def _collect_license_texts_from_version_dir(
                             continue
                         if is_directory or not is_license_notice_path(member_name):
                             continue
+                        if info.create_system == 3:
+                            unix_mode = info.external_attr >> 16
+                            unix_file_type = stat_module.S_IFMT(unix_mode)
+                            if unix_file_type not in (0, stat_module.S_IFREG):
+                                scan_truncated = True
+                                record_scan_truncation(
+                                    f"{package.name}!/{member_name}: non-regular Unix ZIP member "
+                                    f"omitted (mode=0o{unix_mode:o}); link targets and special files are not followed"
+                                )
+                                continue
                         if info.file_size > MAX_LICENSE_FILE_BYTES:
                             record_cap_omission(
                                 "per-file",
@@ -1075,8 +1123,13 @@ def collect(
         texts, text_status, collection_omissions = collect_license_texts(
             cache_root, item["group"], item["artifact"], item["version"]
         )
+        cache_collision_paths: list[str] = []
         for name, data in texts:
-            archive_entries.setdefault(name, data)
+            previous = archive_entries.get(name)
+            if previous is None:
+                archive_entries[name] = data
+            elif previous != data:
+                cache_collision_paths.append(name)
         unresolved.extend(f"{coordinate}: {omission}" for omission in collection_omissions)
 
 
@@ -1108,6 +1161,15 @@ def collect(
             unresolved.append(
                 f"{coordinate}: license/NOTICE evidence collection incomplete ({text_status})"
             )
+        if cache_collision_paths:
+            collision_paths = sorted(set(cache_collision_paths))
+            unresolved.append(
+                f"{coordinate}: conflicting Gradle cache hash variants produced different "
+                "LICENSE/NOTICE bytes for the same evidence path(s): "
+                + ", ".join(collision_paths)
+                + "; copied evidence is ambiguous and requires independent disposition"
+            )
+            text_status += "_WITH_CACHE_COLLISION"
         rows.append({
             "component_type": "MAVEN_GRADLE_MODULE",
             "coordinate": coordinate,

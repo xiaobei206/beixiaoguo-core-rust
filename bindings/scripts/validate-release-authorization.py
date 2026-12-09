@@ -558,8 +558,8 @@ def validate_cargo_inventory(
         package = f"{name}@{version}"
         if not source:
             unresolved.append(f"{package}: Cargo package source missing")
-        if not license_id or license_id == "NOASSERTION":
-            unresolved.append(f"{package}: declared license missing")
+        if not license_id or license_id in {"NOASSERTION", "NONE"}:
+            unresolved.append(f"{package}: declared license missing or NONE")
         normalized_license, expression_error = normalize_spdx_license_expression(license_id)
         normalized_licenses[identity] = normalized_license
         if expression_error:

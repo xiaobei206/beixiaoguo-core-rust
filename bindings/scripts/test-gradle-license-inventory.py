@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipExtFile, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipExtFile, ZipFile, ZipInfo
 
 import bounded_scan as BOUNDED_SCAN
 
@@ -107,6 +107,29 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertEqual(pom_hash, "")
         self.assertTrue(source.startswith("POM_SCAN_INCOMPLETE"), source)
         self.assertIn(str(MODULE.MAX_POM_FILE_BYTES), source)
+
+    def test_competing_expected_poms_across_cache_hashes_are_unresolved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cache = Path(temp) / "cache"
+            for hash_name, license_name in (("hash-a", "MIT"), ("hash-b", "Apache-2.0")):
+                module_dir = cache / "org.example" / "demo-lib" / "1.2.3" / hash_name
+                module_dir.mkdir(parents=True)
+                (module_dir / "demo-lib-1.2.3.pom").write_text(
+                    f"<project><licenses><license><name>{license_name}</name></license></licenses></project>",
+                    encoding="utf-8",
+                )
+
+            with patch.object(MODULE.ET, "fromstring", wraps=MODULE.ET.fromstring) as parse_pom:
+                declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                    cache, "org.example", "demo-lib", "1.2.3"
+                )
+
+        self.assertEqual(declared, "NOASSERTION")
+        self.assertEqual(urls, "")
+        self.assertEqual(pom_hash, "")
+        self.assertIn("POM_SCAN_INCOMPLETE", source)
+        self.assertIn("ambiguous competing expected POM files", source)
+        parse_pom.assert_not_called()
 
     @unittest.skipUnless(
         hasattr(MODULE.os, "mkfifo")
@@ -307,6 +330,46 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             self.assertEqual(len(texts), 2)
             self.assertTrue(any("LICENSE" in name for name, _ in texts))
 
+    def test_unix_zip_symlink_license_member_is_never_copied(self):
+        symlink = ZipInfo("META-INF/LICENSE")
+        symlink.create_system = 3
+        symlink.external_attr = (MODULE.stat_module.S_IFLNK | 0o777) << 16
+        texts, status, omissions = self._collect_fixture_members([
+            (symlink, b"../real-license.txt"),
+        ])
+        self.assertEqual(texts, [])
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(any(
+            "META-INF/LICENSE" in item and "non-regular Unix ZIP member" in item
+            for item in omissions
+        ))
+        self.assertNotIn(b"../real-license.txt", b"".join(data for _, data in texts))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_unix_zip_symlink_notice_after_regular_license_is_never_copied(self):
+        symlink = ZipInfo("META-INF/NOTICE.txt")
+        symlink.create_system = 3
+        symlink.external_attr = (MODULE.stat_module.S_IFLNK | 0o777) << 16
+        texts, status, omissions = self._collect_fixture_members([
+            ("META-INF/LICENSE", b"regular synthetic license"),
+            (symlink, b"../real-notice.txt"),
+        ])
+        self.assertEqual(len(texts), 1)
+        self.assertTrue(any(name.endswith("META-INF/LICENSE") for name, _ in texts))
+        self.assertNotIn(b"../real-notice.txt", b"".join(data for _, data in texts))
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(any(
+            "META-INF/NOTICE.txt" in item and "non-regular Unix ZIP member" in item
+            for item in omissions
+        ))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
     def test_unsafe_zip_member_paths_are_omitted_and_recorded(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -435,6 +498,11 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 archive.writestr("META-INF/LICENSE", "Synthetic license text\n")
                 archive.writestr("../LICENSE", "unsafe path must remain unresolved")
 
+            hash_variant = cache / "org.example" / "demo-lib" / "1.2.3" / "hash-b"
+            hash_variant.mkdir(parents=True)
+            with ZipFile(hash_variant / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", "conflicting license bytes from another cache hash\n")
+
             sdk.mkdir()
             (sdk / "licenses").mkdir()
             (sdk / "licenses" / "android-sdk-license").write_text("accepted-license-hash\n", encoding="utf-8")
@@ -492,6 +560,12 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 any("unsafe ZIP member paths omitted" in item for item in summary["unresolved_items"]),
                 summary["unresolved_items"],
             )
+            self.assertTrue(
+                any("conflicting Gradle cache hash variants" in item for item in summary["unresolved_items"]),
+                summary["unresolved_items"],
+            )
+            inventory_text = inventory_path.read_text(encoding="utf-8")
+            self.assertIn("_WITH_CACHE_COLLISION", inventory_text)
             self.assertEqual(summary["android_sdk_packages_found"], 5)
             with ZipFile(out / "android-component-license-files.zip") as archive:
                 self.assertIsNone(archive.testzip())

@@ -724,6 +724,23 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         self.assertEqual(len(unresolved), 2)
         self.assertTrue(any("declared license missing" in item for item in unresolved))
         self.assertTrue(any("license/NOTICE text missing" in item for item in unresolved))
+    def test_cargo_none_is_unresolved_with_and_without_license_file_path(self):
+        path = self.output / "cargo-license-inventory.tsv"
+        for license_files in ("NOT_FOUND", "licenses/cargo/none-1.0/LICENSE"):
+            with self.subTest(license_files=license_files):
+                path.write_text(
+                    "name\tversion\tlicense_declared\tsource\tcargo_lock_sha256\tlicense_files\n"
+                    f"none-package\t1.0\tNONE\tregistry+https://example.invalid\t{'d' * 64}\t{license_files}\n",
+                    encoding="utf-8",
+                )
+                unresolved = MODULE.validate_cargo_inventory(path)
+                self.assertTrue(
+                    any("declared license missing or NONE" in item for item in unresolved),
+                    unresolved,
+                )
+                if license_files != "NOT_FOUND":
+                    self.assertFalse(any("license/NOTICE text missing" in item for item in unresolved))
+
 
     def test_independent_approval_rejects_unresolved_cargo_license_rows(self):
         self._use_independent_disposition()
@@ -755,6 +772,45 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 self.disposition, self.output, CODE_SHA, TAG, self._rows(),
                 BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
             )
+
+    def test_independent_approval_rejects_cargo_none_even_with_copied_license(self):
+        self._use_independent_disposition()
+        copied_license = "licenses/cargo/none-package-1.0.0/LICENSE"
+        self._rewrite_cargo_evidence(
+            name="none-package",
+            version="1.0.0",
+            license_declared="NONE",
+            source="registry+https://example.invalid",
+            license_files=copied_license,
+            spdx_license="NONE",
+            diagnostics=[],
+        )
+        with ZipFile(self.output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
+            self.assertIn(copied_license, archive.namelist())
+        with self.assertRaisesRegex(MODULE.ValidationError, "unresolved Cargo license/NOTICE"):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_owner_acceptance_keeps_cargo_none_explicitly_unverified(self):
+        self._rewrite_cargo_evidence(
+            name="none-package",
+            version="1.0.0",
+            license_declared="NONE",
+            source="registry+https://example.invalid",
+            license_files="licenses/cargo/none-package-1.0.0/LICENSE",
+            spdx_license="NONE",
+            diagnostics=[],
+        )
+        self._capture_main_authorization()
+        result = self.validate()
+        self.assertEqual(result["status"], "OWNER_ACCEPTED_UNVERIFIED_FOR_EXACT_TAG_ONLY")
+        disposition = json.loads(self.disposition.read_text(encoding="utf-8"))
+        self.assertEqual(disposition["status"], "OWNER_ACCEPTED_UNVERIFIED")
+        self.assertEqual(disposition["verification_status"], "UNVERIFIED")
+        self.assertTrue(MODULE.validate_cargo_inventory(self.output / "cargo-license-inventory.tsv"))
+
 
     def test_independent_approval_rejects_unresolved_package_metadata_diagnostics(self):
         self._use_independent_disposition()
