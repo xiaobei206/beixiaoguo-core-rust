@@ -730,8 +730,7 @@ mod catalog_device_recovery_integration_tests {
         let barrier = Arc::new(Barrier::new(2));
         let client = create_client(2, Some(barrier))?;
         let handle_a = client.handle;
-        let first =
-            std::thread::spawn(move || invoke_call(handle_a, "SearchCatalog", SEARCH_ARGS));
+        let first = std::thread::spawn(move || invoke_call(handle_a, "SearchCatalog", SEARCH_ARGS));
         let handle_b = client.handle;
         let second =
             std::thread::spawn(move || invoke_call(handle_b, "SearchCatalog", SEARCH_ARGS));
