@@ -28598,3 +28598,21 @@ This checkpoint records the maintainer's express governance decision and the pro
   - Release Core SDK `48362353735`: in_progress; Format completed/success and Clippy in_progress. Publish job skipped as intended.
 - Previous SHA `4633dc0...` runs are superseded and must not be treated as current acceptance evidence.
 - Next: inspect exact-head clippy/build/test/parity/license and Android/iOS smoke outcomes; if any fail, diagnose and fix in PR #11 before independent audit/review. PR remains Draft; no merge or release.
+
+
+### Batch 1 exact-code CI progress — 2026-12-10
+
+- Current PR #11 code head remains `bd696f9c01813efa3f4dabf1d883d7a3057988c3`; base `main` remains `ad3fdbad53710750e1bf7476bc66f18fcaf1cd69`.
+- Rust Fast CI run [48362654197](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654197): completed/success. Format, Clippy, workspace build/test, M8 fixture/package verifier, cargo-deny checks all passed.
+- Release Core SDK run [48362654447](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654447):
+  - Exact-source/parity/header/SPDX/package-generator/Gradle-license/fail-closed authorization/SBOM job `148513109065`: completed/success, including M1–M8.
+  - Publishing job `148513111963`: skipped as expected for a non-release PR.
+  - Child Android AAR build job `148514885897`: AAR build/inspection succeeded; resolved build dependency/tool inventory step in progress.
+  - Child iOS 15 XCFramework job `148514887289`: completed/success, workflow artifact uploaded.
+- Mobile Bindings CI run [48362654420](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654420):
+  - Android job `148513145560`: header verification, native/M8 tests, AAR build/inspection, KVM setup and Android Emulator + minified Release AAR smoke all completed/success; artifact upload completed. Job cleanup still in progress at last check.
+  - iOS 15 job `148513146300`: started; pinned header-generator installation in progress at last check; iOS native/M8, XCFramework and simulator lifecycle smoke steps not yet complete.
+- No current exact-head failures are reported. Do not mark Mobile Bindings CI green until both Android and iOS jobs complete successfully.
+- PR #11 remains Draft/open/unmerged. No tag or Release was created. No physical-device test is claimed; the Android check is emulator-based and iOS still requires simulator verification.
+- `docs/PARITY_ACCEPTANCE.md` has not yet been updated for this work item because the full Mobile Bindings CI exact-head evidence is incomplete. After all exact-head jobs pass, add one evidence addendum with the implementation code SHA, exact workflow URLs and regression inventory; then re-check workflows on the resulting docs-bearing PR head.
+- New regression inventory in the current candidate: signed request preserves Cookie/User-Agent/Content-Type/x-ss-stub plus signer header; short-filter Legacy route; mobile selectionsJSON alias; shared M8 guest-cookie parser; stale response-profile lost-update; direct VOD fallback envelope; playback signature override/protected duplicate headers; 120-episode/2,001-episode bounded list; ordinary catalog one-shot device-rejection recovery; concurrent recovery identity winner reuse; no immediate post-registration heartbeat; truncated callback table rejection; Close timeout cleanup.
