@@ -23180,3 +23180,45 @@ background_worker: NONE
 handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-progress-pr-bundle-c299bd7f.md
 next_task: >-
   DEVELOPER: refresh exact-head Mobile Bindings CI run 48255787044 and Release Core SDK branch-push run 48255778215. Confirm all required jobs/steps complete successfully, fetch any failure logs if a job fails, and download the exact-c299 branch-push release-candidate-bundle. Verify the complete 21-entry archive, 20 payload SHA256SUMS, nested AAR/XCFramework/docs/NOTICE/Android-license archives, provenance source SHA and push run ID. Do not reuse artifacts from prior SHAs. After all checks pass, write the final developer-to-AUDITOR handoff and checkpoint, then hand exact SHA c299bd7f91aedbfe5b50f992cb1ba84b638a0037 to independent AUDITOR for RGL-035 and retained-control re-review. Keep PR #9 DRAFT; no merge, tag, release, publication or DONE.
+
+
+---
+
+## Append-only DEVELOPER progress checkpoint — Mobile Bindings exact-head CI passed; branch-push iOS build remains active — 2026-12-09T08:02:36.133Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-MOBILE-CI-PASSED-C299BD7F
+recorded_at_utc: "2026-12-09T08:02:36.133Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: MOBILE_BINDINGS_CI_EXACT_SHA_VERIFICATION
+next_role: DEVELOPER
+status: PR_CI_AND_BUNDLE_VERIFIED_MOBILE_CI_GREEN_PUSH_IOS_PENDING
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 8fc2daa21c6e4e29fa3bc5c8afc86431a42306c4
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48255786925, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, conclusion: SUCCESS}
+  Release_Core_SDK_PR: {run_id: 48255786929, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, verify_job: 148137037213, android_job: 148138327788, ios_job: 148138327814, freeze_job: 148140140692, conclusion: SUCCESS, publish_guard: SKIPPED_EXPECTED_PR_GUARD}
+  Mobile_Bindings_CI_PR: {run_id: 48255787044, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, android_job: 148137185143, ios_job: 148137185596, conclusion: SUCCESS, all_steps: COMPLETED_SUCCESS}
+  Release_Core_SDK_branch_push: {run_id: 48255778215, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, verify_job: 148137006893, verify_conclusion: SUCCESS, android_job: 148138149254, android_conclusion: SUCCESS, ios_job: 148138149217, ios_status: IN_PROGRESS_AT_BUILD_AND_VALIDATE_XCFRAMEWORK, freeze_job: PENDING, publish_guard: SKIPPED_EXPECTED_NON_TAG_PUSH_GUARD}
+  all_run_head_shas_match_candidate: true
+  observed_failed_jobs_or_steps: NONE
+candidate_bundles:
+  PR: {artifact_id: 16260744971, run_id: 48255786929, bytes: 36569848, sha256: 1c7f7c60155a6669ab48d0791c115706d583213e0a5904dbd82a1b804d55547f, manifest_payloads: 20, all_payload_hashes: PASS, nested_archives: PASS}
+  branch_push: PENDING_IOS_BUILD_AND_FREEZE_ARTIFACT
+mobile_ci_artifacts:
+  Android_AAR: {artifact_id: 16261067803, digest: sha256:d165fa4c515d113c7ec2b3acfb9f82b65fbf23d056e46e8f4fcaf2fa13bd8085, job: 148137185143, conclusion: SUCCESS}
+  iOS_XCFramework: {artifact_id: 16259934833, digest: sha256:b8c494c9890068323fbc92e1eb82a9fa7e197093b54bbc3c2500e35e000243ca, job: 148137185596, conclusion: SUCCESS}
+owner_disposition: FOUR_RIGHTS_LICENSE_GATES_CLOSED_OWNER_ACCEPTED_UNVERIFIED; PUBLIC_RELEASE_NOT_AUTHORIZED
+android_inventory_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_EXECUTION_CLAIMED
+failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+next_task: >-
+  DEVELOPER: recheck Release Core SDK branch-push run 48255778215 for iOS job 148138149217 and freeze job. After all required jobs succeed, download the exact-c299 release-candidate-bundle from the branch-push run; validate exact 21 unique ZIP entries, 20 payload hashes, nested archives and provenance source SHA/run ID. If a job fails, fetch complete failed step/job logs and remediate as one batch on the existing PR. Then write a final developer-to-AUDITOR handoff and checkpoint for independent review of exact SHA c299bd7f91aedbfe5b50f992cb1ba84b638a0037. No merge, tag, publish or DONE.
