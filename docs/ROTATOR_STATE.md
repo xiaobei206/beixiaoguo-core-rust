@@ -21734,9 +21734,9 @@ candidate_paths: 12
 candidate_additions: 5125
 candidate_deletions: 29
 audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-ad7a9af8.md
-audit_report_blob_sha: PENDING_BLOB_SHA
+audit_report_blob_sha: ba57c34395b3db7f69262ab77321ca409e9f0d2e
 auditor_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-developer-ad7a9af8.md
-auditor_handoff_blob_sha: PENDING_BLOB_SHA
+auditor_handoff_blob_sha: d4ea737bc259d96f20121328460e3be381a3f76c
 audit_findings:
   p0: 0
   p1: 1
