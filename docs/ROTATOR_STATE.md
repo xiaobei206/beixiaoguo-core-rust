@@ -22346,3 +22346,58 @@ next_task: >-
   then hand that SHA to an independent AUDITOR. Keep PR #9 DRAFT and all four external
   rights/license gates OPEN. No merge/tag/publication/DONE.
 ```
+
+
+---
+
+## Developer checkpoint — RGL-030 remediation / exact-head CI recheck
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-RGL030-112c0c6-20261209031833
+recorded_at_utc: 2026-12-09T03:18:33Z
+role: DEVELOPER
+status: RGL030_IMPLEMENTED; EXACT_HEAD_CI_IN_PROGRESS; NOT_READY_FOR_AUDIT
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: cde1bfa7a601ec399acd155dd8697e9bc3586f02
+rotator_state_parent_tree_sha: 5dabe938b553a66cf11ccb61c67bc78d56e72d81
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2
+candidate_parent_sha: 101fe89845d910382e44676607468da5964fe60e
+candidate_commit_message: fix(release): reject Gradle coordinate ancestor symlinks
+candidate_diff_stats: {files: 3, additions: 577, deletions: 220}
+candidate_changed_paths:
+  - bindings/scripts/bounded_scan.py: +2/-2; blob=45a08acdc82a7adb4fd5fd5b645f99a72cfa84fa
+  - bindings/scripts/collect-gradle-license-inventory.py: +479/-218; blob=050a32bd427f436741c4ee1ef1b181be1e06a871
+  - bindings/scripts/test-gradle-license-inventory.py: +96/-0; blob=9c90026525c9a961168db184bd1541cba8a0dc7e
+previous_audit_sha: 92df91f08d5a611a3c72bac61bf8357760f8af43
+previous_audited_candidate_sha: 101fe89845d910382e44676607468da5964fe60e
+current_audit_sha: NONE_PENDING_EXACT_HEAD_CI
+current_reviewed_sha: NONE_PENDING_INDEPENDENT_AUDIT
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48219896982, head_sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2, status: COMPLETED, conclusion: SUCCESS}
+  release_core_sdk_pr: {run_id: 48219896905, head_sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2, status: IN_PROGRESS, verify_job: 148017088478, publish_guard_job: 148017090945, publish_guard: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  mobile_bindings_ci_pr: {run_id: 48219896976, head_sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2, status: IN_PROGRESS, android_job: 148017089035, ios_job: 148017088499}
+  release_core_sdk_branch_push: {run_id: 48219888801, head_sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2, status: IN_PROGRESS, verify_job: 148017061751, publish_guard_job: 148017063722, publish_guard: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+all_run_head_shas_match_candidate: true
+required_ci_complete_success: false
+release_rights_inventory_sha: edbed85a8a539a0e261c89db2c049d3b5f0bbbc8
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+failure_counters: {root_attempt_count: 222, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_validation: NOT_RUN; exact-SHA GitHub Actions verification pending
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-ci-recheck-112c0c6.md
+next_role: DEVELOPER
+next_task: >-
+  Re-read current GitHub refs and exact-head CI for 112c0c6338efe698f0ebc02c5aec544f0418abe2. Collect all failing job/step/logs and remediate in one batch if a required run fails. If all required Release Core SDK PR + branch-push and Mobile Bindings PR jobs succeed, hand the exact SHA to an independent AUDITOR with a fresh evidence report. Keep PR #9 DRAFT and all four external rights/license gates OPEN. No merge, tag, publication, approval/disposition records, branch-protection changes or DONE.
