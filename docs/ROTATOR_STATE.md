@@ -22746,3 +22746,70 @@ next_task: >-
   modify production code/tests and do not merge. Keep all external legal gates
   OPEN and PR #9 DRAFT. Forward to independent REVIEWER only if P0/P1 are zero.
 ```
+
+
+---
+
+## Append-only Developer checkpoint — owner-accepted rights disposition / exact candidate d9d2ac8 — 2026-12-09
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-CI-D9D2AC8-202612090615
+recorded_at_utc: 2026-12-09T06:15:00Z
+role_at_checkpoint: DEVELOPER
+last_completed_role: DEVELOPER
+next_role: AUDITOR
+status: OWNER_DISPOSITION_RECORDED; EXACT_HEAD_CI_GREEN; READY_FOR_INDEPENDENT_AUDIT
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: bc2a93afa8d83b19890ff6d292de7e3da2c437b0
+rotator_state_parent_tree_sha: bb5190cc0c7ef94b8e3af99c8c6661f9189e68bc
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+candidate_parent_sha: e0e409596ed8e7b67c0022abcb86ed610899753e
+candidate_commit_message: fix(release): reject contradictory rights inventory summary
+candidate_diff: {commits_ahead: 59, commits_behind: 0, files: 15, additions: 6257, deletions: 48}
+recent_candidate_failures_since_f86c199:
+  - {sha: f6908c87ceb7aa41ad11fc3a137bc89982d95c1a, release_pr_run: 48232312032, release_push_run: 48232305063, status: FAILED}
+  - {sha: 601015682d308d1044fa3285580dd6096b3fd6bc, release_pr_run: 48240575312, release_push_run: 48240570104, status: FAILED}
+  - {sha: bc2d1b16353b9a4c94543417f39d49e69c020639, release_pr_run: 48240680042, release_push_run: 48240669872, status: FAILED}
+  - {sha: e0e409596ed8e7b67c0022abcb86ed610899753e, release_pr_run: 48240779475, release_push_run: 48240769567, status: FAILED; test_open_summary_with_closed_gate_rows_is_rejected}
+failure_counters: {root_attempt_count: 227, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48241396864, head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b, status: COMPLETED, conclusion: SUCCESS, job_id: 148089067679}
+  release_core_sdk_pr: {run_id: 48241397055, head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b, status: COMPLETED, conclusion: SUCCESS, verify_job: 148089068705, android_job: 148090265166, ios_job: 148090265310, freeze_job: 148091641026, publish_guard: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  mobile_bindings_ci_pr: {run_id: 48241396885, head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b, status: COMPLETED, conclusion: SUCCESS, android_job: 148089258133, ios_job: 148089258537}
+  release_core_sdk_branch_push: {run_id: 48241388662, head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b, status: COMPLETED, conclusion: SUCCESS, verify_job: 148089041253, android_job: 148089877720, ios_job: 148089877682, freeze_job: 148091736117, publish_guard: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+all_run_head_shas_match_candidate: true
+all_required_jobs_and_steps_passed: true
+non_publishing_candidate_bundles:
+  pr_bundle: {run_id: 48241397055, artifact_id: 16253409852, size_bytes: 36566980, archive_digest: sha256:d78f5462f00ee491615eb4ae69f512677947c502ccbbc2df86cee3646fd9abda, independent_payload_verification: PENDING_AUDITOR}
+  branch_push_bundle: {run_id: 48241388662, artifact_id: 16254996264, size_bytes: 36566988, archive_digest: sha256:9386054b1af55956f95dee8e5c584ef6cd70da3a39df56eb0ffe74671bd3fa23, independent_payload_verification: PENDING_AUDITOR}
+release_rights_inventory_blob_sha: 6008966357ab7e5cc8e0befd7eeb4a1847b92766
+owner_disposition:
+  summary: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED
+  PM-FIXTURE-029_GLOBAL_AUDIT: CLOSED
+  resolved_build_tool_license_gate: CLOSED
+  NOTICE_ATTRIBUTION_GATE: CLOSED
+  independent_rights_or_license_verification_claimed: false
+  actual_public_release_authorized: false
+retained_external_uncertainty:
+  - RGL-001_SOURCE_RIGHTS_ACCEPTED_UNVERIFIED
+  - RGL-002_FIXTURE_PROVENANCE_ACCEPTED_UNVERIFIED
+  - RGL-004_BUILD_TOOL_LICENSE_NOTICE_ACCEPTED_UNVERIFIED
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-d9d2ac8.md
+next_task: >-
+  AUDITOR: independently verify live GitHub facts and exact candidate
+  d9d2ac8f8dc2adbd613a14e794304d2671817c7b, the complete current PR diff, RGL-031/RGL-032 remediation,
+  the owner-accepted-unverified release-gate changes, every exact-head CI
+  job/step, and both non-publishing release-candidate bundle artifacts listed
+  in handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-d9d2ac8.md. Produce a fresh audit report with evidence and P0/P1/P2
+  findings. Do not modify production code/tests or merge. If P0/P1 are zero,
+  hand off to independent REVIEWER. Respect the owner's instruction that the
+  four rights/license gates are CLOSED / OWNER-ACCEPTED UNVERIFIED; do not
+  misrepresent that disposition as independent legal verification.
