@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: REMEDIATION_CANDIDATE_READY_FOR_INDEPENDENT_AUDIT
-role: DEVELOPER
-last_completed_role: DEVELOPER
+status: INDEPENDENT_AUDIT_P0_P1_PASS_P2_REVIEW_REQUIRED
+role: REVIEWER
+last_completed_role: AUDITOR
 mode: RELEASE_PIPELINE_REMEDIATION
 milestone: POST_M8_RELEASE
 work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
@@ -13,9 +13,9 @@ authorization_to_resume: true
 same_root_failure_streak: 0
 
 latest_live_observation:
-  observed_at_utc: "2026-12-09T03:58:00Z"
+  observed_at_utc: "2026-12-09T04:08:00Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: fa7354aa53d37c0809f004101ea1a1f1c04584a2
+  rotator_state_head_before_checkpoint: 9378b6cfeae0340fbb8bd7e9cd641563db5ea2a0
   active_release_branch: rotator/release-pipeline-gates-20261208
   candidate_branch_head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
   active_pr:
@@ -37,8 +37,11 @@ latest_live_observation:
     open_pr_count: 1
     retired_refs_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
   remediation:
-    findings_implemented_pending_audit: [RGL-028_P1, RGL-029_P2]
-    previous_findings_preserved: [RGL-026_CLOSED_PENDING_RECHECK, RGL-027_CLOSED_PENDING_RECHECK]
+    findings_implemented_pending_audit: []
+    latest_audit_findings: {p0: 0, p1: 0, p2: 2}
+    findings_closed_by_audit: [RGL-026, RGL-027, RGL-028, RGL-029, RGL-030]
+    findings_open_for_reviewer: [RGL-031_P2, RGL-032_P2]
+    previous_findings_preserved: [RGL-026_CLOSED, RGL-027_CLOSED]
     existing_remote_remediation_commits_since_last_audit:
       - 556a07e90f4aa139f75dc1725030e164459a1f1d
       - 101fe89845d910382e44676607468da5964fe60e
@@ -162,10 +165,12 @@ previous_audit:
   reviewed_sha: ad7a9af8e6c85a78bf806df840a542dff89fca9a
   counts: {p0: 0, p1: 1, p2: 1}
   open_findings_from_previous_sha: [RGL-028_P1, RGL-029_P2]
-candidate_audit_report_path: PENDING_NEW_INDEPENDENT_AUDIT
-candidate_audit_reviewed_sha: PENDING_NEW_INDEPENDENT_AUDIT
-candidate_audit_decision: PENDING_NEW_INDEPENDENT_AUDIT
-candidate_review_decision: NOT_ELIGIBLE_PENDING_FRESH_INDEPENDENT_AUDIT_AND_EXTERNAL_RIGHTS_GATES
+candidate_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-775f705.md
+candidate_audit_report_blob_sha: 62612350efeccb7fb0ed6de2658b518a94f4e226
+candidate_audit_reviewed_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+candidate_audit_decision: TECHNICAL_P0_P1_PASS_P2_REVIEW_REQUIRED
+candidate_audit_findings: {p0: 0, p1: 0, p2: 2}
+candidate_review_decision: PENDING_INDEPENDENT_REVIEWER_DISPOSITION
 
 external_rights_license_gates:
   AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
@@ -193,19 +198,18 @@ active_milestone_branch: NONE
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
-next_role: AUDITOR
-handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-775f7059.md
-handoff_blob_sha: 403994c44851f75b08510c8f210e64c76c5e61c1
-handoff_commit_sha: b2bf067aa9e354d067eb8ee4f8f849f2e768dcd9
+next_role: REVIEWER
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-reviewer-775f705.md
+handoff_blob_sha: 18eb8bc3b205251ccd759b54c422ebf83d7a43e6
+handoff_commit_sha: PENDING_AUDIT_COMMIT_SHA
 next_task: >-
-  AUDITOR: independently inspect the full PR #9 candidate diff and exact code SHA 775f70598db88c1ca869bd033ac11e129fdd1a13.
-  Recheck RGL-028 Cargo portable ZIP path validation (explicit license_file, nested paths,
-  destination/final joined ZIP member names, diagnostics and regressions), RGL-029 Gradle
-  symlink enumeration omissions, RGL-026/RGL-027, prior RGL-011 through RGL-025 controls,
-  all KEEP/resource/FFI/security/license boundaries, exact-head CI and both bundle manifests,
-  payload hashes, provenance and nested archives. Do not modify production code/tests or merge.
-  Report P0/P1/P2 with evidence. P0/P1 findings return to DEVELOPER as one batch. Keep PR #9
-  OPEN/DRAFT and all four external rights/license gates OPEN; no merge/tag/publication/DONE.
+  REVIEWER: independently refresh main, rotator-state, PR #9 full diff/base/head, exact-SHA
+  Actions jobs/steps, audit report and both candidate bundles. Re-read all KEEP and external
+  rights/license gates. Explicitly disposition P2 findings RGL-031 (Gradle POM byte ceiling
+  and special-file open race) and RGL-032 (Cargo path-validation/copy TOCTOU), with owner,
+  target and validation condition if deferred. Return one remediation batch to DEVELOPER on
+  this same branch/PR if either finding must be fixed. No merge while any external gate is
+  OPEN; keep PR #9 DRAFT. No tag, publication, approval-file creation or DONE.
 
 
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
@@ -22496,3 +22500,32 @@ handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-ci-
 next_role: DEVELOPER
 next_task: >-
   Re-read live branch, PR, and all four exact-head CI runs for 775f70598db88c1ca869bd033ac11e129fdd1a13. Collect complete job/step conclusions. If a required step fails, collect all logs and make one batch remediation on the same branch/PR, then rerun CI on the new SHA. When Rust Fast CI, Release PR, Release branch-push, and Mobile Android/iOS checks are all green, verify applicable non-publishing candidate bundle evidence and create a fresh SHA-bound independent AUDITOR handoff. Keep PR #9 DRAFT/unmerged and all four external rights/license gates OPEN. No merge, tag, publication, release approval, license disposition or DONE.
+
+
+## Append-only Independent AUDITOR checkpoint — exact candidate 775f705
+
+- recorded_at_utc: 2026-12-09T04:08:00Z
+- role_completed: AUDITOR
+- role_next: REVIEWER
+- main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+- rotator_state_head_before_checkpoint: 9378b6cfeae0340fbb8bd7e9cd641563db5ea2a0
+- branch: rotator/release-pipeline-gates-20261208
+- PR: 9 OPEN_DRAFT_UNMERGED
+- base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+- code_sha_reviewed: 775f70598db88c1ca869bd033ac11e129fdd1a13
+- audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-775f705.md
+- audit_report_blob_sha: 62612350efeccb7fb0ed6de2658b518a94f4e226
+- handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-reviewer-775f705.md
+- handoff_blob_sha: 18eb8bc3b205251ccd759b54c422ebf83d7a43e6
+- decision: P0=0; P1=0; P2=2; technical P0/P1 PASS; REVIEWER disposition required
+- closed: RGL-026, RGL-027, RGL-028, RGL-029, RGL-030
+- new_P2: RGL-031 Gradle POM read lacks byte ceiling/nonblocking special-file defense; RGL-032 Cargo path validation/size check is not bound to the later copy handle
+- exact_head_CI: PR Rust Fast #48220775107 success; Release Core SDK PR #48220775104 success; Mobile Bindings PR #48220775164 success; Release Core SDK push #48220766957 success; all relevant job step summaries fetched; expected publish guards skipped
+- PR_bundle: artifact 16245652037; 36,569,856 bytes; SHA256 519638f0305f4ea9fa39faf923486d576d2067f4591d61a09e0dc95103755c7e; 20/20 payload hashes pass; nested archives valid
+- push_bundle: artifact 16245985697; 36,569,841 bytes; SHA256 f61691b74074370ec6237a13d7979eaa04b5553d362cb6285cbbd951b2efecb8; 20/20 payload hashes pass; nested archives valid
+- external_gates: AUD-M0-002 OPEN; PM-FIXTURE-029 OPEN; resolved_build_tool_license_gate OPEN; NOTICE_ATTRIBUTION_GATE OPEN
+- branch_protection: main reports protected=false; approval/disposition files absent on main
+- counters_preserved: root_attempt_count=222; strategy_switch_count=36; infra_failure_count=3; same_root_failure_streak=0; failure_group_id=RELEASE-RIGHTS-LICENSE-GATES-001
+- local_toolchain: UNAVAILABLE_CI_ONLY; no local Rust/Cargo/Gradle/Xcode claims
+- background_worker: NONE
+- no production code/tests modified; no merge/tag/release/publication/DONE
