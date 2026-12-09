@@ -14,7 +14,9 @@ import lzma
 import os
 import re
 import zlib
+import errno
 import struct
+import stat as stat_module
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
@@ -120,61 +122,258 @@ def parse_report(
     return report_hash
 
 
+
+
+def open_coordinate_cache_directory(
+    cache_root: Path, group: str, artifact: str, version: str
+) -> tuple[int | None, str | None]:
+    """Open the Maven coordinate beneath the configured root without following links.
+
+    The configured cache root is canonicalized once (it may itself be a configured
+    symlink). Every path component beneath that root is then opened relative to a
+    live directory descriptor with O_NOFOLLOW | O_DIRECTORY.
+    """
+    if (
+        not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+        or os.open not in getattr(os, "supports_dir_fd", set())
+        or os.stat not in getattr(os, "supports_dir_fd", set())
+    ):
+        return None, "safe no-follow directory traversal is unavailable on this platform"
+
+    directory_flags = (
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    )
+    current_fd: int | None = None
+    try:
+        try:
+            resolved_root = cache_root.resolve(strict=True)
+        except FileNotFoundError:
+            return None, "CACHE_DIRECTORY_NOT_FOUND"
+        except OSError as exc:
+            return None, f"cache root could not be resolved safely ({type(exc).__name__})"
+
+        current_fd = os.open(resolved_root.anchor, directory_flags)
+        for component in resolved_root.parts[1:]:
+            next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+            os.close(current_fd)
+            current_fd = next_fd
+
+        for label, component in (
+            ("group", group),
+            ("artifact", artifact),
+            ("version", version),
+        ):
+            safe_component_path = safe_portable_relative_path(component)
+            if safe_component_path is None or len(safe_component_path.parts) != 1:
+                return None, f"invalid Gradle cache {label} coordinate component omitted"
+            try:
+                component_stat = os.stat(
+                    component, dir_fd=current_fd, follow_symlinks=False
+                )
+            except FileNotFoundError:
+                return None, "CACHE_DIRECTORY_NOT_FOUND"
+            except OSError as exc:
+                return None, (
+                    f"Gradle cache {label} coordinate component could not be inspected "
+                    f"safely ({type(exc).__name__})"
+                )
+            if stat_module.S_ISLNK(component_stat.st_mode):
+                return None, (
+                    f"Gradle cache coordinate symlink omitted: {label} component {component}"
+                )
+            if not stat_module.S_ISDIR(component_stat.st_mode):
+                return None, f"Gradle cache {label} coordinate component is not a directory"
+            try:
+                next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+            except OSError as exc:
+                if exc.errno == errno.ELOOP:
+                    detail = f"Gradle cache coordinate symlink omitted: {label} component {component}"
+                else:
+                    detail = (
+                        f"Gradle cache {label} coordinate component could not be opened "
+                        f"safely ({type(exc).__name__})"
+                    )
+                return None, detail
+            opened_stat = os.fstat(next_fd)
+            if not stat_module.S_ISDIR(opened_stat.st_mode):
+                os.close(next_fd)
+                return None, f"Gradle cache {label} coordinate component is not a directory"
+            os.close(current_fd)
+            current_fd = next_fd
+
+        result_fd = current_fd
+        current_fd = None
+        return result_fd, None
+    except OSError as exc:
+        return None, f"Gradle cache root could not be traversed safely ({type(exc).__name__})"
+    finally:
+        if current_fd is not None:
+            os.close(current_fd)
+
+
+def directory_fd_path(directory_fd: int) -> Path | None:
+    """Return a path anchored to an already-open directory FD on Linux or macOS."""
+    for descriptor_root in (Path("/proc/self/fd"), Path("/dev/fd")):
+        candidate = descriptor_root / str(directory_fd)
+        try:
+            if candidate.is_dir():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def open_regular_file_beneath(
+    directory_fd: int, relative_parts: tuple[str, ...] | list[str]
+):
+    """Open a regular file relative to a trusted directory FD, rejecting every symlink."""
+    if not relative_parts:
+        return None, "empty relative cache file path"
+    if (
+        not hasattr(os, "O_NOFOLLOW")
+        or not hasattr(os, "O_DIRECTORY")
+        or os.open not in getattr(os, "supports_dir_fd", set())
+        or os.stat not in getattr(os, "supports_dir_fd", set())
+    ):
+        return None, "safe no-follow file traversal is unavailable on this platform"
+
+    directory_flags = (
+        os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    )
+    file_flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    current_fd = os.dup(directory_fd)
+    try:
+        for component in relative_parts[:-1]:
+            if safe_portable_relative_path(component) is None or "/" in component or "\\" in component:
+                return None, "unsafe parent path component omitted"
+            try:
+                component_stat = os.stat(
+                    component, dir_fd=current_fd, follow_symlinks=False
+                )
+                if stat_module.S_ISLNK(component_stat.st_mode) or not stat_module.S_ISDIR(component_stat.st_mode):
+                    return None, f"symlink/non-directory parent component omitted: {component}"
+                next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+            except OSError as exc:
+                return None, f"parent directory could not be opened without following links ({type(exc).__name__})"
+            os.close(current_fd)
+            current_fd = next_fd
+
+        leaf = relative_parts[-1]
+        if safe_portable_relative_path(leaf) is None or "/" in leaf or "\\" in leaf:
+            return None, "unsafe cache file name omitted"
+        try:
+            leaf_stat = os.stat(leaf, dir_fd=current_fd, follow_symlinks=False)
+            if stat_module.S_ISLNK(leaf_stat.st_mode) or not stat_module.S_ISREG(leaf_stat.st_mode):
+                return None, f"symlink/non-regular cache file omitted: {leaf}"
+            file_fd = os.open(leaf, file_flags, dir_fd=current_fd)
+        except OSError as exc:
+            return None, f"cache file could not be opened without following links ({type(exc).__name__})"
+        opened_stat = os.fstat(file_fd)
+        if not stat_module.S_ISREG(opened_stat.st_mode):
+            os.close(file_fd)
+            return None, f"non-regular cache file omitted: {leaf}"
+        return os.fdopen(file_fd, "rb"), None
+    finally:
+        os.close(current_fd)
+
+
+def sha256_open_file_and_rewind(handle) -> str:
+    digest = hashlib.sha256()
+    handle.seek(0)
+    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+        digest.update(chunk)
+    handle.seek(0)
+    return digest.hexdigest()
+
+
 def coordinate_cache_dir(cache_root: Path, group: str, artifact: str, version: str) -> Path:
-    # Gradle modules-2 cache uses the dotted Maven group ID as one directory.
+    # Kept for fixture/path construction; reads use the no-follow directory opener.
     return cache_root / group / artifact / version
 
 
-def find_pom(
-    cache_root: Path, group: str, artifact: str, version: str
-) -> tuple[Path | None, str]:
-    """Find a POM with deterministic incremental entry/depth/file budgets."""
-    version_dir = coordinate_cache_dir(cache_root, group, artifact, version)
-    if not version_dir.is_dir():
-        return None, "POM_NOT_FOUND"
+def find_pom(cache_root: Path, group: str, artifact: str, version: str):
+    """Find a POM with bounded scanning and no-follow coordinate/file traversal."""
+    version_fd, coordinate_error = open_coordinate_cache_directory(
+        cache_root, group, artifact, version
+    )
+    if version_fd is None:
+        if coordinate_error == "CACHE_DIRECTORY_NOT_FOUND":
+            return None, "POM_NOT_FOUND"
+        return None, f"POM_SCAN_INCOMPLETE: {coordinate_error}"
+
+    version_dir = directory_fd_path(version_fd)
+    if version_dir is None:
+        os.close(version_fd)
+        return None, "POM_SCAN_INCOMPLETE: descriptor-backed cache traversal is unavailable"
     pending_directories = [(version_dir, 0)]
     scanned_entries = 0
     scanned_poms = 0
-    first_pom: Path | None = None
+    first_pom_handle = None
+    first_pom_source = None
     expected_name = f"{artifact}-{version}.pom"
-    while pending_directories:
-        current_directory, depth = pending_directories.pop()
-        remaining_entries = MAX_POM_SCAN_ENTRIES_PER_COMPONENT - scanned_entries
-        entries, scan_error = bounded_sorted_scandir(current_directory, remaining_entries)
-        relative_directory = current_directory.relative_to(version_dir).as_posix() or "."
-        if scan_error is not None or entries is None:
-            return None, (
-                "POM_SCAN_INCOMPLETE: "
-                f"{MAX_POM_SCAN_ENTRIES_PER_COMPONENT}-entry cap or enumeration failure "
-                f"at {relative_directory}: {scan_error or 'bounded scan failed'}"
-            )
-        scanned_entries += len(entries)
-        child_directories = []
-        for entry in entries:
-            if entry.is_symlink:
-                continue
-            if entry.is_directory:
-                if depth >= MAX_POM_SCAN_DEPTH_PER_COMPONENT:
-                    return None, (
-                        "POM_SCAN_INCOMPLETE: "
-                        f"depth-{MAX_POM_SCAN_DEPTH_PER_COMPONENT} cap skipped "
-                        f"{entry.path.relative_to(version_dir).as_posix()}"
-                    )
-                child_directories.append((entry.path, depth + 1))
-                continue
-            if not entry.is_file or entry.path.suffix.lower() != ".pom":
-                continue
-            scanned_poms += 1
-            if scanned_poms > MAX_POM_FILES_PER_COMPONENT:
-                return None, f"POM_SCAN_INCOMPLETE: {MAX_POM_FILES_PER_COMPONENT}-POM file cap exceeded"
-            if entry.name == expected_name:
-                return entry.path, str(entry.path)
-            if first_pom is None:
-                first_pom = entry.path
-        pending_directories.extend(reversed(child_directories))
-    if first_pom is not None:
-        return first_pom, str(first_pom)
-    return None, "POM_NOT_FOUND"
+    try:
+        while pending_directories:
+            current_directory, depth = pending_directories.pop()
+            remaining_entries = MAX_POM_SCAN_ENTRIES_PER_COMPONENT - scanned_entries
+            entries, scan_error = bounded_sorted_scandir(current_directory, remaining_entries)
+            relative_directory = current_directory.relative_to(version_dir).as_posix() or "."
+            if scan_error is not None or entries is None:
+                if first_pom_handle is not None:
+                    first_pom_handle.close()
+                return None, (
+                    "POM_SCAN_INCOMPLETE: "
+                    f"{MAX_POM_SCAN_ENTRIES_PER_COMPONENT}-entry cap or enumeration failure "
+                    f"at {relative_directory}: {scan_error or 'bounded scan failed'}"
+                )
+            scanned_entries += len(entries)
+            child_directories = []
+            for entry in entries:
+                relative_path = entry.path.relative_to(version_dir)
+                relative_label = relative_path.as_posix()
+                if entry.is_symlink:
+                    if first_pom_handle is not None:
+                        first_pom_handle.close()
+                    return None, f"POM_SCAN_INCOMPLETE: symlink cache entry omitted: {relative_label}"
+                if entry.is_directory:
+                    if depth >= MAX_POM_SCAN_DEPTH_PER_COMPONENT:
+                        if first_pom_handle is not None:
+                            first_pom_handle.close()
+                        return None, (
+                            "POM_SCAN_INCOMPLETE: "
+                            f"depth-{MAX_POM_SCAN_DEPTH_PER_COMPONENT} cap skipped {relative_label}"
+                        )
+                    child_directories.append((entry.path, depth + 1))
+                    continue
+                if not entry.is_file or entry.path.suffix.lower() != ".pom":
+                    continue
+                scanned_poms += 1
+                if scanned_poms > MAX_POM_FILES_PER_COMPONENT:
+                    if first_pom_handle is not None:
+                        first_pom_handle.close()
+                    return None, f"POM_SCAN_INCOMPLETE: {MAX_POM_FILES_PER_COMPONENT}-POM file cap exceeded"
+                handle, open_error = open_regular_file_beneath(version_fd, relative_path.parts)
+                if handle is None:
+                    if first_pom_handle is not None:
+                        first_pom_handle.close()
+                    return None, f"POM_SCAN_INCOMPLETE: {relative_label}: {open_error}"
+                source = f"{group}/{artifact}/{version}/{relative_label}"
+                if entry.name == expected_name:
+                    if first_pom_handle is not None:
+                        first_pom_handle.close()
+                    return handle, source
+                if first_pom_handle is None:
+                    first_pom_handle = handle
+                    first_pom_source = source
+                else:
+                    handle.close()
+            pending_directories.extend(reversed(child_directories))
+
+        if first_pom_handle is not None:
+            return first_pom_handle, first_pom_source
+        return None, "POM_NOT_FOUND"
+    finally:
+        os.close(version_fd)
 
 
 def pom_license_metadata(
@@ -194,48 +393,64 @@ def pom_license_metadata(
     pom, pom_source = find_pom(cache_root, group, artifact, version)
     if pom is None:
         return "NOASSERTION", "", "", pom_source
-    try:
-        root = ET.parse(pom).getroot()
-    except (OSError, ET.ParseError):
-        return "NOASSERTION", "", sha256_file(pom), f"POM_UNREADABLE:{pom.name}"
 
-    license_names: list[str] = []
-    license_urls: list[str] = []
-    for node in root.iter():
-        if local_tag(node.tag) == "license":
-            name = child_text(node, "name")
-            url = child_text(node, "url")
-            if name:
-                license_names.append(name)
-            if url:
-                license_urls.append(url)
-    if license_names or license_urls:
-        return (
-            " OR ".join(sorted(set(license_names))) if license_names else "NOASSERTION",
-            ";".join(sorted(set(license_urls))),
-            sha256_file(pom),
-            str(pom),
-        )
+    with pom:
+        try:
+            pom_sha = sha256_open_file_and_rewind(pom)
+            root = ET.parse(pom).getroot()
+        except (OSError, ET.ParseError):
+            return "NOASSERTION", "", "", f"POM_UNREADABLE:{pom_source}"
 
-    parent = next((node for node in root if local_tag(node.tag) == "parent"), None)
-    if parent is None:
-        return "NOASSERTION", "", sha256_file(pom), f"{pom}:NO_LICENSE_METADATA"
-    parent_group = child_text(parent, "groupId")
-    parent_artifact = child_text(parent, "artifactId")
-    parent_version = child_text(parent, "version")
-    if not (parent_group and parent_artifact and parent_version):
-        return "NOASSERTION", "", sha256_file(pom), f"{pom}:PARENT_COORDINATE_INCOMPLETE"
-    license_names, license_urls, parent_sha, parent_source = pom_license_metadata(
-        cache_root, parent_group, parent_artifact, parent_version, seen, depth + 1
-    )
-    if license_names != "NOASSERTION" or license_urls:
-        return (
-            license_names,
-            license_urls,
-            sha256_file(pom),
-            f"INHERITED_FROM:{parent_source};PARENT_POM_SHA256:{parent_sha}",
+        license_names: list[str] = []
+        license_urls: list[str] = []
+        for node in root.iter():
+            if local_tag(node.tag) == "license":
+                name = child_text(node, "name")
+                url = child_text(node, "url")
+                if name:
+                    license_names.append(name)
+                if url:
+                    license_urls.append(url)
+        if license_names or license_urls:
+            return (
+                " OR ".join(sorted(set(license_names))) if license_names else "NOASSERTION",
+                ";".join(sorted(set(license_urls))),
+                pom_sha,
+                pom_source,
+            )
+
+        parent = next((node for node in root if local_tag(node.tag) == "parent"), None)
+        if parent is None:
+            return "NOASSERTION", "", pom_sha, f"{pom_source}:NO_LICENSE_METADATA"
+        parent_group = child_text(parent, "groupId")
+        parent_artifact = child_text(parent, "artifactId")
+        parent_version = child_text(parent, "version")
+        if not (parent_group and parent_artifact and parent_version):
+            return "NOASSERTION", "", pom_sha, f"{pom_source}:PARENT_COORDINATE_INCOMPLETE"
+
+        parent_license, parent_urls, parent_sha, parent_source = pom_license_metadata(
+            cache_root, parent_group, parent_artifact, parent_version, seen, depth + 1
         )
-    return "NOASSERTION", license_urls, sha256_file(pom), f"{pom}:NO_LICENSE_METADATA_OR_INHERITANCE"
+        if parent_license != "NOASSERTION" or parent_urls:
+            return (
+                parent_license,
+                parent_urls,
+                pom_sha,
+                f"INHERITED_FROM:{parent_source};PARENT_POM_SHA256:{parent_sha}",
+            )
+        if parent_source.startswith("POM_SCAN_INCOMPLETE:"):
+            return (
+                "NOASSERTION",
+                "",
+                pom_sha,
+                f"{pom_source}:PARENT_CHAIN_UNRESOLVED:{parent_source}",
+            )
+        return (
+            "NOASSERTION",
+            parent_urls,
+            pom_sha,
+            f"{pom_source}:NO_LICENSE_METADATA_OR_INHERITANCE:{parent_source}",
+        )
 
 
 def safe_archive_member_path(name: str) -> PurePosixPath | None:
@@ -265,14 +480,14 @@ def safe_component(value: str) -> str:
 def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
     """Count central-directory records incrementally, stopping at the supplied budget."""
     try:
-        file_size = path.stat().st_size
+        file_size = os.fstat(path.fileno()).st_size
         if file_size < _ZIP_EOCD_RECORD.size:
             return None
         tail_size = min(
             file_size,
             _ZIP_EOCD_RECORD.size + 65535 + _ZIP64_EOCD_LOCATOR_RECORD.size,
         )
-        with path.open("rb") as handle:
+        with os.fdopen(os.dup(path.fileno()), "rb") as handle:
             tail_start = file_size - tail_size
             handle.seek(tail_start)
             tail = handle.read(tail_size)
@@ -374,14 +589,13 @@ def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
 
 
 
-def iter_cached_archive_paths(version_dir: Path):
+def iter_cached_archive_paths(version_dir: Path, trusted_coordinate_fd: bool = False):
     """Yield bounded archive paths and visible omissions for every cache symlink.
 
-    Symlinks are never followed. Reporting them allows the caller to mark any
-    resulting LICENSE/NOTICE inventory incomplete instead of silently ignoring
-    potentially relevant files or directory subtrees.
+    When a verified coordinate FD is supplied, the /proc/self/fd path is a trusted
+    descriptor anchor rather than an untrusted cache symlink.
     """
-    if version_dir.is_symlink():
+    if not trusted_coordinate_fd and version_dir.is_symlink():
         yield None, f"{version_dir.name}: symlink cache version directory omitted"
         return
 
@@ -455,9 +669,42 @@ def read_zip_member_bounded(archive: ZipFile, info: ZipInfo) -> bytes:
 def collect_license_texts(
     cache_root: Path, group: str, artifact: str, version: str
 ) -> tuple[list[tuple[str, bytes]], str, list[str]]:
-    version_dir = coordinate_cache_dir(cache_root, group, artifact, version)
-    if not version_dir.is_dir():
-        return [], "ARTIFACT_CACHE_DIRECTORY_NOT_FOUND", []
+    version_fd, coordinate_error = open_coordinate_cache_directory(
+        cache_root, group, artifact, version
+    )
+    if version_fd is None:
+        if coordinate_error == "CACHE_DIRECTORY_NOT_FOUND":
+            return [], "ARTIFACT_CACHE_DIRECTORY_NOT_FOUND", []
+        return (
+            [],
+            "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_ARCHIVE_SCAN_TRUNCATED",
+            [
+                coordinate_error or "Gradle cache coordinate directory omitted",
+                "archive scan incomplete: exact uninspected LICENSE/NOTICE omission count is unknown",
+            ],
+        )
+    version_dir = directory_fd_path(version_fd)
+    if version_dir is None:
+        os.close(version_fd)
+        return (
+            [],
+            "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_ARCHIVE_SCAN_TRUNCATED",
+            [
+                "descriptor-backed cache traversal is unavailable",
+                "archive scan incomplete: exact uninspected LICENSE/NOTICE omission count is unknown",
+            ],
+        )
+    try:
+        return _collect_license_texts_from_version_dir(
+            version_dir, version_fd, group, artifact, version
+        )
+    finally:
+        os.close(version_fd)
+
+
+def _collect_license_texts_from_version_dir(
+    version_dir: Path, version_fd: int, group: str, artifact: str, version: str
+) -> tuple[list[tuple[str, bytes]], str, list[str]]:
     prefix = safe_component(f"{group}_{artifact}-{version}")
     collected: list[tuple[str, bytes]] = []
     total_bytes = 0
@@ -483,7 +730,7 @@ def collect_license_texts(
         if len(cap_omissions) < MAX_LICENSE_OMISSION_SAMPLES:
             cap_omissions.append(detail)
 
-    for package, enumeration_error in iter_cached_archive_paths(version_dir):
+    for package, enumeration_error in iter_cached_archive_paths(version_dir, trusted_coordinate_fd=True):
         if enumeration_error is not None:
             scan_truncated = True
             if package is None:
@@ -497,137 +744,151 @@ def collect_license_texts(
             scan_truncated = True
             record_scan_truncation("cache archive enumeration was incomplete")
             break
+        relative_package = package.relative_to(version_dir)
+        package_handle, open_error = open_regular_file_beneath(
+            version_fd, relative_package.parts
+        )
+        if package_handle is None:
+            scan_truncated = True
+            record_scan_truncation(
+                f"{package.name}: archive file omitted by no-follow cache traversal ({open_error})"
+            )
+            continue
         try:
-            archive_size = package.stat().st_size
-        except OSError:
-            scan_truncated = True
-            record_scan_truncation(
-                f"{package.name}: archive size could not be checked; ZIP scan skipped"
-            )
-            continue
-        if archive_size > MAX_COMPRESSED_ARCHIVE_BYTES:
-            scan_truncated = True
-            record_scan_truncation(
-                f"{package.name}: compressed archive size cap "
-                f"{MAX_COMPRESSED_ARCHIVE_BYTES} bytes exceeded ({archive_size} bytes); ZIP scan skipped"
-            )
-            continue
-        if scanned_archive_bytes + archive_size > MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES:
-            scan_truncated = True
-            record_scan_truncation(
-                f"{package.name}: component compressed-archive budget "
-                f"{MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES} bytes would be exceeded; "
-                "this and later archives were not scanned"
-            )
-            break
-        scanned_archive_bytes += archive_size
+            try:
+                archive_size = os.fstat(package_handle.fileno()).st_size
+            except OSError:
+                scan_truncated = True
+                record_scan_truncation(
+                    f"{package.name}: archive size could not be checked; ZIP scan skipped"
+                )
+                continue
+            if archive_size > MAX_COMPRESSED_ARCHIVE_BYTES:
+                scan_truncated = True
+                record_scan_truncation(
+                    f"{package.name}: compressed archive size cap "
+                    f"{MAX_COMPRESSED_ARCHIVE_BYTES} bytes exceeded ({archive_size} bytes); ZIP scan skipped"
+                )
+                continue
+            if scanned_archive_bytes + archive_size > MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES:
+                scan_truncated = True
+                record_scan_truncation(
+                    f"{package.name}: component compressed-archive budget "
+                    f"{MAX_COMPONENT_COMPRESSED_ARCHIVE_BYTES} bytes would be exceeded; "
+                    "this and later archives were not scanned"
+                )
+                break
+            scanned_archive_bytes += archive_size
 
-        remaining_members = MAX_ZIP_MEMBERS_PER_COMPONENT - scanned_zip_members
-        member_count = zip_archive_member_count(package, remaining_members)
-        if member_count is None:
-            scan_truncated = True
-            record_scan_truncation(
-                f"{package.name}: ZIP central-directory member count could not be safely verified; archive scan skipped"
-            )
-            continue
-        if member_count > remaining_members:
-            scan_truncated = True
-            record_scan_truncation(
-                f"{package.name}: ZIP member scan cap {MAX_ZIP_MEMBERS_PER_COMPONENT} "
-                "would be exceeded; archive not opened and remaining archives not scanned"
-            )
-            break
+            remaining_members = MAX_ZIP_MEMBERS_PER_COMPONENT - scanned_zip_members
+            member_count = zip_archive_member_count(package_handle, remaining_members)
+            if member_count is None:
+                scan_truncated = True
+                record_scan_truncation(
+                    f"{package.name}: ZIP central-directory member count could not be safely verified; archive scan skipped"
+                )
+                continue
+            if member_count > remaining_members:
+                scan_truncated = True
+                record_scan_truncation(
+                    f"{package.name}: ZIP member scan cap {MAX_ZIP_MEMBERS_PER_COMPONENT} "
+                    "would be exceeded; archive not opened and remaining archives not scanned"
+                )
+                break
 
-        try:
-            with ZipFile(package) as archive:
-                members = archive.infolist()
-                if len(members) != member_count:
-                    scan_truncated = True
-                    record_scan_truncation(
-                        f"{package.name}: ZIP member count changed during bounded preflight; "
-                        "archive and later archives were not scanned"
-                    )
-                    break
-                scanned_zip_members += member_count
-                for info in sorted(members, key=lambda item: item.filename.lower()):
-                    is_directory = info.is_dir()
-                    member_name = (
-                        info.filename[:-1]
-                        if is_directory and info.filename.endswith("/")
-                        else info.filename
-                    )
-                    member_path = safe_archive_member_path(member_name)
-                    if member_path is None:
-                        unsafe_member_count += 1
-                        continue
-                    if is_directory or not is_license_notice_path(member_name):
-                        continue
-                    if info.file_size > MAX_LICENSE_FILE_BYTES:
-                        record_cap_omission(
-                            "per-file",
-                            f"{package.name}!/{member_name}: per-file size cap "
-                            f"{MAX_LICENSE_FILE_BYTES} bytes exceeded ({info.file_size} bytes)",
-                        )
-                        continue
-                    if len(collected) >= MAX_LICENSE_FILES_PER_COMPONENT:
-                        record_cap_omission(
-                            "file-count",
-                            f"{package.name}!/{member_name}: file-count cap "
-                            f"{MAX_LICENSE_FILES_PER_COMPONENT} reached",
-                        )
-                        continue
-                    if total_bytes + info.file_size > MAX_COMPONENT_LICENSE_BYTES:
-                        record_cap_omission(
-                            "aggregate-byte",
-                            f"{package.name}!/{member_name}: aggregate-byte cap "
-                            f"{MAX_COMPONENT_LICENSE_BYTES} bytes would be exceeded",
-                        )
-                        continue
-                    try:
-                        data = read_zip_member_bounded(archive, info)
-                    except (
-                        BadZipFile,
-                        EOFError,
-                        OSError,
-                        KeyError,
-                        RuntimeError,
-                        ValueError,
-                        lzma.LZMAError,
-                        zlib.error,
-                    ) as exc:
+            try:
+                with ZipFile(package_handle) as archive:
+                    members = archive.infolist()
+                    if len(members) != member_count:
                         scan_truncated = True
                         record_scan_truncation(
-                            f"{package.name}!/{member_name}: candidate LICENSE/NOTICE member "
-                            f"could not be read safely ({type(exc).__name__}); archive scan is incomplete"
+                            f"{package.name}: ZIP member count changed during bounded preflight; "
+                            "archive and later archives were not scanned"
                         )
                         break
-                    if not data:
-                        continue
-                    if b"\x00" in data[:2048]:
-                        continue
-                    archive_root = (
-                        PurePosixPath("gradle-third-party")
-                        / prefix
-                        / safe_component(package.name)
-                    )
-                    outer_path = archive_root / member_path
-                    arcname = outer_path.as_posix()
-                    validated_outer = safe_archive_member_path(arcname)
-                    if (
-                        validated_outer is None
-                        or validated_outer.parts[:len(archive_root.parts)] != archive_root.parts
-                    ):
-                        unsafe_member_count += 1
-                        continue
-                    collected.append((arcname, data))
-                    total_bytes += len(data)
-        except (BadZipFile, OSError, RuntimeError, ValueError):
-            scan_truncated = True
-            record_scan_truncation(
-                f"{package.name}: ZIP archive could not be read safely; archive scan is incomplete"
-            )
-            continue
+                    scanned_zip_members += member_count
+                    for info in sorted(members, key=lambda item: item.filename.lower()):
+                        is_directory = info.is_dir()
+                        member_name = (
+                            info.filename[:-1]
+                            if is_directory and info.filename.endswith("/")
+                            else info.filename
+                        )
+                        member_path = safe_archive_member_path(member_name)
+                        if member_path is None:
+                            unsafe_member_count += 1
+                            continue
+                        if is_directory or not is_license_notice_path(member_name):
+                            continue
+                        if info.file_size > MAX_LICENSE_FILE_BYTES:
+                            record_cap_omission(
+                                "per-file",
+                                f"{package.name}!/{member_name}: per-file size cap "
+                                f"{MAX_LICENSE_FILE_BYTES} bytes exceeded ({info.file_size} bytes)",
+                            )
+                            continue
+                        if len(collected) >= MAX_LICENSE_FILES_PER_COMPONENT:
+                            record_cap_omission(
+                                "file-count",
+                                f"{package.name}!/{member_name}: file-count cap "
+                                f"{MAX_LICENSE_FILES_PER_COMPONENT} reached",
+                            )
+                            continue
+                        if total_bytes + info.file_size > MAX_COMPONENT_LICENSE_BYTES:
+                            record_cap_omission(
+                                "aggregate-byte",
+                                f"{package.name}!/{member_name}: aggregate-byte cap "
+                                f"{MAX_COMPONENT_LICENSE_BYTES} bytes would be exceeded",
+                            )
+                            continue
+                        try:
+                            data = read_zip_member_bounded(archive, info)
+                        except (
+                            BadZipFile,
+                            EOFError,
+                            OSError,
+                            KeyError,
+                            RuntimeError,
+                            ValueError,
+                            lzma.LZMAError,
+                            zlib.error,
+                        ) as exc:
+                            scan_truncated = True
+                            record_scan_truncation(
+                                f"{package.name}!/{member_name}: candidate LICENSE/NOTICE member "
+                                f"could not be read safely ({type(exc).__name__}); archive scan is incomplete"
+                            )
+                            break
+                        if not data:
+                            continue
+                        if b"\x00" in data[:2048]:
+                            continue
+                        archive_root = (
+                            PurePosixPath("gradle-third-party")
+                            / prefix
+                            / safe_component(package.name)
+                        )
+                        outer_path = archive_root / member_path
+                        arcname = outer_path.as_posix()
+                        validated_outer = safe_archive_member_path(arcname)
+                        if (
+                            validated_outer is None
+                            or validated_outer.parts[:len(archive_root.parts)] != archive_root.parts
+                        ):
+                            unsafe_member_count += 1
+                            continue
+                        collected.append((arcname, data))
+                        total_bytes += len(data)
+            except (BadZipFile, OSError, RuntimeError, ValueError):
+                scan_truncated = True
+                record_scan_truncation(
+                    f"{package.name}: ZIP archive could not be read safely; archive scan is incomplete"
+                )
+                continue
 
+
+        finally:
+            package_handle.close()
     if cache_symlink_omission_count:
         remaining_sample_slots = max(0, MAX_LICENSE_OMISSION_SAMPLES - len(cap_omissions))
         cap_omissions.extend(cache_symlink_omission_samples[:remaining_sample_slots])

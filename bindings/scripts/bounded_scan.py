@@ -76,8 +76,8 @@ def bounded_sorted_scandir(directory: Path, remaining_entries: int) -> tuple[lis
                     return None, f"directory entry cap {remaining_entries} exceeded"
                 try:
                     is_symlink = entry.is_symlink()
-                    is_directory = entry.is_dir(follow_symlinks=True)
-                    is_file = entry.is_file(follow_symlinks=True)
+                    is_directory = entry.is_dir(follow_symlinks=False)
+                    is_file = entry.is_file(follow_symlinks=False)
                 except OSError:
                     return None, "directory entry type could not be inspected"
                 children.append(ScannedEntry(entry.name, Path(entry.path), is_directory, is_file, is_symlink))

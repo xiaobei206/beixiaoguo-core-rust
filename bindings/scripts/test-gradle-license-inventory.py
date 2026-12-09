@@ -694,6 +694,102 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             "license_text_status": status,
         }))
 
+    def test_symlinked_group_artifact_and_version_ancestors_are_rejected_without_reads(self):
+        for ancestor in ("group", "artifact", "version"):
+            with self.subTest(ancestor=ancestor), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                cache = root / "cache"
+                outside = root / "outside-coordinate"
+                if ancestor == "group":
+                    cache.mkdir()
+                    (cache / "org.example").symlink_to(outside, target_is_directory=True)
+                    external_version = outside / "demo-lib" / "1.2.3"
+                elif ancestor == "artifact":
+                    (cache / "org.example").mkdir(parents=True)
+                    (cache / "org.example" / "demo-lib").symlink_to(
+                        outside, target_is_directory=True
+                    )
+                    external_version = outside / "1.2.3"
+                else:
+                    (cache / "org.example" / "demo-lib").mkdir(parents=True)
+                    (cache / "org.example" / "demo-lib" / "1.2.3").symlink_to(
+                        outside, target_is_directory=True
+                    )
+                    external_version = outside
+
+                hash_dir = external_version / "hash-a"
+                hash_dir.mkdir(parents=True)
+                (hash_dir / "demo-lib-1.2.3.pom").write_text(
+                    "<project><licenses><license><name>EXTERNAL-MIT</name></license></licenses></project>",
+                    encoding="utf-8",
+                )
+                for suffix in (".jar", ".aar", ".zip"):
+                    with ZipFile(hash_dir / f"external{suffix}", "w", ZIP_DEFLATED) as archive:
+                        archive.writestr(
+                            "META-INF/LICENSE",
+                            f"external {ancestor} LICENSE bytes must not be read",
+                        )
+                        archive.writestr(
+                            "META-INF/NOTICE.txt",
+                            f"external {ancestor} NOTICE bytes must not be read",
+                        )
+
+                with (
+                    patch.object(MODULE.ET, "parse", wraps=MODULE.ET.parse) as parse_pom,
+                    patch.object(MODULE, "ZipFile", wraps=ZipFile) as open_archive,
+                ):
+                    declared, urls, pom_hash, pom_source = MODULE.pom_license_metadata(
+                        cache, "org.example", "demo-lib", "1.2.3"
+                    )
+                    texts, status, omissions = MODULE.collect_license_texts(
+                        cache, "org.example", "demo-lib", "1.2.3"
+                    )
+
+                self.assertEqual(declared, "NOASSERTION")
+                self.assertEqual(pom_hash, "")
+                self.assertIn("POM_SCAN_INCOMPLETE", pom_source)
+                self.assertEqual(texts, [])
+                self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+                self.assertTrue(any("symlink" in item.lower() for item in omissions), omissions)
+                self.assertTrue(MODULE.row_needs_independent_disposition({
+                    "license_declared": declared,
+                    "license_text_status": status,
+                }))
+                parse_pom.assert_not_called()
+                open_archive.assert_not_called()
+
+    def test_parent_pom_inheritance_rejects_symlinked_group_ancestor(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cache = root / "cache"
+            child_pom_dir = cache / "com.child" / "child-lib" / "1.0.0" / "hash-a"
+            child_pom_dir.mkdir(parents=True)
+            (child_pom_dir / "child-lib-1.0.0.pom").write_text(
+                "<project><parent><groupId>org.parent</groupId>"
+                "<artifactId>parent-lib</artifactId><version>9.0.0</version></parent></project>",
+                encoding="utf-8",
+            )
+
+            outside_parent = root / "outside-parent"
+            parent_pom_dir = outside_parent / "parent-lib" / "9.0.0" / "hash-a"
+            parent_pom_dir.mkdir(parents=True)
+            (parent_pom_dir / "parent-lib-9.0.0.pom").write_text(
+                "<project><licenses><license><name>EXTERNAL-PARENT-MIT</name></license></licenses></project>",
+                encoding="utf-8",
+            )
+            (cache / "org.parent").symlink_to(outside_parent, target_is_directory=True)
+
+            with patch.object(MODULE.ET, "parse", wraps=MODULE.ET.parse) as parse_pom:
+                declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                    cache, "com.child", "child-lib", "1.0.0"
+                )
+
+        self.assertEqual(declared, "NOASSERTION")
+        self.assertEqual(len(pom_hash), 64)
+        self.assertIn("PARENT_CHAIN_UNRESOLVED", source)
+        self.assertIn("POM_SCAN_INCOMPLETE", source)
+        self.assertEqual(parse_pom.call_count, 1)
+
     def test_missing_cache_metadata_is_recorded_not_hidden(self):
         with tempfile.TemporaryDirectory() as temp:
             cache = Path(temp)
