@@ -20851,3 +20851,107 @@ next_task: >-
   remaining license/right obligations. Then persist a fresh exact-SHA Developer-to-Auditor handoff.
   Keep PR #9 Draft and all external rights/license gates Open; do not merge, tag, publish, close
   gates, create approval/disposition files, or mark DONE.
+
+
+---
+
+## Append-only exact-head CI poll checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-CI-POLL-7A140E17-20261209T0005Z
+recorded_at_utc: "2026-12-09T00:05:00Z"
+role_at_checkpoint: DEVELOPER
+status: EXACT_HEAD_VERIFY_JOBS_GREEN_PLATFORM_BUILDS_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 0b9996ef0b85572793cd36f3a95bb2213ce5e0a9
+rotator_state_blob_before_write: 2f4d32a14505e236c18e2818ebca1fb1700e75b5
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+code_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+patch_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+candidate_release_workflow_blob_sha: 42f7ca15bb9cbf8f0d89600ecb787e0d3d247556
+remote_branch_inventory:
+  main: 8e713ab94963be450059e11098081e382c3ea08a
+  rotator-state_parent: 0b9996ef0b85572793cd36f3a95bb2213ce5e0a9
+  active_milestone_branch: NONE_RELEASE_REMEDIATION_WORK_ITEM
+  active_release_remediation_branch: rotator/release-pipeline-gates-20261208
+  retired_merged_refs:
+    - {branch: rotator/m6-runtime-rpc-20261207, pr: 6, state: CLOSED_MERGED, merge_sha: cc506ea971d3c4599c87c7f04a8f02de94a52d37}
+    - {branch: rotator/m7-ffi-mobile-bindings-20261207, pr: 7, state: CLOSED_MERGED, merge_sha: 5bf7a6325001b95307760f2cfc32022947fa1570}
+    - {branch: rotator/m8-full-audit-release-gates-20261208, pr: 8, state: CLOSED_MERGED, merge_sha: 8b1805a2a188476d87bc29cfab76491b77c0c921}
+  open_prs: [9]
+  cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48192161240, job_id: 147922510367, status: COMPLETED_SUCCESS, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a}
+  release_core_sdk_pr:
+    run_id: 48192161376
+    verify_job: {id: 147922510481, status: COMPLETED_SUCCESS}
+    android_job: {id: 147923753859, status: IN_PROGRESS, current_step: "Build and inspect release AAR"}
+    ios_job: {id: 147923753293, status: IN_PROGRESS, current_step: "Build and validate iOS 15 device/simulator XCFramework"}
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  release_core_sdk_push:
+    run_id: 48192149912
+    verify_job: {id: 147922474738, status: COMPLETED_SUCCESS}
+    android_job: {id: 147923821908, status: IN_PROGRESS, current_step: "Build and inspect release AAR"}
+    ios_job: {id: 147923821785, status: IN_PROGRESS, current_step: "Build and validate iOS 15 device/simulator XCFramework"}
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  mobile_bindings_ci_pr:
+    run_id: 48192161243
+    android_job: {id: 147922673718, status: IN_PROGRESS, current_step: "Build and inspect Android AAR"}
+    ios_job: {id: 147922674040, status: IN_PROGRESS, current_step: "Build and inspect iOS 15 XCFramework"}
+    completed_steps_so_far: header_symbol_verification_and_M8_fixture_contract_tests_success
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  publish_only_jobs: SKIPPED_EXPECTED_NON_PUBLISHING_GUARD
+  failed_steps_observed: NONE
+candidate_bundle:
+  current_sha_bundle: NOT_YET_AVAILABLE
+  current_sha_release_metadata_artifacts:
+    - {artifact_id: 16231233514, run_id: 48192149912, status: METADATA_ONLY_NOT_ACCEPTANCE_BUNDLE}
+    - {artifact_id: 16230713885, run_id: 48192161376, status: METADATA_ONLY_NOT_ACCEPTANCE_BUNDLE}
+  prior_sha_bundles_are_not_acceptance_evidence: true
+  bundle_verification: NOT_STARTED_PENDING_ALL_PLATFORM_JOBS
+
+audit_sha: PENDING_FRESH_AUDIT_OF_7A140E17
+reviewed_sha: NONE
+review_decision: NOT_ELIGIBLE_PENDING_PLATFORM_CI_AND_CURRENT_SHA_BUNDLE
+uncompleted_items:
+  - Re-query all four exact-head runs and inspect all required jobs/steps until release PR, push and Mobile Bindings CI are completed/success on this exact SHA.
+  - If any required step fails, collect its full job log and repair all known engineering failures in one batch on the existing branch/PR; do not reset counters.
+  - After platform jobs finish, inspect the exact-SHA release-candidate-bundle artifact, provenance, exact payload manifest, every SHA-256, nested archives, toolchain inventories, and the still-open rights/license obligations.
+  - Persist a fresh exact-SHA Developer-to-Auditor handoff only after all required exact-head CI passes and bundle verification completes.
+  - Keep all four external gates OPEN, RGL-001/RGL-002/RGL-004 unresolved, PR #9 Draft and unmerged; no merge, tag, publication, approval/disposition file creation, gate closure or DONE.
+failure_counters:
+  root_attempt_count: 221
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+merge_release_tag_publication_authorized: false
+done_authorized: false
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue polling the exact candidate SHA 7a140e176c15d15cd770862b0c43eea859711f0a.
+  Wait for the Android AAR and iOS 15 XCFramework jobs in Release Core SDK PR/push workflows
+  and both Mobile Bindings CI jobs to complete. Collect complete logs for any failure and
+  fix all known engineering causes as one remediation batch on this same branch/PR. After all
+  required jobs pass, independently verify the new release-candidate-bundle artifact built from
+  this exact SHA, every manifest path and SHA-256, nested archives and provenance, then hand off
+  to an independent AUDITOR. Keep PR #9 Draft, the four external rights/license gates Open,
+  and do not merge, tag, publish, create approval/disposition records or mark DONE.
