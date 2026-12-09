@@ -20660,3 +20660,103 @@ next_task: >-
   every payload SHA-256 and nested archive integrity; then persist a fresh
   SHA-bound handoff to independent AUDITOR. Keep the PR DRAFT and all four external
   gates OPEN; no merge/tag/publication/approval/gate closure/DONE.
+
+
+---
+
+## Append-only Developer RCA and exact-head CI checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-DOWNLOADLOCATION-7A140E17
+recorded_at_utc: "2026-12-09T00:02:00Z"
+role_at_checkpoint: DEVELOPER
+status: REMEDIATION_COMMITTED_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 760d3a265455bb7a09d4960cfc240df3c9fb7f80
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+previous_candidate_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+candidate_pr_head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+code_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+patch_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+candidate_blob_shas:
+  bindings/scripts/spdx_sbom.py: 236cf12bad860dc9273088df900b1df1e9519f3e
+  bindings/scripts/package-headers-docs.sh: 76b849dc585d31c3b72afc456833ba858bf69145
+  bindings/scripts/test-spdx-sbom.py: cf1ff88c455794df1c26cde9f181bc0bd47c5b87
+  bindings/scripts/test-package-headers-docs.sh: 8fc60aa817860f0e54f6adb689b6aa696c658d3f
+root_cause_analysis:
+  failed_exact_sha: 579d8a113f3002dbd2dc1f766ab3339e81d212be
+  PR_run: {run_id: 48191409020, job_id: 147919887241, failed_step: "Test release package generator", step_number: 23}
+  branch_push_run: {run_id: 48191401718, job_id: 147919862422, failed_step: "Test release package generator", step_number: 23}
+  error: "official SPDX 2.3 validation failed: package download_location must be a valid URL or download location according to the specification, but is registry+https://github.com/rust-lang/crates.io-index"
+  classification: ENGINEERING_FAILURE_NOT_INFRASTRUCTURE
+  cause: >-
+    SPDX 2.3 validates package downloadLocation as a valid artifact URL or an
+    allowed special value. Cargo metadata source values are registry/index
+    source identifiers such as registry+https://github.com/rust-lang/crates.io-index,
+    not package-specific artifact download URLs. Writing that source identifier
+    directly to downloadLocation caused repeated validation errors for registry packages.
+  remediation: >-
+    The new spdx_download_location_for_cargo_source helper emits NOASSERTION until
+    a verified package artifact URL is available; exact Cargo source provenance remains
+    in cargo-license-inventory.tsv. The packager now calls this helper. Added SPDX
+    helper tests for registry, git and workspace/null sources, a negative full-document
+    test proving registry+ is rejected as a downloadLocation, and a package-generator
+    assertion that synthetic registry sources never appear as SPDX download URLs.
+    No tests/assertions were removed or weakened. Commit 7a140e176c15d15cd770862b0c43eea859711f0a is one atomic commit on the existing branch/PR.
+exact_head_ci:
+  candidate_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  rust_fast_ci_pr: {run_id: 48192161240, job_id: 147922510367, status: IN_PROGRESS, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a}
+  release_core_sdk_pr: {run_id: 48192161376, job_id: 147922510481, status: IN_PROGRESS, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a}
+  release_core_sdk_push: {run_id: 48192149912, job_id: 147922474738, status: IN_PROGRESS, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a}
+  mobile_bindings_ci_pr: {run_id: 48192161243, status: PENDING, jobs_returned_by_actions_api: 0, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a}
+  publish_only_jobs: SKIPPED_EXPECTED_NON_PUBLISHING_GUARDS
+candidate_bundle:
+  current_sha_bundle: NOT_YET_AVAILABLE_RELEASE_FREEZE_PENDING
+  prior_sha_bundles_are_not_acceptance_evidence: true
+audit_sha: PENDING_FRESH_AUDIT_OF_7A140E17
+reviewed_sha: NONE
+review_decision: NOT_ELIGIBLE_PENDING_EXACT_HEAD_CI_AND_FRESH_AUDIT
+uncompleted_items:
+  - Exact-head Rust Fast CI, Release Core SDK PR/push checks, and Mobile Bindings CI Android/iOS jobs must complete successfully on 7a140e176c15d15cd770862b0c43eea859711f0a.
+  - Inspect all current-head job/step conclusions and full logs for any failures; batch-fix engineering failures on the existing branch/PR without resetting counters.
+  - After verification and platform jobs succeed, independently inspect the frozen bundle from this exact source SHA, including provenance, exact payload manifest, every payload SHA-256, nested AAR/XCFramework/docs/notices/license archives and unresolved rights evidence.
+  - Persist a new Developer-to-Auditor handoff bound to the exact accepted code SHA once CI and bundle checks are complete.
+  - All four external rights/license gates remain OPEN and RGL-001/RGL-002/RGL-004 remain unresolved; no merge, tag, publication, approval/disposition file creation, gate closure or DONE.
+failure_counters:
+  root_attempt_count: 221
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+merge_release_tag_publication_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue against exact candidate SHA 7a140e176c15d15cd770862b0c43eea859711f0a only.
+  Re-query the four listed workflow runs and enumerate every job/step. The Release Core SDK PR and
+  push verifiers must reach success, and Rust Fast CI plus Android/iOS Mobile Bindings CI must be
+  completed/success for this exact SHA. For any failure, fetch complete job logs and apply one
+  complete remediation batch on the existing branch/PR, preserving historical counters. After
+  all required CI succeeds, inspect the newly frozen non-publishing release bundle, check its
+  provenance/source SHA, exact payload manifest set, each payload SHA-256, nested archives and
+  unresolved rights/license evidence, then hand off this exact SHA to an independent AUDITOR.
+  Keep PR #9 DRAFT and all four external gates OPEN. Do not merge, tag, publish, create approval
+  files, close gates or mark DONE.
