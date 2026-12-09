@@ -28554,3 +28554,20 @@ role_handoff:
   next_session_trigger: CORE_NEXT_SESSION_TRIGGER_8246
 
 This checkpoint records the maintainer's express governance decision and the proposed implementation. RGL-037 is not considered closed on main until PR #10 passes CI, independent audit/review and merge. No branch protection was configured, no exact release SHA/tag was selected, and no tag, public Release or DONE transition was performed.
+
+
+---
+
+## Developer checkpoint — full-source audit remediation Batch 1 (2026-12-10)
+
+- Previous release-governance remediation PR #10 is now merged. Its exact main merge commit is `ad3fdbad53710750e1bf7476bc66f18fcaf1cd69`; PR #10 head was `756dc8f425728bb80c0822aa2edf963209203d5f`. The prior checkpoint above is historical and must not be treated as the current open-PR state.
+- New work item: `FULL-CODE-AUDIT-REMEDIATION-001`.
+- Baseline: `main@ad3fdbad53710750e1bf7476bc66f18fcaf1cd69`.
+- Scope: one atomic Batch 1 remediation for Gemini full-source audit findings (4 P0 + 7 P1), including focused regression tests. Preserve all existing KEEP contracts and do not edit `fixtures/m1`–`fixtures/m8` or `fixtures/m8/fixture_manifest.json` unless an independently justified fixture change is required.
+- Planned single work branch: `rotator/full-audit-remediation-20261210`.
+- Planned delivery: one PR to `main`; no release/tag creation is authorized by this work item.
+- No code commit or PR exists yet at the time of this checkpoint. No current open PR was found when this work item was initialized.
+- P0-4 workflow `.github/workflows/rotator-format-m2.yml` was verified present on the baseline main with `contents: write`, `actions: write`, and direct `git push origin HEAD:main`; delete it in this remediation batch.
+- Local Rust toolchain execution is unavailable in this execution environment. Do not claim local `cargo fmt`, `clippy`, `build`, `test`, `verify-m1`–`verify-m8`, or `cargo deny` success. Required CI must be checked against the exact final PR head and every required job must complete successfully.
+- Independent AUDITOR and REVIEWER remain separate roles. Do not self-approve, merge, or release this PR from the Developer role.
+
