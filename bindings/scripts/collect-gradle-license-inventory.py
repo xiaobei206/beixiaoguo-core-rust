@@ -287,7 +287,7 @@ def open_regular_file_beneath(
             return None, f"non-regular cache file omitted: {leaf}"
         if opened_stat.st_size > max_file_bytes:
             return None, (
-                f"POM file size cap {max_file_bytes} bytes exceeded: "
+                f"regular file size cap {max_file_bytes} bytes exceeded: "
                 f"observed {opened_stat.st_size} bytes"
             )
         handle = os.fdopen(file_fd, "rb")
@@ -793,7 +793,9 @@ def _collect_license_texts_from_version_dir(
             break
         relative_package = package.relative_to(version_dir)
         package_handle, open_error = open_regular_file_beneath(
-            version_fd, relative_package.parts
+            version_fd,
+            relative_package.parts,
+            max_file_bytes=MAX_COMPRESSED_ARCHIVE_BYTES,
         )
         if package_handle is None:
             scan_truncated = True

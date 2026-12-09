@@ -384,10 +384,17 @@ def validate_license_disposition(
                 f"License disposition has an invalid SHA-256 for {filename}")
         require(sha256_file(path) == expected, f"License disposition evidence hash mismatch: {filename}")
 
+    cargo_unresolved = validate_cargo_inventory(output / "cargo-license-inventory.tsv")
     if owner_accepted:
         # Explicit owner risk acceptance; evidence hashes still bind to the exact
         # immutable bundle, but no per-row or third-party compliance review is claimed.
         return document
+
+    require(
+        not cargo_unresolved,
+        "Independent APPROVED disposition cannot authorize unresolved Cargo license/NOTICE rows: "
+        + "; ".join(cargo_unresolved[:8]),
+    )
 
     reviewed_keys = document.get("reviewed_record_keys")
     expected_keys = {row["review_key"] for row in inventory_rows}
@@ -497,27 +504,27 @@ def validate_checksums(output: Path) -> None:
     require(set(parsed) == (set(BUNDLE_FILES) - {"SHA256SUMS.txt"}), "Published release asset set differs from the required 20-file contract")
 
 
-def validate_cargo_inventory(path: Path) -> None:
+def validate_cargo_inventory(path: Path) -> list[str]:
+    """Return unresolved Cargo license evidence without upgrading it to approval."""
     require(path.is_file(), "Cargo license inventory is missing")
     with path.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
     require(rows, "Cargo license inventory is empty")
     required = {"name", "version", "license_declared", "source", "license_files"}
     require(required.issubset(rows[0].keys()), "Cargo license inventory schema is incomplete")
-    unresolved = []
+    unresolved: list[str] = []
     for row in rows:
-        license_id = row.get("license_declared", "").strip()
-        license_files = row.get("license_files", "").strip()
-        source = row.get("source", "").strip()
+        license_id = (row.get("license_declared") or "").strip()
+        license_files = (row.get("license_files") or "").strip()
+        source = (row.get("source") or "").strip()
+        package = f"{row.get('name') or '<unnamed>'}@{row.get('version') or '<unknown>'}"
         if not license_id or license_id == "NOASSERTION":
-            unresolved.append(f"{row.get('name')}@{row.get('version')}: declared license missing")
-        if source.startswith(("registry+", "git+")) and license_files == "NOT_FOUND":
-            unresolved.append(f"{row.get('name')}@{row.get('version')}: license/NOTICE text missing")
-    # Unknown identifiers and missing texts stay visible in the inventory. Owner
-    # acceptance keeps them UNVERIFIED; it does not represent them as compliant.
-    # Configured cargo-deny advisories/bans/licenses/sources CI remains in force.
-
-
+            unresolved.append(f"{package}: declared license missing")
+        if source.startswith(("registry+", "git+")) and license_files in {"", "NOT_FOUND"}:
+            unresolved.append(f"{package}: license/NOTICE text missing")
+    # The owner-accepted route retains these items as explicitly UNVERIFIED.
+    # The independent APPROVED route must not silently treat them as reviewed.
+    return unresolved
 def check_rights_inventory(rights_inventory: Path) -> str:
     try:
         rights_text = rights_inventory.read_text(encoding="utf-8")

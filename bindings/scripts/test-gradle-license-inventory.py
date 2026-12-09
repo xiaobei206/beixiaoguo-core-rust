@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from zipfile import ZIP_DEFLATED, ZipExtFile, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipExtFile, ZipFile
 
 import bounded_scan as BOUNDED_SCAN
 
@@ -226,6 +226,50 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             BOUNDED_SCAN.safe_portable_relative_path("META-INF/LICENSE").as_posix(),
             "META-INF/LICENSE",
         )
+
+    def test_archive_larger_than_pom_cap_is_scanned_under_archive_cap(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module_dir = root / "cache" / "org.example" / "large-lib" / "1.0.0" / "hash-a"
+            module_dir.mkdir(parents=True)
+            archive_path = module_dir / "large-lib-1.0.0.jar"
+            with ZipFile(archive_path, "w", ZIP_STORED) as archive:
+                archive.writestr("payload.bin", b"x" * (MODULE.MAX_POM_FILE_BYTES + 1))
+                archive.writestr("META-INF/LICENSE", "Synthetic MIT license evidence\n")
+
+            self.assertGreater(archive_path.stat().st_size, MODULE.MAX_POM_FILE_BYTES)
+            self.assertLess(archive_path.stat().st_size, MODULE.MAX_COMPRESSED_ARCHIVE_BYTES)
+            texts, status, omissions = MODULE.collect_license_texts(
+                root / "cache", "org.example", "large-lib", "1.0.0"
+            )
+
+        self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_COPIED_FROM_CACHED_RESOLVED_ARTIFACT")
+        self.assertTrue(any(name.endswith("META-INF/LICENSE") for name, _ in texts))
+        self.assertEqual(omissions, [])
+
+    def test_archive_over_configured_archive_cap_remains_unresolved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module_dir = root / "cache" / "org.example" / "oversized-lib" / "1.0.0" / "hash-a"
+            module_dir.mkdir(parents=True)
+            archive_path = module_dir / "oversized-lib-1.0.0.jar"
+            configured_cap = 512 * 1024
+            with ZipFile(archive_path, "w", ZIP_STORED) as archive:
+                archive.writestr("payload.bin", b"x" * (configured_cap + 1))
+                archive.writestr("META-INF/LICENSE", "Synthetic MIT license evidence\n")
+
+            with patch.object(MODULE, "MAX_COMPRESSED_ARCHIVE_BYTES", configured_cap):
+                texts, status, omissions = MODULE.collect_license_texts(
+                    root / "cache", "org.example", "oversized-lib", "1.0.0"
+                )
+
+        self.assertEqual(texts, [])
+        self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
+        self.assertTrue(any("regular file size cap" in item for item in omissions), omissions)
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
 
     def test_pom_license_and_license_texts_are_collected(self):
         with tempfile.TemporaryDirectory() as temp:

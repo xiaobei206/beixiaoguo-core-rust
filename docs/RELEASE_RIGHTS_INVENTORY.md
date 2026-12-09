@@ -108,6 +108,8 @@ The release authorization validator is `bindings/scripts/validate-release-author
 - For the independent-review disposition only: every Android/Gradle/SDK/toolchain `review_key`, including rows with unresolved license metadata or missing copied license text.
 - For the independent-review disposition only: one complete, scope-specific exception entry for every unresolved row and explicit disposition of each toolchain/NOTICE file. The owner-risk path records no fabricated per-row review or exception; its exact evidence hashes and risk-acceptance statement remain mandatory.
 
+For the independent APPROVED disposition, unresolved Cargo inventory rows are rejected when the declared license is missing/NOASSERTION or a registry/Git package has no copied LICENSE/NOTICE text. The Cargo inventory has no per-package independent exception ledger, so Android/Gradle exception records cannot bypass this check. The OWNER_ACCEPTED_UNVERIFIED path retains unresolved Cargo rows and their exact evidence hashes without claiming independent per-package review or license compliance; it remains the explicit owner-risk path, not legal clearance.
+
 The publish-only validator separately confirms that the maintainer approval, owner/independent disposition and rights inventory
 
 This engineering change does not itself create a tag or publish a Release. The four canonical gate fields are CLOSED by explicit owner risk acceptance; their verification status remains UNVERIFIED. Every specific public release still requires maintainer approval bound to the exact source SHA, tag, immutable build artifact, and asset hashes. A synthetic test, CI run, generated inventory, Git blob ID, or artifact digest is not a copyright grant, third-party license clearance, or legal opinion.

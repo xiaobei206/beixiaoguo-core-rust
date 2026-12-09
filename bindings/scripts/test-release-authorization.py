@@ -215,6 +215,19 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         })
         self._capture_main_authorization()
 
+    def _set_unresolved_cargo_inventory(self) -> None:
+        path = self.output / "cargo-license-inventory.tsv"
+        path.write_text(
+            "name\tversion\tlicense_declared\tsource\tlicense_files\n"
+            "unresolved-cargo\t9.9.9\tNOASSERTION\tregistry+https://example.invalid\tNOT_FOUND\n",
+            encoding="utf-8",
+        )
+        self._write_manifest()
+        document = json.loads(self.disposition.read_text(encoding="utf-8"))
+        document["bundle_manifest_sha256"] = file_sha(self.output / "SHA256SUMS.txt")
+        document["evidence_sha256"]["cargo-license-inventory.tsv"] = file_sha(path)
+        write_json(self.disposition, document)
+
     def _capture_main_authorization(self) -> None:
         MODULE.create_authorization_provenance(
             self.output, CODE_SHA, TAG, self.approval, self.disposition,
@@ -586,14 +599,36 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
             )
 
-    def test_cargo_unknown_license_metadata_is_preserved_without_becoming_a_gate(self):
+    def test_cargo_unknown_license_metadata_is_reported_as_unresolved(self):
         path = self.output / "cargo-license-inventory.tsv"
         path.write_text(
             "name\tversion\tlicense_declared\tsource\tlicense_files\n"
             "unknown\t1.0\tNOASSERTION\tregistry+https://example.invalid\tNOT_FOUND\n",
             encoding="utf-8",
         )
-        MODULE.validate_cargo_inventory(path)
+        unresolved = MODULE.validate_cargo_inventory(path)
+        self.assertEqual(len(unresolved), 2)
+        self.assertTrue(any("declared license missing" in item for item in unresolved))
+        self.assertTrue(any("license/NOTICE text missing" in item for item in unresolved))
+
+    def test_independent_approval_rejects_unresolved_cargo_license_rows(self):
+        self._use_independent_disposition()
+        self._set_unresolved_cargo_inventory()
+        with self.assertRaisesRegex(MODULE.ValidationError, "unresolved Cargo license/NOTICE"):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_owner_acceptance_keeps_unresolved_cargo_rows_explicitly_unverified(self):
+        self._set_unresolved_cargo_inventory()
+        self._capture_main_authorization()
+        result = self.validate()
+        self.assertEqual(result["status"], "OWNER_ACCEPTED_UNVERIFIED_FOR_EXACT_TAG_ONLY")
+        self.assertTrue(MODULE.validate_cargo_inventory(self.output / "cargo-license-inventory.tsv"))
+        disposition = json.loads(self.disposition.read_text(encoding="utf-8"))
+        self.assertEqual(disposition["status"], "OWNER_ACCEPTED_UNVERIFIED")
+        self.assertEqual(disposition["verification_status"], "UNVERIFIED")
 
     def test_checksum_set_or_hash_mismatch_is_rejected(self):
         (self.output / "beixiaoguo-core-android.aar").write_text("tampered\n", encoding="utf-8")
