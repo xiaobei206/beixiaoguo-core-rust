@@ -244,6 +244,20 @@ def safe_archive_member_path(name: str) -> PurePosixPath | None:
     parts = name.split("/")
     if any(part in {"", ".", ".."} for part in parts):
         return None
+    for part in parts:
+        # Win32 strips trailing ASCII spaces and periods before resolving components.
+        windows_normalized = part.rstrip(" .")
+        if (
+            part.endswith((" ", "."))
+            or windows_normalized in {"", ".", ".."}
+            or any(character in '<>:"|?*' for character in part)
+        ):
+            return None
+        device_name = windows_normalized.split(".", 1)[0].upper()
+        if device_name in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(
+            r"(?:COM|LPT)[1-9]", device_name
+        ):
+            return None
     path = PurePosixPath(name)
     if path.is_absolute() or path.as_posix() != name:
         return None

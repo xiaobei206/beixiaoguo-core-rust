@@ -80,6 +80,8 @@ test "$(cat "$TEMP_DIR/unowned-output/sentinel.txt")" = "keep-unowned"
 # Exercise Cargo metadata's explicit license_file and nested license/NOTICE collection.
 SYNTHETIC_PACKAGE_DIR="$TEMP_DIR/synthetic-package"
 UNSAFE_PACKAGE_DIR="$TEMP_DIR/unsafe-synthetic-package"
+SYMLINK_PACKAGE_DIR="$TEMP_DIR/symlink-directory-synthetic-package"
+SYMLINK_TARGET_DIR="$TEMP_DIR/external-symlink-license-target"
 DEEP_PACKAGE_DIR="$TEMP_DIR/deep-synthetic-package"
 BACKSLASH_PACKAGE_DIR="$TEMP_DIR/backslash-synthetic-package"
 BACKSLASH_NESTED_DIR="$BACKSLASH_PACKAGE_DIR/a\\..\\..\\..\\..\\..\\escape"
@@ -87,7 +89,7 @@ LEGACY_LICENSE_PACKAGE_DIR="$TEMP_DIR/legacy-license-synthetic-package"
 UNKNOWN_LICENSE_PACKAGE_DIR="$TEMP_DIR/unknown-license-synthetic-package"
 WIDE_PACKAGE_DIR="$TEMP_DIR/wide-synthetic-package"
 FAKE_BIN_DIR="$TEMP_DIR/fake-bin"
-mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$BACKSLASH_NESTED_DIR" "$LEGACY_LICENSE_PACKAGE_DIR" "$UNKNOWN_LICENSE_PACKAGE_DIR" "$WIDE_PACKAGE_DIR/wide" "$FAKE_BIN_DIR"
+mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$SYMLINK_PACKAGE_DIR" "$SYMLINK_TARGET_DIR" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$BACKSLASH_NESTED_DIR" "$LEGACY_LICENSE_PACKAGE_DIR" "$UNKNOWN_LICENSE_PACKAGE_DIR" "$WIDE_PACKAGE_DIR/wide" "$FAKE_BIN_DIR"
 printf '%s\n' '[package]' 'name = "synthetic-license-fixture"' 'version = "1.2.3"' 'license = "MIT"' 'license-file = "licenses/CUSTOM-LICENSE.txt"' > "$SYNTHETIC_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "synthetic root LICENSE" > "$SYNTHETIC_PACKAGE_DIR/LICENSE"
 printf '%s\n' "synthetic nested NOTICE" > "$SYNTHETIC_PACKAGE_DIR/licenses/NOTICE"
@@ -99,6 +101,10 @@ printf '%s\n' '[package]' 'name = "synthetic-deep-license-fixture"' 'version = "
 printf '%s\n' "synthetic deep fixture root LICENSE" > "$DEEP_PACKAGE_DIR/LICENSE"
 printf '%s\n' "synthetic deep fixture NOTICE" > "$DEEP_PACKAGE_DIR/a/b/c/d/e/NOTICE"
 printf '%s\n' "synthetic backslash ancestor NOTICE" > "$BACKSLASH_NESTED_DIR/NOTICE"
+printf '%s\n' '[package]' 'name = "synthetic-symlink-directory-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' > "$SYMLINK_PACKAGE_DIR/Cargo.toml"
+printf '%s\n' "synthetic root license beside skipped symlink directory" > "$SYMLINK_PACKAGE_DIR/LICENSE"
+printf '%s\n' "external symlink NOTICE text must never be copied" > "$SYMLINK_TARGET_DIR/NOTICE"
+ln -s "$SYMLINK_TARGET_DIR" "$SYMLINK_PACKAGE_DIR/vendor-link"
 printf '%s\n' '[package]' 'name = "synthetic-wide-directory-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' > "$WIDE_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "synthetic wide fixture root LICENSE" > "$WIDE_PACKAGE_DIR/LICENSE"
 python3 - "$WIDE_PACKAGE_DIR/wide" <<'PY'
@@ -111,7 +117,7 @@ PY
 ln -s "$TEMP_DIR/outside-license.txt" "$UNSAFE_PACKAGE_DIR/licenses/SYMLINKED-NOTICE.txt"
 
 REAL_CARGO_BIN="$(command -v cargo)"
-export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR DEEP_PACKAGE_DIR BACKSLASH_PACKAGE_DIR LEGACY_LICENSE_PACKAGE_DIR UNKNOWN_LICENSE_PACKAGE_DIR WIDE_PACKAGE_DIR
+export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR SYMLINK_PACKAGE_DIR DEEP_PACKAGE_DIR BACKSLASH_PACKAGE_DIR LEGACY_LICENSE_PACKAGE_DIR UNKNOWN_LICENSE_PACKAGE_DIR WIDE_PACKAGE_DIR
 cat > "$TEMP_DIR/augment-cargo-metadata.py" <<'PY'
 import json
 import os
@@ -157,6 +163,10 @@ metadata["packages"].append(package(
     Path(os.environ["UNKNOWN_LICENSE_PACKAGE_DIR"]), "", "MIT/Unknown-License",
 ))
 metadata["packages"].append(package(
+    "synthetic-symlink-directory-license-fixture", "1.0.0",
+    Path(os.environ["SYMLINK_PACKAGE_DIR"]), "",
+))
+metadata["packages"].append(package(
     "synthetic-wide-directory-license-fixture", "1.0.0",
     Path(os.environ["WIDE_PACKAGE_DIR"]), "", "MIT",
 ))
@@ -176,7 +186,7 @@ PATH="$FAKE_BIN_DIR:$PATH" BXG_PACKAGE_OUTPUT_ROOT="$TEMP_DIR" TEMP_DIR="$TEMP_D
   bash "$ROOT/bindings/scripts/package-headers-docs.sh" \
   "candidate-synthetic-license-test" "$TEMP_DIR/synthetic-package-output"
 
-python3 - "$TEMP_DIR/synthetic-package-output" "$TEMP_DIR/outside-license.txt" <<'PY'
+python3 - "$TEMP_DIR/synthetic-package-output" "$TEMP_DIR/outside-license.txt" "$SYMLINK_TARGET_DIR/NOTICE" <<'PY'
 import csv
 import json
 import sys
@@ -185,6 +195,7 @@ from zipfile import ZipFile
 
 output = Path(sys.argv[1])
 outside_text = Path(sys.argv[2]).read_text(encoding="utf-8")
+symlink_notice_text = Path(sys.argv[3]).read_text(encoding="utf-8")
 with (output / "cargo-license-inventory.tsv").open(newline="", encoding="utf-8") as handle:
     rows = {row["name"]: row for row in csv.DictReader(handle, delimiter="\t")}
 fixture = rows["synthetic-license-fixture"]
@@ -201,6 +212,8 @@ deep = rows["synthetic-deep-license-fixture"]
 assert deep["license_files"] == "NOT_FOUND", deep["license_files"]
 backslash = rows["synthetic-backslash-license-fixture"]
 assert backslash["license_files"] == "NOT_FOUND", backslash["license_files"]
+symlink_directory = rows["synthetic-symlink-directory-license-fixture"]
+assert symlink_directory["license_files"] == "NOT_FOUND", symlink_directory["license_files"]
 sbom = json.loads((output / "beixiaoguo-core-sbom.spdx.json").read_text(encoding="utf-8"))
 sbom_by_name = {package["name"]: package for package in sbom["packages"]}
 assert sbom_by_name["synthetic-legacy-license-fixture"]["licenseDeclared"] == "MIT OR Apache-2.0"
@@ -226,6 +239,10 @@ assert any(
     "synthetic-deep-license-fixture@1.0.0: nested license/NOTICE scan reached the depth-4 cap; skipped subtree a/b/c/d/e" in item
     for item in metadata["unresolved_cargo_items"]
 ), metadata["unresolved_cargo_items"]
+assert any(
+    "synthetic-symlink-directory-license-fixture@1.0.0: symlink directory omitted from nested license/NOTICE scan: vendor-link" in item
+    for item in metadata["unresolved_cargo_items"]
+), metadata["unresolved_cargo_items"]
 unsafe_ancestor = "a" + chr(92) + ".." + chr(92) + ".." + chr(92) + ".." + chr(92) + ".." + chr(92) + ".." + chr(92) + "escape"
 assert any(
     "synthetic-backslash-license-fixture@1.0.0: unsafe non-portable directory path omitted: " + unsafe_ancestor in item
@@ -236,6 +253,7 @@ with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
     names = set(archive.namelist())
     assert required.issubset(names), sorted(required - names)
     assert not any("SYMLINKED-NOTICE" in name for name in names)
+    assert not any("vendor-link" in name for name in names)
     assert not any("synthetic-backslash-license-fixture" in name for name in names)
     assert not any(chr(92) in name for name in names)
     packaged_text = chr(10).join(
@@ -243,5 +261,6 @@ with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
         for name in archive.namelist() if not name.endswith("/")
     )
     assert outside_text not in packaged_text
+    assert symlink_notice_text not in packaged_text
 PY
 echo "Release package generator tests passed (including synthetic nested license/NOTICE fixture)."

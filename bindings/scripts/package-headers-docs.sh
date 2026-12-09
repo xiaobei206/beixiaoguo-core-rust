@@ -317,14 +317,14 @@ for package in packages:
                             f"{relative_directory_name}"
                         )
                         continue
-                    if entry.is_symlink:
-                        if directory_name.lower() in LICENSE_DIRECTORY_NAMES:
-                            collection_incomplete = True
-                            unresolved.append(
-                                f"{name}@{package_version}: symlink license directory omitted from collection"
-                            )
-                        continue
                     if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
+                        continue
+                    if entry.is_symlink:
+                        collection_incomplete = True
+                        unresolved.append(
+                            f"{name}@{package_version}: symlink directory omitted from nested "
+                            f"license/NOTICE scan: {relative_directory_name}"
+                        )
                         continue
                     try:
                         resolved_directory = source_path.resolve(strict=True)

@@ -178,6 +178,18 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 archive.writestr("META-INF//NOTICE", "empty path segment")
                 archive.writestr("META-INF/./NOTICE", "dot path segment")
                 archive.writestr("META-INF/NOTICE" + chr(1) + ".txt", "control character")
+                archive.writestr(
+                    "META-INF/.. /.. /.. /.. /.. /.. /NOTICE.txt",
+                    "Windows trailing-space traversal alias",
+                )
+                archive.writestr(
+                    "META-INF/.. ./..../NOTICE.txt",
+                    "Windows trailing-dot traversal aliases",
+                )
+                archive.writestr(
+                    "META-INF/NOTICE. /NOTICE.txt",
+                    "Windows trailing-dot/space component alias",
+                )
 
             texts, status, omissions = MODULE.collect_license_texts(
                 root / "cache", "org.example", "demo-lib", "1.2.3"
@@ -191,6 +203,24 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                 self.assertNotIn(chr(92), name)
                 self.assertNotIn("/../", name)
                 self.assertFalse(name.startswith("/"))
+
+    def test_final_outer_archive_path_is_revalidated_after_joining(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module_dir = root / "cache" / "org.example" / "demo-lib" / "1.2.3" / "hash-a"
+            module_dir.mkdir(parents=True)
+            with ZipFile(module_dir / "demo-lib-1.2.3.jar", "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", "safe input member\n")
+
+            # Simulate a package-derived output-root component that Windows trims.
+            with patch.object(MODULE, "safe_component", return_value="demo-lib."):
+                texts, status, omissions = MODULE.collect_license_texts(
+                    root / "cache", "org.example", "demo-lib", "1.2.3"
+                )
+
+        self.assertEqual(texts, [])
+        self.assertEqual(status, "UNSAFE_ARCHIVE_MEMBERS_OMITTED")
+        self.assertEqual(omissions, [])
 
     def test_report_hash_changes_do_not_change_component_review_identity(self):
         with tempfile.TemporaryDirectory() as temp:
