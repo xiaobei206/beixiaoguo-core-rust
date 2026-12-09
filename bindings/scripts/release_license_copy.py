@@ -137,16 +137,17 @@ def copy_file_beneath(
         try:
             with os.fdopen(temporary_fd, "wb") as target:
                 copied_bytes = 0
-                allowed_bytes = min(max_file_bytes, max_total_bytes)
                 while True:
-                    remaining = allowed_bytes - copied_bytes
+                    remaining_file = max_file_bytes - copied_bytes
+                    remaining_total = max_total_bytes - copied_bytes
+                    remaining = min(remaining_file, remaining_total)
                     chunk = source.read(min(chunk_size, remaining + 1))
                     if not chunk:
                         break
-                    if len(chunk) > remaining:
-                        raise ValueError(
-                            "source grew beyond per-file or aggregate byte cap during copy"
-                        )
+                    if len(chunk) > remaining_file:
+                        raise ValueError("source grew beyond per-file byte cap during copy")
+                    if len(chunk) > remaining_total:
+                        raise ValueError("source grew beyond aggregate byte cap during copy")
                     target.write(chunk)
                     copied_bytes += len(chunk)
             os.replace(temporary_name, destination)

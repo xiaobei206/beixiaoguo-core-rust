@@ -139,10 +139,13 @@ class GradleLicenseInventoryTests(unittest.TestCase):
                     return captured["fd"]
                 return real_open(path, flags, mode, dir_fd=dir_fd)
 
-            with patch.object(MODULE.os, "open", side_effect=replace_with_fifo):
-                declared, urls, pom_hash, source = MODULE.pom_license_metadata(
-                    Path(temp) / "cache", "org.example", "fifo-lib", "1.0.0"
-                )
+            with patch.object(MODULE.os, "open", side_effect=replace_with_fifo) as patched_open:
+                supported = set(MODULE.os.supports_dir_fd)
+                supported.add(patched_open)
+                with patch.object(MODULE.os, "supports_dir_fd", supported):
+                    declared, urls, pom_hash, source = MODULE.pom_license_metadata(
+                        Path(temp) / "cache", "org.example", "fifo-lib", "1.0.0"
+                    )
 
             self.assertTrue(captured["attempted"])
             self.assertTrue(captured["flags"] & MODULE.os.O_NONBLOCK)

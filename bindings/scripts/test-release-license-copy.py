@@ -54,6 +54,42 @@ class ReleaseLicenseCopyTests(unittest.TestCase):
             finally:
                 os.close(root_fd)
 
+    def test_regular_to_fifo_swap_is_nonblocking_and_descriptor_is_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package, source, root_fd = self._fixture(root)
+            destination = root / "out" / "LICENSE"
+            real_open = MODULE.os.open
+            captured = {"attempted": False, "flags": None, "fd": None}
+
+            def replace_with_fifo(path, flags, mode=0o777, *, dir_fd=None):
+                if path == "LICENSE" and dir_fd is not None and not captured["attempted"]:
+                    captured["attempted"] = True
+                    source.unlink()
+                    os.mkfifo(source)
+                    captured["flags"] = flags
+                    captured["fd"] = real_open(path, flags, mode, dir_fd=dir_fd)
+                    return captured["fd"]
+                return real_open(path, flags, mode, dir_fd=dir_fd)
+
+            try:
+                with patch.object(MODULE.os, "open", side_effect=replace_with_fifo) as patched_open:
+                    supported = set(MODULE.os.supports_dir_fd)
+                    supported.add(patched_open)
+                    with patch.object(MODULE.os, "supports_dir_fd", supported):
+                        with self.assertRaises(OSError):
+                            MODULE.copy_file_beneath(
+                                root_fd, ("LICENSE",), destination,
+                                max_file_bytes=1024, max_total_bytes=1024,
+                            )
+                self.assertTrue(captured["attempted"])
+                self.assertTrue(captured["flags"] & os.O_NONBLOCK)
+                self.assertFalse(destination.exists())
+                with self.assertRaises(OSError):
+                    os.fstat(captured["fd"])
+            finally:
+                os.close(root_fd)
+
     def test_package_root_symlink_replacement_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -94,7 +130,7 @@ class ReleaseLicenseCopyTests(unittest.TestCase):
             finally:
                 os.close(root_fd)
 
-    def test_growth_on_the_open_descriptor_cannot_exceed_actual_copy_budget(self):
+    def test_growth_on_the_open_descriptor_cannot_exceed_per_file_byte_budget(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             package, source, root_fd = self._fixture(root, b"small")
@@ -109,10 +145,35 @@ class ReleaseLicenseCopyTests(unittest.TestCase):
 
             try:
                 with patch.object(MODULE, "open_regular_file_beneath", side_effect=open_then_grow):
-                    with self.assertRaisesRegex(ValueError, "grew beyond"):
+                    with self.assertRaisesRegex(ValueError, "per-file byte cap"):
                         MODULE.copy_file_beneath(
                             root_fd, ("LICENSE",), destination,
-                            max_file_bytes=16, max_total_bytes=16,
+                            max_file_bytes=16, max_total_bytes=1024,
+                        )
+                self.assertFalse(destination.exists())
+                self.assertFalse(list(destination.parent.glob("*.tmp")) if destination.parent.exists() else [])
+            finally:
+                os.close(root_fd)
+
+    def test_growth_on_the_open_descriptor_cannot_exceed_aggregate_byte_budget(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package, source, root_fd = self._fixture(root, b"small")
+            destination = root / "out" / "LICENSE"
+            original_open = MODULE.open_regular_file_beneath
+
+            def open_then_grow(fd, parts):
+                opened = original_open(fd, parts)
+                with source.open("ab") as handle:
+                    handle.write(b"-" * 128)
+                return opened
+
+            try:
+                with patch.object(MODULE, "open_regular_file_beneath", side_effect=open_then_grow):
+                    with self.assertRaisesRegex(ValueError, "aggregate byte cap"):
+                        MODULE.copy_file_beneath(
+                            root_fd, ("LICENSE",), destination,
+                            max_file_bytes=1024, max_total_bytes=16,
                         )
                 self.assertFalse(destination.exists())
                 self.assertFalse(list(destination.parent.glob("*.tmp")) if destination.parent.exists() else [])
