@@ -24,8 +24,8 @@ use core_runtime::protocol::{
     V103DeviceProtocol, V103Signer,
 };
 use core_runtime::{
-    merge_allowlisted_guest_cookies, DeviceLifecycleAction, RuntimeError,
-    SeriesBatchDeviceLifecycleHost,
+    DeviceLifecycleAction, RuntimeError, SeriesBatchDeviceLifecycleHost,
+    merge_allowlisted_guest_cookies,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -397,11 +397,11 @@ impl Client {
         let host = self.require_host()?;
         let candidate = super::new_anonymous_profile(rejected.device.clone())?;
         let registration_time = Self::timestamp_ms()?;
-        let device_protocol = V103DeviceProtocol::with_default_origins(
-            CallbackRegistrationEncoder::new(host),
-        );
+        let device_protocol =
+            V103DeviceProtocol::with_default_origins(CallbackRegistrationEncoder::new(host));
         let mut register = |candidate: &DeviceProfile| -> Result<DeviceProfile, CoreError> {
-            let request = device_protocol.build_registration_request(candidate, registration_time)?;
+            let request =
+                device_protocol.build_registration_request(candidate, registration_time)?;
             let response = self.runtime.execute(&request, RedirectPolicy::Deny)?;
             if !(200..300).contains(&response.status) {
                 return Err(CoreError::new(
@@ -455,12 +455,8 @@ impl Client {
     ) -> ApiResult<Value>
     where
         T: Serialize,
-        FBuild: FnMut(
-            &V103CatalogProtocol,
-            &DeviceProfile,
-            u64,
-            u32,
-        ) -> Result<HttpRequest, CoreError>,
+        FBuild:
+            FnMut(&V103CatalogProtocol, &DeviceProfile, u64, u32) -> Result<HttpRequest, CoreError>,
         FParse: FnOnce(&V103CatalogProtocol, u16, &[u8]) -> Result<T, CoreError>,
     {
         let mut profile = self.ensure_active_profile(false)?;
@@ -633,7 +629,8 @@ impl Client {
             &mut profile,
             &mut recovery_attempted,
             |profile, timestamp, nonce| {
-                protocol.build_new_releases_request(profile, &date, offset, &session, timestamp, nonce)
+                protocol
+                    .build_new_releases_request(profile, &date, offset, &session, timestamp, nonce)
             },
         )?;
         let (mut page, next_offset, next_session) = protocol
@@ -1670,8 +1667,8 @@ mod mobile_argument_tests {
     }
 
     #[test]
-    fn ffi_uses_shared_go_compatible_guest_cookie_merger()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn ffi_uses_shared_go_compatible_guest_cookie_merger() -> Result<(), Box<dyn std::error::Error>>
+    {
         let mut profile: DeviceProfile = serde_json::from_str(include_str!(
             "../../../fixtures/m3/registered_device_profile.json"
         ))?;
@@ -1679,10 +1676,19 @@ mod mobile_argument_tests {
         merge_allowlisted_guest_cookies(
             &mut profile,
             &[
-                ("Set-Cookie".to_owned(), "TtReQ=\"new-value\"; Path=/".to_owned()),
+                (
+                    "Set-Cookie".to_owned(),
+                    "TtReQ=\"new-value\"; Path=/".to_owned(),
+                ),
                 ("set-cookie".to_owned(), "ttreq=; Path=/".to_owned()),
-                ("SET-COOKIE".to_owned(), format!("ttreq={}", "x".repeat(4097))),
-                ("Set-Cookie".to_owned(), "store-region=US; Path=/".to_owned()),
+                (
+                    "SET-COOKIE".to_owned(),
+                    format!("ttreq={}", "x".repeat(4097)),
+                ),
+                (
+                    "Set-Cookie".to_owned(),
+                    "store-region=US; Path=/".to_owned(),
+                ),
             ],
         )?;
         assert_eq!(profile.ttreq, "new-value");
@@ -1839,7 +1845,10 @@ mod mobile_argument_tests {
         let response_a = HttpResponse {
             status: 200,
             final_url: "https://api.example.invalid/catalog".to_owned(),
-            headers: vec![("Set-Cookie".to_owned(), "ttreq=new-cookie; Path=/".to_owned())],
+            headers: vec![(
+                "Set-Cookie".to_owned(),
+                "ttreq=new-cookie; Path=/".to_owned(),
+            )],
             body: Vec::new(),
         };
         let response_b = HttpResponse {

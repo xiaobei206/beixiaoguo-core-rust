@@ -551,9 +551,11 @@ mod tests {
                 _deadline: Instant,
                 _limits: crate::transport::TransportLimits,
             ) -> Result<HttpResponse, CoreError> {
-                *self.0.lock().map_err(|_| {
-                    CoreError::new(ErrorCode::Transport, "test.capture.lock")
-                })? = Some(request.clone());
+                *self
+                    .0
+                    .lock()
+                    .map_err(|_| CoreError::new(ErrorCode::Transport, "test.capture.lock"))? =
+                    Some(request.clone());
                 Ok(HttpResponse {
                     status: 200,
                     final_url: request.url.clone(),
@@ -602,7 +604,9 @@ mod tests {
         }));
         for required in ["user-agent", "content-type", "x-ss-stub", "cookie"] {
             assert!(
-                sent.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case(required)),
+                sent.headers
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case(required)),
                 "missing protocol header {required}"
             );
         }

@@ -109,6 +109,10 @@ fn parses_short_drama_series_with_more_than_one_hundred_episodes_with_a_hard_lim
     assert_eq!(detail.episodes.len(), 120);
 
     let over_limit = build_response(2_001)?;
-    assert!(protocol.parse_series_detail_response(200, &over_limit).is_err());
+    assert!(
+        protocol
+            .parse_series_detail_response(200, &over_limit)
+            .is_err()
+    );
     Ok(())
 }

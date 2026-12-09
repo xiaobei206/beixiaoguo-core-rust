@@ -129,13 +129,9 @@ pub unsafe extern "C" fn bxg_client_create_json_with_host(
         }
         // SAFETY: the ABI contract guarantees that the two-field prefix is readable.
         // addr_of! forms raw field pointers without creating a reference to the full table.
-        let abi_version = unsafe {
-            std::ptr::read(std::ptr::addr_of!((*callbacks).abi_version))
-        };
+        let abi_version = unsafe { std::ptr::read(std::ptr::addr_of!((*callbacks).abi_version)) };
         // SAFETY: struct_size belongs to the same readable ABI prefix.
-        let struct_size = unsafe {
-            std::ptr::read(std::ptr::addr_of!((*callbacks).struct_size))
-        };
+        let struct_size = unsafe { std::ptr::read(std::ptr::addr_of!((*callbacks).struct_size)) };
         if abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
             || struct_size < std::mem::size_of::<BxgHostCallbacks>()
         {
@@ -244,8 +240,7 @@ mod tests {
                 (&callbacks as *const TruncatedCallbacksHeader).cast(),
             )
         };
-        let envelope = raw_ffi_envelope(response)
-            .map_err(std::io::Error::other)?;
+        let envelope = raw_ffi_envelope(response).map_err(std::io::Error::other)?;
         assert_eq!(envelope["ok"].as_bool(), Some(false));
         assert_eq!(envelope["error"]["code"].as_str(), Some("invalid_argument"));
         Ok(())

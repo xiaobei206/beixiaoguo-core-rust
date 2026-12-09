@@ -499,7 +499,10 @@ mod tests {
         )
         .expect("non-sensitive signature headers should merge");
         assert_eq!(
-            merged.iter().filter(|(name, _)| name.eq_ignore_ascii_case("x-ss-req-ticket")).count(),
+            merged
+                .iter()
+                .filter(|(name, _)| name.eq_ignore_ascii_case("x-ss-req-ticket"))
+                .count(),
             1
         );
         assert!(merged.iter().any(|(name, value)| {
@@ -508,17 +511,23 @@ mod tests {
         assert!(merged.iter().any(|(name, value)| {
             name.eq_ignore_ascii_case("cookie") && value == "session=preserved"
         }));
-        assert!(merge_signature_headers(
-            request_headers.clone(),
-            vec![("Cookie".to_owned(), "replacement=bad".to_owned())]
-        ).is_err());
-        assert!(merge_signature_headers(
-            request_headers,
-            vec![
-                ("x-signature".to_owned(), "first".to_owned()),
-                ("X-SIGNATURE".to_owned(), "duplicate".to_owned()),
-            ]
-        ).is_err());
+        assert!(
+            merge_signature_headers(
+                request_headers.clone(),
+                vec![("Cookie".to_owned(), "replacement=bad".to_owned())]
+            )
+            .is_err()
+        );
+        assert!(
+            merge_signature_headers(
+                request_headers,
+                vec![
+                    ("x-signature".to_owned(), "first".to_owned()),
+                    ("X-SIGNATURE".to_owned(), "duplicate".to_owned()),
+                ]
+            )
+            .is_err()
+        );
     }
 
     #[test]

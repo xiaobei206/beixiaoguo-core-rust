@@ -1584,7 +1584,9 @@ mod tests {
             assert!(lock_unpoison(&client.profile).is_none());
 
             release_tx.send(())?;
-            let _ = call.join().map_err(|_| std::io::Error::other("blocked call panicked"))?;
+            let _ = call
+                .join()
+                .map_err(|_| std::io::Error::other("blocked call panicked"))?;
             Ok(())
         }
 
