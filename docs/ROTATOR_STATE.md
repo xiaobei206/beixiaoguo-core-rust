@@ -113,21 +113,99 @@ current_status_recheck:
 
 
 ci_status_refresh:
-  observed_at_utc: "2026-12-09T09:19:54.892Z"
+  observed_at_utc: "2026-12-09T09:22:00Z"
   main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
   rust_fast_ci:
     run_id: 48268264403
+    event: push
     head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
     status: completed
     conclusion: success
+    job_id: 148179134856
+    required_steps: [release_panic_unsafe_policy, format, clippy, build, test, m8_fixture_contract_verifier, dependency_license_advisory]
+    failed_steps: []
   mobile_bindings_ci:
     run_id: 48268264379
+    event: push
     head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
-    status: in_progress
-    conclusion: null
+    status: completed
+    conclusion: success
     android_job: {id: 148179134026, status: completed, conclusion: success}
-    ios_job: {id: 148179134545, status: in_progress, conclusion: null, last_active_step: "Complete job"}
+    ios_job: {id: 148179134545, status: completed, conclusion: success}
+    android_steps: [header_symbol_verification, native_m8_fixture_tests, aar_build_inspection, emulator_minified_release_aar_smoke, artifact_upload]
+    ios_steps: [header_symbol_verification, native_m8_fixture_tests, ios15_device_simulator_xcframework_build, simulator_abi_client_lifecycle_smoke, artifact_upload]
     failed_steps: []
+
+latest_maintainer_recheck:
+  observed_at_utc: "2026-12-09T09:22:00Z"
+  main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rotator_state_head_before_checkpoint: "1cf758b87f23e00c78c3840e01b38511b07da7c6"
+  current_main_policy_blob_sha: "22aa2b0d45670758d8bc91d394e6e7adb28a7dcc"
+  current_main_agents_blob_sha: "6c92e2aff221f6f142d807a58de44d1833a7491f"
+  current_main_roadmap_blob_sha: "f253016efb6e9f028188d860b87def78e515cfff"
+  current_main_parity_matrix_blob_sha: "27354bd84ee3c1fc9a62dee9c0d01c86593638d"
+  current_main_parity_acceptance_blob_sha: "03223e3330557d4bd5f27db6c3ab5c0578b57f0f"
+  branch_refs:
+    permanent:
+      main: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+      rotator-state: "1cf758b87f23e00c78c3840e01b38511b07da7c6"
+    historical_retired:
+      - "rotator/m6-runtime-rpc-20261207@c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+      - "rotator/m7-ffi-mobile-bindings-20261207@ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+      - "rotator/m8-full-audit-release-gates-20261208@6ff165347233b5b135d9977a50781e4444526770"
+      - "rotator/release-pipeline-gates-20261208@ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+    cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+    note: "Historical PR heads remain as refs. PR #6-#9 are all closed/merged at their exact recorded heads; no additional open PR or post-review branch activity was found. Squash-merge history can make old refs appear divergent in commit comparisons; this does not by itself make them active work."
+  pull_requests:
+    open_count: 0
+    open_prs: []
+    merged:
+      - {number: 6, head_sha: "c47dcfcb69d797f5c500ba37d1742d05f85f89cf", merge_sha: "cc506ea971d3c4599c87c7f04a8f02de94a52d37", state: CLOSED_MERGED}
+      - {number: 7, head_sha: "ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb", merge_sha: "5bf7a6325001b95307760f2cfc32022947fa1570", state: CLOSED_MERGED}
+      - {number: 8, head_sha: "6ff165347233b5b135d9977a50781e4444526770", merge_sha: "8b1805a2a188476d87bc29cfab76491b77c0c921", state: CLOSED_MERGED}
+      - {number: 9, head_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3", merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab", state: CLOSED_MERGED}
+  main_sha_ci:
+    rust_fast: {run_id: 48268264403, head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab", status: completed, conclusion: success, job_id: 148179134856}
+    mobile_bindings:
+      run_id: 48268264379
+      head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+      status: completed
+      conclusion: success
+      android_job: {id: 148179134026, status: completed, conclusion: success}
+      ios_job: {id: 148179134545, status: completed, conclusion: success}
+  main_branch_protection:
+    branches_api_protected_flag: false
+    detailed_protection_endpoint: "HTTP 403 Resource not accessible by integration"
+    repository_permission_reported_by_get_repo: admin=true
+    available_connector_capability: "No branch-protection write action exposed; fetch endpoint is GET-only. No setting changed."
+    validator_requires: [required_approving_review_count>=1, dismiss_stale_reviews=true, require_last_push_approval=true, enforce_admins.enabled=true]
+    publish_only_fail_closed: true
+  publication:
+    tag_refs: []
+    published_releases: []
+    rights_approval_file: ABSENT_ON_MAIN
+    license_disposition_file: ABSENT_ON_MAIN
+    release_authorized: false
+    tag_authorized: false
+    publish_only_authorized: false
+    done_authorized: false
+  active_work:
+    active_milestone_branch: NONE
+    active_release_branch: NONE
+    active_pr: NONE
+    next_role: MAINTAINER
+    next_task: "Resolve RGL-037 through an authorized branch-protection administration path, then obtain an explicit exact source SHA and semantic-tag decision before any build-candidate dispatch. The main-SHA Rust Fast and Mobile Bindings CI recheck is complete and green."
+  failure_counters_preserved:
+    root_attempt_count: 228
+    strategy_switch_count: 36
+    infra_failure_count: 4
+    same_root_failure_streak: 0
+    failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+  code_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+  audit_sha: "8c8f4e751f3a8c67c29b57fd8b0a797093ae8be1"
+  reviewed_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+  docs_sha_before_checkpoint: "5fa2e5f6f907e1cf7c7e39c4ef0fd174b422d186"
+  branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
 
 reviewer_decision:
   decision: APPROVE_FOR_MERGE_WITH_P2_FOLLOW_UP
