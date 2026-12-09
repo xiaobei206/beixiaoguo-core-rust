@@ -20760,3 +20760,94 @@ next_task: >-
   unresolved rights/license evidence, then hand off this exact SHA to an independent AUDITOR.
   Keep PR #9 DRAFT and all four external gates OPEN. Do not merge, tag, publish, create approval
   files, close gates or mark DONE.
+
+
+---
+
+## Append-only exact-head CI refresh — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-CI-REFRESH-7A140E17
+recorded_at_utc: "2026-12-09T00:03:00Z"
+role_at_checkpoint: DEVELOPER
+status: EXACT_SHA_RUST_FAST_GREEN_RELEASE_AND_MOBILE_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+code_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+exact_head_ci:
+  rust_fast_ci_pr:
+    run_id: 48192161240
+    job_id: 147922510367
+    status: COMPLETED_SUCCESS
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    verified_steps: [release_panic_unsafe_policy, format, clippy, build, test, m8_fixture_package_contract, dependency_license_advisory]
+  release_core_sdk_pr:
+    run_id: 48192161376
+    job_id: 147922510481
+    status: IN_PROGRESS
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    current_step: "Verify M1"
+    latest_failed_steps: []
+  release_core_sdk_push:
+    run_id: 48192149912
+    job_id: 147922474738
+    status: IN_PROGRESS
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    current_step: "Verify M1"
+    latest_failed_steps: []
+  mobile_bindings_ci_pr:
+    run_id: 48192161243
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    status: IN_PROGRESS
+    android_job: {id: 147922673718, status: IN_PROGRESS, current_step: "Configure Android SDK/NDK/CMake"}
+    ios_job: {id: 147922674040, status: IN_PROGRESS, current_step: "Install pinned header generator"}
+    latest_failed_steps: []
+  publish_only_jobs: SKIPPED_EXPECTED_NON_PUBLISHING_GUARDS
+candidate_bundle:
+  current_sha_bundle: NOT_YET_AVAILABLE_VERIFY_JOBS_IN_PROGRESS
+  prior_sha_bundles_are_not_acceptance_evidence: true
+audit_sha: PENDING_FRESH_AUDIT_OF_7A140E17
+reviewed_sha: NONE
+uncompleted_items:
+  - Release Core SDK PR and branch-push verification must complete successfully on the exact candidate SHA, including SPDX expression/doc tests, package-generator test, Gradle license inventory test, fail-closed authorization test, SDK docs/SBOM generation and upload.
+  - Mobile Bindings CI Android and iOS build/smoke jobs must complete successfully on the exact candidate SHA.
+  - Inspect the current-SHA frozen candidate bundle only after all required jobs pass; validate exact source provenance, manifest paths, every payload SHA-256, nested archive integrity, and unresolved rights/license evidence.
+  - Hand the exact candidate SHA to an independent AUDITOR only after CI and bundle verification, persisting the handoff and report reference.
+  - Four external rights/license gates remain OPEN; RGL-001/RGL-002/RGL-004 remain unresolved; PR must remain Draft and unmerged.
+failure_counters:
+  root_attempt_count: 221
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+merge_release_tag_publication_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Re-query all four exact-head runs for 7a140e176c15d15cd770862b0c43eea859711f0a and
+  enumerate jobs/steps until the current state changes. If any required step fails, read its
+  complete job logs and apply one complete engineering remediation batch on this same branch/PR,
+  preserving the historical counters and failure_group_id. Once Release Core SDK PR/push and
+  Android/iOS Mobile Bindings CI are successful, inspect the frozen bundle generated from this
+  exact SHA and verify provenance, exact manifest/payload set, every SHA-256, nested archives and
+  remaining license/right obligations. Then persist a fresh exact-SHA Developer-to-Auditor handoff.
+  Keep PR #9 Draft and all external rights/license gates Open; do not merge, tag, publish, close
+  gates, create approval/disposition files, or mark DONE.
