@@ -46,6 +46,71 @@ latest_live_observation:
       - rotator/release-pipeline-gates-20261208
     retired_refs_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
 
+
+current_status_recheck:
+  observed_at_utc: "2026-12-09T09:19:22.665Z"
+  main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rotator_state_head_before_checkpoint: "38079df7e4666493845461335556aeaa40cb1508"
+  current_main_policy_blob_sha: "22aa2b0d45670758d8bc91d394e6e7adb28a7dcc"
+  current_main_agents_blob_sha: "6c92e2aff221f6f142d807a58de44d1833a7491f"
+  current_main_roadmap_blob_sha: "f253016efb6e9f028188d860b87def78e515cfff"
+  current_main_parity_matrix_blob_sha: "27354bd84ee3c1fc9a62dee9c0d01c86593638d"
+  current_main_parity_acceptance_blob_sha: "03223e3330557d4bd5f27db6c3ab5c0578b57f0f"
+  open_pr_count: 0
+  merged_prs:
+    - {number: 6, head_sha: "c47dcfcb69d797f5c500ba37d1742d05f85f89cf", merge_sha: "cc506ea971d3c4599c87c7f04a8f02de94a52d37"}
+    - {number: 7, head_sha: "ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb", merge_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"}
+    - {number: 8, head_sha: "6ff165347233b5b135d9977a50781e4444526770", merge_sha: "8b1805a2a188476d87bc29cfab76491b77c0c921"}
+    - {number: 9, head_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3", merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"}
+  remote_ref_classification:
+    permanent: [main, rotator-state]
+    historical_retired:
+      - "rotator/m6-runtime-rpc-20261207@c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+      - "rotator/m7-ffi-mobile-bindings-20261207@ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+      - "rotator/m8-full-audit-release-gates-20261208@6ff165347233b5b135d9977a50781e4444526770"
+      - "rotator/release-pipeline-gates-20261208@ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+    cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  tags: []
+  published_releases: []
+  main_branch_protection:
+    branches_api_protected: false
+    detailed_protection_endpoint: "HTTP 403 Resource not accessible by integration"
+    available_github_connector_capability: "GET_ONLY; no branch-protection write action is exposed"
+    required_settings: [required_approving_review_count>=1, dismiss_stale_reviews=true, require_last_push_approval=true, enforce_admins.enabled=true]
+    publish_only_fail_closed: true
+  per_release_authorization_files:
+    rights_approval: ABSENT_ON_MAIN
+    license_disposition: ABSENT_ON_MAIN
+  main_sha_ci:
+    rust_fast:
+      run_id: 48268264403
+      head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+      status: completed
+      conclusion: success
+      job_id: 148179134856
+    mobile_bindings:
+      run_id: 48268264379
+      head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+      status: "in_progress"
+      conclusion: null
+      jobs: [{"id":148179134026,"name":"Android AAR (arm64-v8a + x86_64)","status":"completed","conclusion":"success","active_steps":[],"failed_steps":[]},{"id":148179134545,"name":"iOS 15 XCFramework (device + simulator)","status":"in_progress","conclusion":null,"active_steps":["Run actions/upload-artifact@v4"],"failed_steps":[]}]
+  maintainer_action:
+    branch_protection_write: NOT_EXECUTABLE_WITH_AVAILABLE_GITHUB_CONNECTOR
+    reason: "The connected GitHub fetch operation is read-only and no branch-protection mutation action is exposed; no settings were changed."
+  release_authorized: false
+  tag_authorized: false
+  publish_only_authorized: false
+  done_authorized: false
+  next_role: MAINTAINER
+  next_task: >-
+    Resolve RGL-037 by configuring and independently verifying the required main branch
+    protection through an authorized GitHub administration path. Recheck completion of
+    Mobile Bindings CI on exact main SHA 55bab208bd59d8aa43fa75720f27cc47313eebab; then obtain the maintainer's exact
+    source SHA and semantic-tag decision before dispatching build-candidate from main.
+    After the immutable bundle completes, create only the exact-run/artifact-bound
+    OWNER_ACCEPTED_UNVERIFIED license disposition and rights approval; do not create a
+    tag, publish, or mark DONE until the protected-main and publish-only validators pass.
+
 reviewer_decision:
   decision: APPROVE_FOR_MERGE_WITH_P2_FOLLOW_UP
   findings: {P0: 0, P1: 0, P2: 1}
@@ -125,7 +190,7 @@ candidate_bundles:
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  effective_main_policy_sha: 22aa2b0d45670758d8bc91d394e6e7adb28a7dcc
   main_agents_sha: 6c92e2aff221f6f142d807a58de44d1833a7491f
   main_roadmap_sha: f253016efb6e9f028188d860b87def78e515cfff
   main_parity_matrix_sha: 27354bd84ee3c1fc9a62dee9c0d01c86593638d
