@@ -557,17 +557,17 @@ def check_rights_inventory(rights_inventory: Path) -> str:
         require(match is not None, f"Release-rights inventory gate status is malformed: {gate}")
         gate_values[gate] = match.group(1)
 
-    expected_status = (
-        status_match.group(1)
-        if all(value == "CLOSED" for value in gate_values.values())
-        and status_match.group(1) in {
+    all_gates_closed = all(value == "CLOSED" for value in gate_values.values())
+    allowed_statuses = (
+        {
             "CLOSED / APPROVED FOR PUBLIC DISTRIBUTION",
             "CLOSED / OWNER-ACCEPTED UNVERIFIED",
         }
-        else "OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION"
+        if all_gates_closed
+        else {"OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION"}
     )
     require(
-        status_match.group(1) == expected_status,
+        status_match.group(1) in allowed_statuses,
         "Release-rights inventory top-level Status contradicts the canonical gate values.",
     )
 
