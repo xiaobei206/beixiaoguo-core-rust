@@ -54,6 +54,7 @@ def safe_portable_relative_path(value: str) -> PurePosixPath | None:
         return None
     return path
 
+
 @dataclass(frozen=True)
 class ScannedEntry:
     name: str
@@ -61,6 +62,7 @@ class ScannedEntry:
     is_directory: bool
     is_file: bool
     is_symlink: bool
+
 
 def bounded_sorted_scandir(directory: Path, remaining_entries: int) -> tuple[list[ScannedEntry] | None, str | None]:
     """Read at most remaining_entries entries, plus one cap-detection entry."""

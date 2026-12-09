@@ -419,7 +419,7 @@ def iter_cached_archive_paths(version_dir: Path):
             archive_count += 1
             if archive_count > MAX_ARCHIVE_FILES_PER_COMPONENT:
                 yield (
-                    None
+                    None,
                     "cached archive-file scan cap "
                     f"{MAX_ARCHIVE_FILES_PER_COMPONENT} reached; remaining archives were not scanned",
                 )
@@ -629,7 +629,8 @@ def collect_license_texts(
             continue
 
     if cache_symlink_omission_count:
-        cap_omissions.extend(cache_symlink_omission_samples)
+        remaining_sample_slots = max(0, MAX_LICENSE_OMISSION_SAMPLES - len(cap_omissions))
+        cap_omissions.extend(cache_symlink_omission_samples[:remaining_sample_slots])
         cap_omissions.append(
             "Gradle cache symlink omissions: "
             f"count={cache_symlink_omission_count}; "
