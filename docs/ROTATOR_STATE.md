@@ -28616,3 +28616,25 @@ This checkpoint records the maintainer's express governance decision and the pro
 - PR #11 remains Draft/open/unmerged. No tag or Release was created. No physical-device test is claimed; the Android check is emulator-based and iOS still requires simulator verification.
 - `docs/PARITY_ACCEPTANCE.md` has not yet been updated for this work item because the full Mobile Bindings CI exact-head evidence is incomplete. After all exact-head jobs pass, add one evidence addendum with the implementation code SHA, exact workflow URLs and regression inventory; then re-check workflows on the resulting docs-bearing PR head.
 - New regression inventory in the current candidate: signed request preserves Cookie/User-Agent/Content-Type/x-ss-stub plus signer header; short-filter Legacy route; mobile selectionsJSON alias; shared M8 guest-cookie parser; stale response-profile lost-update; direct VOD fallback envelope; playback signature override/protected duplicate headers; 120-episode/2,001-episode bounded list; ordinary catalog one-shot device-rejection recovery; concurrent recovery identity winner reuse; no immediate post-registration heartbeat; truncated callback table rejection; Close timeout cleanup.
+
+
+### Batch 1 platform CI refresh — 2026-12-10
+
+- Same exact implementation candidate: `bd696f9c01813efa3f4dabf1d883d7a3057988c3`; PR #11 remains Draft/open.
+- Release Core SDK run [48362654447](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654447) has now completed/success:
+  - exact-source job `148513109065` succeeded (Rust format/clippy/build/test, M1–M8, dependency controls, C ABI/header, SPDX, package generator, license inventory and SBOM).
+  - Android release asset job `148514885897` completed/success; AAR, dependency/tool inventory and Gradle/Maven component license evidence passed.
+  - iOS release asset job `148514887289` completed/success; iOS 15 XCFramework build/validation and tool inventory passed.
+  - non-publishing bundle validation job `148517567448` completed/success. It downloaded the produced assets, bound the immutable bundle to the exact source/build run, validated package outputs, computed SHA-256, and uploaded the bundle.
+  - publishing job `148513111963` was skipped as expected; no GitHub Release/tag/public package publication occurred.
+- Current non-publishing workflow artifacts:
+  - `release-candidate-bundle`, artifact `16314422360`, 36,848,059 bytes, SHA-256 `1b331d4baeb5a905b0474c76bfe9eb7bd5b587e2d03fbfd657be41d5aaccf464`, expires 2027-03-09T17:31:22Z.
+  - `release-android-assets`, artifact `16315165391`, 2,204,108 bytes, SHA-256 `3dc6954aee3277d997ffb2a24b020d5d1b9242aa7d42055cbf7c3697b621e030`.
+  - `release-ios-assets`, artifact `16313633734`, 34,549,032 bytes, SHA-256 `0053f6acc5c74feaf788ab22dfbdccdc983aa377f27b3201232b6425b8ded28e`.
+  - `release-metadata`, artifact `16314961323`, 93,344 bytes, SHA-256 `f20d9eb26896d8c366c27e1757b68f24df8554ad46ba4887f8f76db2403a9143`.
+  These SHA-256 values are GitHub workflow archive digests, not extracted binary file hashes or published Release asset checksums.
+- Mobile Bindings run [48362654420](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654420):
+  - Android job `148513145560`: completed/success. Header symbols, native/M8 contract, AAR build/inspection, KVM, Android Emulator library + minified Release AAR smoke, artifact upload all succeeded.
+  - iOS job `148513146300`: header generation, C header symbols and native/M8 contract tests succeeded; iOS 15 XCFramework build/inspection is in progress; simulator ABI/client-lifecycle smoke and artifact upload are still pending.
+- Do not call Mobile Bindings CI successful until iOS job `148513146300` and its simulator smoke/upload complete successfully.
+- `docs/PARITY_ACCEPTANCE.md` remains intentionally not updated yet; wait until the full Mobile Bindings exact-head run succeeds, then add a developer evidence addendum and re-check the resulting documentation-bearing PR head.
