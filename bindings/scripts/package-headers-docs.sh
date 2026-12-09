@@ -229,7 +229,8 @@ for package in packages:
     declared_license = package.get("license") or "NOASSERTION"
     key = (name, package_version, source)
     checksum = lock_checksums.get(key, "")
-    manifest_dir = Path(package["manifest_path"]).parent.resolve()
+    # Preserve the lexical absolute path; the copy helper walks it from / with O_NOFOLLOW.
+    manifest_dir = Path(package["manifest_path"]).parent.absolute()
     try:
         manifest_dir.relative_to(root)
         is_workspace = source is None
@@ -247,7 +248,7 @@ for package in packages:
     if is_workspace and declared_license != "NOASSERTION":
         package_license_files = ["licenses/PROJECT-LICENSE-MIT.txt"]
     elif not is_workspace and manifest_dir.is_dir():
-        package_root = manifest_dir.resolve()
+        package_root = manifest_dir
         candidates: dict[str, Path] = {}
         declared_license_file = package.get("license_file")
         if declared_license_file:
