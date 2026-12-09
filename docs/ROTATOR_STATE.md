@@ -25426,3 +25426,76 @@ current_decision:
   background_worker: NONE
 
 CORE_NEXT_SESSION_TRIGGER_8246
+
+
+---
+
+## Append-only MAINTAINER supplemental checkpoint — retired branch tree reconciliation — 2026-12-09T10:13:52.252Z
+
+checkpoint_id: RETIRED-BRANCH-TREE-RECONCILIATION-20261209T101352252Z
+recorded_at_utc: "2026-12-09T10:13:52.252Z"
+role_at_checkpoint: MAINTAINER
+status: MERGED_AWAITING_EXACT_PER_RELEASE_AUTHORIZATION
+work_item_id: RELEASE-AUTHORIZATION-PENDING
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+rotator_state_head_before_checkpoint: "590558bb90c4a7e574453e9857a4e6971dea7dee"
+state_document_blob_before_checkpoint: "e1281c9366b0bee88634830a94fd8e1a726150e0"
+
+retired_branch_tree_reconciliation:
+  note: "Commit-graph compare reports divergence for older M6/M7 refs because their recorded merge commits do not contain the same ancestry. To determine whether any unhandled tree content remains, the complete recursive Git trees were compared directly; all trees were untruncated."
+  m6:
+    branch: "rotator/m6-runtime-rpc-20261207"
+    branch_sha: "c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+    pr: 6
+    pr_state: CLOSED_MERGED
+    recorded_merge_sha: "cc506ea971d3c4599c87c7f04a8f02de94a52d37"
+    branch_tree_blob_count: 171
+    merge_tree_blob_count: 171
+    branch_tree_equals_merge_tree: true
+  m7:
+    branch: "rotator/m7-ffi-mobile-bindings-20261207"
+    branch_sha: "ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+    pr: 7
+    pr_state: CLOSED_MERGED
+    recorded_merge_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"
+    branch_tree_blob_count: 208
+    merge_tree_blob_count: 208
+    branch_tree_equals_merge_tree: true
+  m8:
+    branch: "rotator/m8-full-audit-release-gates-20261208"
+    branch_sha: "6ff165347233b5b135d9977a50781e4444526770"
+    pr: 8
+    pr_state: CLOSED_MERGED
+    recorded_merge_sha: "8b1805a2a188476d87bc29cfab76491b77c0c921"
+    branch_tree_blob_count: 217
+    merge_tree_blob_count: 217
+    branch_tree_equals_merge_tree: true
+  release_remediation:
+    branch: "rotator/release-pipeline-gates-20261208"
+    branch_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+    pr: 9
+    pr_state: CLOSED_MERGED
+    recorded_merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    branch_tree_blob_count: 229
+    merge_tree_blob_count: 229
+    branch_tree_equals_merge_tree: true
+  live_main_tree_blob_count: 229
+  active_milestone_branches: []
+  active_release_remediation_branches: []
+  open_pr_count: 0
+  conclusion: "No unhandled unique tree content is indicated by the retired branch tips: each tip's complete file tree exactly equals its recorded merged PR tree. Older M6/M7 refs are retired; their ancestry divergence is not outstanding work or a cleanup gate. No branch was deleted or moved."
+
+current_release_gate_unchanged:
+  branch_protection_detail: "HTTP 403 Resource not accessible by integration"
+  repository_rulesets: []
+  exact_release_source_sha: NOT_AUTHORIZED
+  semantic_release_tag: NOT_AUTHORIZED
+  tags: []
+  published_releases: []
+  next_role: MAINTAINER
+  next_task: "Configure and independently verify required main branch protection through an authorized GitHub administration path, then obtain the maintainer's exact source SHA and semantic tag decision. Keep publication fail-closed until all per-release authorization records and asset/hash validations are complete."
+  failure_counters_preserved: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 4, same_root_failure_streak: 0}
+  background_worker: NONE
+
+CORE_NEXT_SESSION_TRIGGER_8246
