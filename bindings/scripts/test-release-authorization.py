@@ -152,7 +152,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "package_version": TAG,
         })
         (self.output / "release-build-provenance.txt").write_text(
-            "status=BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW\n"
+            "status=BUILD_COMPLETE_AWAITING_OWNER_DISPOSITION\n"
             f"source_sha={CODE_SHA}\n"
             f"package_version={TAG}\n"
             f"build_run_id={BUILD_RUN_ID}\n"

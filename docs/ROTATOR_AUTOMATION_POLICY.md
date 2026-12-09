@@ -61,9 +61,9 @@
 - 不得删除、跳过、屏蔽测试，不得降低断言，不得修改 KEEP 来迁就实现。
 - 不得用 TODO、空壳、mock 成功、硬编码 PASS、缺失 verifier 或未经验证的真实凭证冒充完成。
 - 不得伪造 commit、CI、审计、验收、Tag、Release 或 SHA-256。
-- MIT-only、来源权利、clean-room、Fixture 脱敏、Go 兼容、安全、FFI、有限内存、取消回收和跨端构建要求持续有效。
-- M8 通过后进入 RELEASE_CANDIDATE；来源权利及许可证门禁通过后才可 Tag。RELEASE_IN_FLIGHT 期间不得写 DONE。最终核验 published Release、Tag SHA、AAR、XCFramework、C 头文件、SDK 文档、SBOM 和每件资产 SHA-256，全部一致才标记 DONE。
-- 若来源权利未通过，进入 BLOCKED_ON_RIGHTS，只阻止公开发布；继续允许的开发和验证不得被一并停掉。
+- MIT-only 的 cargo-deny 自动策略、来源记录、clean-room 边界、Fixture 脱敏、Go 兼容、安全、FFI、有限内存、取消回收和跨端构建要求持续有效。维护者可以明确记录 `OWNER_ACCEPTED_UNVERIFIED` 风险接受，将四项 rights/license gates 关闭；不得据此声称独立审计已通过或第三方许可证已核实。
+- M8 通过后进入 RELEASE_CANDIDATE；四项来源/许可证门禁可由维护者以 `CLOSED / OWNER-ACCEPTED UNVERIFIED` 关闭。具体公开发布仍需针对准确 source SHA、tag、build run、immutable artifact 和资产 SHA-256 的维护者确认，并保留已有自动化测试及 cargo-deny 检查。RELEASE_IN_FLIGHT 期间不得写 DONE。最终核验 published Release、Tag SHA、AAR、XCFramework、C 头文件、SDK 文档、SBOM 和每件资产 SHA-256，全部一致才标记 DONE。
+- 若维护者尚未接受风险，或具体版本未获准确 SHA/tag 发布确认，才进入相应的发布阻断状态；继续允许的开发和验证不得被一并停掉。
 
 ### Maintainer disposition for the four rights/license gates
 
