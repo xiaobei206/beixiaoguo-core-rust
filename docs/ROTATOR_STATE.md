@@ -22401,3 +22401,62 @@ handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-ci-
 next_role: DEVELOPER
 next_task: >-
   Re-read current GitHub refs and exact-head CI for 112c0c6338efe698f0ebc02c5aec544f0418abe2. Collect all failing job/step/logs and remediate in one batch if a required run fails. If all required Release Core SDK PR + branch-push and Mobile Bindings PR jobs succeed, hand the exact SHA to an independent AUDITOR with a fresh evidence report. Keep PR #9 DRAFT and all four external rights/license gates OPEN. No merge, tag, publication, approval/disposition records, branch-protection changes or DONE.
+
+
+---
+
+## Append-only Developer checkpoint — RGL-030 remediation / candidate 775f705
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-CI-775f705-20261209032756585
+recorded_at_utc: 2026-12-09T03:27:56.585Z
+role_at_checkpoint: DEVELOPER
+status: RGL030_IMPLEMENTED; TWO_DISTINCT_CI_ROOT_CAUSES_REMEDIATED; EXACT_HEAD_CI_IN_PROGRESS; NOT_READY_FOR_AUDIT
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 3c4968d71390ea9b436593adde7aa0fd6d6b3629
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+candidate_parent_sha: 761a4f206540b1ddbbe856f83714ed56aeff893e
+candidate_commit_message: fix(release): retain no-follow ZIP count path compatibility
+candidate_commit_chain:
+  - {sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2, message: reject Gradle coordinate ancestor symlinks}
+  - {sha: 761a4f206540b1ddbbe856f83714ed56aeff893e, message: fail closed on no-follow Cargo symlink entries}
+  - {sha: 775f70598db88c1ca869bd033ac11e129fdd1a13, message: retain no-follow ZIP count path compatibility}
+pr_diff: {files: 12, additions: 5675, deletions: 29}
+prior_audit_sha: 92df91f08d5a611a3c72bac61bf8357760f8af43
+prior_audited_candidate_sha: 101fe89845d910382e44676607468da5964fe60e
+current_audit_sha: NONE_PENDING_EXACT_HEAD_CI
+current_reviewed_sha: NONE_PENDING_INDEPENDENT_AUDIT
+previous_candidate_failures:
+  - {candidate_sha: 112c0c6338efe698f0ebc02c5aec544f0418abe2, pr_run: 48219896905, pr_verify_job: 148017088478, push_run: 48219888801, push_verify_job: 148017061751, step: 23, test: Test release package generator, root_cause: no-follow scandir type metadata exposed symlink directory as neither directory nor file; Cargo consumer checked directory before symlink and failed to mark collection incomplete}
+  - {candidate_sha: 761a4f206540b1ddbbe856f83714ed56aeff893e, pr_run: 48220439248, pr_verify_job: 148018935483, push_run: 48220432780, push_verify_job: 148018913688, step: 24, test: Test Android/Gradle license inventory collector, passed_tests: 23, errors: 1, failed_test: test_member_count_preflight_does_not_trust_forged_eocd_count, root_cause: zip_archive_member_count Path API compatibility lost when changed to open-file-descriptor argument}
+  - {candidate_sha: 761a4f206540b1ddbbe856f83714ed56aeff893e, mobile_run: 48220439220, status: CANCELLED_AFTER_SUPERSEDED_HEAD}
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48220775107, head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13, status: COMPLETED, conclusion: SUCCESS, job_id: 148020079346}
+  release_core_sdk_pr: {run_id: 48220775104, head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13, status: IN_PROGRESS, verify_job: 148020078862, active_step: Verify_M1, publish_guard_job: 148020081272, publish_guard: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  mobile_bindings_ci_pr: {run_id: 48220775164, head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13, status: IN_PROGRESS, android_job: 148020200539, android_active_step: Configure_Android_SDK_NDK_CMake, ios_job: 148020201038, ios_active_step: Run_native_and_M8_fixture_contract_tests}
+  release_core_sdk_branch_push: {run_id: 48220766957, head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13, status: IN_PROGRESS, verify_job: 148020048398, active_step: Verify_M1, publish_guard_job: 148020050265, publish_guard: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+all_run_head_shas_match_candidate: true
+required_ci_complete_success: false
+release_rights_inventory_sha: edbed85a8a539a0e261c89db2c049d3b5f0bbbc8
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+failure_counters: {root_attempt_count: 222, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_validation: NOT_RUN; exact-SHA GitHub Actions only
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-ci-recheck-775f705.md
+next_role: DEVELOPER
+next_task: >-
+  Re-read live branch, PR, and all four exact-head CI runs for 775f70598db88c1ca869bd033ac11e129fdd1a13. Collect complete job/step conclusions. If a required step fails, collect all logs and make one batch remediation on the same branch/PR, then rerun CI on the new SHA. When Rust Fast CI, Release PR, Release branch-push, and Mobile Android/iOS checks are all green, verify applicable non-publishing candidate bundle evidence and create a fresh SHA-bound independent AUDITOR handoff. Keep PR #9 DRAFT/unmerged and all four external rights/license gates OPEN. No merge, tag, publication, release approval, license disposition or DONE.
