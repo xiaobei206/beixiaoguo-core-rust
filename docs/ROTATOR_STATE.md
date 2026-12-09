@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: AUDIT_RETURN_TO_DEVELOPER_P1_REMEDIATION
-role: DEVELOPER
-last_completed_role: AUDITOR
+status: READY_FOR_INDEPENDENT_AUDIT
+role: AUDITOR
+last_completed_role: DEVELOPER
 mode: RELEASE_PIPELINE_REMEDIATION
 milestone: POST_M8_RELEASE
 work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
@@ -13,20 +13,20 @@ authorization_to_resume: true
 same_root_failure_streak: 0
 
 latest_live_observation:
-  observed_at_utc: "2026-12-09T06:53:26.091Z"
+  observed_at_utc: "2026-12-09T07:16:15Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: 7bfa5f762610e1c41637348ddf6b3ca61de81d22
+  rotator_state_head_before_checkpoint: 207c9b15728aa6859f3197550ed7dfc67cf7c14c
   active_release_branch: rotator/release-pipeline-gates-20261208
-  candidate_branch_head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+  candidate_branch_head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
   active_pr:
     number: 9
     state: OPEN_DRAFT_UNMERGED
     base: main
     base_sha: 8e713ab94963be450059e11098081e382c3ea08a
     head: rotator/release-pipeline-gates-20261208
-    head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+    head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
     changed_files: 15
-    additions: 6257
+    additions: 6351
     deletions: 48
     mergeable: true
   branch_classification:
@@ -36,99 +36,109 @@ latest_live_observation:
     open_pr_count: 1
     retired_refs_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
   remediation:
-    findings_implemented_pending_audit: []
-    latest_audit_findings: {p0: 0, p1: 1, p2: 1}
-    findings_closed_by_audit: [RGL-031_P2, RGL-032_P2]
-    findings_open_for_developer: [RGL-033_P1, RGL-034_P2]
-    audit_decision: RETURN_TO_DEVELOPER_P1_REMEDIATION_REQUIRED
+    findings_implemented_pending_audit: [RGL-033_P1, RGL-034_P2]
+    prior_findings_closed_by_audit_on_previous_sha: [RGL-031_P2, RGL-032_P2]
+    previous_audit_findings: {p0: 0, p1: 1, p2: 1}
+    previous_audit_reviewed_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+    new_candidate_audit: PENDING
+    audit_decision: READY_FOR_INDEPENDENT_REAUDIT
   exact_head_ci:
-    rust_fast_ci_pr: {run_id: 48241396864, job_id: 148089067679, head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b, status: completed, conclusion: success}
+    rust_fast_ci_pr: {run_id: 48249430966, job_id: 148115865548, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, status: completed, conclusion: success}
     release_core_sdk_pr:
-      run_id: 48241397055
-      head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+      run_id: 48249430995
+      head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
       status: completed
       conclusion: success
       jobs:
-        verify: {id: 148089068705, conclusion: success}
-        android: {id: 148090265166, conclusion: success}
-        ios: {id: 148090265310, conclusion: success}
-        freeze: {id: 148091641026, conclusion: success}
-        publish_guard: {id: 148089070665, conclusion: skipped_expected_pr_guard}
+        verify: {id: 148115865868, conclusion: success}
+        android: {id: 148116860420, conclusion: success}
+        ios: {id: 148116860430, conclusion: success}
+        freeze: {id: 148118723316, conclusion: success}
+        publish_guard: {id: 148115868043, conclusion: skipped_expected_pr_guard}
     mobile_bindings_ci_pr:
-      run_id: 48241396885
-      head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+      run_id: 48249431162
+      head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
       status: completed
       conclusion: success
-      android: {id: 148089258133, conclusion: success}
-      ios: {id: 148089258537, conclusion: success}
+      android: {id: 148116063311, conclusion: success}
+      ios: {id: 148116063900, conclusion: success}
     release_core_sdk_push:
-      run_id: 48241388662
-      head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+      run_id: 48249419775
+      head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
       status: completed
       conclusion: success
       jobs:
-        verify: {id: 148089041253, conclusion: success}
-        android: {id: 148089877720, conclusion: success}
-        ios: {id: 148089877682, conclusion: success}
-        freeze: {id: 148091736117, conclusion: success}
-        publish_guard: {id: 148089044233, conclusion: skipped_expected_non_tag_push_guard}
+        verify: {id: 148115829617, conclusion: success}
+        android: {id: 148117048660, conclusion: success}
+        ios: {id: 148117048687, conclusion: success}
+        freeze: {id: 148118975318, conclusion: success}
+        publish_guard: {id: 148115832035, conclusion: skipped_expected_non_tag_push_guard}
     all_run_head_shas_match_candidate: true
     all_required_jobs_and_steps_passed: true
+    failed_required_jobs_or_steps: []
   current_candidate_bundles:
     pr_bundle:
-      run_id: 48241397055
-      artifact_id: 16253409852
-      bytes: 36566980
-      github_digest_and_recomputed_sha256: d78f5462f00ee491615eb4ae69f512677947c502ccbbc2df86cee3646fd9abda
+      run_id: 48249430995
+      artifact_id: 16258518139
+      bytes: 36569814
+      github_digest_and_recomputed_sha256: 72e8bca76c0f992cf2b8b1a08c99abfca6df15978869ba7485e9f35535ac136b
       manifest_paths: EXACT_20_UNIQUE_PATHS_MATCH_PAYLOAD_SET
       payload_hashes: 20_OF_20_PASS
       outer_zip: PASS_21_ENTRIES_NO_DUPLICATES
-      nested_archives: XCFRAMEWORK_AAR_SDK_DOCS_CARGO_NOTICES_ANDROID_LICENSES_ALL_PASS
+      nested_archives: XCFRAMEWORK_AAR_SDK_DOCS_NOTICES_ANDROID_LICENSES_ALL_PASS
       provenance_source_sha_and_run_id: PASS
-      provenance_event: PULL_REQUEST_NON_PUBLISHING
+      provenance_event: PULL_REQUEST_NONPUBLISHING
     push_bundle:
-      run_id: 48241388662
-      artifact_id: 16254996264
-      bytes: 36566988
-      github_digest_and_recomputed_sha256: 9386054b1af55956f95dee8e5c584ef6cd70da3a39df56eb0ffe74671bd3fa23
+      run_id: 48249419775
+      artifact_id: 16258691126
+      bytes: 36569796
+      github_digest_and_recomputed_sha256: 67948e31ffe1e453b64ebe343b68d2fbc360686e747a41231a9e27d7c424d94b
       manifest_paths: EXACT_20_UNIQUE_PATHS_MATCH_PAYLOAD_SET
       payload_hashes: 20_OF_20_PASS
       outer_zip: PASS_21_ENTRIES_NO_DUPLICATES
-      nested_archives: XCFRAMEWORK_AAR_SDK_DOCS_CARGO_NOTICES_ANDROID_LICENSES_ALL_PASS
+      nested_archives: XCFRAMEWORK_AAR_SDK_DOCS_NOTICES_ANDROID_LICENSES_ALL_PASS
       provenance_source_sha_and_run_id: PASS
-      provenance_event: BRANCH_PUSH_NON_PUBLISHING
-    android_evidence: {resolved_coordinates: 168, inventory_rows: 182, copied_texts: 67, NOASSERTION_rows: 15, modules_without_copied_text: 118, unresolved_items: 166, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+      provenance_event: BRANCH_PUSH_NONPUBLISHING
+    android_evidence: {resolved_coordinates: 168, inventory_rows: 182, copied_texts: 73, NOASSERTION_rows: 15, modules_without_copied_text: 112, unresolved_items: 128, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+    sbom: {format: SPDX-2.3, packages: 44, both_bundles_verified: true}
     actual_public_release_authorized: false
 
 automation_policy:
   source: docs/ROTATOR_AUTOMATION_POLICY.md
-  effective_main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+  effective_main_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
   effective_policy_blob_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
   legacy_six_failure_fuse: RETIRED
   same_root_failure_switch_threshold: 2
   cumulative_deep_replan_threshold: null
   authorization_to_resume_is_gate: false
 
-root_attempt_count: 227
-strategy_switch_count: 36
-infra_failure_count: 3
-last_infra_failure: "Transient GitHub connector RemoteProtocolError; later retry succeeded; no candidate CI failure inferred."
-last_deep_replan_at_root_attempt_count: 204
+failure_counters:
+  root_attempt_count: 228
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+  last_failed_candidate: a3dc62bf948f8cf7732cdaa3f808108655a19bb3
+  last_failure_classification: ENGINEERING_TEST_ASSERTION_FAILURE_DUPLICATED_ACROSS_PR_AND_PUSH_RELEASE_VERIFY
+  last_failure_root_cause: "Legacy oversized archive test expected the post-open compressed-archive diagnostic; the no-follow descriptor opener enforced the same configured cap earlier and returned the generic regular-file size-cap diagnostic."
+  failure_resolution: "Updated only the regression assertion on d2a8ee2 to require the no-follow traversal omission and regular-file size-cap diagnostic; production archive cap logic unchanged. New exact-head CI passed."
+  last_deep_replan_at_root_attempt_count: 204
 
 main_sha: 8e713ab94963be450059e11098081e382c3ea08a
 base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-code_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
-patch_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
-docs_sha: 6008966357ab7e5cc8e0befd7eeb4a1847b92766
+code_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
+patch_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
+docs_sha: 50b3bdf6b7dbe2908bb013cfbe28d037394bbffc
+test_gradle_inventory_blob_sha: d6599df6b327c6c77dbbca0c3fd052fcfb7929b7
+collect_gradle_license_inventory_blob_sha: 2d069560522bc2f48fa36530cbc8454c46c10c17
 candidate_pr_number: 9
 candidate_branch: rotator/release-pipeline-gates-20261208
 candidate_pr_state: OPEN_DRAFT_UNMERGED
 candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-candidate_pr_head_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+candidate_pr_head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
 candidate_pr_changed_files: 15
-candidate_pr_additions: 6257
+candidate_pr_additions: 6351
 candidate_pr_deletions: 48
-candidate_commit_count_ahead_of_main: 59
 
 validated_main_baselines:
   policy_sha: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
@@ -141,9 +151,12 @@ validated_main_baselines:
 candidate_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-d9d2ac8.md
 candidate_audit_report_blob_sha: 39843efadaa0e59dc9dfe29263a6c343467df9e4
 candidate_audit_reviewed_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
-candidate_audit_decision: RETURN_TO_DEVELOPER_P1_REMEDIATION_REQUIRED
-candidate_audit_findings: {p0: 0, p1: 1, p2: 1}
+candidate_audit_decision: PREVIOUS_SHA_RETURNED_TO_DEVELOPER; NEW_SHA_READY_FOR_INDEPENDENT_REAUDIT
+candidate_audit_findings_on_previous_sha: {p0: 0, p1: 1, p2: 1}
+new_candidate_audit_findings: PENDING
 candidate_review_decision: NOT_YET_READY_FOR_REVIEWER
+developer_audit_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-d2a8ee29.md
+developer_audit_handoff_blob_sha: a568382c966cfddbd1b89ba36c95d63b48d321cc
 
 external_rights_license_gates:
   AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED_OWNER_ACCEPTED_UNVERIFIED
@@ -168,24 +181,88 @@ branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
 active_release_branch: rotator/release-pipeline-gates-20261208
 active_release_pr_number: 9
 active_milestone_branch: NONE
-local_toolchain: CI_VERIFIED_FOR_CURRENT_CANDIDATE; NO_LOCAL_CARGO_CI_CLAIMS
+local_toolchain: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_TEST_EXECUTION_CLAIMED
 background_worker: NONE
 
-next_role: DEVELOPER
-handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-developer-d9d2ac8.md
-handoff_blob_sha: 3336170567206d65a11200e776859fcba0eeb4db
+next_role: AUDITOR
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-d2a8ee29.md
+handoff_blob_sha: a568382c966cfddbd1b89ba36c95d63b48d321cc
 audit_sha: 39843efadaa0e59dc9dfe29263a6c343467df9e4
 reviewed_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
 next_task: >-
-  DEVELOPER: on the existing rotator/release-pipeline-gates-20261208 branch and PR #9,
-  remediate RGL-033 (P1: independent APPROVED disposition must fail closed or explicitly
-  review/exception every unresolved Cargo license/NOTICE row) and RGL-034 (P2: pass the
-  archive size cap instead of the 1 MiB POM default to the Gradle archive opener) as one
-  batch. Preserve OWNER_ACCEPTED_UNVERIFIED as the explicitly unverified owner-risk path,
-  do not alter the four CLOSED_OWNER_ACCEPTED_UNVERIFIED gate statuses, do not create a
-  tag/release, and do not merge. Run applicable tests and exact new-head CI, then return
-  to AUDITOR for re-review. Historical counters are retained: root_attempt_count=227,
-  strategy_switch_count=36, infra_failure_count=3.
+  AUDITOR: independently review the live PR #9 complete diff at exact head d2a8ee292ccc33953f4e56f4ef08f35dffde681d,
+  using main 8e713ab94963be450059e11098081e382c3ea08a as the base. Reassess RGL-033 and RGL-034,
+  prior RGL-031/RGL-032, all KEEP and release gates, source/license evidence, exact-SHA CI,
+  and both candidate bundles using the developer-to-auditor handoff. Produce a new independent
+  audit report bound to d2a8ee292ccc33953f4e56f4ef08f35dffde681d; list every P0/P1/P2 with path/line, proof, impact,
+  reproduction, and closure standard. Preserve the four OWNER_ACCEPTED_UNVERIFIED gate states;
+  the Android inventory remains OPEN_PENDING_INDEPENDENT_REVIEW. No merge, tag, publication,
+  or DONE. If P0/P1 are zero and all gates pass, hand to the independent REVIEWER.
+
+ 
+---
+ 
+## Append-only DEVELOPER checkpoint — RGL-033/RGL-034 remediation verified; handed to independent AUDITOR — 2026-12-09
+ 
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-AUDIT-HANDOFF-D2A8EE29-20261209
+recorded_at_utc: "2026-12-09T07:16:15Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: EXACT_SHA_CI_AND_BUNDLE_VERIFICATION
+next_role: AUDITOR
+status: READY_FOR_INDEPENDENT_REAUDIT
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 207c9b15728aa6859f3197550ed7dfc67cf7c14c
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_parent_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3
+candidate_head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
+candidate_diff: {files: 15, additions: 6351, deletions: 48}
+candidate_last_commit: {files: 1, message: "test(release): assert archive opener size-cap diagnostic"}
+remediation:
+  RGL-033: IMPLEMENTED_APPROVED_REJECTS_UNRESOLVED_CARGO; OWNER_ACCEPTED_UNVERIFIED_PATH_PRESERVED; BOTH_DISPOSITION_REGRESSIONS_PASS
+  RGL-034: IMPLEMENTED_ARCHIVE_SPECIFIC_128_MIB_OPEN_BOUND; POM_1_MIB_DEFAULT_PRESERVED; UNDER_CAP_AND_OVER_CAP_REGRESSIONS_PASS
+  a3dc62_ci_failure: SAME_STALE_TEST_DIAGNOSTIC_EXPECTATION_FAILED_IN_PR_AND_PUSH_RELEASE_VERIFY; RESOLVED_BY_TEST_ONLY_ASSERTION_UPDATE_ON_D2A8EE2; NOT_INFRASTRUCTURE
+  prior_RGL_031: PREVIOUS_AUDIT_CLOSED_ON_D9D2AC8; REAUDIT_CURRENT_SHA
+  prior_RGL_032: PREVIOUS_AUDIT_CLOSED_ON_D9D2AC8; REAUDIT_CURRENT_SHA
+candidate_audit: PENDING_INDEPENDENT_REAUDIT
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48249430966, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, job_id: 148115865548, conclusion: SUCCESS}
+  Release_Core_SDK_PR: {run_id: 48249430995, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, verify: 148115865868, android: 148116860420, ios: 148116860430, freeze: 148118723316, conclusion: SUCCESS, publish_guard: SKIPPED_EXPECTED_PR_GUARD}
+  Release_Core_SDK_branch_push: {run_id: 48249419775, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, verify: 148115829617, android: 148117048660, ios: 148117048687, freeze: 148118975318, conclusion: SUCCESS, publish_guard: SKIPPED_EXPECTED_NON_TAG_GUARD}
+  Mobile_Bindings_CI_PR: {run_id: 48249431162, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, android: 148116063311, ios: 148116063900, conclusion: SUCCESS}
+  all_run_heads_match_candidate: true
+  all_required_jobs_and_steps_passed: true
+candidate_bundles:
+  PR: {run_id: 48249430995, artifact_id: 16258518139, bytes: 36569814, github_and_recomputed_sha256: 72e8bca76c0f992cf2b8b1a08c99abfca6df15978869ba7485e9f35535ac136b, outer_zip_21_unique_entries: PASS, manifest_20_payloads: PASS, nested_archives: PASS, provenance: PULL_REQUEST_NONPUBLISHING_EXACT_SHA_AND_RUN_ID}
+  PUSH: {run_id: 48249419775, artifact_id: 16258691126, bytes: 36569796, github_and_recomputed_sha256: 67948e31ffe1e453b64ebe343b68d2fbc360686e747a41231a9e27d7c424d94b, outer_zip_21_unique_entries: PASS, manifest_20_payloads: PASS, nested_archives: PASS, provenance: BRANCH_PUSH_NONPUBLISHING_EXACT_SHA_AND_RUN_ID}
+android_evidence: {resolved_coordinates: 168, inventory_rows: 182, copied_texts: 73, NOASSERTION_rows: 15, modules_without_copied_text: 112, unresolved_items: 128, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+sbom: {format: SPDX-2.3, packages: 44}
+owner_disposition:
+  gates: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  independent_legal_or_source_rights_verification_claimed: false
+  actual_public_release_authorized: false
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_TOOLCHAIN_RUN_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-d2a8ee29.md
+handoff_blob_sha: a568382c966cfddbd1b89ba36c95d63b48d321cc
+previous_audit_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-d9d2ac8.md
+previous_audit_blob_sha: 39843efadaa0e59dc9dfe29263a6c343467df9e4
+previous_audit_reviewed_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+next_task: >-
+  AUDITOR: independently re-read live main, rotator-state, PR #9 complete diff,
+  exact candidate d2a8ee292ccc33953f4e56f4ef08f35dffde681d, all KEEP and release-rights/license constraints,
+  exact-head CI and both non-publishing candidate bundles. Reassess RGL-033/RGL-034
+  and previous RGL-031/RGL-032 on the new SHA, then write a new audit report and
+  auditor-to-reviewer/developer handoff. Preserve OWNER_ACCEPTED_UNVERIFIED wording
+  and the Android OPEN_PENDING_INDEPENDENT_REVIEW status. No merge, tag, release,
+  publication or DONE. Hand to independent REVIEWER only if P0/P1 are zero.
+
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 
