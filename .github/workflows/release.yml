@@ -470,7 +470,8 @@ jobs:
             bindings/scripts/release_license_copy.py \
             bindings/scripts/collect-gradle-license-inventory.py \
             bindings/scripts/bounded_scan.py \
-            bindings/scripts/spdx_sbom.py; do
+            bindings/scripts/spdx_sbom.py \
+            bindings/scripts/requirements-spdx-validation.txt; do
             source_blob="$(git -C source rev-parse "HEAD:$path")"
             main_blob="$(git -C authorization rev-parse "HEAD:$path")"
             test "$source_blob" = "$main_blob" || {
