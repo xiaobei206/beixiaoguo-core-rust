@@ -295,10 +295,25 @@ for package in packages:
             safe_directories = []
             for entry in scanned:
                 source_path = entry.path
+                relative = source_path.relative_to(package_root)
+                relative_name = relative.as_posix()
+                if entry.is_symlink:
+                    collection_incomplete = True
+                    if is_conventional_license_path(relative):
+                        unresolved.append(
+                            f"{name}@{package_version}: symlink license/NOTICE path omitted from collection: "
+                            f"{relative_name}"
+                        )
+                    else:
+                        unresolved.append(
+                            f"{name}@{package_version}: symlink path omitted from nested "
+                            f"license/NOTICE scan: {relative_name}"
+                        )
+                    continue
+
                 if entry.is_directory:
                     directory_name = entry.name
-                    relative_directory = source_path.relative_to(package_root)
-                    relative_directory_name = relative_directory.as_posix()
+                    relative_directory_name = relative.as_posix()
                     if not safe_portable_relative_path(relative_directory_name):
                         collection_incomplete = True
                         unresolved.append(
@@ -307,13 +322,6 @@ for package in packages:
                         )
                         continue
                     if directory_name.lower() in SKIPPED_SCAN_DIRECTORIES:
-                        continue
-                    if entry.is_symlink:
-                        collection_incomplete = True
-                        unresolved.append(
-                            f"{name}@{package_version}: symlink directory omitted from nested "
-                            f"license/NOTICE scan: {relative_directory_name}"
-                        )
                         continue
                     try:
                         resolved_directory = source_path.resolve(strict=True)
@@ -332,7 +340,6 @@ for package in packages:
                             depth_truncated_paths.append(relative_directory_name)
                     continue
 
-                relative = source_path.relative_to(package_root)
                 relative_name = relative.as_posix()
                 if not safe_portable_relative_path(relative_name):
                     if is_conventional_license_path(relative):

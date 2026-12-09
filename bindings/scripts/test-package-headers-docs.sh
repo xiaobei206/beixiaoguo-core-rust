@@ -261,7 +261,7 @@ assert any(
     for item in metadata["unresolved_cargo_items"]
 ), metadata["unresolved_cargo_items"]
 assert any(
-    "synthetic-symlink-directory-license-fixture@1.0.0: symlink directory omitted from nested license/NOTICE scan: vendor-link" in item
+    "synthetic-symlink-directory-license-fixture@1.0.0: symlink path omitted from nested license/NOTICE scan: vendor-link" in item
     for item in metadata["unresolved_cargo_items"]
 ), metadata["unresolved_cargo_items"]
 unsafe_ancestor = "a" + chr(92) + ".." + chr(92) + ".." + chr(92) + ".." + chr(92) + ".." + chr(92) + ".." + chr(92) + "escape"
