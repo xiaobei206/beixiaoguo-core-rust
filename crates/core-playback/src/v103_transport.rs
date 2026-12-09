@@ -259,6 +259,7 @@ fn merge_signature_headers(
         }
         merged.push((name, value));
     }
+    let mut signature_names = BTreeSet::new();
     for (name, value) in signature_headers {
         let lower = name.to_ascii_lowercase();
         if !valid_header(&name, &value)
@@ -274,11 +275,18 @@ fn merge_signature_headers(
                     | "transfer-encoding"
                     | "connection"
             )
-            || !names.insert(lower)
+            || !signature_names.insert(lower)
         {
             return Err(PlaybackError::Signature);
         }
-        merged.push((name, value));
+        if let Some((_, existing_value)) = merged
+            .iter_mut()
+            .find(|(existing_name, _)| existing_name.eq_ignore_ascii_case(&name))
+        {
+            *existing_value = value;
+        } else {
+            merged.push((name, value));
+        }
     }
     Ok(merged)
 }
@@ -474,6 +482,43 @@ mod tests {
                 body: self.body.clone(),
             })
         }
+    }
+
+    #[test]
+    fn signature_headers_override_non_sensitive_names_but_reject_protected_and_duplicates() {
+        let request_headers = vec![
+            ("x-ss-req-ticket".to_owned(), "old".to_owned()),
+            ("Cookie".to_owned(), "session=preserved".to_owned()),
+        ];
+        let merged = merge_signature_headers(
+            request_headers.clone(),
+            vec![
+                ("X-SS-REQ-TICKET".to_owned(), "new".to_owned()),
+                ("x-ss-stub".to_owned(), "digest".to_owned()),
+            ],
+        )
+        .expect("non-sensitive signature headers should merge");
+        assert_eq!(
+            merged.iter().filter(|(name, _)| name.eq_ignore_ascii_case("x-ss-req-ticket")).count(),
+            1
+        );
+        assert!(merged.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("x-ss-req-ticket") && value == "new"
+        }));
+        assert!(merged.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("cookie") && value == "session=preserved"
+        }));
+        assert!(merge_signature_headers(
+            request_headers.clone(),
+            vec![("Cookie".to_owned(), "replacement=bad".to_owned())]
+        ).is_err());
+        assert!(merge_signature_headers(
+            request_headers,
+            vec![
+                ("x-signature".to_owned(), "first".to_owned()),
+                ("X-SIGNATURE".to_owned(), "duplicate".to_owned()),
+            ]
+        ).is_err());
     }
 
     #[test]

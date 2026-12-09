@@ -20,10 +20,13 @@ use core_runtime::protocol::catalog::{
 };
 use core_runtime::protocol::danmaku::DanmakuOptions;
 use core_runtime::protocol::{
-    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, SigningInput, V103CatalogProtocol,
+    DeviceProtocol, HttpRequest, HttpResponse, RedirectPolicy, V103CatalogProtocol,
     V103DeviceProtocol, V103Signer,
 };
-use core_runtime::{DeviceLifecycleAction, RuntimeError, SeriesBatchDeviceLifecycleHost};
+use core_runtime::{
+    merge_allowlisted_guest_cookies, DeviceLifecycleAction, RuntimeError,
+    SeriesBatchDeviceLifecycleHost,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -158,6 +161,7 @@ impl Client {
             "album_id" => "albumID",
             "category_id" => "categoryID",
             "filters_json" => "filtersJSON",
+            "selections_json" => "selectionsJSON",
             "cell_id" => "cellID",
             "start_ms" => "startMS",
             "page_size" => "pageSize",
@@ -213,16 +217,9 @@ impl Client {
         .ok_or_else(|| {
             ApiError::new("signature_invalid", "No signing family matches this route.")
         })?;
-        let input = SigningInput {
-            method: request.method.clone(),
-            url: request.url.clone(),
-            body: request.body.clone(),
-            profile: profile.clone(),
-            family,
-        };
         let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
         self.runtime
-            .execute_signed(&signer, &input)
+            .execute_signed_request(&signer, request, profile, family)
             .map_err(api_error_from_core)
     }
 
@@ -231,23 +228,36 @@ impl Client {
         profile: &mut DeviceProfile,
         response: &HttpResponse,
     ) -> ApiResult<()> {
-        merge_allowlisted_guest_cookies(profile, &response.headers).map_err(api_error_from_core)?;
-        profile.validate().map_err(api_error_from_core)?;
         let mut current = lock_unpoison(&self.profile);
-        let unchanged = current
-            .as_ref()
-            .is_some_and(|value| profile_identity_key(value) == profile_identity_key(profile));
-        if !unchanged {
+        let current_profile = current.as_mut().ok_or_else(|| {
+            ApiError::new(
+                "profile_changed",
+                "The active profile disappeared while this request was in flight.",
+            )
+        })?;
+        if profile_identity_key(current_profile) != profile_identity_key(profile) {
             return Err(ApiError::new(
                 "profile_changed",
-                "The active profile changed while this request was in flight.",
+                "The active profile identity changed while this request was in flight.",
             ));
         }
-        *current = Some(profile.clone());
+        // Merge against the latest locked profile, never the stale request snapshot.
+        merge_allowlisted_guest_cookies(current_profile, &response.headers)
+            .map_err(api_error_from_core)?;
+        current_profile.validate().map_err(api_error_from_core)?;
+        *profile = current_profile.clone();
         Ok(())
     }
 
     fn ensure_active_profile(&self, force: bool) -> ApiResult<DeviceProfile> {
+        self.ensure_active_profile_with_heartbeat(force, true)
+    }
+
+    fn ensure_active_profile_with_heartbeat(
+        &self,
+        force: bool,
+        allow_heartbeat: bool,
+    ) -> ApiResult<DeviceProfile> {
         let host = self.require_host()?;
         let now_ms = Self::timestamp_ms()?;
         let now_ms_u = u64::try_from(now_ms)
@@ -335,11 +345,12 @@ impl Client {
             *lock_unpoison(&self.activated_identity) = Some(pair);
         }
 
-        let heartbeat_due = force
-            || (was_registered
-                && (profile.last_device_heartbeat_at == 0
-                    || now_ms.saturating_sub(profile.last_device_heartbeat_at)
-                        >= HEARTBEAT_INTERVAL_MS));
+        let heartbeat_due = allow_heartbeat
+            && (force
+                || (was_registered
+                    && (profile.last_device_heartbeat_at == 0
+                        || now_ms.saturating_sub(profile.last_device_heartbeat_at)
+                            >= HEARTBEAT_INTERVAL_MS)));
         if heartbeat_due {
             let attempt_time = Self::timestamp_ms()?;
             profile.last_device_heartbeat_attempt_at = attempt_time;
@@ -379,6 +390,56 @@ impl Client {
         Ok(profile)
     }
 
+    fn recover_rejected_catalog_profile(
+        &self,
+        rejected: &DeviceProfile,
+    ) -> ApiResult<DeviceProfile> {
+        let host = self.require_host()?;
+        let candidate = super::new_anonymous_profile(rejected.device.clone())?;
+        let registration_time = Self::timestamp_ms()?;
+        let device_protocol = V103DeviceProtocol::with_default_origins(
+            CallbackRegistrationEncoder::new(host),
+        );
+        let mut register = |candidate: &DeviceProfile| -> Result<DeviceProfile, CoreError> {
+            let request = device_protocol.build_registration_request(candidate, registration_time)?;
+            let response = self.runtime.execute(&request, RedirectPolicy::Deny)?;
+            if !(200..300).contains(&response.status) {
+                return Err(CoreError::new(
+                    ErrorCode::HttpStatus,
+                    "ffi.lifecycle.recovery_registration_status",
+                ));
+            }
+            let registration = device_protocol.parse_registration_response(&response)?;
+            let mut registered = candidate.clone();
+            registered.device_id = registration.device_id;
+            registered.install_id = registration.install_id;
+            registered.klink_egdi = registration.klink_egdi;
+            registered.registered_at = GoTime::parse(super::format_utc_timestamp(
+                (registration_time / 1000) as u64,
+            ))
+            .map_err(|_| {
+                CoreError::new(
+                    ErrorCode::DeviceRegistration,
+                    "ffi.lifecycle.recovery_registered_at",
+                )
+            })?;
+            merge_allowlisted_guest_cookies(&mut registered, &response.headers)?;
+            registered.validate()?;
+            Ok(registered)
+        };
+        let _replacement = SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+            self,
+            rejected,
+            &candidate,
+            &mut register,
+        )
+        .map_err(api_error_from_core)?;
+
+        // Activation is serialized by the lifecycle lock. A concurrent request that
+        // completed the rotation first is reused rather than registering again.
+        self.ensure_active_profile_with_heartbeat(false, false)
+    }
+
     fn ensure_active_device_operation(&self) -> ApiResult<Value> {
         let profile = self.ensure_active_profile(true)?;
         Self::data_json(&json!({
@@ -389,12 +450,12 @@ impl Client {
 
     fn run_catalog_request<T, FBuild, FParse>(
         &self,
-        build: FBuild,
+        mut build: FBuild,
         parse: FParse,
     ) -> ApiResult<Value>
     where
         T: Serialize,
-        FBuild: FnOnce(
+        FBuild: FnMut(
             &V103CatalogProtocol,
             &DeviceProfile,
             u64,
@@ -403,11 +464,13 @@ impl Client {
         FParse: FnOnce(&V103CatalogProtocol, u16, &[u8]) -> Result<T, CoreError>,
     {
         let mut profile = self.ensure_active_profile(false)?;
-        let (timestamp, nonce) = Self::request_clock()?;
         let protocol = V103CatalogProtocol::default();
-        let request = build(&protocol, &profile, timestamp, nonce).map_err(api_error_from_core)?;
-        let response = self.signed_request(&profile, &request)?;
-        self.commit_response_profile(&mut profile, &response)?;
+        let mut recovery_attempted = false;
+        let response = self.exchange_catalog(
+            &mut profile,
+            &mut recovery_attempted,
+            |profile, timestamp, nonce| build(&protocol, profile, timestamp, nonce),
+        )?;
         let result =
             parse(&protocol, response.status, &response.body).map_err(api_error_from_core)?;
         Self::data_json(&result)
@@ -564,12 +627,15 @@ impl Client {
                 None => (requested_date, 0, String::new()),
             };
         let mut profile = self.ensure_active_profile(false)?;
-        let (timestamp, nonce) = Self::request_clock()?;
         let protocol = V103CatalogProtocol::default();
-        let request = protocol
-            .build_new_releases_request(&profile, &date, offset, &session, timestamp, nonce)
-            .map_err(api_error_from_core)?;
-        let response = self.exchange_catalog(&mut profile, &request)?;
+        let mut recovery_attempted = false;
+        let response = self.exchange_catalog(
+            &mut profile,
+            &mut recovery_attempted,
+            |profile, timestamp, nonce| {
+                protocol.build_new_releases_request(profile, &date, offset, &session, timestamp, nonce)
+            },
+        )?;
         let (mut page, next_offset, next_session) = protocol
             .parse_new_releases_response(response.status, &response.body)
             .map_err(api_error_from_core)?;
@@ -616,14 +682,17 @@ impl Client {
 
         let protocol = V103CatalogProtocol::default();
         let mut profile = self.ensure_active_profile(false)?;
+        let mut recovery_attempted = false;
         let (tab, upstream_cursor) = if let Some(cursor) = previous.as_ref() {
             (cursor.tab.clone(), cursor.next_cursor.clone())
         } else {
-            let (timestamp, nonce) = Self::request_clock()?;
-            let request = protocol
-                .build_person_works_tabs_request(&profile, &user_id, timestamp, nonce)
-                .map_err(api_error_from_core)?;
-            let response = self.exchange_catalog(&mut profile, &request)?;
+            let response = self.exchange_catalog(
+                &mut profile,
+                &mut recovery_attempted,
+                |profile, timestamp, nonce| {
+                    protocol.build_person_works_tabs_request(profile, &user_id, timestamp, nonce)
+                },
+            )?;
             match protocol
                 .parse_person_works_tabs_response(response.status, &response.body)
                 .map_err(api_error_from_core)?
@@ -639,18 +708,20 @@ impl Client {
             }
         };
 
-        let (timestamp, nonce) = Self::request_clock()?;
-        let request = protocol
-            .build_person_works_request(
-                &profile,
-                &user_id,
-                &upstream_cursor,
-                &tab,
-                timestamp,
-                nonce,
-            )
-            .map_err(api_error_from_core)?;
-        let response = self.exchange_catalog(&mut profile, &request)?;
+        let response = self.exchange_catalog(
+            &mut profile,
+            &mut recovery_attempted,
+            |profile, timestamp, nonce| {
+                protocol.build_person_works_request(
+                    profile,
+                    &user_id,
+                    &upstream_cursor,
+                    &tab,
+                    timestamp,
+                    nonce,
+                )
+            },
+        )?;
         let result = protocol
             .parse_person_works_response(response.status, &response.body)
             .map_err(api_error_from_core)?;
@@ -792,13 +863,16 @@ impl Client {
             .resolve_discover_options(&options)
             .map_err(api_error_from_core)?;
         let mut profile = self.ensure_active_profile(false)?;
+        let mut recovery_attempted = false;
 
         if let Some(current) = resolved.continuation.as_ref() {
-            let (timestamp, nonce) = Self::request_clock()?;
-            let request = protocol
-                .build_discover_cell_change_request(&profile, current, timestamp, nonce)
-                .map_err(api_error_from_core)?;
-            let response = self.exchange_catalog(&mut profile, &request)?;
+            let response = self.exchange_catalog(
+                &mut profile,
+                &mut recovery_attempted,
+                |profile, timestamp, nonce| {
+                    protocol.build_discover_cell_change_request(profile, current, timestamp, nonce)
+                },
+            )?;
             let change = protocol
                 .parse_discover_cell_change_response(response.status, &response.body)
                 .map_err(api_error_from_core)?;
@@ -812,21 +886,25 @@ impl Client {
             return Self::data_json(&page);
         }
 
-        let (timestamp, nonce) = Self::request_clock()?;
-        let request = protocol
-            .build_discover_tab_request(&profile, &resolved.channel, timestamp, nonce)
-            .map_err(api_error_from_core)?;
-        let response = self.exchange_catalog(&mut profile, &request)?;
+        let response = self.exchange_catalog(
+            &mut profile,
+            &mut recovery_attempted,
+            |profile, timestamp, nonce| {
+                protocol.build_discover_tab_request(profile, &resolved.channel, timestamp, nonce)
+            },
+        )?;
         let tab = protocol
             .parse_discover_tab_response(response.status, &response.body, &resolved.channel)
             .map_err(api_error_from_core)?;
 
         if let Some(current) = tab.continuation.as_ref() {
-            let (timestamp, nonce) = Self::request_clock()?;
-            let request = protocol
-                .build_discover_cell_change_request(&profile, current, timestamp, nonce)
-                .map_err(api_error_from_core)?;
-            let response = self.exchange_catalog(&mut profile, &request)?;
+            let response = self.exchange_catalog(
+                &mut profile,
+                &mut recovery_attempted,
+                |profile, timestamp, nonce| {
+                    protocol.build_discover_cell_change_request(profile, current, timestamp, nonce)
+                },
+            )?;
             let change = protocol
                 .parse_discover_cell_change_response(response.status, &response.body)
                 .map_err(api_error_from_core)?;
@@ -890,12 +968,15 @@ impl Client {
         };
         let protocol = V103CatalogProtocol::default();
         let mut profile = self.ensure_active_profile(false)?;
+        let mut recovery_attempted = false;
         let fallback_duration_ms = if options.cursor.is_empty() {
-            let (timestamp, _) = Self::request_clock()?;
-            let detail_request = protocol
-                .build_series_detail_request(&profile, &series_id, timestamp)
-                .map_err(api_error_from_core)?;
-            let detail_response = self.exchange_catalog(&mut profile, &detail_request)?;
+            let detail_response = self.exchange_catalog(
+                &mut profile,
+                &mut recovery_attempted,
+                |profile, timestamp, _nonce| {
+                    protocol.build_series_detail_request(profile, &series_id, timestamp)
+                },
+            )?;
             let detail = protocol
                 .parse_series_detail_response(detail_response.status, &detail_response.body)
                 .map_err(api_error_from_core)?;
@@ -927,11 +1008,13 @@ impl Client {
         let resolved = protocol
             .resolve_danmaku_options(&series_id, &episode_id, fallback_duration_ms, &options)
             .map_err(api_error_from_core)?;
-        let (timestamp, _) = Self::request_clock()?;
-        let request = protocol
-            .build_danmaku_request(&profile, &resolved, timestamp)
-            .map_err(api_error_from_core)?;
-        let response = self.exchange_catalog(&mut profile, &request)?;
+        let response = self.exchange_catalog(
+            &mut profile,
+            &mut recovery_attempted,
+            |profile, timestamp, _nonce| {
+                protocol.build_danmaku_request(profile, &resolved, timestamp)
+            },
+        )?;
         let page = protocol
             .parse_danmaku_response(response.status, &response.body, &resolved)
             .map_err(api_error_from_core)?;
@@ -1238,14 +1321,33 @@ impl Client {
         })
     }
 
-    fn exchange_catalog(
+    fn exchange_catalog<FBuild>(
         &self,
         profile: &mut DeviceProfile,
-        request: &HttpRequest,
-    ) -> ApiResult<HttpResponse> {
-        let response = self.signed_request(profile, request)?;
-        self.commit_response_profile(profile, &response)?;
-        Ok(response)
+        recovery_attempted: &mut bool,
+        mut build: FBuild,
+    ) -> ApiResult<HttpResponse>
+    where
+        FBuild: FnMut(&DeviceProfile, u64, u32) -> Result<HttpRequest, CoreError>,
+    {
+        loop {
+            let (timestamp, nonce) = Self::request_clock()?;
+            let request = build(profile, timestamp, nonce).map_err(api_error_from_core)?;
+            let response = self.signed_request(profile, &request)?;
+            if core_runtime::protocol::is_v103_device_rejection(response.status, &response.body) {
+                if *recovery_attempted {
+                    return Err(ApiError::new(
+                        "device_registration",
+                        "The service rejected the device again after one recovery attempt.",
+                    ));
+                }
+                *recovery_attempted = true;
+                *profile = self.recover_rejected_catalog_profile(profile)?;
+                continue;
+            }
+            self.commit_response_profile(profile, &response)?;
+            return Ok(response);
+        }
     }
 
     fn series_batch(&self, args: &Value) -> ApiResult<Value> {
@@ -1392,6 +1494,7 @@ impl SeriesBatchDeviceLifecycleHost for Client {
             .cloned()
             .unwrap_or_else(|| candidate.clone());
         active.validate()?;
+        let was_registered = !active.device_id.is_empty() && !active.install_id.is_empty();
 
         if active.device_id.is_empty() || active.install_id.is_empty() {
             active = action(DeviceLifecycleAction::Register, &active)?;
@@ -1406,8 +1509,9 @@ impl SeriesBatchDeviceLifecycleHost for Client {
             *lock_unpoison(&self.activated_identity) = None;
         }
 
-        let heartbeat_due = active.last_device_heartbeat_at == 0
-            || now_ms.saturating_sub(active.last_device_heartbeat_at) >= HEARTBEAT_INTERVAL_MS;
+        let heartbeat_due = was_registered
+            && (active.last_device_heartbeat_at == 0
+                || now_ms.saturating_sub(active.last_device_heartbeat_at) >= HEARTBEAT_INTERVAL_MS);
         if heartbeat_due {
             let mut attempted = active.clone();
             attempted.last_device_heartbeat_attempt_at = now_ms;
@@ -1454,12 +1558,8 @@ impl SeriesBatchDeviceLifecycleHost for Client {
             .cloned()
             .unwrap_or_else(|| rejected.clone());
         current.validate()?;
-        if current != *rejected {
-            if !current.device_id.is_empty()
-                && !current.install_id.is_empty()
-                && (current.device_id != rejected.device_id
-                    || current.install_id != rejected.install_id)
-            {
+        if profile_identity_key(&current) != profile_identity_key(rejected) {
+            if !current.device_id.is_empty() && !current.install_id.is_empty() {
                 return Ok(current);
             }
             return Err(CoreError::new(
@@ -1488,41 +1588,6 @@ impl SeriesBatchDeviceLifecycleHost for Client {
     }
 }
 
-fn merge_allowlisted_guest_cookies(
-    profile: &mut DeviceProfile,
-    headers: &[(String, String)],
-) -> Result<(), CoreError> {
-    for (name, value) in headers {
-        if !name.eq_ignore_ascii_case("set-cookie") {
-            continue;
-        }
-        let Some((cookie_name, raw_value)) = value.split_once('=') else {
-            continue;
-        };
-        let cookie_name = cookie_name.trim();
-        if !matches!(cookie_name, "ttreq" | "store-region" | "store-region-src") {
-            continue;
-        }
-        let cookie_value = raw_value.split(';').next().unwrap_or_default().trim();
-        if cookie_value.len() > 4096
-            || cookie_value.chars().any(char::is_control)
-            || cookie_value.contains(';')
-        {
-            return Err(CoreError::new(
-                ErrorCode::DeviceRegistration,
-                "ffi.lifecycle.guest_cookie_invalid",
-            ));
-        }
-        match cookie_name {
-            "ttreq" => profile.ttreq = cookie_value.to_owned(),
-            "store-region" => profile.store_region = cookie_value.to_owned(),
-            "store-region-src" => profile.store_region_src = cookie_value.to_owned(),
-            _ => {}
-        }
-    }
-    profile.validate()
-}
-
 #[cfg(test)]
 mod mobile_argument_tests {
     use super::*;
@@ -1538,6 +1603,7 @@ mod mobile_argument_tests {
             "albumID": "88",
             "categoryID": "68",
             "filtersJSON": "{\"genre\":\"1\"}",
+            "selectionsJSON": "{\"genre\":\"1\"}",
             "cellID": "9",
             "startMS": 1234,
             "pageSize": 20
@@ -1584,6 +1650,12 @@ mod mobile_argument_tests {
             Some("{\"genre\":\"1\"}")
         );
         assert_eq!(
+            Client::required_string(&args, "selections_json")
+                .ok()
+                .as_deref(),
+            Some("{\"genre\":\"1\"}")
+        );
+        assert_eq!(
             Client::required_string(&args, "cell_id").ok().as_deref(),
             Some("9")
         );
@@ -1598,11 +1670,190 @@ mod mobile_argument_tests {
     }
 
     #[test]
+    fn ffi_uses_shared_go_compatible_guest_cookie_merger()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut profile: DeviceProfile = serde_json::from_str(include_str!(
+            "../../../fixtures/m3/registered_device_profile.json"
+        ))?;
+        profile.ttreq = "old-value".to_owned();
+        merge_allowlisted_guest_cookies(
+            &mut profile,
+            &[
+                ("Set-Cookie".to_owned(), "TtReQ=\"new-value\"; Path=/".to_owned()),
+                ("set-cookie".to_owned(), "ttreq=; Path=/".to_owned()),
+                ("SET-COOKIE".to_owned(), format!("ttreq={}", "x".repeat(4097))),
+                ("Set-Cookie".to_owned(), "store-region=US; Path=/".to_owned()),
+            ],
+        )?;
+        assert_eq!(profile.ttreq, "new-value");
+        assert_eq!(profile.store_region, "US");
+        Ok(())
+    }
+
+    #[test]
+    fn series_batch_first_registration_does_not_immediately_send_heartbeat()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let device = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+        let created = crate::invoke_create(device, "")?;
+        let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+        let client = crate::lookup_client(handle)?;
+        let candidate = client.profile_snapshot()?;
+        let mut heartbeat_calls = 0usize;
+        let mut register_calls = 0usize;
+        let mut activate_calls = 0usize;
+        let mut action = |kind: DeviceLifecycleAction, profile: &DeviceProfile| {
+            let mut next = profile.clone();
+            match kind {
+                DeviceLifecycleAction::Register => {
+                    register_calls += 1;
+                    next.device_id = "registered-device".to_owned();
+                    next.install_id = "registered-install".to_owned();
+                    next.registered_at = GoTime::parse("2026-12-10T00:00:00Z")
+                        .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "test.time"))?;
+                }
+                DeviceLifecycleAction::Heartbeat => {
+                    heartbeat_calls += 1;
+                    next.last_device_heartbeat_at = 1_797_000_000_000;
+                }
+                DeviceLifecycleAction::Activate => {
+                    activate_calls += 1;
+                }
+            }
+            Ok(next)
+        };
+        let active = SeriesBatchDeviceLifecycleHost::prepare_profile(
+            &*client,
+            &candidate,
+            1_797_000_000_000,
+            &mut action,
+        )?;
+        assert!(!active.device_id.is_empty());
+        assert_eq!(register_calls, 1);
+        assert_eq!(activate_calls, 1);
+        assert_eq!(heartbeat_calls, 0);
+        let _ = crate::invoke_close(handle, 1_000);
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_rejected_profile_recovery_registers_once_for_shared_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::{Arc, mpsc};
+        use std::time::Duration;
+
+        let device = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+        let created = crate::invoke_create(device, "")?;
+        let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+        let client = crate::lookup_client(handle)?;
+        let mut rejected = client.profile_snapshot()?;
+        rejected.device_id = "rejected-device".to_owned();
+        rejected.install_id = "rejected-install".to_owned();
+        rejected.registered_at = GoTime::parse("2026-12-09T00:00:00Z")?;
+        *lock_unpoison(&client.profile) = Some(rejected.clone());
+        let candidate = crate::new_anonymous_profile(rejected.device.clone())?;
+        let registration_calls = Arc::new(AtomicUsize::new(0));
+        let (registration_started_tx, registration_started_rx) = mpsc::channel();
+
+        let client_a = Arc::clone(&client);
+        let rejected_a = rejected.clone();
+        let candidate_a = candidate.clone();
+        let calls_a = Arc::clone(&registration_calls);
+        let first = std::thread::spawn(move || {
+            let mut register = |fresh: &DeviceProfile| {
+                calls_a.fetch_add(1, Ordering::SeqCst);
+                let _ = registration_started_tx.send(());
+                std::thread::sleep(Duration::from_millis(40));
+                let mut replacement = fresh.clone();
+                replacement.device_id = "replacement-device".to_owned();
+                replacement.install_id = "replacement-install".to_owned();
+                replacement.registered_at = GoTime::parse("2026-12-10T00:00:00Z")
+                    .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "test.time"))?;
+                Ok(replacement)
+            };
+            SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+                &*client_a,
+                &rejected_a,
+                &candidate_a,
+                &mut register,
+            )
+        });
+        registration_started_rx.recv_timeout(Duration::from_secs(1))?;
+
+        let client_b = Arc::clone(&client);
+        let rejected_b = rejected.clone();
+        let candidate_b = candidate.clone();
+        let calls_b = Arc::clone(&registration_calls);
+        let second = std::thread::spawn(move || {
+            let mut register = |fresh: &DeviceProfile| {
+                calls_b.fetch_add(1, Ordering::SeqCst);
+                let mut replacement = fresh.clone();
+                replacement.device_id = "duplicate-device".to_owned();
+                replacement.install_id = "duplicate-install".to_owned();
+                replacement.registered_at = GoTime::parse("2026-12-10T00:00:00Z")
+                    .map_err(|_| CoreError::new(ErrorCode::DeviceRegistration, "test.time"))?;
+                Ok(replacement)
+            };
+            SeriesBatchDeviceLifecycleHost::recover_rejected_profile(
+                &*client_b,
+                &rejected_b,
+                &candidate_b,
+                &mut register,
+            )
+        });
+
+        let first_result = first
+            .join()
+            .map_err(|_| std::io::Error::other("first recovery thread panicked"))??;
+        let second_result = second
+            .join()
+            .map_err(|_| std::io::Error::other("second recovery thread panicked"))??;
+        assert_eq!(first_result.device_id, "replacement-device");
+        assert_eq!(second_result.device_id, "replacement-device");
+        assert_eq!(registration_calls.load(Ordering::SeqCst), 1);
+        let _ = crate::invoke_close(handle, 1_000);
+        Ok(())
+    }
+
+    #[test]
     fn request_nonce_stays_within_signed_catalog_query_range() {
         assert_eq!(bounded_request_nonce(0), 0);
         assert_eq!(bounded_request_nonce(i32::MAX as u32), i32::MAX as u32);
         assert_eq!(bounded_request_nonce(0x8000_0000), 0);
         assert_eq!(bounded_request_nonce(u32::MAX), i32::MAX as u32);
+    }
+
+    #[test]
+    fn concurrent_stale_profile_commits_do_not_erase_new_guest_cookie()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let device = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+        let created = crate::invoke_create(device, "")?;
+        let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+        let client = crate::lookup_client(handle)?;
+        let mut initial = client.profile_snapshot()?;
+        initial.ttreq = "old-cookie".to_owned();
+        *lock_unpoison(&client.profile) = Some(initial.clone());
+
+        let mut request_a_snapshot = initial.clone();
+        let mut request_b_snapshot = initial.clone();
+        let response_a = HttpResponse {
+            status: 200,
+            final_url: "https://api.example.invalid/catalog".to_owned(),
+            headers: vec![("Set-Cookie".to_owned(), "ttreq=new-cookie; Path=/".to_owned())],
+            body: Vec::new(),
+        };
+        let response_b = HttpResponse {
+            status: 200,
+            final_url: "https://api.example.invalid/catalog".to_owned(),
+            headers: Vec::new(),
+            body: Vec::new(),
+        };
+        client.commit_response_profile(&mut request_a_snapshot, &response_a)?;
+        client.commit_response_profile(&mut request_b_snapshot, &response_b)?;
+
+        assert_eq!(client.profile_snapshot()?.ttreq, "new-cookie");
+        let _ = crate::invoke_close(handle, 1_000);
+        Ok(())
     }
 
     #[test]

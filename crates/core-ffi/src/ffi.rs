@@ -98,8 +98,10 @@ fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
 /// Creates a client with platform-owned HTTP, signing, and registration callbacks.
 ///
 /// # Safety
-/// `callbacks` must point to a readable, fully initialized callback table,
-/// and each non-null input pointer must be readable for its corresponding length.
+/// `callbacks` must point to a readable ABI prefix containing `abi_version` and
+/// `struct_size`; when the declared size covers this ABI, the full initialized
+/// callback table must be readable. Each non-null input pointer must be readable
+/// for its corresponding length.
 /// If the callback table has the supported ABI version/size and required `exchange`
 /// and `sign` functions, its context ownership transfers to Core for this create
 /// attempt. Core invokes `close` exactly once on rejected input or after client
@@ -119,7 +121,31 @@ pub unsafe extern "C" fn bxg_client_create_json_with_host(
                 "Host callbacks pointer must not be null.",
             ));
         }
-        // SAFETY: the caller guarantees that callbacks points to an initialized value.
+        if (callbacks as usize) % std::mem::align_of::<BxgHostCallbacks>() != 0 {
+            return Err(crate::ApiError::new(
+                "invalid_argument",
+                "Host callbacks pointer is not correctly aligned.",
+            ));
+        }
+        // SAFETY: the ABI contract guarantees that the two-field prefix is readable.
+        // addr_of! forms raw field pointers without creating a reference to the full table.
+        let abi_version = unsafe {
+            std::ptr::read(std::ptr::addr_of!((*callbacks).abi_version))
+        };
+        // SAFETY: struct_size belongs to the same readable ABI prefix.
+        let struct_size = unsafe {
+            std::ptr::read(std::ptr::addr_of!((*callbacks).struct_size))
+        };
+        if abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
+            || struct_size < std::mem::size_of::<BxgHostCallbacks>()
+        {
+            return Err(crate::ApiError::new(
+                "invalid_argument",
+                "Host callback ABI version or structure size is unsupported.",
+            ));
+        }
+        // SAFETY: validated struct_size covers the full current table and alignment
+        // was checked above before performing this whole-structure read.
         let callbacks = unsafe { std::ptr::read(callbacks) };
         let device = match unsafe { read_input(device_json, device_json_len, "deviceJSON") } {
             Ok(value) => value,
@@ -185,7 +211,8 @@ pub unsafe extern "C" fn bxg_free_string(value: *mut c_char) {
 #[cfg(test)]
 mod tests {
     use super::{
-        bxg_client_call_json, bxg_client_close, bxg_client_create_json, bxg_free_string, guarded,
+        bxg_client_call_json, bxg_client_close, bxg_client_create_json,
+        bxg_client_create_json_with_host, bxg_free_string, guarded,
     };
     use serde_json::Value;
     use std::ffi::CStr;
@@ -194,6 +221,35 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use crate::{TestDispatchHook, invoke_create, lock_unpoison, lookup_client};
+
+    #[repr(C)]
+    struct TruncatedCallbacksHeader {
+        abi_version: u32,
+        struct_size: usize,
+    }
+
+    #[test]
+    fn truncated_host_callback_table_is_rejected_before_full_table_read()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let callbacks = TruncatedCallbacksHeader {
+            abi_version: crate::BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<TruncatedCallbacksHeader>(),
+        };
+        let response = unsafe {
+            bxg_client_create_json_with_host(
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+                (&callbacks as *const TruncatedCallbacksHeader).cast(),
+            )
+        };
+        let envelope = raw_ffi_envelope(response)
+            .map_err(std::io::Error::other)?;
+        assert_eq!(envelope["ok"].as_bool(), Some(false));
+        assert_eq!(envelope["error"]["code"].as_str(), Some("invalid_argument"));
+        Ok(())
+    }
 
     #[test]
     fn c_abi_create_call_close_and_allocator_contract() -> Result<(), Box<dyn std::error::Error>> {

@@ -818,12 +818,13 @@ fn parse_fallback_outcome(
         }
         break;
     }
-    let wrapped = if inner.get("video_model").is_some()
-        || inner.get("video_id").is_some()
+    let wrapped = if inner.get("video_model").is_some() {
+        json!({"code": 0, "data": inner})
+    } else if inner.get("video_id").is_some()
         || inner.get("video_list").is_some()
         || inner.get("dynamic_video").is_some()
     {
-        json!({"code": 0, "data": inner})
+        json!({"code": 0, "data": {"video_model": inner}})
     } else {
         return Err(PlaybackError::InvalidResponse);
     };
@@ -949,6 +950,26 @@ mod tests {
         let mut output = Vec::new();
         std::io::Read::read_to_end(&mut decoder, &mut output)?;
         Ok(output)
+    }
+
+    #[test]
+    fn direct_vod_fallback_without_video_model_wrapper_is_accepted()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture: Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m4/dynamic_dash_response.json"
+        ))?;
+        let direct_model = fixture
+            .pointer("/data/1/video_model")
+            .cloned()
+            .ok_or("fixture video model missing")?;
+        let body = serde_json::to_vec(&json!({
+            "video_info": {
+                "data": direct_model.to_string()
+            }
+        }))?;
+        let candidate = parse_fallback_outcome(&body, "video-m4-001")?;
+        assert!(candidate.fallback_api.is_empty());
+        Ok(())
     }
 
     #[test]
