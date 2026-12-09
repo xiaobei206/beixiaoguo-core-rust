@@ -22529,3 +22529,109 @@ next_task: >-
 - local_toolchain: UNAVAILABLE_CI_ONLY; no local Rust/Cargo/Gradle/Xcode claims
 - background_worker: NONE
 - no production code/tests modified; no merge/tag/release/publication/DONE
+
+
+---
+
+## Independent REVIEWER checkpoint — candidate 775f705 — 2026-12-09
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-REVIEWER-RETURN-775F705-20261209T041200Z
+recorded_at_utc: "2026-12-09T04:12:00Z"
+role_at_checkpoint: REVIEWER
+next_role: DEVELOPER
+status: REVIEWER_RETURNED_RGL_031_RGL_032_TO_DEVELOPER_SAME_BRANCH_PR
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: faa0c4d8232fae2d2e0a0bdfa4cb97bdef480460
+rotator_state_parent_blob_sha: d90c9803261c5156f6fcc1bca9844121b38ad820
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+code_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+reviewed_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+audit_sha: 62612350efeccb7fb0ed6de2658b518a94f4e226
+reviewer_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-review-775f705.md
+reviewer_report_blob_sha: 6bb1cccc229f203ba0ef41a3f2c0750b1d15be80
+reviewer_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-reviewer-to-developer-775f705.md
+reviewer_handoff_blob_sha: 24d86c03ab7806e7a313ad257fdbec89b15e1235
+pr_diff: {files: 12, additions: 5675, deletions: 29, commits_ahead: 49, commits_behind: 0}
+parity_baselines:
+  policy: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix: 27354bd84ee3c1fc9a62dee9c0d01c86593638d
+  parity_acceptance: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+reviewer_findings:
+  P0: 0
+  P1: 0
+  P2: 2
+  returned: [RGL-031, RGL-032]
+  decision: RETURN_TO_DEVELOPER_SAME_BRANCH_PR
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48220775107, head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13, conclusion: SUCCESS, job_id: 148020079346}
+  release_core_sdk_pr:
+    run_id: 48220775104
+    head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+    conclusion: SUCCESS
+    verify_job: {id: 148020078862, conclusion: SUCCESS}
+    android_job: {id: 148021325291, conclusion: SUCCESS}
+    ios_job: {id: 148021325287, conclusion: SUCCESS}
+    freeze_job: {id: 148023283293, conclusion: SUCCESS}
+    publish_guard: {id: 148020081272, conclusion: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  mobile_bindings_ci_pr:
+    run_id: 48220775164
+    head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+    conclusion: SUCCESS
+    android_job: {id: 148020200539, conclusion: SUCCESS}
+    ios_job: {id: 148020201038, conclusion: SUCCESS}
+  release_core_sdk_branch_push:
+    run_id: 48220766957
+    head_sha: 775f70598db88c1ca869bd033ac11e129fdd1a13
+    conclusion: SUCCESS
+    verify_job: {id: 148020048398, conclusion: SUCCESS}
+    android_job: {id: 148021042047, conclusion: SUCCESS}
+    ios_job: {id: 148021042142, conclusion: SUCCESS}
+    freeze_job: {id: 148022929056, conclusion: SUCCESS}
+    publish_guard: {id: 148020050265, conclusion: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+all_run_heads_match_reviewed_sha: true
+all_required_jobs_and_steps_passed: true
+candidate_bundle_verification:
+  pr_bundle: {run_id: 48220775104, artifact_id: 16245652037, size_bytes: 36569856, sha256: 519638f0305f4ea9fa39faf923486d576d2067f4591d61a09e0dc95103755c7e, payloads: 20, manifest_matches: true, payload_hashes: 20/20, nested_archives_valid: true}
+  branch_push_bundle: {run_id: 48220766957, artifact_id: 16245985697, size_bytes: 36569841, sha256: f61691b74074370ec6237a13d7979eaa04b5553d362cb6285cbbd951b2efecb8, payloads: 20, manifest_matches: true, payload_hashes: 20/20, nested_archives_valid: true}
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+main_branch_protection: {protected: false, approval_file: ABSENT_404, license_disposition_file: ABSENT_404}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE; no local Rust/Cargo/Gradle/Xcode commands claimed
+failure_counters: {root_attempt_count: 222, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+next_task: >-
+  DEVELOPER: remediate RGL-031 and RGL-032 together on the existing branch
+  rotator/release-pipeline-gates-20261208 / PR #9. For RGL-031, add a per-POM
+  byte ceiling checked with fstat on the opened descriptor before hash/parse,
+  use O_NONBLOCK with no-follow opens, preserve fail-closed incomplete evidence,
+  and add oversized/sparse POM plus regular-to-FIFO race regressions. For
+  RGL-032, anchor the package root with a directory descriptor, traverse
+  components without following links, open each leaf once, fstat that exact
+  handle, stream from the same handle while enforcing actual copied-byte caps,
+  and add deterministic symlink-to-external-sentinel and larger-file swap tests.
+  Preserve all existing KEEP, scan caps, tests and RGL-026 through RGL-030
+  protections. Push one complete new candidate SHA, verify all applicable
+  exact-head CI and both non-publishing bundles, then hand the new SHA to an
+  independent AUDITOR. Keep PR #9 DRAFT; all four external rights/license
+  gates OPEN. No merge, approval/disposition files, branch-protection changes,
+  tag, publication or DONE.
