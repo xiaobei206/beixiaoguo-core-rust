@@ -65,6 +65,10 @@
 - M8 通过后进入 RELEASE_CANDIDATE；来源权利及许可证门禁通过后才可 Tag。RELEASE_IN_FLIGHT 期间不得写 DONE。最终核验 published Release、Tag SHA、AAR、XCFramework、C 头文件、SDK 文档、SBOM 和每件资产 SHA-256，全部一致才标记 DONE。
 - 若来源权利未通过，进入 BLOCKED_ON_RIGHTS，只阻止公开发布；继续允许的开发和验证不得被一并停掉。
 
+### Maintainer disposition for the four rights/license gates
+
+A direct maintainer instruction may close source-rights, fixture-provenance, resolved build/tool license, and NOTICE/attribution gates as `CLOSED / OWNER-ACCEPTED UNVERIFIED`. Such closure records accepted project risk only; never relabel it as an independent audit, license verification, or proof of third-party rights. Keep inventory outputs honest, retain configured cargo-deny and package-integrity CI, and bind every actual release approval to its exact source SHA, tag, build run, immutable artifact digest and asset hashes. These four gates must not be silently reopened solely to demand the independent-review process the owner explicitly declined.
+
 ## 7. 状态兼容与会话边界
 
 旧六次熔断、授权等待、策略切换上限和固定 50 次深度重规划只作为历史信息保留。当前执行必须按本政策解释；不得把旧交接文字当作门禁。状态中兼容保留的字段不得重置或伪造。

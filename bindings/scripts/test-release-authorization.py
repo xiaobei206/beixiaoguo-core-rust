@@ -167,18 +167,20 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         self.rights.write_text(
             "# Synthetic release-rights inventory\n"
             "\n"
-            "Status: **CLOSED / APPROVED FOR PUBLIC DISTRIBUTION**\n"
+            "Status: **CLOSED / OWNER-ACCEPTED UNVERIFIED**\n"
             + "\n".join(f"{gate}: CLOSED" for gate in MODULE.GATES)
-            + "\nWork item: synthetic authorization test\n",
+            + "\nWork item: synthetic owner risk acceptance test\n",
             encoding="utf-8",
         )
         self.approval.write_text(
-            "status: APPROVED\n"
+            "status: OWNER_ACCEPTED_UNVERIFIED\n"
             f"approved_code_sha: {CODE_SHA}\n"
             f"approved_tag: {TAG}\n"
             "authorized_by: Maintainer Example\n"
-            "scope: Explicit authorization for this exact source SHA, tag and enumerated SDK assets.\n"
-            "authorization_evidence: Maintainer grant record RIGHTS-12345\n",
+            "scope: Owner acceptance for this exact source SHA, tag and enumerated SDK assets.\n"
+            "authorization_evidence: Maintainer decision record OWNER-RISK-ACCEPTANCE-001\n"
+            "verification_status: UNVERIFIED\n"
+            "risk_acceptance: Owner accepts this risk without an independent review or a claim that third-party terms were verified.\n",
             encoding="utf-8",
         )
         write_json(self.protection, {
@@ -190,57 +192,26 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "enforce_admins": {"enabled": True},
         })
 
-        # Phase 1: build the complete release bundle and freeze its file manifest.
+        # Bind the owner decision to exact bundle evidence without claiming independent review.
         self._write_manifest()
-
-        # Phase 2: independent review binds to this exact build artifact and every evidence row.
-        toolchain_reviews = {}
-        for filename in MODULE.TOOLCHAIN_REVIEW_FILES:
-            toolchain_reviews[filename] = {
-                "decision": "APPROVED_CI_HOST_ONLY",
-                "scope": "Reviewed for the exact source and immutable release evidence set.",
-                "rationale": "The reviewer inspected the complete evidence file and recorded its distribution boundary.",
-                "notice_disposition": "Host-only evidence is not an SDK runtime component; no SDK redistribution notice is required.",
-                "evidence_reference": "Review record LIC-REVIEW-2026-001",
-            }
-        unresolved = [row for row in rows if MODULE.row_is_unresolved(row)]
-        exceptions = [
-            {
-                "review_key": row["review_key"],
-                "component_type": row["component_type"],
-                "coordinate": row["coordinate"],
-                "version": row["version"],
-                "scope": row["scope"],
-                "distribution_scope": row["distribution_scope"],
-                "decision": "APPROVED_EXCEPTION",
-                "license_basis": "Independent review confirmed this host-only component is not shipped with the SDK.",
-                "notice_disposition": "Not redistributed as a runtime component; recorded for CI-host transparency.",
-                "rationale": "The exact component and scope were reviewed and classified as CI-host-only evidence.",
-                "evidence_reference": "Review record LIC-REVIEW-2026-001",
-            }
-            for row in unresolved
-        ]
         write_json(self.disposition, {
             "schema_version": 2,
-            "status": "APPROVED",
+            "status": "OWNER_ACCEPTED_UNVERIFIED",
             "source_sha": CODE_SHA,
             "approved_tag": TAG,
             "build_run_id": BUILD_RUN_ID,
             "build_artifact_id": ARTIFACT_ID,
             "build_artifact_digest": ARTIFACT_DIGEST,
             "bundle_manifest_sha256": file_sha(self.output / "SHA256SUMS.txt"),
-            "reviewer": "Independent Reviewer Example",
-            "reviewer_role": "INDEPENDENT_LICENSE_REVIEWER",
-            "review_scope": "Full exact-SHA Cargo, Gradle, Android, Apple, Rust, toolchain, NOTICE and release asset review.",
-            "authorization_evidence": "Independent decision LIC-REVIEW-2026-001 and supporting license records.",
-            "reviewed_at_utc": "2026-12-08T15:00:00Z",
+            "decision_owner": "Maintainer Example",
+            "reviewer_role": "MAINTAINER_RISK_ACCEPTANCE",
+            "verification_status": "UNVERIFIED",
+            "risk_acceptance": "Owner accepts the rights and license uncertainty for this project; this is not an independent review and does not claim third-party terms were verified.",
+            "decision_at_utc": "2026-12-09T00:00:00Z",
             "evidence_sha256": {
                 filename: file_sha(self.output / filename)
                 for filename in MODULE.EVIDENCE_FILES
             },
-            "reviewed_record_keys": [row["review_key"] for row in rows],
-            "unresolved_exceptions": exceptions,
-            "toolchain_reviews": toolchain_reviews,
         })
         self._capture_main_authorization()
 
@@ -267,7 +238,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         result = self.validate()
         after = {path.name: file_sha(path) for path in self.output.iterdir() if path.is_file()}
         self.assertEqual(before, after, "publish validation must not mutate or rebuild the reviewed artifact")
-        self.assertEqual(result["status"], "AUTHORIZED_FOR_EXACT_TAG_ONLY")
+        self.assertEqual(result["status"], "OWNER_ACCEPTED_UNVERIFIED_FOR_EXACT_TAG_ONLY")
         self.assertEqual(result["build_run_id"], BUILD_RUN_ID)
         self.assertEqual(result["build_artifact_id"], ARTIFACT_ID)
         self.assertEqual(result["android_inventory_rows"], 2)
@@ -331,7 +302,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
 
     def test_placeholder_maintainer_authorization_is_rejected(self):
         text = self.approval.read_text(encoding="utf-8").replace(
-            "authorization_evidence: Maintainer grant record RIGHTS-12345",
+            "authorization_evidence: Maintainer decision record OWNER-RISK-ACCEPTANCE-001",
             "authorization_evidence: PENDING RIGHTS APPROVAL",
         )
         self.approval.write_text(text, encoding="utf-8")
@@ -357,7 +328,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
 
     def test_disposition_file_changed_after_main_snapshot_is_rejected(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["reviewer"] = "Different reviewer"
+        doc["risk_acceptance"] = "Changed risk acceptance wording that still acknowledges this is not an independent review."
         write_json(self.disposition, doc)
         with self.assertRaisesRegex(MODULE.ValidationError, "license_disposition_file_sha256 drifted"):
             self.validate()
@@ -432,7 +403,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def test_open_summary_with_closed_gate_rows_is_rejected(self):
         original = self.rights.read_text(encoding="utf-8")
         contradictory = original.replace(
-            "Status: **CLOSED / APPROVED FOR PUBLIC DISTRIBUTION**",
+            "Status: **CLOSED / OWNER-ACCEPTED UNVERIFIED**",
             "Status: **OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION**",
             1,
         )
@@ -495,19 +466,22 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                     changed, artifacts, CODE_SHA, BUILD_RUN_ID, ARTIFACT_ID
                 )
 
-    def test_missing_unresolved_exception_is_rejected(self):
+    def test_owner_acceptance_does_not_claim_per_row_review(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["unresolved_exceptions"] = []
-        write_json(self.disposition, doc)
-        with self.assertRaises(MODULE.ValidationError):
+        self.assertEqual(doc["status"], "OWNER_ACCEPTED_UNVERIFIED")
+        self.assertNotIn("reviewed_record_keys", doc)
+        self.assertNotIn("unresolved_exceptions", doc)
+        self.assertEqual(
             MODULE.validate_license_disposition(
                 self.disposition, self.output, CODE_SHA, TAG, self._rows(),
                 BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
-            )
+            ),
+            doc,
+        )
 
-    def test_incomplete_reviewed_record_keys_is_rejected(self):
+    def test_owner_acceptance_must_remain_unverified(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
-        doc["reviewed_record_keys"].pop()
+        doc["verification_status"] = "VERIFIED"
         write_json(self.disposition, doc)
         with self.assertRaises(MODULE.ValidationError):
             MODULE.validate_license_disposition(
@@ -542,15 +516,14 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
             )
 
-    def test_cargo_noassertion_and_missing_license_text_are_rejected(self):
+    def test_cargo_unknown_license_metadata_is_preserved_without_becoming_a_gate(self):
         path = self.output / "cargo-license-inventory.tsv"
         path.write_text(
             "name\tversion\tlicense_declared\tsource\tlicense_files\n"
             "unknown\t1.0\tNOASSERTION\tregistry+https://example.invalid\tNOT_FOUND\n",
             encoding="utf-8",
         )
-        with self.assertRaises(MODULE.ValidationError):
-            MODULE.validate_cargo_inventory(path)
+        MODULE.validate_cargo_inventory(path)
 
     def test_checksum_set_or_hash_mismatch_is_rejected(self):
         (self.output / "beixiaoguo-core-android.aar").write_text("tampered\n", encoding="utf-8")

@@ -1,14 +1,14 @@
-# Release Source-Rights and License Inventory — pending decision
+# Release Source-Rights and License Inventory — owner risk disposition
 
-Status: **OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION**  
-AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN  
-PM-FIXTURE-029_GLOBAL_AUDIT: OPEN  
-resolved_build_tool_license_gate: OPEN  
-NOTICE_ATTRIBUTION_GATE: OPEN  
+Status: **CLOSED / OWNER-ACCEPTED UNVERIFIED**  
+AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED  
+PM-FIXTURE-029_GLOBAL_AUDIT: CLOSED  
+resolved_build_tool_license_gate: CLOSED  
+NOTICE_ATTRIBUTION_GATE: CLOSED  
 Work item: `RELEASE-RIGHTS-LICENSE-GATES-001`  
 Release-pipeline remediation base SHA: `8e713ab94963be450059e11098081e382c3ea08a`
 
-This document is an inventory for independent review, not a legal opinion, license grant, or maintainer authorization. No unresolved item below may be interpreted as approved by omission.
+This document records the owner's explicit decision to close four internal release gates while leaving source-rights and third-party license details UNVERIFIED. No independent source-similarity, fixture-rights or complete dependency-license audit is claimed. CLOSED means OWNER-ACCEPTED RISK; it is not proof that all third-party terms have been satisfied and grants no rights belonging to others.
 
 ## 1. Repository license and dependency policy
 
@@ -21,10 +21,10 @@ This document is an inventory for independent review, not a legal opinion, licen
 
 | Source / material | Intended use documented by the project | Evidence currently available | Decision |
 |---|---|---|---|
-| `xiaobei206/beixiaoguo-core` Go Core | Behaviour and compatibility reference; pinned M0 baseline is intended to anchor parity comparisons | Project Charter and milestone provenance notes; exact source/test SHA and path-level lineage must be reviewed against the actual Rust candidate | **PENDING** — no general permission to copy or redistribute is recorded here |
-| `Amor5207/lvguo-core` | GPL-3.0 technical reference only; project charter says clean-room abstraction, not a runtime dependency | Charter describes intended boundary; an independent source-diff/similarity and dependency check is still required | **PENDING** — no GPL code may be copied or linked into this MIT project absent a separately approved licensing decision |
-| Other upstream data, captured responses, cookies, credentials, commercial media or DRM material | Not intended to be embedded in the repository or release | M1–M8 corpus uses an exact-file manifest and static markers; these checks cannot prove original provenance or absence of every sensitive value | **PENDING** until the global fixture audit accepts per-file evidence |
-| Rust crates and build tools | Dependency use governed by Cargo manifests/lockfile and the MIT-only cargo-deny policy | Exact candidate must pass cargo-deny and the independent Auditor must review resolved licenses, license texts, notices and transitive tooling as applicable | **PENDING** for final release SHA |
+| `xiaobei206/beixiaoguo-core` Go Core | Behaviour and compatibility reference; pinned M0 baseline is intended to anchor parity comparisons | Owner states Go Core and Rust Core are the owner's own projects and Rust implementation was planned as self-built from the start | **OWNER-ACCEPTED / UNVERIFIED** — no independent code-similarity audit is claimed |
+| `Amor5207/lvguo-core` | GPL-3.0 technical reference only; project charter says clean-room abstraction, not a runtime dependency | Project documents the intended boundary; this owner disposition is not an independent source-diff/similarity audit | **OWNER-ACCEPTED / UNVERIFIED** — reference use is accepted as a project-owner risk decision; no third-party code is declared legally cleared |
+| Other upstream data, captured responses, cookies, credentials, commercial media or DRM material | Not intended to be embedded in the repository or release | M1–M8 corpus uses an exact-file manifest and static markers; these checks are evidence, not proof of original provenance | **OWNER-ACCEPTED / UNVERIFIED** — owner accepts residual fixture-origin uncertainty without independent per-file rights review |
+| Rust crates and build tools | Dependency use governed by Cargo manifests/lockfile and the MIT-only cargo-deny policy | CI keeps cargo-deny checks and package evidence collectors; some vendor/toolchain terms and missing metadata are not independently reviewed here | **OWNER-ACCEPTED / UNVERIFIED** — unknown metadata is not represented as confirmed compliant |
 
 ## 3. Fixture and generated-file provenance
 
@@ -33,23 +33,28 @@ This document is an inventory for independent review, not a legal opinion, licen
 - M7 public C headers are generated from the FFI public API by the pinned cbindgen tool. The final release must retain the generator version, regenerate/compare the header, and include its license/attribution if required.
 - Package/SDK docs, the AAR and XCFramework must be generated from the exact approved code SHA. CI artifacts and synthetic manifests are not distributable release assets unless separately verified and authorized.
 
-## 4. Required independent checks and authorization
+## 4. Maintainer decision and practical boundary
 
-Before any public tag/Release or public SDK asset is produced:
+The project owner explicitly requests that the four gates below be closed without waiting for an independent legal/source audit. The owner's stated project facts are that Go Core and Rust Core are the owner's own projects, the Rust implementation was planned as self-built from the start, and other repositories were technical references rather than an instruction to copy their source. These are owner-supplied facts; this record does not claim an independent similarity audit.
 
-1. Compare the full Rust diff with the pinned Go reference and GPL technical reference; record path/line-level findings and ensure no code/test text, real credentials, cookie/session material, or copyrighted payload was copied without permission.
-2. Reconcile every fixture and generated artifact with origin evidence; explicitly review any uncertain fixture instead of treating its provenance assertion as proof.
-3. Review every resolved production/build/test dependency license and applicable NOTICE/attribution obligation. Determine whether a NOTICE/third-party license inventory is required; absence of a NOTICE file is not evidence that no notices are needed.
-4. Obtain and record the required maintainer/source-rights authorization, with a precise scope of approved source materials and release assets. A technical AUDITOR or REVIEWER cannot create a legal grant or infer maintainer authorization.
-5. Bind approval to the final reviewed code SHA, tag SHA, and actual published artifact set; verify SHA-256 for the actual AAR, XCFramework archive, C header, SDK docs and SBOM. Confirm Release workflow success and inspect the published assets, not only pre-release workflow ZIPs.
+- The upstream-source gate is closed by the owner's acceptance of source-origin risk. This is not a claim that any third-party source becomes licensed by the owner's decision.
+- The fixture gate is closed by owner risk acceptance. The manifest and provenance files remain useful engineering evidence but are not represented as legal proof.
+- The resolved build/tool license gate is closed as an internal release blocker by owner risk acceptance. CI still runs the configured cargo-deny checks; inventory collectors still preserve declared licenses and missing metadata. Unknown toolchain/vendor terms are not reclassified as reviewed.
+- The NOTICE/attribution gate is closed as an independent-review blocker by owner risk acceptance. Collected third-party license/NOTICE files remain part of the release evidence/package. This record does not claim each dependency's obligations were individually verified.
+
+A per-release maintainer approval must still bind the exact source SHA, tag and immutable asset bundle. Artifact hashes, source/tag identity checks, reproducible packaging and applicable automated tests remain. This file does not itself authorize a particular future tag or attest that third-party license details were independently verified.
 
 ## 5. Current gate disposition
 
-- `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE`: **OPEN**.
-- `PM-FIXTURE-029_GLOBAL_AUDIT`: **OPEN pending independent Auditor decision**.
+All four gate fields in the canonical block at the top of this document are **CLOSED / OWNER-ACCEPTED UNVERIFIED**. This is a maintainer risk disposition, not an independent audit result or legal opinion.
+
+- `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE`: **CLOSED by owner risk acceptance; source similarity and third-party source rights remain unverified**.
+- `PM-FIXTURE-029_GLOBAL_AUDIT`: **CLOSED by owner risk acceptance; no independent per-file rights audit is claimed**.
+- `resolved_build_tool_license_gate`: **CLOSED by owner risk acceptance; automated Cargo checks remain, full toolchain license review is unverified**.
+- `NOTICE_ATTRIBUTION_GATE`: **CLOSED by owner risk acceptance; no claim is made that every third-party notice requirement was independently reviewed**.
 - `AUD-M6-007_TECHNICALLY_REMEDIATED_REVIEWER_ACCEPTED`: the independent Reviewer accepted the Go-compatible Set-Cookie remediation and synthetic regression evidence. This technical compatibility disposition does not close source-rights or fixture-provenance gates.
 - `AUD-M7-018_ANDROID_API24_PACKAGE_ALTERNATIVE_REVIEWER_ACCEPTED`: the independent Reviewer accepted the documented API-24 package alternative (`minSdk = 24`, ABIs `arm64-v8a` and `x86_64`) based on the exact-head build/package and consumer smoke evidence. This is not a claim of API-23 or physical-device support.
-- Public Release, tag, publication and DONE remain unauthorized. M8 technical acceptance alone may result in no more than `RELEASE_CANDIDATE`.
+- This gate-closure decision alone does not authorize a particular tag or publication. A release still requires exact-source/tag owner approval and normal CI/asset-integrity checks.
 
 
 ## 6. Release-pipeline generated evidence and retained decisions
@@ -62,7 +67,7 @@ The release candidate pipeline now defines machine-generated evidence for the ex
 - A public tag build additionally rejects unresolved Cargo license identifiers or missing license/notice text discovered for registry/Git packages. This check cannot prove that every external build tool's terms have been satisfied, that all notices are legally sufficient, or that any upstream source/fixture has redistribution rights. The Android, Apple and action/toolchain inventories still require independent human license/NOTICE review against the exact candidate and asset set.
 - The pipeline deliberately does not create `docs/RELEASE_RIGHTS_APPROVAL.md`, set an approval status, create a tag, or publish from a branch push, pull request or manual dispatch. Tag publication remains fail-closed unless a separately authorized approval document binds `status: APPROVED`, the exact code SHA, the exact tag, a substantive scope and reviewable authorization evidence.
 
-The retained gates are unchanged: `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION and `PM-FIXTURE-029_GLOBAL_AUDIT` remains OPEN until independent per-file origin/authorship/rights review is complete.
+The earlier independent-review blocking text is superseded by the maintainer decision in Sections 4–5: all four gates are CLOSED as OWNER-ACCEPTED UNVERIFIED. The inventory remains informative evidence and does not claim independent review.
 
 
 ## 7. Android/Gradle dependency and toolchain license evidence collector
@@ -77,7 +82,7 @@ The release-pipeline remediation adds `bindings/scripts/collect-gradle-license-i
 - Writes `android-component-license-inventory.tsv`, `android-component-license-files.zip`, `android-component-license-report.md` and `android-component-license-summary.json`. The release candidate assembler requires these files, confirms they match the Cargo package metadata's exact source SHA, checks the review status is still OPEN, tests the license ZIP, and includes them in the final top-level SHA-256 manifest.
 - Runs synthetic tests offline for resolved-version selection, POM license parsing, license/NOTICE extraction, SDK package/license-hash mapping, scope attribution, ZIP normalization, and visible missing-metadata behavior.
 
-The collector is evidence generation, not a license validator or legal approval. It deliberately leaves its review status at `OPEN_PENDING_INDEPENDENT_REVIEW`. Vendor terms for the JDK, Gradle distribution/plugins, Android SDK/NDK/build tools, Xcode/Swift/Apple SDKs and GitHub Actions still require independent version-specific review; toolchain version output alone is not a license text. A clean Cargo `cargo-deny` result is not the cross-platform license audit. All four release gates above remain OPEN until independently reviewed and authorized.
+The collector is evidence generation, not a license validator or legal approval. It deliberately leaves its review status at `OPEN_PENDING_INDEPENDENT_REVIEW`. Vendor terms for the JDK, Gradle distribution/plugins, Android SDK/NDK/build tools, Xcode/Swift/Apple SDKs and GitHub Actions still require independent version-specific review; toolchain version output alone is not a license text. A clean Cargo `cargo-deny` result is not the cross-platform license audit. All four gates above are CLOSED as OWNER-ACCEPTED UNVERIFIED; no independent license/NOTICE review is claimed.
 
 
 ## 8. Two-phase immutable bundle review and publish-only authorization
@@ -85,7 +90,7 @@ The collector is evidence generation, not a license validator or legal approval.
 The previous tag-triggered design captured authorization from `main` before the final Android/iOS and license evidence existed. That ordering is retired. A tag push no longer builds or publishes anything. The supported lifecycle separates bundle generation from authorization and publication:
 
 1. **Build the exact release candidate.** An authorized operator dispatches `.github/workflows/release.yml` from `main` with `mode=build-candidate`, an exact 40-character `source_sha`, and the intended semantic `release_tag`. The workflow requires the dispatched ref to be `refs/heads/main`, the selected source SHA to equal the dispatched main SHA, and main not to move before the build starts. It builds the exact source SHA, including Android AAR, iOS 15 XCFramework, generated C header, SDK documentation, Cargo/Gradle/toolchain/license evidence and SPDX SBOM. The assembly job adds `release-build-provenance.txt`, checks the exact 20-file asset set, computes `SHA256SUMS.txt`, and uploads the `release-candidate-bundle` artifact. It creates no maintainer approval, license disposition, tag, GitHub Release or public asset.
-2. **Independently inspect and authorize those exact bytes.** After the build run completes, the independent license reviewer downloads and reviews that exact artifact. The reviewer records schema-version-2 `docs/RELEASE_LICENSE_DISPOSITION.json` on protected `main`, bound to the source SHA, tag, build run ID, artifact ID, GitHub artifact digest, bundle-manifest SHA-256, each required evidence-file SHA-256, every Android/Gradle/SDK/toolchain review key, every unresolved exception, and the complete toolchain/NOTICE review set. The authorized maintainer separately records `docs/RELEASE_RIGHTS_APPROVAL.md` on protected `main`, binding the approved source SHA, exact tag, maintainer, scope and reviewable rights evidence. The four rights/license gate fields are read from the same current protected-`main` authorization snapshot as the approval and disposition, not from the immutable tagged source tree. This is intentional: the final evidence bundle must exist before its independent license/NOTICE review can be completed. After reviewing that exact bundle, the independent reviewer and authorized maintainer may commit the disposition, approval, and corresponding gate-closure evidence to protected `main`. The publish-only job then requires those four fields to be CLOSED in that authorization snapshot and binds its SHA and inventory hash into the ephemeral authorization provenance. The tagged source SHA and its build artifact remain unchanged; the rights inventory is a policy/authorization record, not an input to the built SDK assets. The current inventory still remains OPEN until real independent findings and maintainer authorization justify changing it.
+2. **Independently inspect and authorize those exact bytes.** After the build run completes, the owner records schema-version-2 `docs/RELEASE_LICENSE_DISPOSITION.json` on `main` with status `OWNER_ACCEPTED_UNVERIFIED`, bound to the source SHA, tag, build run ID, artifact ID, GitHub artifact digest, bundle-manifest SHA-256 and each required evidence-file SHA-256. The record explicitly states this is not an independent review; per-row review or exception decisions are not fabricated. The authorized maintainer separately records `docs/RELEASE_RIGHTS_APPROVAL.md` on protected `main`, binding the approved source SHA, exact tag, maintainer, scope and reviewable rights evidence. The four rights/license gate fields are read from the same current protected-`main` authorization snapshot as the approval and disposition, not from the immutable tagged source tree. This is intentional: the final evidence bundle must exist before its independent license/NOTICE review can be completed. After accepting risk for that exact bundle, the owner records the disposition and source/tag approval on `main`; the four gate fields are not presented as the result of independent review. The publish-only job then requires those four fields to be CLOSED in that authorization snapshot and binds its SHA and inventory hash into the ephemeral authorization provenance. The tagged source SHA and its build artifact remain unchanged; the rights inventory is a policy/authorization record, not an input to the built SDK assets. This inventory's gate status is CLOSED by owner risk acceptance; independent findings have not been completed and no compliance claim is made.
 3. **Publish-only from the authorization snapshot.** After a matching tag points to the exact source SHA and the authorization records are present on protected `main`, an operator dispatches `mode=publish-only` from `main`, supplying the same source SHA/tag and the original build run/artifact IDs. This job does not depend on the build jobs and does not run Cargo, Gradle, Xcode, the license collectors, the package generator or the bundle assembler. It verifies the successful `workflow_dispatch` build run, checks the selected artifact ID/name/expiry/digest through the Actions API, downloads that exact artifact from that run, and validates the tag/source binding. It also requires the release workflow, validator, package and collector script blobs to be unchanged between the built source SHA and the authorization snapshot on `main`. The rights inventory is deliberately read from the later authorization snapshot on `main`, because its gate statuses may be closed only after the exact build evidence has been independently reviewed.
 4. **Fail-closed validation and byte-for-byte publication.** Immediately before upload, the publish-only job reads the current `main` approval/disposition snapshot, verifies the live branch-protection API response (at least one approving PR review and administrator enforcement), captures approval/disposition/protection/main/bundle hashes in an ephemeral runner-side `release-authorization-provenance.txt`, and validates the bundle without modifying it. Any change in the approval file, disposition, main SHA, protection policy, artifact digest, manifest, individual evidence file, tag, source SHA, record coverage or exception coverage rejects publication. Only the already-reviewed bundle files and its `SHA256SUMS.txt` are uploaded. The job then downloads the actual Release assets and compares the exact file set and SHA-256 of every published byte against the reviewed bundle.
 
@@ -116,4 +121,4 @@ A successful synthetic test, CI run, generated inventory, Git blob ID, Actions a
 
 ## CI-only SPDX 2.3 validation toolchain — pending independent disposition
 
-The release verification workflow uses pinned `spdx-tools==0.8.5` for complete SPDX 2.3 parsing/document validation and `license-expression==30.4.4` for repeatable license/exception identifier validation. These Python tools are used only in CI and are not packaged into the Android AAR or iOS XCFramework. Their transitive runtime dependencies and applicable notices remain in scope for the open `resolved_build_tool_license_gate` and `NOTICE_ATTRIBUTION_GATE`; this technical validation change is not a license approval or distribution authorization. All external rights/license gates remain OPEN.
+The release verification workflow uses pinned `spdx-tools==0.8.5` for complete SPDX 2.3 parsing/document validation and `license-expression==30.4.4` for repeatable license/exception identifier validation. These Python tools are used only in CI and are not packaged into the Android AAR or iOS XCFramework. Their transitive runtime dependencies and applicable notices remain in scope for the `resolved_build_tool_license_gate` and `NOTICE_ATTRIBUTION_GATE`, which are CLOSED by owner risk acceptance but remain unverified; this technical validation change is not a license approval or distribution authorization. All four rights/license gate blockers are CLOSED by owner risk acceptance; verification remains UNVERIFIED.

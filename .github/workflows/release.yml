@@ -337,7 +337,7 @@ jobs:
               raise SystemExit("Package version does not match the selected source/tag.")
           PY
           {
-            echo "status=BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW"
+            echo "status=BUILD_COMPLETE_AWAITING_OWNER_DISPOSITION"
             echo "source_sha=$SOURCE_SHA"
             echo "package_version=$PACKAGE_VERSION"
             echo "build_run_id=$GITHUB_RUN_ID"
@@ -391,7 +391,7 @@ jobs:
           summary = json.loads((root / "android-component-license-summary.json").read_text(encoding="utf-8"))
           package_metadata = json.loads((root / "release-package-metadata.json").read_text(encoding="utf-8"))
           assert summary.get("source_sha") == package_metadata.get("source_sha"), "Android license inventory source SHA mismatch"
-          assert summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW", "Android license inventory must retain human review gate"
+          assert summary.get("review_status") == "OPEN_PENDING_INDEPENDENT_REVIEW", "Generated Android inventory must truthfully retain its unverified status"
           with (root / "android-component-license-inventory.tsv").open(encoding="utf-8") as inventory:
               header = inventory.readline()
               assert "license_declared" in header and "scope" in header and "review_status" in header, "Android component license inventory header is invalid"
@@ -424,7 +424,7 @@ jobs:
           retention-days: 90
 
   publish-release:
-    name: Publish only a previously built, independently authorized immutable bundle
+    name: Publish an immutable bundle with explicit maintainer risk disposition
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'publish-only' }}
     runs-on: ubuntu-latest
     permissions:

@@ -287,7 +287,13 @@ def validate_main_approval(
     )
     missing = [key for key in required if not values.get(key)]
     require(not missing, f"Maintainer source-rights approval is missing fields: {', '.join(missing)}")
-    require(values["status"] == "APPROVED", "Maintainer source-rights approval status is not APPROVED")
+    require(values["status"] in {"APPROVED", "OWNER_ACCEPTED_UNVERIFIED"},
+            "Maintainer source-rights disposition is not accepted")
+    if values["status"] == "OWNER_ACCEPTED_UNVERIFIED":
+        require(values.get("verification_status") == "UNVERIFIED",
+                "Owner risk acceptance must explicitly retain UNVERIFIED status")
+        require(len(values.get("risk_acceptance", "").strip()) >= 40,
+                "Owner risk acceptance rationale is too short")
     require(values["approved_code_sha"] == code_sha, "Maintainer approval is not bound to this exact code SHA")
     require(values["approved_tag"] == tag, "Maintainer approval is not bound to this exact tag")
     require(len(values["authorized_by"]) >= 3, "Maintainer approval does not identify the authorizing maintainer")
@@ -310,7 +316,9 @@ def validate_license_disposition(
 ) -> dict[str, Any]:
     document = read_json(disposition_path, "independent license/NOTICE disposition")
     require(document.get("schema_version") == 2, "Unsupported license disposition schema_version; expected 2")
-    require(document.get("status") == "APPROVED", "Independent license/NOTICE disposition is not APPROVED")
+    require(document.get("status") in {"APPROVED", "OWNER_ACCEPTED_UNVERIFIED"},
+            "License/NOTICE disposition must be APPROVED or OWNER_ACCEPTED_UNVERIFIED")
+    owner_accepted = document.get("status") == "OWNER_ACCEPTED_UNVERIFIED"
     require(document.get("source_sha") == code_sha, "License disposition is not bound to this exact source SHA")
     require(document.get("approved_tag") == tag, "License disposition is not bound to this exact tag")
     require(document.get("build_run_id") == build_run_id, "License disposition build_run_id mismatch")
@@ -324,24 +332,46 @@ def validate_license_disposition(
         document.get("bundle_manifest_sha256") == sha256_file(manifest_path),
         "License disposition bundle manifest SHA-256 mismatch",
     )
-    require(document.get("reviewer_role") == "INDEPENDENT_LICENSE_REVIEWER", "License disposition reviewer is not independent")
-    require(isinstance(document.get("reviewer"), str) and len(document["reviewer"].strip()) >= 3,
-            "License disposition does not identify its independent reviewer")
-    require(isinstance(document.get("review_scope"), str) and len(document["review_scope"].strip()) >= 30,
-            "License disposition review scope is too vague")
-    require(isinstance(document.get("authorization_evidence"), str) and len(document["authorization_evidence"].strip()) >= 12,
-            "License disposition lacks reviewable authorization evidence")
-    reject_placeholders(
-        {key: document.get(key) for key in ("status", "reviewer", "review_scope", "authorization_evidence")},
-        "Independent license/NOTICE disposition",
-    )
-    reviewed_at = document.get("reviewed_at_utc", "")
-    require(isinstance(reviewed_at, str) and reviewed_at.endswith("Z"), "License disposition reviewed_at_utc must be UTC with Z suffix")
-    try:
-        parsed_date = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
-    except ValueError as error:
-        raise ValidationError("License disposition reviewed_at_utc is invalid") from error
-    require(parsed_date.utcoffset() is not None, "License disposition reviewed_at_utc has no timezone")
+    if owner_accepted:
+        require(document.get("reviewer_role") == "MAINTAINER_RISK_ACCEPTANCE",
+                "Owner-accepted disposition must identify maintainer risk acceptance")
+        require(isinstance(document.get("decision_owner"), str) and len(document["decision_owner"].strip()) >= 3,
+                "Owner-accepted disposition does not identify the owner")
+        require(document.get("verification_status") == "UNVERIFIED",
+                "Owner-accepted disposition must explicitly state UNVERIFIED")
+        risk_acceptance = document.get("risk_acceptance", "")
+        require(isinstance(risk_acceptance, str) and len(risk_acceptance.strip()) >= 40
+                and "not an independent review" in risk_acceptance.lower(),
+                "Owner risk acceptance must state that this is not an independent review")
+        reject_placeholders({key: document.get(key) for key in ("status", "decision_owner", "risk_acceptance")},
+                            "Owner license/NOTICE risk acceptance")
+        decision_at = document.get("decision_at_utc", "")
+        require(isinstance(decision_at, str) and decision_at.endswith("Z"),
+                "Owner disposition decision_at_utc must be UTC with Z suffix")
+        try:
+            parsed_date = datetime.fromisoformat(decision_at.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValidationError("Owner disposition decision_at_utc is invalid") from error
+        require(parsed_date.utcoffset() is not None, "Owner disposition decision_at_utc has no timezone")
+    else:
+        require(document.get("reviewer_role") == "INDEPENDENT_LICENSE_REVIEWER", "License disposition reviewer is not independent")
+        require(isinstance(document.get("reviewer"), str) and len(document["reviewer"].strip()) >= 3,
+                "License disposition does not identify its independent reviewer")
+        require(isinstance(document.get("review_scope"), str) and len(document["review_scope"].strip()) >= 30,
+                "License disposition review scope is too vague")
+        require(isinstance(document.get("authorization_evidence"), str) and len(document.get("authorization_evidence", "").strip()) >= 12,
+                "License disposition lacks reviewable authorization evidence")
+        reject_placeholders(
+            {key: document.get(key) for key in ("status", "reviewer", "review_scope", "authorization_evidence")},
+            "Independent license/NOTICE disposition",
+        )
+        reviewed_at = document.get("reviewed_at_utc", "")
+        require(isinstance(reviewed_at, str) and reviewed_at.endswith("Z"), "License disposition reviewed_at_utc must be UTC with Z suffix")
+        try:
+            parsed_date = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValidationError("License disposition reviewed_at_utc is invalid") from error
+        require(parsed_date.utcoffset() is not None, "License disposition reviewed_at_utc has no timezone")
 
     evidence = document.get("evidence_sha256")
     require(isinstance(evidence, dict), "License disposition evidence_sha256 must be an object")
@@ -353,6 +383,11 @@ def validate_license_disposition(
         require(isinstance(expected, str) and re.fullmatch(r"[0-9a-f]{64}", expected) is not None,
                 f"License disposition has an invalid SHA-256 for {filename}")
         require(sha256_file(path) == expected, f"License disposition evidence hash mismatch: {filename}")
+
+    if owner_accepted:
+        # Explicit owner risk acceptance; evidence hashes still bind to the exact
+        # immutable bundle, but no per-row or third-party compliance review is claimed.
+        return document
 
     reviewed_keys = document.get("reviewed_record_keys")
     expected_keys = {row["review_key"] for row in inventory_rows}
@@ -428,7 +463,7 @@ def validate_build_provenance(
         output / "release-build-provenance.txt", "immutable release build provenance"
     )
     expected = {
-        "status": "BUILD_COMPLETE_AWAITING_INDEPENDENT_REVIEW",
+        "status": "BUILD_COMPLETE_AWAITING_OWNER_DISPOSITION",
         "source_sha": code_sha,
         "package_version": tag,
         "build_run_id": build_run_id,
@@ -478,7 +513,9 @@ def validate_cargo_inventory(path: Path) -> None:
             unresolved.append(f"{row.get('name')}@{row.get('version')}: declared license missing")
         if source.startswith(("registry+", "git+")) and license_files == "NOT_FOUND":
             unresolved.append(f"{row.get('name')}@{row.get('version')}: license/NOTICE text missing")
-    require(not unresolved, "Unresolved Cargo license items prevent publication: " + "; ".join(unresolved[:10]))
+    # Unknown identifiers and missing texts stay visible in the inventory. Owner
+    # acceptance keeps them UNVERIFIED; it does not represent them as compliant.
+    # Configured cargo-deny advisories/bans/licenses/sources CI remains in force.
 
 
 def check_rights_inventory(rights_inventory: Path) -> str:
@@ -496,7 +533,7 @@ def check_rights_inventory(rights_inventory: Path) -> str:
     ]
     require(status_lines == [2], "Release-rights inventory must have exactly one top-level Status field.")
     status_match = re.fullmatch(
-        r"Status:\s*\*\*(OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION|CLOSED / APPROVED FOR PUBLIC DISTRIBUTION)\*\*\s*",
+        r"Status:\s*\*\*(OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION|CLOSED / APPROVED FOR PUBLIC DISTRIBUTION|CLOSED / OWNER-ACCEPTED UNVERIFIED)\*\*\s*",
         lines[2],
     )
     require(
@@ -521,8 +558,12 @@ def check_rights_inventory(rights_inventory: Path) -> str:
         gate_values[gate] = match.group(1)
 
     expected_status = (
-        "CLOSED / APPROVED FOR PUBLIC DISTRIBUTION"
+        status_match.group(1)
         if all(value == "CLOSED" for value in gate_values.values())
+        and status_match.group(1) in {
+            "CLOSED / APPROVED FOR PUBLIC DISTRIBUTION",
+            "CLOSED / OWNER-ACCEPTED UNVERIFIED",
+        }
         else "OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION"
     )
     require(
@@ -568,7 +609,7 @@ def create_authorization_provenance(
     rights_text = check_rights_inventory(rights_inventory)
     inventory_rows = parse_inventory(output / "android-component-license-inventory.tsv")
     validate_build_provenance(output, code_sha, tag, build_run_id)
-    validate_license_disposition(
+    disposition = validate_license_disposition(
         license_disposition_file, output, code_sha, tag, inventory_rows,
         build_run_id, build_artifact_id, build_artifact_digest,
     )
@@ -576,7 +617,11 @@ def create_authorization_provenance(
     validate_checksums(output)
 
     values = {
-        "status": "APPROVED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE",
+        "status": (
+            "OWNER_ACCEPTED_UNVERIFIED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE"
+            if disposition.get("status") == "OWNER_ACCEPTED_UNVERIFIED"
+            else "APPROVED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE"
+        ),
         "approval_ref": "refs/heads/main",
         "approval_source_sha": main_source_sha,
         "approval_file_sha256": sha256_file(approval_file),
@@ -634,12 +679,18 @@ def validate_release(
         f"Required independent license/NOTICE disposition is missing: {license_disposition_file}",
     )
     rights_text = check_rights_inventory(rights_inventory)
+    disposition_header = read_json(license_disposition_file, "license/NOTICE disposition header")
+    authorization_status = (
+        "OWNER_ACCEPTED_UNVERIFIED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE"
+        if disposition_header.get("status") == "OWNER_ACCEPTED_UNVERIFIED"
+        else "APPROVED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE"
+    )
 
     provenance = parse_key_value_file(
         authorization_provenance_file, "captured main authorization provenance"
     )
     expected_provenance = {
-        "status": "APPROVED_FOR_EXACT_TAG_AND_IMMUTABLE_BUNDLE",
+        "status": authorization_status,
         "approval_ref": "refs/heads/main",
         "approval_source_sha": main_source_sha,
         "approval_file_sha256": sha256_file(approval_file),
@@ -685,7 +736,11 @@ def validate_release(
         "android_inventory_rows": len(rows),
         "unresolved_android_rows": sum(1 for row in rows if row_is_unresolved(row)),
         "release_assets": len(BUNDLE_FILES),
-        "status": "AUTHORIZED_FOR_EXACT_TAG_ONLY",
+        "status": (
+            "OWNER_ACCEPTED_UNVERIFIED_FOR_EXACT_TAG_ONLY"
+            if disposition_header.get("status") == "OWNER_ACCEPTED_UNVERIFIED"
+            else "AUTHORIZED_FOR_EXACT_TAG_ONLY"
+        ),
     }
 
 def main() -> None:
