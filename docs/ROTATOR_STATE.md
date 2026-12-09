@@ -26843,3 +26843,183 @@ active_release_remediation_branch: NONE
 active_pr: NONE
 branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
 background_worker: NONE
+
+
+---
+
+## Append-only MAINTAINER checkpoint — current live recheck of merged release gates
+
+checkpoint_id: LIVE-MAINTAINER-RECHECK-20261209T121920Z
+recorded_at_utc: "2026-12-09T12:19:20.272Z"
+role_at_checkpoint: MAINTAINER
+last_completed_role: REVIEWER
+next_role: MAINTAINER
+status: MERGED_AWAITING_EXACT_PER_RELEASE_AUTHORIZATION
+mode: POST_M8_RELEASE_AUTHORIZATION
+work_item_id: RELEASE-AUTHORIZATION-PENDING
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+
+live_refs:
+  main: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rotator_state_before_checkpoint: "bdbcaef5c68caef18dfe9e1547fe28b455b5265a"
+  state_document_blob_before_checkpoint: "54278b8ff2325034e146379db7e04bbd7375d3e6"
+  observed_branch_count: 6
+  permanent_branches: [main, rotator-state]
+  active_milestone_branches: []
+  active_release_remediation_branches: []
+  historical_retired_refs:
+    - "rotator/m6-runtime-rpc-20261207@c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+    - "rotator/m7-ffi-mobile-bindings-20261207@ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+    - "rotator/m8-full-audit-release-gates-20261208@6ff165347233b5b135d9977a50781e4444526770"
+    - "rotator/release-pipeline-gates-20261208@ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+  retired_branch_tree_reconciliation:
+    m6: {branch_tree: "52bd414079f80fdf923a65fe1f37d935bfe790d2", merge_tree: "52bd414079f80fdf923a65fe1f37d935bfe790d2", exact_tree_match: true}
+    m7: {branch_tree: "738bd3b88ba81371ef4ee5ee7f66120a08c9d1bd", merge_tree: "738bd3b88ba81371ef4ee5ee7f66120a08c9d1bd", exact_tree_match: true}
+    m8: {branch_tree: "401b3c7ef583ea2f0d46663ba05a780993b96f4d", merge_tree: "401b3c7ef583ea2f0d46663ba05a780993b96f4d", exact_tree_match: true}
+    release: {branch_tree: "60a9465364540138b521e365f5b29b6c4d8f4556", merge_tree: "60a9465364540138b521e365f5b29b6c4d8f4556", exact_tree_match: true}
+  branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  cleanup_attempted: false
+
+pull_requests:
+  open_count: 0
+  open_prs: []
+  merged:
+    - {number: 6, head_sha: "c47dcfcb69d797f5c500ba37d1742d05f85f89cf", merge_sha: "cc506ea971d3c4599c87c7f04a8f02de94a52d37", state: CLOSED_MERGED}
+    - {number: 7, head_sha: "ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb", merge_sha: "5bf7a6325001b95307760f2cfc32022947fa1570", state: CLOSED_MERGED}
+    - {number: 8, head_sha: "6ff165347233b5b135d9977a50781e4444526770", merge_sha: "8b1805a2a188476d87bc29cfab76491b77c0c921", state: CLOSED_MERGED}
+    - {number: 9, head_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3", merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab", state: CLOSED_MERGED}
+  pr9_merge_sha_equals_current_main: true
+  all_retired_branch_trees_equal_their_recorded_merge_trees: true
+
+effective_main_documents:
+  automation_policy_blob_sha: "22aa2b0d45670758d8bc91d394e6e7adb28a7dcc"
+  agents_blob_sha: "6c92e2aff221f6f142d807a58de44d1833a7491f"
+  roadmap_blob_sha: "f253016efb6e9f028188d860b87def78e515cfff"
+  parity_matrix_blob_sha: "27354bd84ee3c1fc9a62dee9c0d01c86593638d"
+  parity_acceptance_blob_sha: "03223e3330557d4bd5f27db6c3ab5c0578b57f0f"
+
+main_exact_sha_ci:
+  exact_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rust_fast:
+    run_id: 48268264403
+    event: push
+    head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    status: completed
+    conclusion: success
+    job_id: 148179134856
+    successful_steps:
+      - Verify release panic and unsafe policy
+      - Format
+      - Clippy
+      - Build
+      - Test
+      - M8 fixture provenance and Android package contract verifier
+      - Dependency license and advisory checks
+    failed_steps: []
+  mobile_bindings:
+    run_id: 48268264379
+    event: push
+    head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    status: completed
+    conclusion: success
+    android_job: {id: 148179134026, status: completed, conclusion: success}
+    android_steps:
+      - Verify generated C header symbols
+      - Run native and M8 fixture contract tests
+      - Build and inspect Android AAR
+      - Boot Android emulator and execute library + minified Release AAR smoke tests
+      - Upload artifact
+    ios_job: {id: 148179134545, status: completed, conclusion: success}
+    ios_steps:
+      - Verify generated C header symbols
+      - Run native and M8 fixture contract tests
+      - Build and inspect iOS 15 XCFramework
+      - Run iOS simulator ABI and client lifecycle smoke
+      - Upload artifact
+    failed_steps: []
+  exact_run_heads_verified: true
+  evidence_scope: "GitHub Actions, synthetic fixtures, Android emulator and iOS simulator; no live-upstream or physical-device acceptance claim."
+
+publication_gate:
+  main_protected_flag: false
+  branch_listing_protected_flag: false
+  protection_endpoint: "HTTP 403 Resource not accessible by integration"
+  repository_rulesets: []
+  repository_metadata_permission_admin: true
+  branch_protection_write_action_available: false
+  branch_protection_mutation_attempted: false
+  required_settings:
+    required_approving_review_count: ">=1"
+    dismiss_stale_reviews: true
+    require_last_push_approval: true
+    enforce_admins: true
+  rights_approval_file_on_main: ABSENT_HTTP_404
+  license_disposition_file_on_main: ABSENT_HTTP_404
+  published_releases: []
+  tag_refs: []
+  exact_release_source_sha: NOT_SUPPLIED
+  semantic_release_tag: NOT_SUPPLIED
+  build_candidate_dispatch: NOT_AUTHORIZED_AND_NOT_DISPATCHED
+  tag_creation: NOT_AUTHORIZED
+  publish_only: NOT_AUTHORIZED
+  public_distribution: NOT_AUTHORIZED
+  done: NOT_AUTHORIZED
+  project_wide_rights_license_gates:
+    AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+    PM-FIXTURE-029_GLOBAL_AUDIT: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+    resolved_build_tool_license_gate: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+    NOTICE_ATTRIBUTION_GATE: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  retained_unverified_items: [RGL-001, RGL-002, RGL-004]
+  no_independent_legal_or_license_clearance_claimed: true
+  workflow:
+    id: 442972753
+    path: .github/workflows/release.yml
+    state: active
+    dispatch_inputs: [mode, source_sha, release_tag, build_run_id, build_artifact_id]
+    candidate_requires_exact_main_sha_and_semantic_tag: true
+    publish_only_requires_verified_source_tag_build_run_artifact_and_protected_main: true
+    workflow_dispatch_action_available_from_current_connector: false
+
+maintainer_action:
+  branch_protection_write: NOT_EXECUTABLE_WITH_AVAILABLE_GITHUB_CONNECTOR
+  reason: "Current GitHub connector exposes GET-only fetch for branch protection/rulesets and no branch-protection mutation or Actions workflow-dispatch operation; no setting or workflow was changed."
+  exact_source_sha_and_semantic_tag_decision: NOT_PRESENT_IN_CURRENT_MAINTAINER_INSTRUCTION
+
+current_decision:
+  result: "M8 and PR #9 are complete and merged. All four historical development/release refs match their merge trees. Main exact-SHA Rust Fast and Mobile Bindings CI are green. No active Milestone or release PR remains. RGL-037 remains OPEN/P2; public release remains fail-closed."
+  code_or_test_changes_needed: false
+  active_milestone_branch: NONE
+  active_release_remediation_branch: NONE
+  active_pr: NONE
+  branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  safe_work_remaining_with_available_actions: NONE_WITHOUT_AUTHORIZED_GITHUB_ADMINISTRATION_AND_EXACT_OWNER_RELEASE_DECISION
+  next_task: >-
+    Through an authorized GitHub administration path, configure and independently verify main branch protection:
+    require at least one approving review, dismiss stale reviews, require approval of the latest push, and enforce
+    administrator rules. Then supply an explicit exact source SHA and semantic release-tag decision. Only afterward
+    dispatch build-candidate from main; bind the immutable artifact and owner disposition/approval to the exact
+    source SHA, tag, build run and artifact digest; verify/create the exact tag; run guarded publish-only; and verify
+    every published asset hash. Do not infer the source SHA/tag, create a tag, dispatch workflows, or mark DONE.
+  background_worker: NONE
+
+failure_counters_preserved:
+  root_attempt_count: 228
+  strategy_switch_count: 36
+  infra_failure_count: 4
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+  note: "Live verification + append-only state checkpoint only. Counters preserved; no code, test, branch, PR, tag, workflow, release or publication mutation."
+
+code_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+patch_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+audit_sha: "8c8f4e751f3a8c67c29b57fd8b0a797093ae8be1"
+reviewed_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+base_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+docs_sha_before_checkpoint: "54278b8ff2325034e146379db7e04bbd7375d3e6"
+active_milestone_branch: NONE
+active_release_remediation_branch: NONE
+active_pr: NONE
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
