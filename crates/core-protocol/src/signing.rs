@@ -62,7 +62,8 @@ fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
             | "/reading/user/profile/get/v1/",
         ) => Some(SigningFamily::Legacy),
         ("POST", "/novel/player/album_detail/v1/")
-        | ("POST", "/reading/distribution/category/landpage/v1/") => Some(SigningFamily::Legacy),
+        | ("POST", "/reading/distribution/category/landpage/v1/")
+        | ("POST", "/reading/distribution/short_filter/v1/") => Some(SigningFamily::Legacy),
         _ => None,
     }
 }
@@ -224,13 +225,64 @@ pub fn execute_signed<T: RoundTripper, B: SignatureBackend>(
     cancel: &CancellationToken,
     budget: &RequestBudget,
 ) -> Result<HttpResponse, CoreError> {
-    let signature = signer.sign(input, cancel)?;
-    if !same_target(&input.url, &signature.url) {
+    let request = HttpRequest {
+        method: input.method.clone(),
+        url: input.url.clone(),
+        headers: Vec::new(),
+        body: input.body.clone(),
+        signed: false,
+    };
+    execute_signed_request(
+        client,
+        signer,
+        &request,
+        &input.profile,
+        input.family,
+        cancel,
+        budget,
+    )
+}
+
+/// Signs a request without exposing its original headers to the signing backend.
+/// Protocol-owned headers (including Cookie, User-Agent and Content-Type) survive;
+/// signature-owned non-sensitive headers replace matching names case-insensitively.
+pub fn execute_signed_request<T: RoundTripper, B: SignatureBackend>(
+    client: &HttpClient<T>,
+    signer: &V103Signer<B>,
+    request: &HttpRequest,
+    profile: &DeviceProfile,
+    family: SigningFamily,
+    cancel: &CancellationToken,
+    budget: &RequestBudget,
+) -> Result<HttpResponse, CoreError> {
+    let input = SigningInput {
+        method: request.method.clone(),
+        url: request.url.clone(),
+        body: request.body.clone(),
+        profile: profile.clone(),
+        family,
+    };
+    let signature = signer.sign(&input, cancel)?;
+    if !same_target(&request.url, &signature.url) {
         return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.target"));
     }
-    for (name, value) in &signature.headers {
+
+    let mut signed_request = request.clone();
+    signed_request.url = signature.url;
+    signed_request.signed = true;
+    merge_signature_headers(&mut signed_request.headers, signature.headers)?;
+    client.execute(&signed_request, cancel, budget, RedirectPolicy::Deny)
+}
+
+fn merge_signature_headers(
+    request_headers: &mut Vec<(String, String)>,
+    signature_headers: Vec<(String, String)>,
+) -> Result<(), CoreError> {
+    let mut signature_names: Vec<String> = Vec::with_capacity(signature_headers.len());
+    for (name, value) in signature_headers {
         let key = name.to_ascii_lowercase();
-        if value.trim().is_empty()
+        if name.is_empty()
+            || value.trim().is_empty()
             || key.contains(['\r', '\n'])
             || matches!(
                 key.as_str(),
@@ -243,18 +295,21 @@ pub fn execute_signed<T: RoundTripper, B: SignatureBackend>(
                     | "transfer-encoding"
                     | "connection"
             )
+            || signature_names.iter().any(|existing| existing == &key)
         {
             return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.header"));
         }
+        signature_names.push(key);
+        if let Some((_, existing_value)) = request_headers
+            .iter_mut()
+            .find(|(existing_name, _)| existing_name.eq_ignore_ascii_case(&name))
+        {
+            *existing_value = value;
+        } else {
+            request_headers.push((name, value));
+        }
     }
-    let request = HttpRequest {
-        method: input.method.clone(),
-        url: signature.url,
-        headers: signature.headers,
-        body: input.body.clone(),
-        signed: true,
-    };
-    client.execute(&request, cancel, budget, RedirectPolicy::Deny)
+    Ok(())
 }
 
 fn decode_url_path(raw: &str) -> Option<String> {
@@ -467,6 +522,108 @@ mod tests {
             .is_err()
         );
     }
+    #[test]
+    fn signed_request_preserves_protocol_headers_and_merges_signature_headers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::{Arc, Mutex};
+        use std::time::Instant;
+
+        struct CaptureBackend;
+        impl SignatureBackend for CaptureBackend {
+            fn sign(
+                &self,
+                input: &SigningInput,
+                _cancel: &CancellationToken,
+            ) -> Result<Signature, CoreError> {
+                Ok(Signature {
+                    url: input.url.clone(),
+                    headers: vec![("x-ss-req-ticket".to_owned(), "signed-ticket".to_owned())],
+                })
+            }
+        }
+
+        struct CaptureTransport(Arc<Mutex<Option<HttpRequest>>>);
+        impl RoundTripper for CaptureTransport {
+            fn round_trip(
+                &self,
+                request: &HttpRequest,
+                _cancel: &CancellationToken,
+                _deadline: Instant,
+                _limits: crate::transport::TransportLimits,
+            ) -> Result<HttpResponse, CoreError> {
+                *self
+                    .0
+                    .lock()
+                    .map_err(|_| CoreError::new(ErrorCode::Transport, "test.capture.lock"))? =
+                    Some(request.clone());
+                Ok(HttpResponse {
+                    status: 200,
+                    final_url: request.url.clone(),
+                    headers: Vec::new(),
+                    body: br#"{"ok":true}"#.to_vec(),
+                })
+            }
+        }
+
+        let mut profile = valid_anonymous_profile()?;
+        profile.device_id = "synthetic-device-id".to_owned();
+        profile.install_id = "synthetic-install-id".to_owned();
+        let request = HttpRequest {
+            method: "POST".to_owned(),
+            url: "https://api.example.invalid/reading/distribution/short_filter/v1/?ts=1796382733&_rticket=1796382733456".to_owned(),
+            headers: vec![
+                ("User-Agent".to_owned(), "synthetic-agent".to_owned()),
+                ("Content-Type".to_owned(), "application/json".to_owned()),
+                ("x-ss-stub".to_owned(), "synthetic-stub".to_owned()),
+                ("Cookie".to_owned(), "ttreq=synthetic-cookie".to_owned()),
+            ],
+            body: Some(b"{}".to_vec()),
+            signed: true,
+        };
+        let captured = Arc::new(Mutex::new(None));
+        let transport = Arc::new(CaptureTransport(Arc::clone(&captured)));
+        let client = HttpClient::new(transport, crate::transport::TransportLimits::default())?;
+        let budget = RequestBudget::new(2);
+        let response = execute_signed_request(
+            &client,
+            &V103Signer::new(CaptureBackend),
+            &request,
+            &profile,
+            SigningFamily::Legacy,
+            &CancellationToken::default(),
+            &budget,
+        )?;
+        assert_eq!(response.status, 200);
+        let sent = captured
+            .lock()
+            .map_err(|_| std::io::Error::other("capture lock"))?
+            .clone()
+            .ok_or("request was not captured")?;
+        assert!(sent.headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("x-ss-req-ticket") && value == "signed-ticket"
+        }));
+        for required in ["user-agent", "content-type", "x-ss-stub", "cookie"] {
+            assert!(
+                sent.headers
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case(required)),
+                "missing protocol header {required}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn short_filter_post_uses_legacy_signing_family() {
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/reading/distribution/short_filter/v1/?ts=1796382733&_rticket=1796382733456"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+    }
+
     #[test]
     fn album_detail_post_uses_legacy_signing_family() {
         assert_eq!(

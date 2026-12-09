@@ -98,8 +98,10 @@ fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
 /// Creates a client with platform-owned HTTP, signing, and registration callbacks.
 ///
 /// # Safety
-/// `callbacks` must point to a readable, fully initialized callback table,
-/// and each non-null input pointer must be readable for its corresponding length.
+/// `callbacks` must point to a readable ABI prefix containing `abi_version` and
+/// `struct_size`; when the declared size covers this ABI, the full initialized
+/// callback table must be readable. Each non-null input pointer must be readable
+/// for its corresponding length.
 /// If the callback table has the supported ABI version/size and required `exchange`
 /// and `sign` functions, its context ownership transfers to Core for this create
 /// attempt. Core invokes `close` exactly once on rejected input or after client
@@ -119,7 +121,27 @@ pub unsafe extern "C" fn bxg_client_create_json_with_host(
                 "Host callbacks pointer must not be null.",
             ));
         }
-        // SAFETY: the caller guarantees that callbacks points to an initialized value.
+        if (callbacks as usize) % std::mem::align_of::<BxgHostCallbacks>() != 0 {
+            return Err(crate::ApiError::new(
+                "invalid_argument",
+                "Host callbacks pointer is not correctly aligned.",
+            ));
+        }
+        // SAFETY: the ABI contract guarantees that the two-field prefix is readable.
+        // addr_of! forms raw field pointers without creating a reference to the full table.
+        let abi_version = unsafe { std::ptr::read(std::ptr::addr_of!((*callbacks).abi_version)) };
+        // SAFETY: struct_size belongs to the same readable ABI prefix.
+        let struct_size = unsafe { std::ptr::read(std::ptr::addr_of!((*callbacks).struct_size)) };
+        if abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
+            || struct_size < std::mem::size_of::<BxgHostCallbacks>()
+        {
+            return Err(crate::ApiError::new(
+                "invalid_argument",
+                "Host callback ABI version or structure size is unsupported.",
+            ));
+        }
+        // SAFETY: validated struct_size covers the full current table and alignment
+        // was checked above before performing this whole-structure read.
         let callbacks = unsafe { std::ptr::read(callbacks) };
         let device = match unsafe { read_input(device_json, device_json_len, "deviceJSON") } {
             Ok(value) => value,
@@ -185,7 +207,8 @@ pub unsafe extern "C" fn bxg_free_string(value: *mut c_char) {
 #[cfg(test)]
 mod tests {
     use super::{
-        bxg_client_call_json, bxg_client_close, bxg_client_create_json, bxg_free_string, guarded,
+        bxg_client_call_json, bxg_client_close, bxg_client_create_json,
+        bxg_client_create_json_with_host, bxg_free_string, guarded,
     };
     use serde_json::Value;
     use std::ffi::CStr;
@@ -194,6 +217,34 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use crate::{TestDispatchHook, invoke_create, lock_unpoison, lookup_client};
+
+    #[repr(C)]
+    struct TruncatedCallbacksHeader {
+        abi_version: u32,
+        struct_size: usize,
+    }
+
+    #[test]
+    fn truncated_host_callback_table_is_rejected_before_full_table_read()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let callbacks = TruncatedCallbacksHeader {
+            abi_version: crate::BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<TruncatedCallbacksHeader>(),
+        };
+        let response = unsafe {
+            bxg_client_create_json_with_host(
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+                (&callbacks as *const TruncatedCallbacksHeader).cast(),
+            )
+        };
+        let envelope = raw_ffi_envelope(response).map_err(std::io::Error::other)?;
+        assert_eq!(envelope["ok"].as_bool(), Some(false));
+        assert_eq!(envelope["error"]["code"].as_str(), Some("invalid_argument"));
+        Ok(())
+    }
 
     #[test]
     fn c_abi_create_call_close_and_allocator_contract() -> Result<(), Box<dyn std::error::Error>> {
@@ -376,6 +427,324 @@ mod tests {
         assert_eq!(envelope["ok"].as_bool(), Some(false));
         assert_eq!(envelope["error"]["code"].as_str(), Some("invalid_argument"));
         unsafe { bxg_free_string(response) };
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod catalog_device_recovery_integration_tests {
+    use std::ffi::c_void;
+    use std::slice;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Barrier};
+
+    use serde_json::{Value, json};
+
+    use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+    use crate::{invoke_call, invoke_close, invoke_create_with_host};
+
+    const DEVICE_JSON: &str = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+    const SEARCH_ARGS: &str = r#"{"query":"synthetic","cursor":"","pageSize":20}"#;
+    const SEARCH_RESPONSE: &[u8] =
+        include_bytes!("../../../fixtures/m3/catalog_search_response.json");
+
+    #[derive(Default)]
+    struct Counters {
+        registrations: AtomicUsize,
+        activations: AtomicUsize,
+        catalog_requests: AtomicUsize,
+    }
+
+    struct HostContext {
+        counters: Arc<Counters>,
+        reject_first_catalog_requests: usize,
+        rejection_barrier: Option<Arc<Barrier>>,
+    }
+
+    struct HostClient {
+        handle: u64,
+        context: *mut HostContext,
+        counters: Arc<Counters>,
+    }
+
+    impl Drop for HostClient {
+        fn drop(&mut self) {
+            let _ = invoke_close(self.handle, 5_000);
+            // SAFETY: invoke_close waits for CoreRuntime and CallbackHost Close
+            // notifications, so the opaque context is no longer referenced.
+            unsafe { drop(Box::from_raw(self.context)) };
+        }
+    }
+
+    fn encode_base64(input: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut output = String::with_capacity(input.len().saturating_add(2) / 3 * 4);
+        for chunk in input.chunks(3) {
+            let a = usize::from(chunk[0]);
+            let b = chunk.get(1).copied().map(usize::from).unwrap_or_default();
+            let c = chunk.get(2).copied().map(usize::from).unwrap_or_default();
+            output.push(char::from(TABLE[a >> 2]));
+            output.push(char::from(TABLE[((a & 0x03) << 4) | (b >> 4)]));
+            output.push(if chunk.len() > 1 {
+                char::from(TABLE[((b & 0x0f) << 2) | (c >> 6)])
+            } else {
+                '='
+            });
+            output.push(if chunk.len() > 2 {
+                char::from(TABLE[c & 0x3f])
+            } else {
+                '='
+            });
+        }
+        output
+    }
+
+    fn callback_json(input: *const u8, input_len: usize) -> Option<Value> {
+        if input.is_null() || input_len == 0 {
+            return None;
+        }
+        // SAFETY: CallbackHost passes a readable byte slice for input_len bytes.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        serde_json::from_slice(bytes).ok()
+    }
+
+    fn write_callback_json(
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+        value: &Value,
+    ) -> i32 {
+        if output.is_null() || output_len.is_null() {
+            return 1;
+        }
+        let Ok(bytes) = serde_json::to_vec(value) else {
+            return 1;
+        };
+        if bytes.len() > output_capacity {
+            return 4;
+        }
+        // SAFETY: CallbackHost supplied output_capacity writable bytes and a valid
+        // output_len pointer for the duration of this callback.
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), output, bytes.len());
+            output_len.write(bytes.len());
+        }
+        0
+    }
+
+    unsafe extern "C" fn exchange(
+        context: *mut c_void,
+        input: *const u8,
+        input_len: usize,
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+    ) -> i32 {
+        if context.is_null() {
+            return 1;
+        }
+        // SAFETY: The test keeps HostContext alive until invoke_close completes.
+        let state = unsafe { &*context.cast::<HostContext>() };
+        let Some(request) = callback_json(input, input_len) else {
+            return 1;
+        };
+        let Some(url) = request.get("url").and_then(Value::as_str) else {
+            return 1;
+        };
+
+        let (status, body) = if url.contains("/service/2/device_register/") {
+            let registration = state.counters.registrations.fetch_add(1, Ordering::SeqCst);
+            let device_id = format!("710000000000{:04}", registration + 1);
+            let install_id = format!("720000000000{:04}", registration + 1);
+            (
+                200,
+                json!({
+                    "device_id_str": device_id,
+                    "install_id_str": install_id,
+                    "klink_egdi": format!("synthetic-egdi-{registration}")
+                })
+                .to_string()
+                .into_bytes(),
+            )
+        } else if url.contains("/service/2/app_alert_check/") {
+            state.counters.activations.fetch_add(1, Ordering::SeqCst);
+            (200, Vec::new())
+        } else if url.contains("/reading/bookapi/search/tab/v") {
+            let attempt = state
+                .counters
+                .catalog_requests
+                .fetch_add(1, Ordering::SeqCst);
+            if attempt < state.reject_first_catalog_requests {
+                if let Some(barrier) = &state.rejection_barrier {
+                    barrier.wait();
+                }
+                (
+                    200,
+                    br#"{"code":0,"BaseResp":{"StatusCode":263175}}"#.to_vec(),
+                )
+            } else {
+                (200, SEARCH_RESPONSE.to_vec())
+            }
+        } else {
+            (404, Vec::new())
+        };
+
+        write_callback_json(
+            output,
+            output_capacity,
+            output_len,
+            &json!({
+                "status": status,
+                "final_url": url,
+                "headers": [],
+                "body_base64": encode_base64(&body)
+            }),
+        )
+    }
+
+    unsafe extern "C" fn sign(
+        context: *mut c_void,
+        input: *const u8,
+        input_len: usize,
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+    ) -> i32 {
+        if context.is_null() {
+            return 1;
+        }
+        let Some(request) = callback_json(input, input_len) else {
+            return 1;
+        };
+        let Some(url) = request.get("url").and_then(Value::as_str) else {
+            return 1;
+        };
+        write_callback_json(
+            output,
+            output_capacity,
+            output_len,
+            &json!({
+                "url": url,
+                "headers": []
+            }),
+        )
+    }
+
+    unsafe extern "C" fn registration_encode(
+        context: *mut c_void,
+        input: *const u8,
+        input_len: usize,
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+    ) -> i32 {
+        if context.is_null() {
+            return 1;
+        }
+        let Some(request) = callback_json(input, input_len) else {
+            return 1;
+        };
+        let response = if request.get("operation").and_then(Value::as_str) == Some("x_ss_stub") {
+            json!({"x_ss_stub": "0123456789ABCDEF0123456789ABCDEF"})
+        } else {
+            json!({"body_base64": encode_base64(b"synthetic-registration-envelope")})
+        };
+        write_callback_json(output, output_capacity, output_len, &response)
+    }
+
+    fn create_client(
+        reject_first_catalog_requests: usize,
+        rejection_barrier: Option<Arc<Barrier>>,
+    ) -> Result<HostClient, Box<dyn std::error::Error>> {
+        let counters = Arc::new(Counters::default());
+        let context = Box::into_raw(Box::new(HostContext {
+            counters: Arc::clone(&counters),
+            reject_first_catalog_requests,
+            rejection_barrier,
+        }));
+        let callbacks = BxgHostCallbacks {
+            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+            context: context.cast(),
+            exchange: Some(exchange),
+            sign: Some(sign),
+            registration_encode: Some(registration_encode),
+            cancel_all: None,
+            close: None,
+        };
+        let created = match invoke_create_with_host(DEVICE_JSON, "", callbacks) {
+            Ok(value) => value,
+            Err(error) => {
+                // SAFETY: Client construction failed, so CallbackHost did not retain context.
+                unsafe { drop(Box::from_raw(context)) };
+                return Err(Box::new(error));
+            }
+        };
+        let Some(handle) = created.get("handle").and_then(Value::as_u64) else {
+            // SAFETY: A malformed create response means no usable client handle was returned.
+            let _ = created;
+            unsafe { drop(Box::from_raw(context)) };
+            return Err("host-enabled client creation did not return a handle".into());
+        };
+        Ok(HostClient {
+            handle,
+            context,
+            counters,
+        })
+    }
+
+    #[test]
+    fn ordinary_catalog_request_recovers_and_rebuilds_after_one_device_rejection()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let client = create_client(1, None)?;
+        let _result = invoke_call(client.handle, "SearchCatalog", SEARCH_ARGS)?;
+        assert_eq!(client.counters.registrations.load(Ordering::SeqCst), 2);
+        assert_eq!(client.counters.activations.load(Ordering::SeqCst), 2);
+        assert_eq!(client.counters.catalog_requests.load(Ordering::SeqCst), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn ordinary_catalog_recovery_stops_after_the_single_retry_is_rejected()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let client = create_client(2, None)?;
+        let result = invoke_call(client.handle, "SearchCatalog", SEARCH_ARGS);
+        let error = match result {
+            Ok(_) => {
+                return Err("catalog request unexpectedly succeeded after two rejections".into());
+            }
+            Err(error) => error,
+        };
+        assert_eq!(error.code, "device_registration");
+        assert_eq!(client.counters.registrations.load(Ordering::SeqCst), 2);
+        assert_eq!(client.counters.activations.load(Ordering::SeqCst), 2);
+        assert_eq!(client.counters.catalog_requests.load(Ordering::SeqCst), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn concurrent_catalog_device_rejections_share_one_identity_rotation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let barrier = Arc::new(Barrier::new(2));
+        let client = create_client(2, Some(barrier))?;
+        let handle_a = client.handle;
+        let first = std::thread::spawn(move || invoke_call(handle_a, "SearchCatalog", SEARCH_ARGS));
+        let handle_b = client.handle;
+        let second =
+            std::thread::spawn(move || invoke_call(handle_b, "SearchCatalog", SEARCH_ARGS));
+
+        let first_result = first
+            .join()
+            .map_err(|_| std::io::Error::other("first catalog thread panicked"))?;
+        let second_result = second
+            .join()
+            .map_err(|_| std::io::Error::other("second catalog thread panicked"))?;
+        assert!(first_result.is_ok());
+        assert!(second_result.is_ok());
+        assert_eq!(client.counters.registrations.load(Ordering::SeqCst), 2);
+        assert_eq!(client.counters.activations.load(Ordering::SeqCst), 2);
+        assert_eq!(client.counters.catalog_requests.load(Ordering::SeqCst), 4);
         Ok(())
     }
 }

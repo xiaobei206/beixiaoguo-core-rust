@@ -687,6 +687,13 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
 
     let remaining = deadline.saturating_duration_since(Instant::now());
     if !client.call_gate.wait_for_drain(remaining) {
+        // Still close Core's transport/runtime and notify the host even when a
+        // previously admitted C-ABI caller outlives the grace deadline.
+        let _ = client.runtime.close(Duration::ZERO);
+        if let Some(host) = &client.host {
+            host.close();
+        }
+        *lock_unpoison(&client.profile) = None;
         return Err(ApiError::new(
             "close_timeout",
             "The client is closed; admitted C-ABI calls did not drain before the grace deadline.",
@@ -1495,8 +1502,8 @@ mod tests {
     mod lifecycle_callback_regressions {
         use super::valid_device_json;
         use crate::{
-            BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, invoke_call, invoke_close,
-            invoke_create, invoke_create_with_host,
+            BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, TestDispatchHook, invoke_call,
+            invoke_close, invoke_create, invoke_create_with_host, lock_unpoison, lookup_client,
         };
         use serde_json::{Value, json};
         use std::ffi::c_void;
@@ -1544,6 +1551,43 @@ mod tests {
             context.close_count.fetch_add(1, Ordering::SeqCst);
             context.alive.store(false, Ordering::SeqCst);
             let _ = context.close_finished.send(());
+        }
+
+        #[test]
+        fn call_gate_timeout_still_closes_runtime_and_clears_profile()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let created = invoke_create(valid_device_json(), "")?;
+            let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+            let client = lookup_client(handle)?;
+            let (entered_tx, entered_rx) = mpsc::channel();
+            let (release_tx, release_rx) = mpsc::channel();
+            let release = Arc::new(Mutex::new(release_rx));
+            let hook: TestDispatchHook = {
+                let release = Arc::clone(&release);
+                Arc::new(move |_operation| {
+                    let _ = entered_tx.send(());
+                    if let Ok(guard) = release.lock() {
+                        let _ = guard.recv();
+                    }
+                })
+            };
+            *lock_unpoison(&client.test_dispatch_hook) = Some(hook);
+
+            let call = std::thread::spawn(move || invoke_call(handle, "ProfileJSON", "{}"));
+            entered_rx.recv_timeout(Duration::from_secs(1))?;
+            let closed = invoke_close(handle, 0);
+            assert_eq!(
+                closed.err().map(|error| error.code),
+                Some("close_timeout".to_owned())
+            );
+            assert!(client.runtime.runtime().stats().closed);
+            assert!(lock_unpoison(&client.profile).is_none());
+
+            release_tx.send(())?;
+            let _ = call
+                .join()
+                .map_err(|_| std::io::Error::other("blocked call panicked"))?;
+            Ok(())
         }
 
         #[test]

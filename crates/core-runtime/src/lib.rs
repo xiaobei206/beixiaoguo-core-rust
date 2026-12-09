@@ -788,6 +788,25 @@ impl<'runtime, T: ManagedRoundTripper> CoreOperation<'runtime, T> {
             context.request_budget(),
         )
     }
+
+    pub fn execute_signed_request<B: SignatureBackend>(
+        &self,
+        signer: &V103Signer<B>,
+        request: &HttpRequest,
+        profile: &DeviceProfile,
+        family: core_protocol::SigningFamily,
+    ) -> Result<HttpResponse, CoreError> {
+        let context = self.lease.context();
+        core_protocol::signing::execute_signed_request(
+            self.http,
+            signer,
+            request,
+            profile,
+            family,
+            context.cancellation_token(),
+            context.request_budget(),
+        )
+    }
 }
 
 /// One completed SeriesBatch result. The profile is the exact identity snapshot
@@ -1296,7 +1315,7 @@ fn valid_guest_cookie_value(cookie_value: &str) -> bool {
         })
 }
 
-fn merge_allowlisted_guest_cookies(
+pub fn merge_allowlisted_guest_cookies(
     profile: &mut DeviceProfile,
     headers: &[(String, String)],
 ) -> Result<(), CoreError> {
@@ -1767,6 +1786,17 @@ impl<T: ManagedRoundTripper> CoreRuntime<T> {
         input: &SigningInput,
     ) -> Result<HttpResponse, CoreError> {
         self.begin_operation()?.execute_signed(signer, input)
+    }
+
+    pub fn execute_signed_request<B: SignatureBackend>(
+        &self,
+        signer: &V103Signer<B>,
+        request: &HttpRequest,
+        profile: &DeviceProfile,
+        family: core_protocol::SigningFamily,
+    ) -> Result<HttpResponse, CoreError> {
+        self.begin_operation()?
+            .execute_signed_request(signer, request, profile, family)
     }
 
     pub fn close(&self, grace: Duration) -> bool {

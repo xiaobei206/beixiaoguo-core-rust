@@ -81,3 +81,38 @@ fn builds_series_detail_with_playback_v5_query_and_headers()
     );
     Ok(())
 }
+
+#[test]
+fn parses_short_drama_series_with_more_than_one_hundred_episodes_with_a_hard_limit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let protocol = V103CatalogProtocol::default();
+    let template: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/m3/series_detail_response.json"
+    ))?;
+    let build_response = |count: usize| -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        let mut root = template.clone();
+        let base_episode = root["data"]["video_data"]["video_list"][0].clone();
+        let mut episodes = Vec::with_capacity(count);
+        for index in 0..count {
+            let mut episode = base_episode.clone();
+            episode["vid"] = serde_json::json!(format!("72{:014}", index + 1000));
+            episode["vid_index"] = serde_json::json!(index);
+            episodes.push(episode);
+        }
+        root["data"]["video_data"]["episode_cnt"] = serde_json::json!(count);
+        root["data"]["video_data"]["video_list"] = serde_json::Value::Array(episodes);
+        Ok(serde_json::to_vec(&root)?)
+    };
+
+    let response = build_response(120)?;
+    let detail = protocol.parse_series_detail_response(200, &response)?;
+    assert_eq!(detail.episodes.len(), 120);
+
+    let over_limit = build_response(2_001)?;
+    assert!(
+        protocol
+            .parse_series_detail_response(200, &over_limit)
+            .is_err()
+    );
+    Ok(())
+}
