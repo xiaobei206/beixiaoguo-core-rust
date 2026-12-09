@@ -21058,3 +21058,119 @@ next_task: >-
   frozen bundles, manifest/hash validation evidence, source-rights inventory and unresolved RGL findings to
   the independent AUDITOR. Keep PR #9 Draft/unmerged and all four external gates Open; no tag, publication,
   approval/disposition creation, gate closure or DONE.
+
+
+---
+
+## Append-only exact-head CI completion and Auditor handoff — RELEASE-RIGHTS-LICENSE-GATES-001
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEVELOPER-TO-AUDITOR-7A140E17-20261209T0012Z
+recorded_at_utc: "2026-12-09T00:12:00Z"
+role_at_checkpoint: DEVELOPER
+status: EXACT_HEAD_CI_GREEN_BUNDLE_VERIFIED_AWAITING_INDEPENDENT_AUDIT
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 4897c743dc952d1d9068ae05a67bd5eb083003ad
+rotator_state_blob_before_write: 461214e34a1c921fdb4627098b23f2627c4b6feb
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+code_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+patch_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+candidate_release_workflow_blob_sha: 42f7ca15bb9cbf8f0d89600ecb787e0d3d247556
+pr_diff:
+  path_count: 12
+  paths: [.github/workflows/release.yml, bindings/scripts/bounded_scan.py, bindings/scripts/collect-gradle-license-inventory.py, bindings/scripts/package-headers-docs.sh, bindings/scripts/requirements-spdx-validation.txt, bindings/scripts/spdx_sbom.py, bindings/scripts/test-gradle-license-inventory.py, bindings/scripts/test-package-headers-docs.sh, bindings/scripts/test-release-authorization.py, bindings/scripts/test-spdx-sbom.py, bindings/scripts/validate-release-authorization.py, docs/RELEASE_RIGHTS_INVENTORY.md]
+  commit_count: 43
+  current_review_submissions: NONE
+exact_head_ci_final:
+  rust_fast_ci_pr:
+    run_id: 48192161240
+    status: COMPLETED_SUCCESS
+    job_id: 147922510367
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    steps: [release_panic_unsafe_policy, format, clippy, build, test, M8_fixture_package_contract, dependency_license_advisory]
+  release_core_sdk_pr:
+    run_id: 48192161376
+    status: COMPLETED_SUCCESS
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    verify_job: {id: 147922510481, conclusion: SUCCESS}
+    android_job: {id: 147923753859, conclusion: SUCCESS}
+    ios_job: {id: 147923753293, conclusion: SUCCESS}
+    freeze_job: {id: 147925899962, conclusion: SUCCESS}
+    bundle_artifact_id: 16232660587
+  release_core_sdk_push:
+    run_id: 48192149912
+    status: COMPLETED_SUCCESS
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    verify_job: {id: 147922474738, conclusion: SUCCESS}
+    android_job: {id: 147923821908, conclusion: SUCCESS}
+    ios_job: {id: 147923821785, conclusion: SUCCESS}
+    freeze_job: {id: 147925658363, conclusion: SUCCESS}
+    bundle_artifact_id: 16232397404
+  mobile_bindings_ci_pr:
+    run_id: 48192161243
+    status: COMPLETED_SUCCESS
+    head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+    android_job: {id: 147922673718, conclusion: SUCCESS}
+    ios_job: {id: 147922674040, conclusion: SUCCESS}
+    ios_smoke: SUCCESS
+  exact_head_check_runs:
+    count: 13
+    all_head_sha_match: true
+    non_skipped_required_checks: COMPLETED_SUCCESS
+    publish_only_guards: SKIPPED_EXPECTED_NON_PUBLISHING_GUARDS
+  failures_observed_on_final_candidate: NONE
+candidate_bundle_verification:
+  source_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+  pr_artifact_id: 16232660587
+  push_artifact_id: 16232397404
+  manifest_set: EXACT_MATCH
+  payload_count: 20
+  payload_sha256_mismatches: 0
+  outer_zip_integrity: PASS
+  nested_archives: [beixiaoguo-core-sdk-docs.zip, THIRD_PARTY_LICENSES_AND_NOTICES.zip, BeixiaoguoCore.xcframework.zip, android-component-license-files.zip]
+  nested_archive_integrity_and_duplicate_paths: PASS
+  provenance_source_sha_and_package_version: PASS
+  release_status: NON_PUBLISHING_CANDIDATE_ONLY
+  residual_license_text_and_source_rights_gaps: PRESENT_AND_NOT_AUTHORIZED
+independent_audit_handoff:
+  audit_sha: PENDING_AUDITOR_REPORT
+  reviewed_sha: NONE
+  reviewer_decision: NONE
+  required_audit_scope: [full_exact_sha_diff, all_KEEP_and_PARITY_ACCEPTANCE, source_rights_and_fixture_provenance, SPDX_and_Cargo_license_inventory, Gradle/Maven_and_build_tool_license_evidence, bounded_scans_and_archive/path safety, fail_closed_publish authorization, immutable bundle manifest/hash/nested archives, release workflow permissions and event/ref semantics]
+  known_open_findings: [RGL-001_OPEN_P1_UPSTREAM_SOURCE_RIGHTS, RGL-002_OPEN_P1_FIXTURE_PROVENANCE_RIGHTS, RGL-004_OPEN_P2_BUILD_TOOL_LICENSE_NOTICE]
+  required_report: P0/P1/P2 IDs with file/line, evidence, impact, reproduction and fix/acceptance criteria; no production changes by Auditor
+failure_counters:
+  root_attempt_count: 221
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+merge_release_tag_publication_authorized: false
+public_release_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+background_worker: NONE
+next_role: AUDITOR
+next_task: >-
+  Independently audit exact candidate SHA 7a140e176c15d15cd770862b0c43eea859711f0a on PR #9.
+  Re-fetch live main, PR base/head, full current diff, exact-head runs/jobs/steps, all current-SHA
+  candidate bundle evidence, docs/RELEASE_RIGHTS_INVENTORY.md, PARITY_MATRIX and PARITY_ACCEPTANCE.
+  Do not change production code/tests, self-approve or merge. Produce a separate SHA-bound P0/P1/P2
+  report with paths/lines, evidence, impact, reproduction and fix criteria; persist report on rotator-state
+  then reread and verify. The existing RGL-001 and RGL-002 P1 rights findings remain open; RGL-004 P2
+  remains open. Even if technical audit passes, hand off to independent REVIEWER with all four external
+  rights/license gates OPEN and PR #9 Draft/unmerged; no tag, publication, approval-file creation, gate
+  closure or DONE.
