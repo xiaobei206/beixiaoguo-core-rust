@@ -28459,3 +28459,98 @@ live_github_facts:
 
 This checkpoint supersedes older conflicting checkpoint wording for the live facts above. PR #9 is merged at main SHA 55bab208bd59d8aa43fa75720f27cc47313eebab; all 4 non-permanent branch refs are historical, and cleanup is not a gate. The latest main SHA Rust Fast and Mobile Bindings workflows and all listed required steps are green on the exact SHA. Publication remains blocked by RGL-037 plus missing per-release authorization inputs. No branch protection setting was changed; this invocation supplied neither exact release SHA nor semantic tag, and no build dispatch, tag, public Release or DONE transition was attempted. No local Rust/Cargo/Rustfmt/Gradle/Xcode commands were run.
 
+
+
+---
+
+## Developer checkpoint — maintainer waiver for RGL-037 (2026-12-09; candidate CI in progress)
+
+status: RELEASE_GOVERNANCE_WAIVER_REMEDIATION_IN_PROGRESS
+role: DEVELOPER
+work_item_id: RELEASE-RGL-037-MAINTAINER-WAIVER-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+observed_at_utc: "2026-12-09T16:02:00Z"
+rotator_state_head_before_checkpoint: "febea1e7457b99e6d8b894c280187e18222ea1fa"
+rotator_state_file_blob_before_checkpoint: "dcd44489eeac14e28b74a6fc4a4bdda322efe030"
+
+maintainer_decision:
+  decision: "ACCEPT_UNPROTECTED_MAIN_AS_OWNER_ACCEPTED_UNVERIFIED"
+  rationale: "The maintainer explicitly states that repository code modification is limited to the maintainer and Rotator execution identity and declines to configure branch protection."
+  independent_permission_audit_claimed: false
+  machine_readable_record_on_candidate: "docs/RELEASE_GOVERNANCE_DISPOSITION.md"
+  disposition: "RGL-037 closure is proposed on PR #10 and is not yet merged into main."
+
+candidate:
+  base_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  branch: "rotator/release-governance-waiver-20261209"
+  code_sha: "756dc8f425728bb80c0822aa2edf963209203d5f"
+  docs_sha: "756dc8f425728bb80c0822aa2edf963209203d5f"
+  pr_number: 10
+  pr_state: OPEN_READY_FOR_REVIEW
+  pr_head_sha: "756dc8f425728bb80c0822aa2edf963209203d5f"
+  changed_files: 6
+  additions: 117
+  deletions: 85
+  branch_classification:
+    permanent: [main, rotator-state]
+    active_release_remediation_branches: [rotator/release-governance-waiver-20261209]
+    active_milestone_branches: []
+    historical_retired:
+      - rotator/m6-runtime-rpc-20261207
+      - rotator/m7-ffi-mobile-bindings-20261207
+      - rotator/m8-full-audit-release-gates-20261208
+      - rotator/release-pipeline-gates-20261208
+  counters_preserved:
+    root_attempt_count: 228
+    strategy_switch_count: 36
+    infra_failure_count: 4
+    same_root_failure_streak: 0
+    failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+
+exact_candidate_ci:
+  rust_fast:
+    run_id: 48342571193
+    head_sha: "756dc8f425728bb80c0822aa2edf963209203d5f"
+    status: completed
+    conclusion: success
+    job_id: 148441064994
+    failed_steps: []
+  release_core_sdk:
+    run_id: 48342571766
+    head_sha: "756dc8f425728bb80c0822aa2edf963209203d5f"
+    run_status: queued
+    verify_job: {id: 148440785395, status: completed, conclusion: success, successful_steps: 28, failed_steps: []}
+    publish_job: {id: 148440788505, status: completed, conclusion: skipped_expected_pr_guard}
+    android_job: {status: in_progress, active_step: "Run gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582"}
+    ios_job: {status: queued}
+  mobile_bindings:
+    run_id: 48342571727
+    head_sha: "756dc8f425728bb80c0822aa2edf963209203d5f"
+    run_status: queued
+    android_job: {id: 148441035091, status: in_progress, active_step: "Build and inspect Android AAR"}
+    ios_job: {id: 148441035979, status: queued}
+  combined_status_entries: []
+  local_toolchain: UNAVAILABLE_NO_LOCAL_RUST_CARGO_RUSTFMT_GRADLE_XCODE_EXECUTION_CLAIMED
+
+implementation:
+  replaced_policy_gate: "GitHub branch protection is no longer a mandatory release prerequisite under the maintainer's explicit waiver."
+  preserved: [exact_source_sha, semantic_tag, per_release_rights_approval, per_release_license_disposition, exact_build_run_and_artifact_id, immutable_artifact_digest, current_main_stability, 20_asset_contract, SBOM, cargo_deny, package_integrity, published_asset_sha256]
+  validator: "Requires and SHA-256-binds the current-main docs/RELEASE_GOVERNANCE_DISPOSITION.md; rejects missing/incorrect waiver fields."
+  tests_added: [positive_owner_waiver, missing_waiver_rejected, invalid_fields_rejected, waiver_hash_drift_rejected]
+  workflow: "Removed RELEASE_POLICY_TOKEN and main protection GET; uses GITHUB_TOKEN for the existing main-ref read."
+  pending: [Release Core SDK Android/iOS builds, Mobile Bindings Android/iOS jobs, exact-head CI finalization, independent AUDITOR, independent REVIEWER]
+
+role_handoff:
+  last_completed_role: null
+  next_role: DEVELOPER
+  next_task: >-
+    Recheck all three PR #10 workflow runs and jobs on exact head
+    756dc8f425728bb80c0822aa2edf963209203d5f. If all applicable required jobs/steps pass,
+    record exact-run evidence and hand to an independent AUDITOR. If any fail, collect all
+    failed job/step/log evidence and remediate the root cause in the same PR as one batch.
+    Do not merge or publish until the independent Auditor and Reviewer gates are satisfied.
+    After merge, wait for the maintainer's exact release SHA and semantic version tag decision.
+  background_worker: NONE
+  next_session_trigger: CORE_NEXT_SESSION_TRIGGER_8246
+
+This checkpoint records the maintainer's express governance decision and the proposed implementation. RGL-037 is not considered closed on main until PR #10 passes CI, independent audit/review and merge. No branch protection was configured, no exact release SHA/tag was selected, and no tag, public Release or DONE transition was performed.
