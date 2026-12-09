@@ -106,7 +106,7 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertEqual(urls, "")
         self.assertEqual(pom_hash, "")
         self.assertTrue(source.startswith("POM_SCAN_INCOMPLETE"), source)
-        self.assertIn(f"{MODULE.MAX_POM_FILE_BYTES}-byte", source)
+        self.assertIn(str(MODULE.MAX_POM_FILE_BYTES), source)
 
     @unittest.skipUnless(
         hasattr(MODULE.os, "mkfifo")
@@ -845,7 +845,9 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             )
             (cache / "org.parent").symlink_to(outside_parent, target_is_directory=True)
 
-            with patch.object(MODULE.ET, "parse", wraps=MODULE.ET.parse) as parse_pom:
+            with patch.object(
+                MODULE.ET, "fromstring", wraps=MODULE.ET.fromstring
+            ) as parse_pom:
                 declared, urls, pom_hash, source = MODULE.pom_license_metadata(
                     cache, "com.child", "child-lib", "1.0.0"
                 )
