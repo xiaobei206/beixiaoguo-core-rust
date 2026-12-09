@@ -85,11 +85,14 @@ SYMLINK_TARGET_DIR="$TEMP_DIR/external-symlink-license-target"
 DEEP_PACKAGE_DIR="$TEMP_DIR/deep-synthetic-package"
 BACKSLASH_PACKAGE_DIR="$TEMP_DIR/backslash-synthetic-package"
 BACKSLASH_NESTED_DIR="$BACKSLASH_PACKAGE_DIR/a\\..\\..\\..\\..\\..\\escape"
+WIN32_ALIAS_PACKAGE_DIR="$TEMP_DIR/win32-alias-synthetic-package"
+WIN32_ALIAS_NESTED_DIR="$WIN32_ALIAS_PACKAGE_DIR/.. /.. /.. /.. "
+FINAL_JOIN_PACKAGE_DIR="$TEMP_DIR/final-join-synthetic-package"
 LEGACY_LICENSE_PACKAGE_DIR="$TEMP_DIR/legacy-license-synthetic-package"
 UNKNOWN_LICENSE_PACKAGE_DIR="$TEMP_DIR/unknown-license-synthetic-package"
 WIDE_PACKAGE_DIR="$TEMP_DIR/wide-synthetic-package"
 FAKE_BIN_DIR="$TEMP_DIR/fake-bin"
-mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$SYMLINK_PACKAGE_DIR" "$SYMLINK_TARGET_DIR" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$BACKSLASH_NESTED_DIR" "$LEGACY_LICENSE_PACKAGE_DIR" "$UNKNOWN_LICENSE_PACKAGE_DIR" "$WIDE_PACKAGE_DIR/wide" "$FAKE_BIN_DIR"
+mkdir -p "$SYNTHETIC_PACKAGE_DIR/licenses" "$UNSAFE_PACKAGE_DIR/licenses" "$SYMLINK_PACKAGE_DIR" "$SYMLINK_TARGET_DIR" "$DEEP_PACKAGE_DIR/a/b/c/d/e" "$BACKSLASH_NESTED_DIR" "$WIN32_ALIAS_NESTED_DIR" "$FINAL_JOIN_PACKAGE_DIR" "$LEGACY_LICENSE_PACKAGE_DIR" "$UNKNOWN_LICENSE_PACKAGE_DIR" "$WIDE_PACKAGE_DIR/wide" "$FAKE_BIN_DIR"
 printf '%s\n' '[package]' 'name = "synthetic-license-fixture"' 'version = "1.2.3"' 'license = "MIT"' 'license-file = "licenses/CUSTOM-LICENSE.txt"' > "$SYNTHETIC_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "synthetic root LICENSE" > "$SYNTHETIC_PACKAGE_DIR/LICENSE"
 printf '%s\n' "synthetic nested NOTICE" > "$SYNTHETIC_PACKAGE_DIR/licenses/NOTICE"
@@ -101,6 +104,10 @@ printf '%s\n' '[package]' 'name = "synthetic-deep-license-fixture"' 'version = "
 printf '%s\n' "synthetic deep fixture root LICENSE" > "$DEEP_PACKAGE_DIR/LICENSE"
 printf '%s\n' "synthetic deep fixture NOTICE" > "$DEEP_PACKAGE_DIR/a/b/c/d/e/NOTICE"
 printf '%s\n' "synthetic backslash ancestor NOTICE" > "$BACKSLASH_NESTED_DIR/NOTICE"
+printf '%s\n' "Win32-trimmed parent alias license must never be copied" > "$WIN32_ALIAS_NESTED_DIR/LICENSE"
+printf '%s\n' '[package]' 'name = "synthetic-win32-alias-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' > "$WIN32_ALIAS_PACKAGE_DIR/Cargo.toml"
+printf '%s\n' '[package]' 'name = "synthetic-final-join-license-fixture"' 'version = "1.0.0."' 'license = "MIT"' > "$FINAL_JOIN_PACKAGE_DIR/Cargo.toml"
+printf '%s\n' "final joined path license must never be copied" > "$FINAL_JOIN_PACKAGE_DIR/LICENSE"
 printf '%s\n' '[package]' 'name = "synthetic-symlink-directory-license-fixture"' 'version = "1.0.0"' 'license = "MIT"' > "$SYMLINK_PACKAGE_DIR/Cargo.toml"
 printf '%s\n' "synthetic root license beside skipped symlink directory" > "$SYMLINK_PACKAGE_DIR/LICENSE"
 printf '%s\n' "external symlink NOTICE text must never be copied" > "$SYMLINK_TARGET_DIR/NOTICE"
@@ -117,7 +124,7 @@ PY
 ln -s "$TEMP_DIR/outside-license.txt" "$UNSAFE_PACKAGE_DIR/licenses/SYMLINKED-NOTICE.txt"
 
 REAL_CARGO_BIN="$(command -v cargo)"
-export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR SYMLINK_PACKAGE_DIR DEEP_PACKAGE_DIR BACKSLASH_PACKAGE_DIR LEGACY_LICENSE_PACKAGE_DIR UNKNOWN_LICENSE_PACKAGE_DIR WIDE_PACKAGE_DIR
+export REAL_CARGO_BIN SYNTHETIC_PACKAGE_DIR UNSAFE_PACKAGE_DIR SYMLINK_PACKAGE_DIR DEEP_PACKAGE_DIR BACKSLASH_PACKAGE_DIR WIN32_ALIAS_PACKAGE_DIR FINAL_JOIN_PACKAGE_DIR LEGACY_LICENSE_PACKAGE_DIR UNKNOWN_LICENSE_PACKAGE_DIR WIDE_PACKAGE_DIR
 cat > "$TEMP_DIR/augment-cargo-metadata.py" <<'PY'
 import json
 import os
@@ -170,6 +177,14 @@ metadata["packages"].append(package(
     "synthetic-wide-directory-license-fixture", "1.0.0",
     Path(os.environ["WIDE_PACKAGE_DIR"]), "", "MIT",
 ))
+metadata["packages"].append(package(
+    "synthetic-win32-alias-license-fixture", "1.0.0",
+    Path(os.environ["WIN32_ALIAS_PACKAGE_DIR"]), ".. /.. /.. /.. /LICENSE", "MIT",
+))
+metadata["packages"].append(package(
+    "synthetic-final-join-license-fixture", "1.0.0.",
+    Path(os.environ["FINAL_JOIN_PACKAGE_DIR"]), "", "MIT",
+))
 json.dump(metadata, sys.stdout)
 PY
 cat > "$FAKE_BIN_DIR/cargo" <<'SH'
@@ -186,7 +201,7 @@ PATH="$FAKE_BIN_DIR:$PATH" BXG_PACKAGE_OUTPUT_ROOT="$TEMP_DIR" TEMP_DIR="$TEMP_D
   bash "$ROOT/bindings/scripts/package-headers-docs.sh" \
   "candidate-synthetic-license-test" "$TEMP_DIR/synthetic-package-output"
 
-python3 - "$TEMP_DIR/synthetic-package-output" "$TEMP_DIR/outside-license.txt" "$SYMLINK_TARGET_DIR/NOTICE" <<'PY'
+python3 - "$TEMP_DIR/synthetic-package-output" "$TEMP_DIR/outside-license.txt" "$SYMLINK_TARGET_DIR/NOTICE" "$WIN32_ALIAS_NESTED_DIR/LICENSE" "$FINAL_JOIN_PACKAGE_DIR/LICENSE" <<'PY'
 import csv
 import json
 import sys
@@ -196,6 +211,8 @@ from zipfile import ZipFile
 output = Path(sys.argv[1])
 outside_text = Path(sys.argv[2]).read_text(encoding="utf-8")
 symlink_notice_text = Path(sys.argv[3]).read_text(encoding="utf-8")
+win32_alias_text = Path(sys.argv[4]).read_text(encoding="utf-8")
+final_join_text = Path(sys.argv[5]).read_text(encoding="utf-8")
 with (output / "cargo-license-inventory.tsv").open(newline="", encoding="utf-8") as handle:
     rows = {row["name"]: row for row in csv.DictReader(handle, delimiter="\t")}
 fixture = rows["synthetic-license-fixture"]
@@ -212,6 +229,10 @@ deep = rows["synthetic-deep-license-fixture"]
 assert deep["license_files"] == "NOT_FOUND", deep["license_files"]
 backslash = rows["synthetic-backslash-license-fixture"]
 assert backslash["license_files"] == "NOT_FOUND", backslash["license_files"]
+win32_alias = rows["synthetic-win32-alias-license-fixture"]
+assert win32_alias["license_files"] == "NOT_FOUND", win32_alias["license_files"]
+final_join = rows["synthetic-final-join-license-fixture"]
+assert final_join["license_files"] == "NOT_FOUND", final_join["license_files"]
 symlink_directory = rows["synthetic-symlink-directory-license-fixture"]
 assert symlink_directory["license_files"] == "NOT_FOUND", symlink_directory["license_files"]
 sbom = json.loads((output / "beixiaoguo-core-sbom.spdx.json").read_text(encoding="utf-8"))
@@ -249,12 +270,16 @@ assert any(
     for item in metadata["unresolved_cargo_items"]
 ), metadata["unresolved_cargo_items"]
 assert any("manifest license_file is missing or unsafe" in item for item in metadata["unresolved_cargo_items"])
+assert any("synthetic-win32-alias-license-fixture@1.0.0: manifest license_file is missing or unsafe" in item for item in metadata["unresolved_cargo_items"])
+assert any("synthetic-final-join-license-fixture@1.0.0.: unsafe non-portable destination license/NOTICE path omitted" in item for item in metadata["unresolved_cargo_items"])
 with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
     names = set(archive.namelist())
     assert required.issubset(names), sorted(required - names)
     assert not any("SYMLINKED-NOTICE" in name for name in names)
     assert not any("vendor-link" in name for name in names)
     assert not any("synthetic-backslash-license-fixture" in name for name in names)
+    assert not any("synthetic-win32-alias-license-fixture" in name for name in names)
+    assert not any("synthetic-final-join-license-fixture" in name for name in names)
     assert not any(chr(92) in name for name in names)
     packaged_text = chr(10).join(
         archive.read(name).decode("utf-8", errors="replace")
@@ -262,5 +287,7 @@ with ZipFile(output / "THIRD_PARTY_LICENSES_AND_NOTICES.zip") as archive:
     )
     assert outside_text not in packaged_text
     assert symlink_notice_text not in packaged_text
+    assert win32_alias_text not in packaged_text
+    assert final_join_text not in packaged_text
 PY
 echo "Release package generator tests passed (including synthetic nested license/NOTICE fixture)."

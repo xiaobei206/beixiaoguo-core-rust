@@ -126,6 +126,41 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertEqual([item.name for item in children], ["a", "b", "c", "d", "never-read", "overflow", "z"])
 
+    def test_shared_portable_path_policy_rejects_win32_aliases(self):
+        unsafe_paths = (
+            "../LICENSE",
+            ".. /.. /.. /LICENSE",
+            "licenses/.. ./NOTICE",
+            "licenses/name. /NOTICE",
+            "licenses/trailing-space /NOTICE",
+            "licenses/CON",
+            "licenses/PRN.txt",
+            "licenses/AUX.notice",
+            "licenses/NUL.txt",
+            "licenses/CONIN$",
+            "licenses/CONOUT$.txt",
+            "licenses/COM1.txt",
+            "licenses/LPT9/NOTICE",
+            "licenses/COM¹.txt",
+            "licenses/LPT².txt",
+            "licenses/file:stream",
+            "licenses/file?.txt",
+            "licenses/file*.txt",
+            "C:relative/NOTICE",
+            "C:/absolute/NOTICE",
+            "//server/share/NOTICE",
+            "licenses//NOTICE",
+            "licenses/./NOTICE",
+        )
+        for candidate in unsafe_paths:
+            with self.subTest(candidate=candidate):
+                self.assertIsNone(BOUNDED_SCAN.safe_portable_relative_path(candidate))
+                self.assertIsNone(MODULE.safe_archive_member_path(candidate))
+        self.assertEqual(
+            BOUNDED_SCAN.safe_portable_relative_path("META-INF/LICENSE").as_posix(),
+            "META-INF/LICENSE",
+        )
+
     def test_pom_license_and_license_texts_are_collected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -585,6 +620,52 @@ class GradleLicenseInventoryTests(unittest.TestCase):
         self.assertEqual(texts, [])
         self.assertIn("ARCHIVE_SCAN_TRUNCATED", status)
         self.assertTrue(any("META-INF/LICENSE" in item and "error" in item.lower() for item in omissions))
+        self.assertTrue(MODULE.row_needs_independent_disposition({
+            "license_declared": "MIT",
+            "license_text_status": status,
+        }))
+
+    def test_symlinked_cache_archives_and_directories_are_bounded_omissions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            version_dir = root / "cache" / "org.example" / "demo-lib" / "1.2.3"
+            hash_dir = version_dir / "hash-a"
+            hash_dir.mkdir(parents=True)
+
+            regular_archive = hash_dir / "a-regular-license.jar"
+            with ZipFile(regular_archive, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/LICENSE", "regular cached license text")
+
+            external_archive = root / "outside-notice.jar"
+            with ZipFile(external_archive, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/NOTICE.txt", "external symlink NOTICE must not be followed")
+            symlink_archive = hash_dir / "b-symlinked-notice.jar"
+            symlink_archive.symlink_to(external_archive)
+
+            external_directory = root / "outside-cache-directory"
+            external_directory.mkdir()
+            nested_archive = external_directory / "nested-notice.zip"
+            with ZipFile(nested_archive, "w", ZIP_DEFLATED) as archive:
+                archive.writestr("META-INF/NOTICE.txt", "external directory NOTICE must not be followed")
+            symlink_directory = hash_dir / "c-symlinked-cache"
+            symlink_directory.symlink_to(external_directory, target_is_directory=True)
+
+            texts, status, omissions = MODULE.collect_license_texts(
+                root / "cache", "org.example", "demo-lib", "1.2.3"
+            )
+
+        self.assertEqual(len(texts), 1)
+        self.assertTrue(any(name.endswith("META-INF/LICENSE") for name, _ in texts))
+        returned_text = b"\\n".join(data for _, data in texts)
+        self.assertNotIn(b"external symlink NOTICE", returned_text)
+        self.assertNotIn(b"external directory NOTICE", returned_text)
+        self.assertEqual(
+            status,
+            "LICENSE_OR_NOTICE_TEXT_PARTIALLY_COPIED_WITH_ARCHIVE_SCAN_TRUNCATED",
+        )
+        self.assertTrue(any("b-symlinked-notice.jar" in item for item in omissions), omissions)
+        self.assertTrue(any("c-symlinked-cache" in item for item in omissions), omissions)
+        self.assertTrue(any("Gradle cache symlink omissions: count=2" in item for item in omissions), omissions)
         self.assertTrue(MODULE.row_needs_independent_disposition({
             "license_declared": "MIT",
             "license_text_status": status,

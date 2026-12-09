@@ -19,7 +19,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
-from bounded_scan import bounded_sorted_scandir
+from bounded_scan import (
+    bounded_sorted_scandir,
+    safe_portable_relative_path,
+)
 
 
 COORD_RE = re.compile(
@@ -236,32 +239,8 @@ def pom_license_metadata(
 
 
 def safe_archive_member_path(name: str) -> PurePosixPath | None:
-    """Return a canonical, portable ZIP member path or None for unsafe names."""
-    if not name or "\\" in name or name.startswith("/") or re.match(r"^[A-Za-z]:", name):
-        return None
-    if any(ord(character) < 32 or ord(character) == 127 for character in name):
-        return None
-    parts = name.split("/")
-    if any(part in {"", ".", ".."} for part in parts):
-        return None
-    for part in parts:
-        # Win32 strips trailing ASCII spaces and periods before resolving components.
-        windows_normalized = part.rstrip(" .")
-        if (
-            part.endswith((" ", "."))
-            or windows_normalized in {"", ".", ".."}
-            or any(character in '<>:"|?*' for character in part)
-        ):
-            return None
-        device_name = windows_normalized.split(".", 1)[0].upper()
-        if device_name in {"CON", "PRN", "AUX", "NUL"} or re.fullmatch(
-            r"(?:COM|LPT)[1-9]", device_name
-        ):
-            return None
-    path = PurePosixPath(name)
-    if path.is_absolute() or path.as_posix() != name:
-        return None
-    return path
+    """Return the shared canonical POSIX/Win32-safe ZIP member path."""
+    return safe_portable_relative_path(name)
 
 
 def is_license_notice_path(name: str) -> bool:
@@ -396,14 +375,16 @@ def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
 
 
 def iter_cached_archive_paths(version_dir: Path):
-    """Yield a deterministic bounded subset without materializing the cache tree.
+    """Yield bounded archive paths and visible omissions for every cache symlink.
 
-    For each directory, direct children are collected only up to the remaining global
-    entry budget plus one, then sorted by (case-folded name, original name). Direct
-    archive files are yielded in that order; child directories are then visited
-    depth-first in the same sorted order. If a directory exceeds the remaining budget,
-    none of that directory's partial listing is trusted and the scan stops as incomplete.
+    Symlinks are never followed. Reporting them allows the caller to mark any
+    resulting LICENSE/NOTICE inventory incomplete instead of silently ignoring
+    potentially relevant files or directory subtrees.
     """
+    if version_dir.is_symlink():
+        yield None, f"{version_dir.name}: symlink cache version directory omitted"
+        return
+
     pending_directories = [version_dir]
     visited_entries = 0
     archive_count = 0
@@ -423,9 +404,13 @@ def iter_cached_archive_paths(version_dir: Path):
         visited_entries += len(children)
         child_directories = []
         for entry in children:
-            if entry.is_symlink:
-                continue
             path = entry.path
+            if entry.is_symlink:
+                yield (
+                    path,
+                    f"{path.relative_to(version_dir).as_posix()}: symlink cache file/directory omitted",
+                )
+                continue
             if entry.is_directory:
                 child_directories.append(path)
                 continue
@@ -434,7 +419,7 @@ def iter_cached_archive_paths(version_dir: Path):
             archive_count += 1
             if archive_count > MAX_ARCHIVE_FILES_PER_COMPONENT:
                 yield (
-                    None,
+                    None
                     "cached archive-file scan cap "
                     f"{MAX_ARCHIVE_FILES_PER_COMPONENT} reached; remaining archives were not scanned",
                 )
@@ -481,6 +466,8 @@ def collect_license_texts(
     scanned_zip_members = 0
     scan_truncated = False
     cap_omissions: list[str] = []
+    cache_symlink_omission_count = 0
+    cache_symlink_omission_samples: list[str] = []
     cap_omission_counts = {
         "per-file": 0,
         "file-count": 0,
@@ -497,9 +484,18 @@ def collect_license_texts(
             cap_omissions.append(detail)
 
     for package, enumeration_error in iter_cached_archive_paths(version_dir):
+        if enumeration_error is not None:
+            scan_truncated = True
+            if package is None:
+                record_scan_truncation(enumeration_error)
+                break
+            cache_symlink_omission_count += 1
+            if len(cache_symlink_omission_samples) < MAX_LICENSE_OMISSION_SAMPLES:
+                cache_symlink_omission_samples.append(enumeration_error)
+            continue
         if package is None:
             scan_truncated = True
-            record_scan_truncation(enumeration_error or "cache archive enumeration was incomplete")
+            record_scan_truncation("cache archive enumeration was incomplete")
             break
         try:
             archive_size = package.stat().st_size
@@ -631,6 +627,14 @@ def collect_license_texts(
                 f"{package.name}: ZIP archive could not be read safely; archive scan is incomplete"
             )
             continue
+
+    if cache_symlink_omission_count:
+        cap_omissions.extend(cache_symlink_omission_samples)
+        cap_omissions.append(
+            "Gradle cache symlink omissions: "
+            f"count={cache_symlink_omission_count}; "
+            f"path samples capped at {MAX_LICENSE_OMISSION_SAMPLES}"
+        )
 
     omitted_total = sum(cap_omission_counts.values())
     if omitted_total or scan_truncated:

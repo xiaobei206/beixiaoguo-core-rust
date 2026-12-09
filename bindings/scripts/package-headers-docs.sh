@@ -128,7 +128,10 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 root = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(root / "bindings" / "scripts"))
-from bounded_scan import bounded_sorted_scandir
+from bounded_scan import (
+    bounded_sorted_scandir,
+    safe_portable_relative_path as portable_relative_path,
+)
 from spdx_sbom import (
     normalize_spdx_license_expression,
     spdx_download_location_for_cargo_source,
@@ -159,21 +162,8 @@ def safe_component(value):
 
 
 def safe_portable_relative_path(value):
-    """Accept only canonical, portable relative paths for copied files and ZIP members."""
-    if (
-        not value
-        or "\\" in value
-        or value.startswith("/")
-        or any(ord(character) < 32 or ord(character) == 127 for character in value)
-    ):
-        return False
-    parts = value.split("/")
-    if any(part in {"", ".", ".."} for part in parts):
-        return False
-    if parts[0][1:2] == ":" and parts[0][:1].isalpha():
-        return False
-    path = Path(value)
-    return not path.is_absolute() and path.as_posix() == value
+    """Boolean wrapper around the shared POSIX/Win32 portable path policy."""
+    return portable_relative_path(value) is not None
 
 
 def write_zip_entry(archive, path, arcname):
@@ -206,17 +196,16 @@ SKIPPED_SCAN_DIRECTORIES = {".git", ".hg", ".svn", ".cargo", "target", "build", 
 
 
 def safe_declared_license_path(package_root: Path, declared_path: str) -> tuple[str, Path]:
-    if not declared_path or "\\" in declared_path:
-        raise ValueError("empty or non-portable path")
-    raw_path = Path(declared_path)
-    if not raw_path.is_absolute() and ".." in raw_path.parts:
-        raise ValueError("path traversal")
-    candidate = raw_path if raw_path.is_absolute() else package_root / raw_path
+    portable_declared = portable_relative_path(declared_path)
+    if portable_declared is None:
+        raise ValueError("non-portable or unsafe relative path")
+    raw_path = Path(portable_declared.as_posix())
+    candidate = package_root / raw_path
     try:
         relative = candidate.relative_to(package_root)
     except ValueError as error:
         raise ValueError("path leaves package root") from error
-    if not relative.parts or any(part in {"", ".", ".."} or "\\" in part for part in relative.parts):
+    if not relative.parts or portable_relative_path(relative.as_posix()) is None:
         raise ValueError("unsafe relative path")
     current = package_root
     for part in relative.parts:
@@ -408,9 +397,25 @@ for package in packages:
             )
             ordered_candidates = ordered_candidates[:MAX_LICENSE_FILES_PER_PACKAGE]
 
-        target_dir = out / "licenses" / "cargo" / f"{safe_component(name)}-{safe_component(package_version)}"
         copied_bytes = 0
         for relative_name, source_path in ordered_candidates:
+            copied_relative = (
+                Path("licenses")
+                / "cargo"
+                / f"{safe_component(name)}-{safe_component(package_version)}"
+                / Path(relative_name)
+            )
+            copied_path = copied_relative.as_posix()
+            if (
+                portable_relative_path(relative_name) is None
+                or portable_relative_path(copied_path) is None
+            ):
+                collection_incomplete = True
+                unresolved.append(
+                    f"{name}@{package_version}: unsafe non-portable destination license/NOTICE path omitted: "
+                    f"{copied_path}"
+                )
+                continue
             size = source_path.stat().st_size
             if copied_bytes + size > MAX_LICENSE_TOTAL_BYTES:
                 collection_incomplete = True
@@ -418,13 +423,13 @@ for package in packages:
                     f"{name}@{package_version}: nested license/NOTICE files exceed the {MAX_LICENSE_TOTAL_BYTES}-byte package cap"
                 )
                 continue
-            target = target_dir / Path(relative_name)
+            target = out / copied_relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source_path, target)
             copied_bytes += size
-            copied_path = target.relative_to(out).as_posix()
             package_license_files.append(copied_path)
             copied_license_files.append(copied_path)
+
 
 
     license_files_field = (
