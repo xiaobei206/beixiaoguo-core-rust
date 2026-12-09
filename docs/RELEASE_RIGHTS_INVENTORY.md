@@ -124,3 +124,12 @@ A successful synthetic test, CI run, generated inventory, Git blob ID, Actions a
 ## CI-only SPDX 2.3 validation toolchain — inventoried, not independently reviewed
 
 The release verification workflow uses pinned `spdx-tools==0.8.5` for complete SPDX 2.3 parsing/document validation and `license-expression==30.4.4` for repeatable license/exception identifier validation. These Python tools are used only in CI and are not packaged into the Android AAR or iOS XCFramework. Their transitive runtime dependencies and applicable notices remain in scope for the `resolved_build_tool_license_gate` and `NOTICE_ATTRIBUTION_GATE`, which are CLOSED by owner risk acceptance but remain unverified; this technical validation change is not a license approval or distribution authorization. All four rights/license gate blockers are CLOSED by owner risk acceptance; verification remains UNVERIFIED.
+
+
+## Maintainer decision — RGL-037 main branch protection
+
+Status: **CLOSED / OWNER-ACCEPTED UNVERIFIED**
+
+The maintainer explicitly declines to make GitHub main-branch protection a release prerequisite. The maintainer states that repository code-write access is limited to the maintainer and the Rotator execution identity, and accepts the residual governance risk of an unprotected main branch. This collaborator/access statement is a maintainer assertion; this record does not claim that GitHub collaborator permissions or branch-protection settings were independently verified.
+
+The machine-readable authorization is maintained in `docs/RELEASE_GOVERNANCE_DISPOSITION.md`. The release validator requires that disposition from the current main checkout and binds its SHA-256 into the exact-bundle authorization provenance. This waiver closes only RGL-037 as owner-accepted unverified risk; it does not authorize a release, grant third-party rights, or bypass exact-source/tag approval, CI, immutable-artifact identity, cargo-deny checks, asset checksums or final published-byte verification.
