@@ -195,8 +195,8 @@ background_worker: NONE
 
 next_role: AUDITOR
 handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-775f7059.md
-handoff_blob_sha: PENDING_BLOB_SHA
-handoff_commit_sha: PENDING_COMMIT_SHA
+handoff_blob_sha: 403994c44851f75b08510c8f210e64c76c5e61c1
+handoff_commit_sha: b2bf067aa9e354d067eb8ee4f8f849f2e768dcd9
 next_task: >-
   AUDITOR: independently inspect the full PR #9 candidate diff and exact code SHA 775f70598db88c1ca869bd033ac11e129fdd1a13.
   Recheck RGL-028 Cargo portable ZIP path validation (explicit license_file, nested paths,
