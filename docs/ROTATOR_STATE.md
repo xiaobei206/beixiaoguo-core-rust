@@ -22904,3 +22904,38 @@ next_task: >-
   non-publishing candidate bundle artifacts and every payload hash after
   workflows complete. Only then hand the exact SHA to an independent AUDITOR.
   No merge, tag or publication.
+
+
+---
+
+## Append-only DEVELOPER CI refresh — Rust Fast CI passed; remaining workflows in progress — 2026-12-09
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-CI-REFRESH-A3DC62BF-20261209
+recorded_at_utc: "2026-12-09T07:03:17.869Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: EXACT_SHA_CI_RECHECK
+next_role: DEVELOPER
+status: RUST_FAST_CI_PASSED_RELEASE_AND_MOBILE_CI_IN_PROGRESS
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48248403708, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, job_id: 148112478603, status: COMPLETED, conclusion: SUCCESS, failed_steps: []}
+  Release_Core_SDK_PR: {run_id: 48248403814, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, verify_job: 148112478891, status: IN_PROGRESS, last_observed_step: Install_pinned_C_header_generator, failed_steps: [], publish_guard_job: 148112481443, publish_guard: SKIPPED_EXPECTED}
+  Mobile_Bindings_CI_PR: {run_id: 48248403848, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, android_job: 148112480012, ios_job: 148112480350, status: IN_PROGRESS, last_observed_android_step: Install_pinned_header_generator, last_observed_ios_step: Build_and_inspect_iOS_15_XCFramework, failed_steps: []}
+  Release_Core_SDK_branch_push: {run_id: 48248395903, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, verify_job: 148112454277, status: IN_PROGRESS, last_observed_step: Install_pinned_C_header_generator, failed_steps: [], publish_guard_job: 148112456331, publish_guard: SKIPPED_EXPECTED}
+  failed_jobs_or_steps_at_last_read: NONE
+  candidate_bundle_artifacts: PENDING
+failure_counters: {root_attempt_count: 227, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+owner_disposition: CLOSED_OWNER_ACCEPTED_UNVERIFIED_NO_INDEPENDENT_LEGAL_VERIFICATION
+actual_public_release_authorized: false
+background_worker: NONE
+next_task: >-
+  DEVELOPER: continue exact-head rechecks for every required Release Core SDK
+  PR/push and Mobile Bindings CI job. Verify both non-publishing candidate
+  bundles and all payload hashes after artifact upload. Collect complete logs
+  and remediate any failed job/step in one batch. Hand off to independent
+  AUDITOR only after all required exact-head checks and artifact hashes pass.
+  No merge, tag or publication.
