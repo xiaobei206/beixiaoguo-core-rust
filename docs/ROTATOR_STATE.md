@@ -23723,3 +23723,112 @@ developer_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-dev
 developer_handoff_blob_sha: d2e1d0bf5ff0d5ddc808647aadd2d8d4d5f1ca27
 next_task: >-
   AUDITOR: independently re-read current main/state/branch refs/PR #9 and full exact-head diff at ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3. Independently inspect RGL-038/039/040 and all retained KEEP/rights/license controls, exact-head CI jobs/steps and both non-publishing bundles/provenance. Reassess RGL-031 through RGL-037, including the refreshed PR description and fail-closed branch-protection prerequisite. Preserve owner-accepted-unverified rights disposition and Android OPEN_PENDING_INDEPENDENT_REVIEW. Produce a fresh independent P0/P1/P2 report. Hand to independent REVIEWER only if P0/P1 are zero. No merge, tag, publish-only dispatch, public Release, new branch/PR or DONE.
+
+
+---
+
+## Append-only MAINTAINER checkpoint — exact-main CI and release gate reverified — 2026-12-09T09:28:00Z
+
+checkpoint_id: RELEASE-AUTHORIZATION-PENDING-MAINTAINER-RECHECK-20261209T092800Z
+recorded_at_utc: "2026-12-09T09:28:00Z"
+role_at_checkpoint: MAINTAINER
+last_completed_role: REVIEWER
+next_role: MAINTAINER
+status: MERGED_AWAITING_EXACT_PER_RELEASE_AUTHORIZATION
+mode: POST_M8_RELEASE_AUTHORIZATION
+work_item_id: RELEASE-AUTHORIZATION-PENDING
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+rotator_state_parent_sha: "75a24bbcf668f5376d826099225681f46acf6cf9"
+candidate_code_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+candidate_pr: {number: 9, state: CLOSED_MERGED, base: main, base_sha: "8e713ab94963be450059e11098081e382c3ea08a", head: "rotator/release-pipeline-gates-20261208", head_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3", merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab", merged_at_utc: "2026-12-09T09:11:52Z"}
+pull_requests:
+  open_count: 0
+  open_prs: []
+  closed:
+    - {number: 1, state: CLOSED_UNMERGED}
+    - {number: 2, state: CLOSED_MERGED}
+    - {number: 3, state: CLOSED_MERGED}
+    - {number: 4, state: CLOSED_MERGED}
+    - {number: 5, state: CLOSED_MERGED}
+    - {number: 6, state: CLOSED_MERGED}
+    - {number: 7, state: CLOSED_MERGED}
+    - {number: 8, state: CLOSED_MERGED}
+    - {number: 9, state: CLOSED_MERGED}
+branch_refs:
+  permanent:
+    main: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    rotator-state: "75a24bbcf668f5376d826099225681f46acf6cf9"
+  historical_retired:
+    - "rotator/m6-runtime-rpc-20261207@c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+    - "rotator/m7-ffi-mobile-bindings-20261207@ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+    - "rotator/m8-full-audit-release-gates-20261208@6ff165347233b5b135d9977a50781e4444526770"
+    - "rotator/release-pipeline-gates-20261208@ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+  cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+active_work:
+  active_milestone_branch: NONE
+  active_release_remediation_branch: NONE
+  active_pr: NONE
+  next_role: MAINTAINER
+main_exact_sha_ci:
+  rust_fast: {run_id: 48268264403, event: push, head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab", job_id: 148179134856, status: completed, conclusion: success}
+  mobile_bindings: {run_id: 48268264379, event: push, head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab", status: completed, conclusion: success}
+  mobile_android: {job_id: 148179134026, status: completed, conclusion: success, successful_steps: [header_symbol_verification, native_m8_fixture_tests, aar_build_inspection, emulator_minified_release_aar_smoke, artifact_upload]}
+  mobile_ios: {job_id: 148179134545, status: completed, conclusion: success, successful_steps: [header_symbol_verification, native_m8_fixture_tests, ios15_device_simulator_xcframework_build, simulator_abi_client_lifecycle_smoke, artifact_upload]}
+  rust_required_steps: [release_panic_unsafe_policy, format, clippy, build, test, m8_fixture_contract_verifier, dependency_license_advisory]
+  failed_steps: []
+  exact_head_verified: true
+  note: "CI proves automated checks and emulator/simulator smoke only; no new local toolchain, live-upstream or physical-device claim is made."
+policy_and_baseline_blobs:
+  policy: "22aa2b0d45670758d8bc91d394e6e7adb28a7dcc"
+  agents: "6c92e2aff221f6f142d807a58de44d1833a7491f"
+  roadmap: "f253016efb6e9f028188d860b87def78e515cfff"
+  parity_matrix: "27354bd84ee3c1fc9a62dee9c0d01c86593638d"
+  parity_acceptance: "03223e3330557d4bd5f27db6c3ab5c0578b57f0f"
+review_and_audit:
+  audit_sha: "8c8f4e751f3a8c67c29b57fd8b0a797093ae8be1"
+  reviewed_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+  reviewer_decision: APPROVE_FOR_MERGE_WITH_P2_FOLLOW_UP
+  findings: {P0: 0, P1: 0, P2: 1}
+  closed: [RGL-031, RGL-032, RGL-033, RGL-034, RGL-035, RGL-036, RGL-038, RGL-039, RGL-040]
+  open_p2: RGL-037_MAIN_BRANCH_PROTECTION_REQUIRED_BEFORE_PUBLICATION
+release_gate:
+  main_branches_api_protected: false
+  main_protection_enabled: false
+  detailed_protection_read: "HTTP 403 Resource not accessible by integration"
+  required_settings: [required_approving_review_count>=1, dismiss_stale_reviews=true, require_last_push_approval=true, enforce_admins.enabled=true]
+  available_github_connector: "GET-only fetch; no branch-protection write action is exposed; no settings were changed."
+  publish_only_validator: FAIL_CLOSED
+  tags: []
+  published_releases: []
+  per_release_rights_approval: ABSENT_ON_MAIN
+  per_release_license_disposition: ABSENT_ON_MAIN
+  exact_release_source_sha_and_semantic_tag: NOT_YET_AUTHORIZED_BY_MAINTAINER
+  release_authorized: false
+  tag_authorized: false
+  publish_only_authorized: false
+  done_authorized: false
+owner_accepted_unverified:
+  four_project_wide_rights_license_gates: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  unresolved: [RGL-001, RGL-002, RGL-004]
+  cargo_unresolved_diagnostics: 40
+  android_unresolved_items: 128
+  android_inventory_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+  note: "This is explicit owner risk acceptance only, not independent legal/source-rights/third-party license clearance."
+failure_counters_preserved:
+  root_attempt_count: 228
+  strategy_switch_count: 36
+  infra_failure_count: 4
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+  note: "No counter reset or increment in this checkpoint."
+code_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+patch_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+audit_sha: "8c8f4e751f3a8c67c29b57fd8b0a797093ae8be1"
+reviewed_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+docs_sha_before_checkpoint: "ee2e0c6747e67123d7a154804f718a789ba9aedc"
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_task: >-
+  MAINTAINER: configure and independently verify main branch protection using an authorized GitHub administration path, including >=1 required approving review, stale-review dismissal, latest-push approval and administrator enforcement. Then provide an explicit exact source SHA and semantic-tag decision before any build-candidate dispatch. Only after the immutable bundle completes may the exact-run/artifact-bound OWNER_ACCEPTED_UNVERIFIED license disposition and rights approval be created. Keep tag, publish-only, distribution and DONE unauthorized until protected-main and publish-only validators pass. No new Milestone branch is needed; M0-M8 and the post-M8 remediation are complete. Historical refs may remain; cleanup is not a gate.
