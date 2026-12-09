@@ -201,7 +201,7 @@ background_worker: NONE
 next_role: REVIEWER
 handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-reviewer-775f705.md
 handoff_blob_sha: 18eb8bc3b205251ccd759b54c422ebf83d7a43e6
-handoff_commit_sha: PENDING_AUDIT_COMMIT_SHA
+handoff_commit_sha: da9c5f70bc38677460507125f915e958b6035da0
 next_task: >-
   REVIEWER: independently refresh main, rotator-state, PR #9 full diff/base/head, exact-SHA
   Actions jobs/steps, audit report and both candidate bundles. Re-read all KEEP and external
