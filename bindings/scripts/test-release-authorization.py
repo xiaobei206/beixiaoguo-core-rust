@@ -212,14 +212,14 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.governance.write_text(
-            "status: OWNER_ACCEPTED_UNPROTECTED_MAIN\\n"
-            "branch: main\\n"
-            "protection_required: false\\n"
-            "access_control: MAINTAINER_AND_ROTATOR_ONLY_ASSERTED\\n"
-            "authorized_by: Repository maintainer\\n"
-            "decision_date_utc: 2026-12-09\\n"
-            "risk_acceptance: The maintainer accepts the residual risk that GitHub does not mechanically protect main because repository code-write access is asserted to be limited to the maintainer and the Rotator execution identity.\\n"
-            "authorization_evidence: Explicit maintainer instruction recorded in the 2026-12-09 project conversation.\\n",
+            "status: OWNER_ACCEPTED_UNPROTECTED_MAIN\n"
+            "branch: main\n"
+            "protection_required: false\n"
+            "access_control: MAINTAINER_AND_ROTATOR_ONLY_ASSERTED\n"
+            "authorized_by: Repository maintainer\n"
+            "decision_date_utc: 2026-12-09\n"
+            "risk_acceptance: The maintainer accepts the residual risk that GitHub does not mechanically protect main because repository code-write access is asserted to be limited to the maintainer and the Rotator execution identity.\n"
+            "authorization_evidence: Explicit maintainer instruction recorded in the 2026-12-09 project conversation.\n",
             encoding="utf-8",
         )
 
@@ -440,7 +440,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 f"{field}: {replacement}" if line.startswith(f"{field}: ") else line
                 for line in original.splitlines()
             ]
-            self.governance.write_text("\\n".join(changed) + "\\n", encoding="utf-8")
+            self.governance.write_text("\n".join(changed) + "\n", encoding="utf-8")
             with self.subTest(field=field), self.assertRaises(MODULE.ValidationError):
                 self.validate()
         self.governance.write_text(original, encoding="utf-8")
