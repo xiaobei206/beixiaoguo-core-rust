@@ -22104,3 +22104,135 @@ next_task: >-
   Record P0/P1/P2 with path/line/evidence/impact/reproduction/closure criteria. Keep PR #9 DRAFT and all
   four external rights/license gates OPEN. No merge, approval record, tag, publication or DONE.
 ```
+
+
+---
+
+## Independent AUDITOR checkpoint — exact candidate 101fe898 — 2026-12-09
+
+```yaml
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-101FE898-20261209T030311Z
+recorded_at_utc: "2026-12-09T03:03:11Z"
+role_at_checkpoint: AUDITOR
+last_completed_role: AUDITOR
+next_role: REVIEWER
+status: AUDITOR_TECHNICAL_P0_P1_PASS_WITH_RGL_030_P2_PENDING_REVIEWER_DISPOSITION
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: 0b1cba4c59cc5c45bf99c0a52e9d24b3b6365a02
+rotator_state_parent_blob_sha: 04524d85c2d88b3cbb32bfa7b6f82f6331aba8ec
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 101fe89845d910382e44676607468da5964fe60e
+code_sha: 101fe89845d910382e44676607468da5964fe60e
+reviewed_sha: 101fe89845d910382e44676607468da5964fe60e
+candidate_pr_diff: {changed_files: 12, additions: 5294, deletions: 29, commits: 46}
+candidate_last_commits:
+  - {sha: 556a07e90f4aa139f75dc1725030e164459a1f1d, message: "fix(release): close Cargo ZIP and Gradle symlink audit findings"}
+  - {sha: 101fe89845d910382e44676607468da5964fe60e, parent: 556a07e90f4aa139f75dc1725030e164459a1f1d, message: "fix(release): correct bounded symlink scan diagnostics"}
+auditor_findings:
+  P0: 0
+  P1: 0
+  P2: 1
+  closed: [RGL-026, RGL-027, RGL-028, RGL-029-at-original-in-version-directory-scope]
+  open: [RGL-030]
+  RGL-030:
+    severity: P2
+    title: "Gradle coordinate-ancestor symlinks bypass cache symlink omission detection"
+    owner_proposed: DEVELOPER
+    target_proposed: "before next release-gate closure or public release"
+    validation: "symlinked group and artifact ancestor fixtures; neither external POM nor JAR/AAR/ZIP/license bytes are read or copied; explicit incomplete/NOASSERTION diagnostics"
+audit_report:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-101fe898.md
+  blob_sha: 92df91f08d5a611a3c72bac61bf8357760f8af43
+reviewer_handoff:
+  path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-reviewer-101fe898.md
+  blob_sha: a9d2ec8a029079e617d2b047e35383925b39c05f
+parity_baseline_blobs:
+  automation_policy: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix: 27354bd84ee3c1fc9a62dee9c0d01c86593638d
+  parity_acceptance: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+exact_sha_ci:
+  rust_fast_ci_pr: {run_id: 48215717805, head_sha: 101fe89845d910382e44676607468da5964fe60e, job_id: 147981431019, conclusion: SUCCESS}
+  mobile_bindings_ci_pr:
+    run_id: 48215717779
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    conclusion: SUCCESS
+    android_job: {id: 148002998840, conclusion: SUCCESS}
+    ios_job: {id: 148002999394, conclusion: SUCCESS}
+  release_core_sdk_pr:
+    run_id: 48215717953
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    conclusion: SUCCESS
+    verify_job: {id: 148002874064, conclusion: SUCCESS}
+    android_job: {id: 148004110074, conclusion: SUCCESS}
+    ios_job: {id: 148004110156, conclusion: SUCCESS}
+    freeze_job: {id: 148005905280, conclusion: SUCCESS}
+    publish_guard: {id: 148002876371, conclusion: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  release_core_sdk_branch_push:
+    run_id: 48215709683
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    conclusion: SUCCESS
+    verify_job: {id: 148002846305, conclusion: SUCCESS}
+    android_job: {id: 148003656147, conclusion: SUCCESS}
+    ios_job: {id: 148003656248, conclusion: SUCCESS}
+    freeze_job: {id: 148005513619, conclusion: SUCCESS}
+    publish_guard: {id: 148002847652, conclusion: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+  all_run_heads_match_reviewed_sha: true
+  all_required_jobs_and_steps_passed: true
+  candidate_ci_failures: NONE
+candidate_bundle_verification:
+  pr_bundle:
+    run_id: 48215717953
+    artifact_id: 16243995554
+    size_bytes: 36570055
+    github_digest_and_recomputed_sha256: 1d58591d22513459ff245b5adf7d8c328447169d844bc99e422668b3dec14bc7
+    entries: 21
+    payloads: 20
+    manifest_paths_match_payloads: true
+    all_payload_hashes_pass: true
+    nested_archives: {xcframework: 12, cargo_notices: 76, android_component_licenses: 74, aar: 12, sdk_docs: 8}
+    provenance: {source_sha: 101fe89845d910382e44676607468da5964fe60e, event: pull_request, ref: refs/pull/9/merge, build_sha: 8b9aee8e7632db902d3c15a44d7a3833da410bac}
+  branch_push_bundle:
+    run_id: 48215709683
+    artifact_id: 16242847522
+    size_bytes: 36570023
+    github_digest_and_recomputed_sha256: 6486b073d7dd2aace07b26c20e29e3bee6e362354a032b40ab4406d4dc8bd2d3
+    entries: 21
+    payloads: 20
+    manifest_paths_match_payloads: true
+    all_payload_hashes_pass: true
+    nested_archives: {xcframework: 12, cargo_notices: 76, android_component_licenses: 74, aar: 12, sdk_docs: 8}
+    provenance: {source_sha: 101fe89845d910382e44676607468da5964fe60e, event: push, ref: refs/heads/rotator/release-pipeline-gates-20261208, build_sha: 101fe89845d910382e44676607468da5964fe60e}
+  all_bundles_non_publishing: true
+local_toolchains: UNAVAILABLE_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: OPEN_P1_UPSTREAM_SOURCE_RIGHTS
+  RGL-002: OPEN_P1_FIXTURE_PROVENANCE_RIGHTS
+  RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE
+main_branch: {protected: false, protection_detail_endpoint: DENIED_403_TO_INTEGRATION}
+source_rights_approval_file: ABSENT_ON_MAIN_404
+independent_license_disposition_file: ABSENT_ON_MAIN_404
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+failure_counters: {root_attempt_count: 222, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+next_task: >-
+  REVIEWER: independently re-read live refs, PR #9, exact candidate SHA 101fe89845d910382e44676607468da5964fe60e,
+  audit report and handoff. Decide RGL-030 P2 disposition with explicit owner, target and validation, or return
+  it to DEVELOPER for a same-branch/PR remediation batch. Keep PR #9 DRAFT and all four external rights/license
+  gates OPEN; no merge, legal approval/disposition record, branch-protection change, tag, publication or DONE.
+```
