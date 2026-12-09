@@ -24702,3 +24702,31 @@ next_task: >-
   RGL-037 remains the sole retained P2 publication prerequisite. Use an authorized GitHub administration path to configure and independently re-read main protection with >=1 required approving review, stale-review dismissal, approval of the latest push, and administrator enforcement. The available GitHub connector exposes no branch-protection write action; the protection detail read returns 403 and no mutation was attempted. After protection is verified, the maintainer must explicitly select an exact source SHA and semantic tag; main HEAD 55bab208bd59d8aa43fa75720f27cc47313eebab is not implicitly selected. Only after those owner-controlled inputs may build-candidate be dispatched from main. Keep tag creation, publish-only, public release/distribution, and DONE unauthorized until exact-run/artifact-bound approval/disposition, immutable bundle evidence, all asset hashes, and validators pass. No new Milestone or remediation branch is warranted. Retired refs and deferred cleanup are not gates.
 
 background_worker: NONE
+
+
+---
+
+## Append-only MAINTAINER correction checkpoint — state notation typo correction — 2026-12-09T09:56:30Z
+
+checkpoint_id: POST-M8-RELEASE-AUTHORIZATION-MAINTAINER-CORRECTION-20261209T095630Z
+recorded_at_utc: "2026-12-09T09:56:30Z"
+corrects_checkpoint_id: POST-M8-RELEASE-AUTHORIZATION-MAINTAINER-LIVE-RECHECK-20261209T095600Z
+correction_scope: DOCUMENTATION_PUNCTUATION_ONLY
+correction: "The immediately preceding checkpoint's review_and_audit.merge_sha scalar omitted its closing quote. Its authoritative value is the exact string 55bab208bd59d8aa43fa75720f27cc47313eebab, equal to the independently verified live main HEAD. No GitHub ref, code, authorization decision, finding, or failure counter changed."
+
+effective_state:
+  main_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rotator_state_parent_sha: "e4a2bdabb412f13fb4b9206c4db199741479fa38"
+  active_milestone_branch: NONE
+  active_release_remediation_branch: NONE
+  active_pr: NONE
+  open_pr_count: 0
+  release_authorized: false
+  tag_authorized: false
+  publish_only_authorized: false
+  done_authorized: false
+  retained_open_p2: RGL-037_MAIN_BRANCH_PROTECTION_REQUIRED_BEFORE_PUBLICATION
+  next_role: MAINTAINER
+  next_task: "Use an authorized GitHub administration path to configure and independently verify main branch protection; then obtain explicit exact-source-SHA and semantic-tag authorization. No build-candidate dispatch, tag, publication, or DONE before all required gates pass."
+  failure_counters_preserved: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 4, same_root_failure_streak: 0}
+  background_worker: NONE
