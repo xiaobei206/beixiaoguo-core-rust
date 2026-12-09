@@ -1,7 +1,7 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: RETURNED_TO_DEVELOPER_P1_FINDINGS
+status: CANDIDATE_PUSHED_CI_PARTIAL_TRANSIENT_INFRA_RETRY_PENDING
 role: DEVELOPER
 last_completed_role: REVIEWER
 mode: RELEASE_PIPELINE_REMEDIATION
@@ -13,22 +13,22 @@ authorization_to_resume: true
 same_root_failure_streak: 0
 
 latest_live_observation:
-  observed_at_utc: "2026-12-09T08:29:02.788Z"
+  observed_at_utc: "2026-12-09T08:46:32.623Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: 7c06bb338e6530198fdbbbbc8416af26d8a01ef3
+  rotator_state_head_before_checkpoint: ba6eaed52de298f8afd9c33951852efc1ccdd1ff
   active_release_branch: rotator/release-pipeline-gates-20261208
-  candidate_branch_head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+  candidate_branch_head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
   active_pr:
     number: 9
     state: OPEN_DRAFT_UNMERGED
     base: main
     base_sha: 8e713ab94963be450059e11098081e382c3ea08a
     head: rotator/release-pipeline-gates-20261208
-    head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+    head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
     changed_files: 15
-    additions: 6708
+    additions: 6900
     deletions: 48
-    commits_ahead: 66
+    commits_ahead: 67
     commits_behind: 0
     mergeable: true
     open_pr_count: 1
@@ -61,51 +61,59 @@ remediation:
     RGL-034: CLOSED
     RGL-035: CLOSED_FOR_INVALID_NONEMPTY_EXPRESSION_CASES
   current_developer_batch:
-    RGL-038: P1_CARGO_NONE_MUST_BE_UNRESOLVED_FOR_APPROVED
-    RGL-039: P1_REJECT_ZIP_SYMLINK_AND_NONREGULAR_LICENSE_MEMBERS
-    RGL-040: P2_DETECT_CACHE_HASH_VARIANTS_AND_POM_AMBIGUITY
+    RGL-038: IMPLEMENTED_CARGO_NONE_REMAINS_UNRESOLVED_FOR_INDEPENDENT_APPROVED
+    RGL-039: IMPLEMENTED_UNIX_ZIP_SYMLINK_AND_NONREGULAR_LICENSE_MEMBERS_OMITTED_BEFORE_READ
+    RGL-040: IMPLEMENTED_COMPETING_POMS_FAIL_CLOSED_AND_DIFFERING_CACHE_HASH_COLLISIONS_RECORDED
   preserve_resource_limits_and_existing_regressions: true
   preserve_existing_work_branch_and_pr: true
 
 exact_head_ci:
-  rust_fast_ci_pr: {run_id: 48255786925, job_id: 148137036413, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, status: completed, conclusion: success}
+  exact_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+  rust_fast_ci_pr: {run_id: 48262470650, job_id: 148159534356, head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3, status: completed, conclusion: success}
   release_core_sdk_pr:
-    run_id: 48255786929
-    head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
-    status: completed
-    conclusion: success
-    jobs:
-      verify: {id: 148137037213, conclusion: success}
-      android: {id: 148138327788, conclusion: success}
-      ios: {id: 148138327814, conclusion: success}
-      freeze: {id: 148140140692, conclusion: success}
-      publish_guard: {id: 148137039247, conclusion: skipped_expected_pr_guard}
+    run_id: 48262470701
+    head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+    verify_job: {id: 148159535357, status: completed, conclusion: success}
+    android_job: {id: 148161095719, status: completed, conclusion: failure, cause: MAVEN_CENTRAL_HTTP_429}
+    ios_job: {id: 148161095707, status: queued}
+    freeze_job: PENDING_PR_PLATFORM_JOBS
+    publish_guard: {id: 148159537714, conclusion: skipped_expected_pr_guard}
   mobile_bindings_ci_pr:
-    run_id: 48255787044
-    head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
-    status: completed
-    conclusion: success
-    android: {id: 148137185143, conclusion: success}
-    ios: {id: 148137185596, conclusion: success}
+    run_id: 48262470741
+    head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+    android: {id: 148159535103, status: completed, conclusion: success, emulator_minified_release_smoke: success}
+    ios: {id: 148159535614, status: in_progress, active_step: IOS_SIMULATOR_ABI_AND_CLIENT_LIFECYCLE_SMOKE}
   release_core_sdk_push:
-    run_id: 48255778215
-    head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
-    status: completed
-    conclusion: success
-    verify: {id: 148137006893, conclusion: success}
-    android: {id: 148138149254, conclusion: success}
-    ios: {id: 148138149217, conclusion: success}
-    freeze: {id: 148141695888, conclusion: success}
-    publish_guard: {id: 148137010987, conclusion: skipped_expected_non_tag_push_guard}
+    run_id: 48262459714
+    head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+    verify_job: {id: 148159494808, status: completed, conclusion: success}
+    android_job: {id: 148160998220, status: completed, conclusion: success}
+    ios_job: {id: 148160998036, status: completed, conclusion: success}
+    freeze_job: {id: 148163303352, status: completed, conclusion: success}
+    publish_guard: {id: 148159497556, conclusion: skipped_expected_non_tag_push_guard}
   all_run_head_shas_match_candidate: true
-  required_jobs_and_steps_passed: true
-  failed_required_jobs_or_steps: []
+  successful_required_verification_steps: [FORMAT, CLIPPY, LOCKED_BUILD, LOCKED_TEST, M1_M8_VERIFIERS, DEPENDENCY_LICENSE_ADVISORY, HEADER_ABI, SPDX, PACKAGE_GENERATOR, GRADLE_INVENTORY_TESTS, RELEASE_AUTHORIZATION_TESTS, DOCS_SBOM]
+  failed_required_platform_step: Release Core SDK PR Android job 148161095719 step 7 Build and inspect release AAR; HTTP 429 Too Many Requests from repo.maven.apache.org for jsr305-3.0.2.pom
+  failure_classification: EXTERNAL_DEPENDENCY_SERVICE_RATE_LIMIT_NOT_CODE_FAILURE
+  failed_job_retry_attempt: REJECTED_WHILE_PARENT_WORKFLOW_HAS_QUEUED_IOS_JOB; RETRY_AFTER_RUN_COMPLETES
+  failed_other_required_steps: []
 
 candidate_bundles:
-  pr_bundle: {run_id: 48255786929, artifact_id: 16260744971, bytes: 36569848, github_and_recomputed_sha256: 1c7f7c60155a6669ab48d0791c115706d583213e0a5904dbd82b0b1a804d55547f, manifest_paths: EXACT_20_PAYLOADS, payload_hashes: 20_OF_20_PASS, nested_archives: ALL_PASS}
-  push_bundle: {run_id: 48255778215, artifact_id: 16261696431, bytes: 36569872, github_and_recomputed_sha256: 90eb5320254882d12b0b40d3395914fd6a5f77ff023a211ad4d39d8acbafeec9, manifest_paths: EXACT_20_PAYLOADS, payload_hashes: 20_OF_20_PASS, nested_archives: ALL_PASS}
+  push_bundle:
+    run_id: 48262459714
+    artifact_id: 16263996303
+    bytes: 36569824
+    github_and_recomputed_sha256: 6e79a70d7e2ea430ee7ea26f5ef501ac5c75cb14b052818764ff29aa9843e374
+    outer_zip: 21_UNIQUE_ENTRIES_PASS
+    manifest_paths: EXACT_20_PAYLOADS
+    payload_hashes: 20_OF_20_PASS
+    nested_archives: {AAR: 12_ENTRIES_PASS, XCFRAMEWORK: 12_ENTRIES_PASS, SDK_DOCS: 8_ENTRIES_PASS, CARGO_NOTICES: 76_ENTRIES_PASS, ANDROID_COMPONENT_LICENSES: 74_ENTRIES_PASS}
+    provenance: EXACT_SOURCE_FF74A5E2_AND_PUSH_RUN_48262459714_PASS
+  pr_bundle: PENDING_PR_PLATFORM_BUILDS_AND_FREEZE
+  pr_release_metadata_artifact: {id: 16264391891, bytes: 93344, github_sha256: sha256:beb0aa309994a29064754cbe72d5bb984f7ce5d8399f6194853e4cae4af3e059}
+  push_release_metadata_artifact: {id: 16263902142, bytes: 93333, github_sha256: sha256:1c022e96afba3188b1a1c202f800bc1785f36a7cfeac9291edbe16601ebf6f85}
   cargo: {inventory_rows: 44, spdx_packages: 44, unresolved_diagnostics: 40}
-  android: {resolved_coordinates: 168, inventory_rows: 182, copied_texts: 73, noassertion_rows: 15, modules_without_text: 112, unresolved_items: 128, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+  android: {resolved_coordinates: 168, inventory_rows: 182, copied_texts: 73, noassertion_rows: 15, modules_without_text: 112, unresolved_items: 128, sdk_packages_found: 5, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
   actual_public_release_authorized: false
 
 automation_policy:
@@ -122,27 +130,28 @@ automation_policy:
 failure_counters:
   root_attempt_count: 228
   strategy_switch_count: 36
-  infra_failure_count: 3
+  infra_failure_count: 4
   same_root_failure_streak: 0
   failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
   last_failed_candidate: a3dc62bf948f8cf7732cdaa3f808108655a19bb3
   last_failure_classification: ENGINEERING_TEST_ASSERTION_FAILURE_DUPLICATED_ACROSS_PR_AND_PUSH_RELEASE_VERIFY
   last_failure_root_cause: "Legacy oversized archive test expected the post-open compressed-archive diagnostic; the no-follow descriptor opener enforced the same configured cap earlier and returned the generic regular-file size-cap diagnostic."
   failure_resolution: "Updated only the regression assertion on d2a8ee2; production archive cap unchanged. Exact later candidate CI passed."
+  last_infra_failure: "Release Core SDK PR Android AAR job received HTTP 429 Too Many Requests from Maven Central for jsr305-3.0.2.pom; same exact-head branch-push Android build succeeded."
   last_deep_replan_at_root_attempt_count: 204
 
-code_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
-patch_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+code_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+patch_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
 docs_sha: 50b3bdf6b7dbe2908bb013cfbe28d037394bbffc
 candidate_pr_number: 9
 candidate_branch: rotator/release-pipeline-gates-20261208
-candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_pr_state: OPEN_DRAFT_UNMERGED_CI_PARTIAL_TRANSIENT_INFRA_RETRY_PENDING
 candidate_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
-candidate_pr_head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+candidate_pr_head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
 candidate_pr_changed_files: 15
-candidate_pr_additions: 6708
+candidate_pr_additions: 6900
 candidate_pr_deletions: 48
-candidate_pr_commits_ahead: 66
+candidate_pr_commits_ahead: 67
 candidate_pr_commits_behind: 0
 
 validated_main_baselines:
@@ -192,7 +201,7 @@ audit_sha: 62133163fd548dba88dd8bbde80d844ba6b6c39b
 reviewed_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
 candidate_review_decision: RETURN_TO_DEVELOPER_P1_FINDINGS
 next_task: >-
-  DEVELOPER: implement RGL-038 P1 (Cargo NONE must be unresolved for independent APPROVED even when license_files is present), RGL-039 P1 (reject Unix ZIP symlink/non-regular LICENSE and NOTICE members; never follow; mark incomplete/unresolved), and RGL-040 P2 (preserve Gradle cache hash/repository identity or fail closed on differing colliding archive entries; detect competing POMs) together on the existing rotator/release-pipeline-gates-20261208 branch and PR #9 only. Add synthetic regression tests for all cases. Preserve prior RGL-031 through RGL-035 closure, all KEEP/resource bounds, the four CLOSED_OWNER_ACCEPTED_UNVERIFIED fields, RGL-001/RGL-002/RGL-004 as UNVERIFIED, and Android OPEN_PENDING_INDEPENDENT_REVIEW. Refresh PR #9 live-status text after the new candidate SHA and exact-head CI are available. Run all applicable CI and both bundle integrity checks on the new exact SHA. Then hand the new candidate to an independent AUDITOR for re-audit. Do not create a new branch/PR; do not merge, tag, publish or mark DONE.
+  DEVELOPER: finish the queued/in-progress PR platform jobs for exact SHA ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3. After the PR workflow completes, retry only failed Android job 148161095719 because its failure was an explicit Maven Central HTTP 429 for jsr305-3.0.2.pom, not a source/test regression; verify the queued PR iOS job 148161095707, Mobile Bindings iOS smoke job 148159535614, and then the PR freeze artifact. Independently validate the PR bundle's outer ZIP, exact manifest and all payload hashes, provenance and nested archives. Refresh PR #9 with final evidence. Once all exact-head checks and both candidate bundles pass, write the Developer-to-AUDITOR handoff for this SHA and transfer to an independent AUDITOR. Do not create another branch/PR, merge, tag, publish or mark DONE.
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 
@@ -23366,3 +23375,70 @@ branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_REFS_NOT_A_GATE
 background_worker: NONE
 next_task: >-
   DEVELOPER: remediate RGL-038/RGL-039/RGL-040 in one batch on the existing PR #9 branch. Add synthetic regression tests. Preserve previous findings and risk dispositions. Update stale PR description after the new head exists, rerun exact-head required CI and verify both non-publishing bundles, then hand off to independent AUDITOR. Do not merge, tag, publish, or create another branch/PR.
+
+
+---
+
+## Append-only DEVELOPER checkpoint — RGL-038/039/040 pushed; branch-push bundle verified; Maven Central 429 retry pending — 2026-12-09T08:46:32.623Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-PROGRESS-FF74A5E2
+recorded_at_utc: "2026-12-09T08:46:32.623Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: REVIEWER
+next_role: DEVELOPER
+status: CANDIDATE_PUSHED_CI_PARTIAL_TRANSIENT_INFRA_RETRY_PENDING
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: ba6eaed52de298f8afd9c33951852efc1ccdd1ff
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+candidate_diff: {commits_ahead: 67, commits_behind: 0, files: 15, additions: 6900, deletions: 48}
+implementation_commit: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+implementation_parent_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+changed_file_blobs:
+  validate-release-authorization.py: 0b770b169cc548423f6fd458029fee0a2d8390a6
+  test-release-authorization.py: ee71f6e4e9defe931308a994407dccab4e1a62ac
+  collect-gradle-license-inventory.py: b75fb38a025bd04fd57366322747d49455525294
+  test-gradle-license-inventory.py: c7815e73105bbc122a83dccc0c9d7df345bed839
+remediation:
+  RGL-038: IMPLEMENTED_CARGO_NONE_UNRESOLVED_FOR_INDEPENDENT_APPROVED; tests cover with/without copied path, independent rejection, owner-accepted-unverified preservation
+  RGL-039: IMPLEMENTED_UNIX_ZIP_SYMLINK_AND_NONREGULAR_LICENSE_NOTICE_MEMBERS_REJECTED_BEFORE_READ; tests cover LICENSE and NOTICE symlinks
+  RGL-040: IMPLEMENTED_COMPETING_POMS_FAIL_CLOSED_AND_DIFFERING_CACHE_HASH_EVIDENCE_COLLISIONS_RECORDED_UNRESOLVED; tests cover both cache and POM cases
+  source_lines: validator.py:561; authorization tests:727,776,796; Gradle collector:316-430,912-922,1126-1172; Gradle tests:111,333,352,501,568
+  preserved: RGL-031_TO_RGL-035; KEEP; all scan caps; existing tests/assertions; four owner-accepted-unverified fields; Android OPEN_PENDING_INDEPENDENT_REVIEW
+pr_description:
+  updated_for_exact_candidate: true
+  current_head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+  CI_and_bundle_status: BRANCH_PUSH_BUNDLE_VERIFIED; PR_ANDROID_MAVEN_CENTRAL_429_RETRY_PENDING
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48262470650, job_id: 148159534356, status: SUCCESS, head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3}
+  Release_Core_SDK_PR: {run_id: 48262470701, verify: SUCCESS, android_job_148161095719: FAILED_HTTP_429_MAVEN_CENTRAL, ios_job_148161095707: QUEUED, freeze: PENDING}
+  Mobile_Bindings_CI_PR: {run_id: 48262470741, android_job_148159535103: SUCCESS, ios_job_148159535614: IN_PROGRESS_IOS_SIMULATOR_ABI_CLIENT_LIFECYCLE_SMOKE}
+  Release_Core_SDK_push: {run_id: 48262459714, verify_job_148159494808: SUCCESS, android_job_148160998220: SUCCESS, ios_job_148160998036: SUCCESS, freeze_job_148163303352: SUCCESS}
+  all_run_heads_match_exact_source_sha: true
+  required_verification_steps: SUCCESS
+  failed_pr_android_root_cause: HTTP_429_TOO_MANY_REQUESTS_FROM_REPO_MAVEN_APACHE_ORG_WHEN_GETTING_COM_GOOGLE_CODE_FINDBUGS_JSR305_3_0_2_POM
+  same_exact_head_branch_push_android_and_release_bundle: SUCCESS
+  rerun_api: REJECTED_WHILE_PR_WORKFLOW_HAS_QUEUED_IOS_JOB; retry when workflow is complete
+candidate_bundles:
+  branch_push_bundle: {artifact_id: 16263996303, run_id: 48262459714, bytes: 36569824, outer_sha256: 6e79a70d7e2ea430ee7ea26f5ef501ac5c75cb14b052818764ff29aa9843e374, manifest_20_of_20: PASS, payload_hashes_20_of_20: PASS, nested_archives: AAR_12_XCFRAMEWORK_12_DOCS_8_CARGO_NOTICES_76_ANDROID_COMPONENT_LICENSES_74_ALL_PASS, provenance_exact_source_and_run: PASS}
+  pr_bundle: PENDING_PR_ANDROID_RETRY_AND_IOS_FREEZE
+inventory_summary: {cargo_packages: 44, cargo_unresolved: 40, android_coordinates: 168, android_rows: 182, android_copied_texts: 73, android_noassertion: 15, android_modules_without_text: 112, android_unresolved: 128, android_sdk_packages_found: 5}
+owner_disposition: FOUR_RIGHTS_LICENSE_GATES_CLOSED_OWNER_ACCEPTED_UNVERIFIED; RGL-001_RGL-002_RGL-004_UNVERIFIED; no legal or independent-clearance claim
+android_inventory_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+main_branch_protection: {branches_api_protected: false, endpoint: FORBIDDEN_403, publish_only_remains_fail_closed: true}
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY
+failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 4, same_root_failure_streak: 0}
+infra_failure: one verified Maven Central HTTP 429 on PR Android release build; no engineering root-cause increment
+background_worker: NONE
+next_task: >-
+  Continue Developer verification on exact SHA ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3. Complete queued PR iOS and Mobile Bindings iOS jobs, retry the transient Maven Central HTTP 429 Android job after its workflow run is fully complete, verify the PR freeze candidate bundle, then hand both exact-head CI and bundle evidence to an independent AUDITOR. No new branch/PR, merge, tag, publication or DONE.
