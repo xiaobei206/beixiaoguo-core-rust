@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail-closed validation for the public SDK tag authorization boundary.
 
-The approval records are external maintainer/reviewer inputs from protected main.
+The approval records and governance disposition are maintainer inputs from main.
 This script creates no approval and grants no rights.
 """
 from __future__ import annotations
@@ -215,27 +215,38 @@ def reject_placeholders(values: dict[str, Any], label: str) -> None:
             )
 
 
-def check_main_protection(protection: dict[str, Any]) -> None:
-    reviews = protection.get("required_pull_request_reviews")
-    require(isinstance(reviews, dict), "main has no required pull-request review policy")
-    try:
-        approvals = int(reviews.get("required_approving_review_count", 0))
-    except (TypeError, ValueError):
-        approvals = 0
-    require(approvals >= 1, "main must require at least one approving pull-request review")
+def check_main_governance_disposition(disposition_path: Path) -> dict[str, str]:
+    """Validate the maintainer's explicit, repository-recorded main-protection waiver."""
+    values = parse_flat_document(disposition_path, "main governance risk disposition")
+    required = (
+        "status", "branch", "protection_required", "access_control",
+        "authorized_by", "decision_date_utc", "risk_acceptance",
+        "authorization_evidence",
+    )
+    missing = [key for key in required if not values.get(key)]
+    require(not missing, f"Main governance disposition is missing fields: {', '.join(missing)}")
     require(
-        reviews.get("dismiss_stale_reviews") is True,
-        "main must dismiss stale approvals when the pull-request diff changes",
+        values["status"] == "OWNER_ACCEPTED_UNPROTECTED_MAIN",
+        "Main governance disposition does not record the owner's unprotected-main waiver",
+    )
+    require(values["branch"] == "main", "Main governance disposition must apply only to main")
+    require(
+        values["protection_required"] == "false",
+        "Main governance disposition contradicts the maintainer's protection waiver",
     )
     require(
-        reviews.get("require_last_push_approval") is True,
-        "main must require approval of the latest reviewable push",
+        values["access_control"] == "MAINTAINER_AND_ROTATOR_ONLY_ASSERTED",
+        "Main governance disposition must state the maintainer-asserted writer scope",
     )
-    enforce_admins = protection.get("enforce_admins")
+    require(len(values["authorized_by"]) >= 3, "Main governance disposition lacks its authorizing maintainer")
     require(
-        isinstance(enforce_admins, dict) and enforce_admins.get("enabled") is True,
-        "main must enforce branch protection for administrators; bypass is not accepted",
+        re.fullmatch(r"\d{4}-\d{2}-\d{2}", values["decision_date_utc"]) is not None,
+        "Main governance disposition date must use YYYY-MM-DD",
     )
+    require(len(values["risk_acceptance"]) >= 60, "Main governance risk acceptance is too short")
+    require(len(values["authorization_evidence"]) >= 20, "Main governance disposition has no reviewable evidence")
+    reject_placeholders(values, "Main governance disposition")
+    return values
 
 
 def record_key(row: dict[str, str]) -> str:
@@ -758,7 +769,7 @@ def create_authorization_provenance(
     approval_file: Path,
     license_disposition_file: Path,
     rights_inventory: Path,
-    main_protection_file: Path,
+    governance_disposition_file: Path,
     main_source_sha: str,
     build_run_id: str,
     build_artifact_id: str,
@@ -778,8 +789,7 @@ def create_authorization_provenance(
     manifest = output / "SHA256SUMS.txt"
     require(manifest.is_file(), "Release bundle checksum manifest is missing")
 
-    protection = read_json(main_protection_file, "main branch protection response")
-    check_main_protection(protection)
+    governance = check_main_governance_disposition(governance_disposition_file)
     validate_main_approval(approval_file, code_sha, tag, main_source_sha)
     rights_text = check_rights_inventory(rights_inventory)
     inventory_rows = parse_inventory(output / "android-component-license-inventory.tsv")
@@ -807,7 +817,8 @@ def create_authorization_provenance(
         "approval_source_sha": main_source_sha,
         "approval_file_sha256": sha256_file(approval_file),
         "license_disposition_file_sha256": sha256_file(license_disposition_file),
-        "main_protection_json_sha256": sha256_file(main_protection_file),
+        "main_governance_disposition_status": governance["status"],
+        "main_governance_disposition_sha256": sha256_file(governance_disposition_file),
         "rights_inventory_sha256": hashlib.sha256(rights_text.encode("utf-8")).hexdigest(),
         "approved_code_sha": code_sha,
         "approved_tag": tag,
@@ -831,7 +842,7 @@ def validate_release(
     approval_file: Path,
     license_disposition_file: Path,
     rights_inventory: Path,
-    main_protection_file: Path,
+    governance_disposition_file: Path,
     main_source_sha: str,
     authorization_provenance_file: Path,
     build_run_id: str,
@@ -852,8 +863,7 @@ def validate_release(
         require((output / filename).is_file() and (output / filename).stat().st_size > 0,
                 f"Required release asset is missing or empty: {filename}")
 
-    protection = read_json(main_protection_file, "main branch protection response")
-    check_main_protection(protection)
+    governance = check_main_governance_disposition(governance_disposition_file)
     approval = validate_main_approval(approval_file, code_sha, tag, main_source_sha)
     require(
         license_disposition_file.is_file(),
@@ -876,7 +886,8 @@ def validate_release(
         "approval_source_sha": main_source_sha,
         "approval_file_sha256": sha256_file(approval_file),
         "license_disposition_file_sha256": sha256_file(license_disposition_file),
-        "main_protection_json_sha256": sha256_file(main_protection_file),
+        "main_governance_disposition_status": governance["status"],
+        "main_governance_disposition_sha256": sha256_file(governance_disposition_file),
         "rights_inventory_sha256": hashlib.sha256(rights_text.encode("utf-8")).hexdigest(),
         "approved_code_sha": code_sha,
         "approved_tag": tag,
@@ -934,9 +945,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    protection_parser = commands.add_parser("check-main-protection")
-    protection_parser.add_argument("--file", type=Path, required=True)
-
     prepare_parser = commands.add_parser("prepare-provenance")
     prepare_parser.add_argument("--release-output", type=Path, required=True)
     prepare_parser.add_argument("--code-sha", required=True)
@@ -944,7 +952,7 @@ def main() -> None:
     prepare_parser.add_argument("--approval-file", type=Path, required=True)
     prepare_parser.add_argument("--license-disposition-file", type=Path, required=True)
     prepare_parser.add_argument("--rights-inventory", type=Path, required=True)
-    prepare_parser.add_argument("--main-protection-file", type=Path, required=True)
+    prepare_parser.add_argument("--governance-disposition-file", type=Path, required=True)
     prepare_parser.add_argument("--main-source-sha", required=True)
     prepare_parser.add_argument("--build-run-id", required=True)
     prepare_parser.add_argument("--build-artifact-id", required=True)
@@ -958,7 +966,7 @@ def main() -> None:
     validate_parser.add_argument("--approval-file", type=Path, required=True)
     validate_parser.add_argument("--license-disposition-file", type=Path, required=True)
     validate_parser.add_argument("--rights-inventory", type=Path, required=True)
-    validate_parser.add_argument("--main-protection-file", type=Path, required=True)
+    validate_parser.add_argument("--governance-disposition-file", type=Path, required=True)
     validate_parser.add_argument("--main-source-sha", required=True)
     validate_parser.add_argument("--authorization-provenance-file", type=Path, required=True)
     validate_parser.add_argument("--build-run-id", required=True)
@@ -967,14 +975,11 @@ def main() -> None:
 
     args = parser.parse_args()
     try:
-        if args.command == "check-main-protection":
-            check_main_protection(read_json(args.file, "main branch protection response"))
-            print("main requires pull-request review and enforces protection for administrators.")
-        elif args.command == "prepare-provenance":
+        if args.command == "prepare-provenance":
             values = create_authorization_provenance(
                 args.release_output, args.code_sha, args.tag,
                 args.approval_file, args.license_disposition_file,
-                args.rights_inventory, args.main_protection_file,
+                args.rights_inventory, args.governance_disposition_file,
                 args.main_source_sha, args.build_run_id, args.build_artifact_id,
                 args.build_artifact_digest, args.output_file,
             )
@@ -983,7 +988,7 @@ def main() -> None:
             result = validate_release(
                 args.release_output, args.code_sha, args.tag,
                 args.approval_file, args.license_disposition_file,
-                args.rights_inventory, args.main_protection_file,
+                args.rights_inventory, args.governance_disposition_file,
                 args.main_source_sha, args.authorization_provenance_file,
                 args.build_run_id, args.build_artifact_id, args.build_artifact_digest,
             )

@@ -523,9 +523,9 @@ jobs:
           run-id: ${{ inputs.build_run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-output
-      - name: Re-verify current protected-main authorization against the exact bundle
+      - name: Re-verify maintainer governance waiver against the exact bundle
         env:
-          POLICY_TOKEN: ${{ secrets.RELEASE_POLICY_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
@@ -534,9 +534,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$POLICY_TOKEN" || { echo "RELEASE_POLICY_TOKEN repository secret is required." >&2; exit 1; }
-          export GH_TOKEN="$POLICY_TOKEN"
-          gh api "repos/$GITHUB_REPOSITORY/branches/main/protection" > "$RUNNER_TEMP/main-protection.json"
           expected_workflow_blob="$(git -C source rev-parse HEAD:.github/workflows/release.yml)"
           expected_validator_blob="$(git -C source rev-parse HEAD:bindings/scripts/validate-release-authorization.py)"
           grep -Fqx "release_workflow_blob_sha=$expected_workflow_blob" release-output/release-build-provenance.txt
@@ -548,7 +545,7 @@ jobs:
             --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
             --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
             --rights-inventory authorization/docs/RELEASE_RIGHTS_INVENTORY.md \
-            --main-protection-file "$RUNNER_TEMP/main-protection.json" \
+            --governance-disposition-file authorization/docs/RELEASE_GOVERNANCE_DISPOSITION.md \
             --main-source-sha "$MAIN_SHA" \
             --build-run-id "$BUILD_RUN_ID" \
             --build-artifact-id "$BUILD_ARTIFACT_ID" \
@@ -561,14 +558,14 @@ jobs:
             --approval-file authorization/docs/RELEASE_RIGHTS_APPROVAL.md \
             --license-disposition-file authorization/docs/RELEASE_LICENSE_DISPOSITION.json \
             --rights-inventory authorization/docs/RELEASE_RIGHTS_INVENTORY.md \
-            --main-protection-file "$RUNNER_TEMP/main-protection.json" \
+            --governance-disposition-file authorization/docs/RELEASE_GOVERNANCE_DISPOSITION.md \
             --main-source-sha "$MAIN_SHA" \
             --authorization-provenance-file "$RUNNER_TEMP/release-authorization-provenance.txt" \
             --build-run-id "$BUILD_RUN_ID" \
             --build-artifact-id "$BUILD_ARTIFACT_ID" \
             --build-artifact-digest "$BUILD_ARTIFACT_DIGEST"
           LIVE_MAIN_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
-          test "$LIVE_MAIN_SHA" = "$MAIN_SHA" || { echo "Protected main changed during authorization validation." >&2; exit 1; }
+          test "$LIVE_MAIN_SHA" = "$MAIN_SHA" || { echo "main changed during authorization validation." >&2; exit 1; }
           git -C authorization fetch --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
           test "$(git -C authorization rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$SOURCE_SHA"
       - name: Publish the reviewed bundle without rebuilding any asset

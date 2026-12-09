@@ -14,7 +14,7 @@
 4. 一个 Milestone 对应一个开发分支和一个 PR。后续 Milestone 在上一个 PR 已合并、`main` 的合并结果已核验并且状态已更新后，从最新 `main` 创建新分支；不得提前并行开发依赖尚未验收的阶段。**不得把删除上一阶段的远端分支作为启动下一阶段的条件。**
 5. 新 Milestone 先在唯一活动分支完成开发与本地预检，再创建一个 Draft PR 触发候选 CI。不得为每个小切片创建 PR。当前活动分支、PR 编号、候选 SHA 和 work item 必须从最新 `ROTATOR_STATE` 与 GitHub 实时状态动态读取；通用政策和提示词不得硬编码 M4/M5/M6 等过期阶段或 PR 编号。维护者明确要求续用既有 PR 时，沿用该 PR，不关闭重建或另开替代 PR。
 6. 分支清理是可选的维护工作：删除前应先 `compare`，确认没有唯一未合并改动、未解决 PR 或需保留证据；不得仅凭分支名或久未更新就删除。若删除工具不可用、权限不足或 API 拒绝删除，记录 `CLEANUP_DEFERRED`、真实错误和核查证据，然后继续所有不依赖删除的工作。**不能因为旧的已合并分支 ref 留存而阻断新 Milestone。**不得丢弃尚未处置的独有改动。
-7. 禁止强推、改写历史或绕过分支保护。写入前核对远端 HEAD；提交后重新读取并验证分支和精确 SHA。
+7. 禁止强推和改写历史。已实际启用的分支保护不得绕过；维护者可通过明确指令和 main 上的治理风险记录，接受 main 未配置分支保护的风险。该接受不等于 GitHub 已启用保护，也不免除 PR/CI、精确 SHA 和逐版本发布授权。写入前核对远端 HEAD；提交后重新读取并验证分支和精确 SHA。
 
 ## 2. 一个里程碑一个完整交付包
 
@@ -62,6 +62,7 @@
 - 不得用 TODO、空壳、mock 成功、硬编码 PASS、缺失 verifier 或未经验证的真实凭证冒充完成。
 - 不得伪造 commit、CI、审计、验收、Tag、Release 或 SHA-256。
 - MIT-only 的 cargo-deny 自动策略、来源记录、clean-room 边界、Fixture 脱敏、Go 兼容、安全、FFI、有限内存、取消回收和跨端构建要求持续有效。维护者可以明确记录 `OWNER_ACCEPTED_UNVERIFIED` 风险接受，将四项 rights/license gates 关闭；不得据此声称独立审计已通过或第三方许可证已核实。
+- main 分支保护不是无条件的 Release 门禁。维护者可以明确接受未配置 main branch protection 的治理风险，并通过 main 上的 `docs/RELEASE_GOVERNANCE_DISPOSITION.md` 记录该决定。该文件必须被发布验证器读取、校验并绑定进授权 provenance；关闭 RGL-037 只能表示 `OWNER-ACCEPTED UNVERIFIED`，不得声称 main 已受保护。该豁免不放宽 PR/CI、精确源码 SHA、逐版本 Tag/权利授权、不可变构建产物、Artifact digest 和最终资产 SHA-256 要求。
 - M8 通过后进入 RELEASE_CANDIDATE；四项来源/许可证门禁可由维护者以 `CLOSED / OWNER-ACCEPTED UNVERIFIED` 关闭。具体公开发布仍需针对准确 source SHA、tag、build run、immutable artifact 和资产 SHA-256 的维护者确认，并保留已有自动化测试及 cargo-deny 检查。RELEASE_IN_FLIGHT 期间不得写 DONE。最终核验 published Release、Tag SHA、AAR、XCFramework、C 头文件、SDK 文档、SBOM 和每件资产 SHA-256，全部一致才标记 DONE。
 - 若维护者尚未接受风险，或具体版本未获准确 SHA/tag 发布确认，才进入相应的发布阻断状态；继续允许的开发和验证不得被一并停掉。
 

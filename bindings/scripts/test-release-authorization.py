@@ -52,7 +52,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         self.approval = self.root / "RELEASE_RIGHTS_APPROVAL.md"
         self.disposition = self.root / "RELEASE_LICENSE_DISPOSITION.json"
         self.rights = self.root / "RELEASE_RIGHTS_INVENTORY.md"
-        self.protection = self.root / "main-protection.json"
+        self.governance = self.root / "RELEASE_GOVERNANCE_DISPOSITION.md"
         self.authorization_provenance = self.root / "release-authorization-provenance.txt"
         self._make_build_bundle_then_review_and_authorize()
 
@@ -211,14 +211,17 @@ class ReleaseAuthorizationTests(unittest.TestCase):
             "risk_acceptance: Owner accepts this risk without an independent review or a claim that third-party terms were verified.\n",
             encoding="utf-8",
         )
-        write_json(self.protection, {
-            "required_pull_request_reviews": {
-                "required_approving_review_count": 1,
-                "dismiss_stale_reviews": True,
-                "require_last_push_approval": True,
-            },
-            "enforce_admins": {"enabled": True},
-        })
+        self.governance.write_text(
+            "status: OWNER_ACCEPTED_UNPROTECTED_MAIN\n"
+            "branch: main\n"
+            "protection_required: false\n"
+            "access_control: MAINTAINER_AND_ROTATOR_ONLY_ASSERTED\n"
+            "authorized_by: Repository maintainer\n"
+            "decision_date_utc: 2026-12-09\n"
+            "risk_acceptance: The maintainer accepts the residual risk that GitHub does not mechanically protect main because repository code-write access is asserted to be limited to the maintainer and the Rotator execution identity.\n"
+            "authorization_evidence: Explicit maintainer instruction recorded in the 2026-12-09 project conversation.\n",
+            encoding="utf-8",
+        )
 
         # Bind the owner decision to exact bundle evidence without claiming independent review.
         self._write_manifest()
@@ -345,7 +348,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def _capture_main_authorization(self) -> None:
         MODULE.create_authorization_provenance(
             self.output, CODE_SHA, TAG, self.approval, self.disposition,
-            self.rights, self.protection, MAIN_SHA,
+            self.rights, self.governance, MAIN_SHA,
             BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
             self.authorization_provenance,
         )
@@ -353,7 +356,7 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def validate(self, main_sha: str = MAIN_SHA) -> dict:
         return MODULE.validate_release(
             self.output, CODE_SHA, TAG, self.approval, self.disposition,
-            self.rights, self.protection, main_sha,
+            self.rights, self.governance, main_sha,
             self.authorization_provenance, BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
         )
 
@@ -420,40 +423,45 @@ class ReleaseAuthorizationTests(unittest.TestCase):
         self.assertEqual(result["unresolved_android_rows"], 1)
         self.assertEqual(result["release_assets"], 20)
 
-    def test_main_without_required_reviews_is_rejected(self):
-        write_json(self.protection, {
-            "required_pull_request_reviews": {"required_approving_review_count": 0},
-            "enforce_admins": {"enabled": True},
-        })
+    def test_owner_governance_waiver_is_required_and_validated(self):
+        values = MODULE.check_main_governance_disposition(self.governance)
+        self.assertEqual(values["status"], "OWNER_ACCEPTED_UNPROTECTED_MAIN")
+        self.assertEqual(values["branch"], "main")
+        self.assertEqual(values["protection_required"], "false")
+
+        original = self.governance.read_text(encoding="utf-8")
+        for field, replacement in (
+            ("status", "APPROVED"),
+            ("branch", "release"),
+            ("protection_required", "true"),
+            ("access_control", "UNKNOWN"),
+        ):
+            changed = [
+                f"{field}: {replacement}" if line.startswith(f"{field}: ") else line
+                for line in original.splitlines()
+            ]
+            self.governance.write_text("\n".join(changed) + "\n", encoding="utf-8")
+            with self.subTest(field=field), self.assertRaises(MODULE.ValidationError):
+                self.validate()
+        self.governance.write_text(original, encoding="utf-8")
+
+    def test_missing_governance_waiver_is_rejected(self):
+        self.governance.unlink()
         with self.assertRaises(MODULE.ValidationError):
             self.validate()
 
-    def test_main_admin_bypass_is_rejected(self):
-        write_json(self.protection, {
-            "required_pull_request_reviews": {
-                "required_approving_review_count": 1,
-                "dismiss_stale_reviews": True,
-                "require_last_push_approval": True,
-            },
-            "enforce_admins": {"enabled": False},
-        })
-        with self.assertRaises(MODULE.ValidationError):
+    def test_governance_waiver_is_bound_to_captured_provenance(self):
+        updated = self.governance.read_text(encoding="utf-8").replace(
+            "The maintainer accepts the residual risk",
+            "The project maintainer accepts the residual risk",
+            1,
+        )
+        self.governance.write_text(updated, encoding="utf-8")
+        with self.assertRaisesRegex(
+            MODULE.ValidationError,
+            "Captured authorization provenance main_governance_disposition_sha256 drifted",
+        ):
             self.validate()
-
-    def test_main_protection_requires_fresh_reviews(self):
-        baseline = json.loads(self.protection.read_text(encoding="utf-8"))
-        MODULE.check_main_protection(baseline)
-        for field in ("dismiss_stale_reviews", "require_last_push_approval"):
-            for invalid_value in ("missing", False):
-                changed = json.loads(json.dumps(baseline))
-                reviews = changed["required_pull_request_reviews"]
-                if invalid_value == "missing":
-                    reviews.pop(field, None)
-                else:
-                    reviews[field] = False
-                with self.subTest(field=field, invalid_value=invalid_value):
-                    with self.assertRaises(MODULE.ValidationError):
-                        MODULE.check_main_protection(changed)
 
     def test_missing_rights_approval_is_rejected(self):
         self.approval.unlink()
