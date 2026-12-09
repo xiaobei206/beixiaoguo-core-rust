@@ -13,9 +13,9 @@ authorization_to_resume: true
 same_root_failure_streak: 0
 
 latest_live_observation:
-  observed_at_utc: "2026-12-09T08:48:39.534Z"
+  observed_at_utc: "2026-12-09T08:49:57.230Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: 6ee2bc8fc998613e8452f8f31e4296a48454dc9a
+  rotator_state_head_before_checkpoint: de5cbb2552ebf6fc46505d74b8709211193c0a8d
   active_release_branch: rotator/release-pipeline-gates-20261208
   candidate_branch_head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
   active_pr:
@@ -74,8 +74,9 @@ exact_head_ci:
     run_id: 48262470701
     head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
     verify_job: {id: 148159535357, status: completed, conclusion: success}
-    android_job: {id: 148161095719, status: completed, conclusion: failure, cause: MAVEN_CENTRAL_HTTP_429}
-    ios_job: {id: 148161095707, status: in_progress, active_step: BUILD_IOS_15_DEVICE_SIMULATOR_XCFRAMEWORK}
+    android_first_attempt: {id: 148161095719, status: completed, conclusion: failure, cause: MAVEN_CENTRAL_HTTP_429}
+    android_retry_attempt_2: {id: 148166300713, status: in_progress}
+    ios_job: {id: 148161095707, status: completed, conclusion: success}
     freeze_job: PENDING_PR_PLATFORM_JOBS
     publish_guard: {id: 148159537714, conclusion: skipped_expected_pr_guard}
   mobile_bindings_ci_pr:
@@ -201,7 +202,7 @@ audit_sha: 62133163fd548dba88dd8bbde80d844ba6b6c39b
 reviewed_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
 candidate_review_decision: RETURN_TO_DEVELOPER_P1_FINDINGS
 next_task: >-
-  DEVELOPER: complete the active PR Release Core SDK iOS job 148161095707 for exact SHA ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3. Mobile Bindings CI is now fully green, including Android emulator/minified AAR smoke and iOS simulator ABI/client-lifecycle smoke. After the PR workflow completes, retry only failed Android job 148161095719 because its failure was an explicit Maven Central HTTP 429 for jsr305-3.0.2.pom, not a source/test regression. Then verify the PR freeze artifact: outer ZIP integrity, exact 20-payload manifest, every SHA-256 value, provenance and nested archives. Refresh PR #9 with final evidence. Once exact-head checks and both candidate bundles pass, hand this SHA to an independent AUDITOR. No new branch/PR, merge, tag, publish or DONE.
+  DEVELOPER: retry attempt 2 for the PR Android release AAR is running as job 148166300713 on exact SHA ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3. PR Release Core SDK iOS job 148161095707 is SUCCESS; Mobile Bindings CI Android/iOS and branch-push Release Core SDK verify/Android/iOS/freeze are all SUCCESS. Verify the retry's full steps. If successful, verify the dependent PR freeze job and independently inspect the PR release-candidate-bundle's outer ZIP, exact 20-payload manifest, every SHA-256, provenance and nested archives. Refresh PR #9 with final evidence. Once all exact-head checks and both candidate bundles pass, hand this SHA to an independent AUDITOR. No new branch/PR, merge, tag, publish or DONE.
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 
@@ -23463,3 +23464,22 @@ branch_push_bundle: artifact_16263996303_outer_and_all_20_payload_hashes_and_all
 infra_failure_count: 4; root_attempt_count: 228; strategy_switch_count: 36; same_root_failure_streak: 0
 next_task: >-
   Continue Developer role: complete Release Core SDK PR iOS job, wait until its workflow is no longer running, retry only the failed Android job caused by Maven Central HTTP 429, then verify PR freeze artifact and transfer exact SHA to independent AUDITOR after all checks pass.
+
+---
+
+## Append-only DEVELOPER checkpoint — PR iOS success; Android Maven Central retry attempt 2 running — 2026-12-09T08:49:57.230Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-RETRY2-FF74A5E2
+recorded_at_utc: "2026-12-09T08:49:57.230Z"
+role_at_checkpoint: DEVELOPER
+next_role: DEVELOPER
+candidate_head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3
+Release_Core_SDK_PR_attempt_1: {run_id: 48262470701, verify: SUCCESS, Android_job_148161095719: FAILED_HTTP_429_MAVEN_CENTRAL, iOS_job_148161095707: SUCCESS, freeze: SKIPPED_DEPENDENCY_FAILURE}
+Release_Core_SDK_PR_attempt_2: {run_id: 48262470701, head_sha: ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3, verify_job_148166301332: SUCCESS, iOS_job_148166303409: SUCCESS, Android_job_148166300713: IN_PROGRESS}
+Mobile_Bindings_CI_PR: {run_id: 48262470741, Android_job_148159535103: SUCCESS, iOS_job_148159535614: SUCCESS}
+Release_Core_SDK_push: {run_id: 48262459714, verify: SUCCESS, Android: SUCCESS, iOS: SUCCESS, freeze: SUCCESS}
+branch_push_bundle: {artifact_id: 16263996303, outer_sha256: 6e79a70d7e2ea430ee7ea26f5ef501ac5c75cb14b052818764ff29aa9843e374, all_20_payload_hashes: PASS, nested_archives: PASS}
+PR_description: refreshed_2026-12-09T08:49:37Z; PR_9_OPEN_DRAFT_UNMERGED
+infra_failure_count: 4; root_attempt_count: 228; strategy_switch_count: 36; same_root_failure_streak: 0
+next_task: >-
+  Verify Android retry job 148166300713 to conclusion, then dependent PR freeze and PR bundle integrity/provenance. Once both candidate bundles and exact-head CI pass, hand off to independent AUDITOR.
