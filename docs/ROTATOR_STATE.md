@@ -23016,3 +23016,65 @@ next_task: >-
   and the Android OPEN_PENDING_INDEPENDENT_REVIEW status. No merge, tag, release,
   publication or DONE. Hand to independent REVIEWER only if P0/P1 are zero.
 
+
+---
+ 
+## Append-only AUDITOR checkpoint — exact candidate d2a8ee2 / return to developer — 2026-12-09T07:30:54.926Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDIT-D2A8EE2-RETURN-DEVELOPER-20261209
+recorded_at_utc: "2026-12-09T07:30:54.926Z"
+role_at_checkpoint: AUDITOR
+last_completed_role: AUDITOR
+next_role: DEVELOPER
+status: RETURN_TO_DEVELOPER_P1_REMEDIATION_REQUIRED
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: a09a8a7acf09f7b7e317692bd48a77fd65aad6c4
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
+candidate_diff: {commits_ahead: 61, commits_behind: 0, files: 15, additions: 6351, deletions: 48}
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-d2a8ee2.md
+audit_report_blob_sha: 4fb8262bfe08f521b379ad925344144ffc73d47a
+audit_reviewed_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d
+audit_counts: {p0: 0, p1: 1, p2: 0}
+closed_on_this_sha: [RGL-031_P2, RGL-032_P2, RGL-033_P1, RGL-034_P2]
+open_for_remediation: [RGL-035_P1]
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48249430966, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, job_id: 148115865548, conclusion: SUCCESS}
+  Release_Core_SDK_PR: {run_id: 48249430995, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, verify_job: 148115865868, android_job: 148116860420, ios_job: 148116860430, freeze_job: 148118723316, conclusion: SUCCESS, publish_guard: SKIPPED_EXPECTED_PR_GUARD}
+  Release_Core_SDK_branch_push: {run_id: 48249419775, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, verify_job: 148115829617, android_job: 148117048660, ios_job: 148117048687, freeze_job: 148118975318, conclusion: SUCCESS, publish_guard: SKIPPED_EXPECTED_NON_TAG_GUARD}
+  Mobile_Bindings_CI_PR: {run_id: 48249431162, head_sha: d2a8ee292ccc33953f4e56f4ef08f35dffde681d, android_job: 148116063311, ios_job: 148116063900, conclusion: SUCCESS}
+  all_run_heads_match_candidate: true
+  all_required_jobs_and_steps_passed: true
+candidate_bundles:
+  PR: {run_id: 48249430995, artifact_id: 16258518139, bytes: 36569814, sha256: 72e8bca76c0f992cf2b8b1a08c99abfca6df15978869ba7485e9f35535ac136b, outer_zip_unique_entries: 21, manifest_payloads: 20, all_payload_hashes: PASS, nested_archives: PASS, provenance: NON_PUBLISHING_EXACT_SOURCE_AND_RUN}
+  PUSH: {run_id: 48249419775, artifact_id: 16258691126, bytes: 36569796, sha256: 67948e31ffe1e453b64ebe343b68d2fbc360686e747a41231a9e27d7c424d94b, outer_zip_unique_entries: 21, manifest_payloads: 20, all_payload_hashes: PASS, nested_archives: PASS, provenance: NON_PUBLISHING_EXACT_SOURCE_AND_RUN}
+android_evidence: {resolved_coordinates: 168, inventory_rows: 182, copied_texts: 73, NOASSERTION_rows: 15, modules_without_copied_text: 112, unresolved_items: 128, review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+sbom: {format: SPDX-2.3, packages: 44}
+owner_disposition:
+  gates: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  independent_legal_or_source_rights_verification_claimed: false
+  actual_public_release_authorized: false
+main_branch_protection: NOT_VERIFIED_API_PERMISSION_RESTRICTED
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_TEST_EXECUTION_CLAIMED
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-developer-d2a8ee2.md
+handoff_blob_sha: 1878cc0d410451323de7dfd830f4aa32f01af3de
+previous_audit_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-d9d2ac8.md
+previous_audit_blob_sha: 39843efadaa0e59dc9dfe29263a6c343467df9e4
+previous_audit_reviewed_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+next_task: >-
+  DEVELOPER: fix RGL-035 as one consolidated remediation batch on existing PR #9.
+  The independent APPROVED path must reject invalid non-empty Cargo SPDX expressions
+  and bind the Cargo inventory to SPDX output and unresolved package-metadata diagnostics.
+  Add the end-to-end negative test with a copied LICENSE path; retain valid-expression
+  and OWNER_ACCEPTED_UNVERIFIED controls. Preserve the four owner-accepted gates and
+  Android OPEN_PENDING_INDEPENDENT_REVIEW status. Re-run exact-new-SHA Rust, Release
+  Core SDK PR/push and Mobile Bindings CI; verify both new candidate bundles and all
+  payload hashes. Then return to independent AUDITOR. No merge, tag, publish or DONE.
