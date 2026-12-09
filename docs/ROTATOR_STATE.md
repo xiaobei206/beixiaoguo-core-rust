@@ -1,9 +1,9 @@
 # ROTATOR_STATE — single source of truth
 
 state_version: 2
-status: BLOCKED_ON_EXTERNAL_RIGHTS_READY_FOR_INDEPENDENT_AUDIT
-role: AUDITOR
-last_completed_role: DEVELOPER
+status: P1_FINDINGS_RETURNED_TO_DEVELOPER
+role: DEVELOPER
+last_completed_role: AUDITOR
 mode: RELEASE_PIPELINE_REMEDIATION
 milestone: POST_M8_RELEASE
 work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
@@ -13,9 +13,9 @@ authorization_to_resume: true
 same_root_failure_streak: 0
 
 latest_live_observation:
-  observed_at_utc: "2026-12-09T02:09:22Z"
+  observed_at_utc: "2026-12-09T02:25:00Z"
   main_sha: 8e713ab94963be450059e11098081e382c3ea08a
-  rotator_state_head_before_checkpoint: 867bb1fe2546b8a6c86391cd7d120c78f78fd385
+  rotator_state_head_before_checkpoint: a8808054cddec15c200bcdb46957af9d4e67c7e4
   active_release_branch: rotator/release-pipeline-gates-20261208
   candidate_branch_head_sha: ad7a9af8e6c85a78bf806df840a542dff89fca9a
   active_pr:
@@ -98,9 +98,9 @@ latest_live_observation:
     report_blob_sha: 86e72261bd9a0ea57fed8bf25963bb040aaabadc
     counts: {p0: 0, p1: 1, p2: 1}
     open_findings_pending_reaudit: [RGL-026, RGL-027]
-  candidate_audit_report_path: PENDING_FRESH_EXACT_SHA_AUDIT
-  candidate_audit_reviewed_sha: NONE_PENDING
-  candidate_review_decision: NOT_ELIGIBLE_PENDING_FRESH_INDEPENDENT_AUDIT
+  candidate_audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-ad7a9af8.md
+  candidate_audit_reviewed_sha: ad7a9af8e6c85a78bf806df840a542dff89fca9a
+  candidate_review_decision: NOT_ELIGIBLE_PENDING_RGL-028_P1_AND_RGL-029_P2_REMEDIATION
   external_rights_license_gates:
     AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
     PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
@@ -150,7 +150,7 @@ retained_external_findings:
   RGL-002: OPEN_P1_FIXTURE_PROVENANCE_AND_REDISTRIBUTION_RIGHTS
   RGL-004: OPEN_P2_BUILD_TOOL_LICENSE_NOTICE_DISPOSITION
 
-main_branch_protection: CURRENT_READ_UNAVAILABLE_GITHUB_API_403; PRIOR_AUDITOR_CHECKPOINT_RECORDED_UNPROTECTED_PUBLICATION_CONFIGURATION_BLOCKER; FAIL_CLOSED
+main_branch_protection: CURRENT_BRANCH_ENDPOINT_PROTECTED_FALSE; PROTECTION_DETAIL_ENDPOINT_403; FAIL_CLOSED
 source_rights_approval_file: ABSENT_ON_MAIN_404
 independent_license_disposition_file: ABSENT_ON_MAIN_404
 merge_authorized: false
@@ -165,20 +165,12 @@ active_milestone_branch: NONE
 local_toolchain: UNAVAILABLE_CI_ONLY
 background_worker: NONE
 
-next_role: AUDITOR
-handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-ad7a9af8.md
-handoff_blob_sha: PENDING_FROM_GIT_BLOB_CREATE
-handoff_commit_sha: PENDING_FROM_ROTATOR_STATE_COMMIT
+next_role: DEVELOPER
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-developer-ad7a9af8.md
+handoff_blob_sha: d4ea737bc259d96f20121328460e3be381a3f76c
+handoff_commit_sha: a8808054cddec15c200bcdb46957af9d4e67c7e4
 next_task: >-
-  Independently audit exact candidate SHA ad7a9af8e6c85a78bf806df840a542dff89fca9a on rotator/release-pipeline-gates-20261208 / PR #9.
-  Re-fetch live main, rotator-state, branch, PR, complete 12-file diff, all changed blobs, exact
-  SHA run/job/step evidence and both exact candidate artifacts. Reassess RGL-026 and RGL-027
-  remediation and all prior RGL-011 through RGL-025 protections; review release build and publish
-  authorization, path/symlink/resource controls, SPDX, package manifest, dependencies, toolchains,
-  all KEEP and unresolved source-rights/license/NOTICE evidence. Produce independent P0/P1/P2
-  findings with IDs, path/line, evidence, impact, reproduction and closure criteria. P0/P1 must
-  return as one remediation batch to DEVELOPER on the same branch/PR. Keep all four rights/license
-  gates OPEN; no approval/disposition records, merge, tag, publication, gate closure or DONE.
+  DEVELOPER: on the existing rotator/release-pipeline-gates-20261208 branch and PR #9, complete one remediation batch for RGL-028 P1 and RGL-029 P2. RGL-028: harden Cargo NOTICE ZIP portability across Win32 aliases, including explicit license-file input, scan candidates, copied paths and final joined ZIP members; add repeated ".. " traversal regressions. RGL-029: mark every non-excluded symlink archive/file/directory in Gradle cache enumeration as an incomplete bounded omission, and add regular-JAR LICENSE plus symlinked-archive NOTICE regression. Preserve RGL-026/RGL-027 and all RGL-011 through RGL-025 controls, KEEPs, resource caps, test assertions, fail-closed release authorization and all four OPEN rights/license gates. Keep PR #9 Draft; do not create another branch/PR, merge, tag or publish. Run all exact-new-SHA Rust, Mobile Bindings, Release PR and branch-push CI; independently verify the new candidate bundle; then return the exact SHA to AUDITOR.
 
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
 # Historical append-only checkpoints remain below; this live summary is refreshed from verified GitHub facts.
@@ -21822,4 +21814,29 @@ next_task: >-
   Run exact-new-SHA Rust Fast CI, Mobile Bindings CI, Release Core SDK PR and branch-push
   workflows; independently verify the new candidate bundle; return the exact new SHA to AUDITOR.
   Keep PR #9 Draft and all external rights/license gates OPEN.
+```
+
+
+---
+
+## Live-state reconciliation — 2026-12-09T02:25:00Z
+
+```yaml
+source_candidate_sha: ad7a9af8e6c85a78bf806df840a542dff89fca9a
+source_main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+source_rotator_state_head: a8808054cddec15c200bcdb46957af9d4e67c7e4
+source_audit_report: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-ad7a9af8.md
+audit_report_blob_sha: ba57c34395b3db7f69262ab77321ca409e9f0d2e
+auditor_handoff: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-auditor-to-developer-ad7a9af8.md
+auditor_handoff_blob_sha: d4ea737bc259d96f20121328460e3be381a3f76c
+audit_findings: {p0: 0, p1: 1, p2: 1, closed: [RGL-026, RGL-027], open: [RGL-028, RGL-029]}
+role: DEVELOPER
+last_completed_role: AUDITOR
+next_role: DEVELOPER
+candidate_review_decision: NOT_ELIGIBLE_PENDING_RGL-028_P1_AND_RGL-029_P2_REMEDIATION
+failure_counters: {root_attempt_count: 222, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+external_rights_license_gates: ALL_FOUR_OPEN
+merge_release_tag_publication_done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+background_worker: NONE
 ```
