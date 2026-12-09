@@ -21840,3 +21840,120 @@ merge_release_tag_publication_done_authorized: false
 branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
 background_worker: NONE
 ```
+
+ 
+---
+ 
+## Developer remediation checkpoint — exact candidate 101fe898 (CI still running)
+ 
+```yaml
+role: DEVELOPER
+last_completed_role: AUDITOR
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+checkpoint_status: REMEDIATION_BATCH_COMMITTED_EXACT_SHA_CI_PENDING
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: b0e92f6788ac803d28eeb83746ac077dc1897e5e
+active_branch: rotator/release-pipeline-gates-20261208
+active_pr_number: 9
+active_pr_state: OPEN_DRAFT_UNMERGED
+active_pr_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+active_pr_head_sha: 101fe89845d910382e44676607468da5964fe60e
+active_pr_changed_files: 12
+active_pr_additions: 5294
+active_pr_deletions: 29
+active_pr_commit_count: 46
+code_sha: 101fe89845d910382e44676607468da5964fe60e
+patch_commits:
+  - sha: 556a07e90f4aa139f75dc1725030e164459a1f1d
+    message: "fix(release): close Cargo ZIP and Gradle symlink audit findings"
+  - sha: 101fe89845d910382e44676607468da5964fe60e
+    parent: 556a07e90f4aa139f75dc1725030e164459a1f1d
+    message: "fix(release): correct bounded symlink scan diagnostics"
+changed_code_paths:
+  - bindings/scripts/bounded_scan.py
+  - bindings/scripts/package-headers-docs.sh
+  - bindings/scripts/test-package-headers-docs.sh
+  - bindings/scripts/collect-gradle-license-inventory.py
+  - bindings/scripts/test-gradle-license-inventory.py
+code_blob_shas:
+  bindings/scripts/bounded_scan.py: 05548244096ba57ef642d3e2ae17db6d7a0735c0
+  bindings/scripts/package-headers-docs.sh: e88670227a9437ba0d8c23b8791fc411696fc85b
+  bindings/scripts/test-package-headers-docs.sh: db4e8aa45244030eb2d1deae38ce35fc7ec29f44
+  bindings/scripts/collect-gradle-license-inventory.py: 50f32fd41ab3818f446d118e7b2e53deeda5f524
+  bindings/scripts/test-gradle-license-inventory.py: 835322a9b78325b9cba47bd29f8e96429b9721b2
+release_rights_inventory_blob_sha: edbed85a8a539a0e261c89db2c049d3b5f0bbbc8
+main_baseline_blobs:
+  automation_policy: 07a1b8a0f75e8ddec729cee506679f70a8fdc1ea
+  agents: 6c92e2aff221f6f142d807a58de44d1833a7491f
+  roadmap: f253016efb6e9f028188d860b87def78e515cfff
+  parity_matrix: 27354bd84ee3c1fc9a62dee9c0d01c86593638d
+  parity_acceptance: 03223e3330557d4bd5f27db6c3ab5c0578b57f0f
+audit_report:
+  path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-ad7a9af8.md
+  blob_sha: ba57c34395b3db7f69262ab77321ca409e9f0d2e
+  audited_sha: ad7a9af8e6c85a78bf806df840a542dff89fca9a
+  last_audit_counts: {p0: 0, p1: 1, p2: 1}
+  prior_reviewer_decision: NOT_ELIGIBLE_PENDING_RGL-028_P1_AND_RGL-029_P2_REMEDIATION
+exact_sha_ci:
+  rust_fast_ci_pr:
+    run_id: 48215717805
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    status: COMPLETED
+    conclusion: SUCCESS
+    job_id: 148002873603
+    job_conclusion: SUCCESS
+    step_summary: "Format, Clippy, Build, Test, M8 fixture contract verifier and dependency license/advisory checks passed; M0 seed reporting skipped as expected."
+  mobile_bindings_ci_pr:
+    run_id: 48215717779
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    status: IN_PROGRESS
+    jobs:
+      android: {id: 148002998840, status: IN_PROGRESS}
+      ios: {id: 148002999394, status: IN_PROGRESS}
+  release_core_sdk_pr:
+    run_id: 48215717953
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    status: IN_PROGRESS
+    jobs:
+      verify: {id: 148002874064, status: IN_PROGRESS}
+      publish_guard: {id: 148002876371, status: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+    latest_step_observation: "Format and Clippy passed; workspace build was in progress."
+  release_core_sdk_branch_push:
+    run_id: 48215709683
+    head_sha: 101fe89845d910382e44676607468da5964fe60e
+    status: IN_PROGRESS
+    jobs:
+      verify: {id: 148002846305, status: IN_PROGRESS}
+      publish_guard: {id: 148002847652, status: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+    latest_step_observation: "Format, Clippy, workspace build and workspace test passed; Verify M1 was in progress."
+all_required_runs_use_exact_code_sha: true
+candidate_bundle_verification:
+  pr_bundle: NOT_YET_AVAILABLE_FOR_FINAL_SHA
+  branch_push_bundle: NOT_YET_AVAILABLE_FOR_FINAL_SHA
+  prior_ad7a9af8_bundles: STALE_DO_NOT_REUSE_FOR_101fe898
+local_toolchains: UNAVAILABLE_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+failure_counters: {root_attempt_count: 222, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_FOR_RETIRED_M6_M7_M8_REFS_NOT_A_GATE
+background_worker: NONE
+next_role: DEVELOPER
+next_task: >-
+  Continue polling exact SHA 101fe89845d910382e44676607468da5964fe60e runs: Rust Fast CI 48215717805 (already success),
+  Mobile Bindings CI 48215717779, Release Core SDK PR 48215717953, and Release Core SDK
+  branch-push 48215709683. Inspect every job and step; collect all failing logs and remediate
+  ordinary technical failures as one batch on the same branch/PR, never create another branch
+  or PR. When all required CI passes, download and independently verify exact-SHA PR and
+  branch-push candidate bundles (20-file manifest, SHA-256 payloads, package containers,
+  nested archives, provenance). Then hand the exact candidate SHA and verification evidence
+  to independent AUDITOR. Keep PR #9 Draft and all four external rights/license gates OPEN;
+  do not merge, tag, publish or mark DONE.
+```
