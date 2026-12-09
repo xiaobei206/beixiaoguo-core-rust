@@ -191,6 +191,20 @@ def normalize_spdx_license_expression(raw_value: str) -> tuple[str, str | None]:
         return "NOASSERTION", str(error)
     return candidate, None
 
+def spdx_download_location_for_cargo_source(source: str | None) -> str:
+    """Return a truthful SPDX downloadLocation for Cargo source metadata.
+
+    Cargo source identifiers such as registry+https://... and
+    git+https://...#... identify a registry/index or VCS source; they are
+    not package-specific download URLs. Since this metadata does not assert a
+    verified package artifact URL, emit SPDX's explicit NOASSERTION value.
+    The exact Cargo source remains in cargo-license-inventory.tsv.
+    """
+    if source is not None and not isinstance(source, str):
+        raise SpdxValidationError("Cargo package source must be a string or null")
+    return "NOASSERTION"
+
+
 def validate_spdx_document(document: Any) -> None:
     if not isinstance(document, dict):
         raise SpdxValidationError("SPDX document root must be an object")

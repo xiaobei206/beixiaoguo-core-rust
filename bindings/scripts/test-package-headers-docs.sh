@@ -205,6 +205,10 @@ sbom = json.loads((output / "beixiaoguo-core-sbom.spdx.json").read_text(encoding
 sbom_by_name = {package["name"]: package for package in sbom["packages"]}
 assert sbom_by_name["synthetic-legacy-license-fixture"]["licenseDeclared"] == "MIT OR Apache-2.0"
 assert sbom_by_name["synthetic-unknown-license-fixture"]["licenseDeclared"] == "NOASSERTION"
+assert all(
+    package["downloadLocation"] == "NOASSERTION"
+    for package in sbom["packages"]
+), "Cargo source identifiers must not be emitted as SPDX download URLs"
 assert rows["synthetic-legacy-license-fixture"]["license_declared"] == "MIT/Apache-2.0"
 assert rows["synthetic-unknown-license-fixture"]["license_declared"] == "MIT/Unknown-License"
 metadata = json.loads((output / "release-package-metadata.json").read_text(encoding="utf-8"))

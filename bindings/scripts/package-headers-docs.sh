@@ -129,7 +129,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 root = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(root / "bindings" / "scripts"))
 from bounded_scan import bounded_sorted_scandir
-from spdx_sbom import normalize_spdx_license_expression, validate_spdx_document
+from spdx_sbom import (
+    normalize_spdx_license_expression,
+    spdx_download_location_for_cargo_source,
+    validate_spdx_document,
+)
 
 out = Path(sys.argv[2]).resolve()
 version = sys.argv[3]
@@ -455,7 +459,7 @@ for package in packages:
         "name": name,
         "SPDXID": package_id,
         "versionInfo": package_version,
-        "downloadLocation": source or "NOASSERTION",
+        "downloadLocation": spdx_download_location_for_cargo_source(source),
         "filesAnalyzed": False,
         "licenseConcluded": "NOASSERTION",
         "licenseDeclared": spdx_declared_license,

@@ -12,6 +12,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from spdx_sbom import (  # noqa: E402
     SpdxValidationError,
     normalize_spdx_license_expression,
+    spdx_download_location_for_cargo_source,
     validate_spdx_document,
     validate_spdx_license_expression,
 )
@@ -110,6 +111,21 @@ def main() -> None:
     alias, alias_diagnostic = normalize_spdx_license_expression("MIT/Apache-2.0")
     assert alias == "MIT OR Apache-2.0", alias
     assert alias_diagnostic is None, alias_diagnostic
+
+    # Cargo source locators are not package artifact download URLs. Keep the
+    # provenance in the Cargo inventory and use SPDX's explicit unknown value.
+    assert spdx_download_location_for_cargo_source(
+        "registry+https://github.com/rust-lang/crates.io-index"
+    ) == "NOASSERTION"
+    assert spdx_download_location_for_cargo_source(
+        "git+https://example.invalid/repo#0123456789abcdef"
+    ) == "NOASSERTION"
+    assert spdx_download_location_for_cargo_source(None) == "NOASSERTION"
+    invalid_download_location_document = minimal_document()
+    invalid_download_location_document["packages"][0]["downloadLocation"] = (
+        "registry+https://github.com/rust-lang/crates.io-index"
+    )
+    must_reject_document(invalid_download_location_document)
 
     local_ref_document = minimal_document("LicenseRef-Community-Notice")
     local_ref_document["hasExtractedLicensingInfos"] = [
