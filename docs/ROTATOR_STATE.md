@@ -22835,3 +22835,72 @@ next_task: >-
   unverified gates and exact per-release authorization. Re-run applicable tests, verify the
   exact new SHA's CI and bundle evidence, then hand back to an independent AUDITOR. No merge,
   tag or publication. Do not reset historical failure counters.
+
+
+---
+
+## Append-only DEVELOPER checkpoint — RGL-033/RGL-034 remediation pushed; exact-head CI pending — 2026-12-09
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-CI-PENDING-A3DC62BF-20261209
+recorded_at_utc: "2026-12-09T07:02:29.687Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: DEVELOPER_BATCH_PUSH
+next_role: DEVELOPER
+status: REMEDIATION_BATCH_PUSHED_EXACT_HEAD_CI_IN_PROGRESS
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 71bc9cda1c182ffb43e35af75eb93f871120cb9a
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_parent_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+candidate_head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3
+candidate_diff: {files: 5, additions: 108, deletions: 18}
+candidate_docs:
+  release_rights_inventory_blob_sha: 50b3bdf6b7dbe2908bb013cfbe28d037394bbffc
+remediation:
+  RGL-033: IMPLEMENTED_INDEPENDENT_APPROVED_REJECTS_UNRESOLVED_CARGO; OWNER_ACCEPTED_UNVERIFIED_PATH_PRESERVED; TESTS_ADDED_BOTH_MODES
+  RGL-034: IMPLEMENTED_ARCHIVE_SPECIFIC_128_MIB_OPEN_BOUND; POM_1_MIB_DEFAULT_PRESERVED; TESTS_ADDED_OVER_AND_UNDER_CAP
+  prior_RGL_031: REMAINS_AUDITOR_VERIFIED_ON_D9D2AC8
+  prior_RGL_032: REMAINS_AUDITOR_VERIFIED_ON_D9D2AC8
+exact_head_ci:
+  all_run_heads_match_candidate: true
+  Rust_Fast_CI_PR: {run_id: 48248403708, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, job_id: 148112478603, status: IN_PROGRESS}
+  Release_Core_SDK_PR: {run_id: 48248403814, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, verify_job: 148112478891, status: IN_PROGRESS, publish_guard_job: 148112481443, publish_guard: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  Mobile_Bindings_CI_PR: {run_id: 48248403848, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, android_job: 148112480012, ios_job: 148112480350, status: IN_PROGRESS}
+  Release_Core_SDK_branch_push: {run_id: 48248395903, head_sha: a3dc62bf948f8cf7732cdaa3f808108655a19bb3, verify_job: 148112454277, status: IN_PROGRESS, publish_guard_job: 148112456331, publish_guard: SKIPPED_EXPECTED_NON_TAG_BRANCH_PUSH_GUARD}
+  failed_jobs_or_steps_at_last_read: NONE
+  non_publishing_candidate_bundles: PENDING_WORKFLOW_COMPLETION_AND_INDEPENDENT_HASH_VERIFICATION
+previous_audit:
+  report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-d9d2ac8.md
+  report_blob_sha: 39843efadaa0e59dc9dfe29263a6c343467df9e4
+  reviewed_sha: d9d2ac8f8dc2adbd613a14e794304d2671817c7b
+  counts: {p0: 0, p1: 1, p2: 1}
+  new_candidate_audit: PENDING
+owner_disposition:
+  summary: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: CLOSED
+  PM-FIXTURE-029_GLOBAL_AUDIT: CLOSED
+  resolved_build_tool_license_gate: CLOSED
+  NOTICE_ATTRIBUTION_GATE: CLOSED
+  independent_rights_or_license_verification_claimed: false
+  actual_public_release_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_TEST_EXECUTION_CLAIMED
+failure_counters:
+  root_attempt_count: 227
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-ci-pending-a3dc62bf.md
+next_task: >-
+  DEVELOPER: re-read live PR #9 and all exact-head CI jobs/steps for
+  a3dc62bf948f8cf7732cdaa3f808108655a19bb3. Collect full failure logs and
+  remediate as one batch if any required check fails. Verify both new
+  non-publishing candidate bundle artifacts and every payload hash after
+  workflows complete. Only then hand the exact SHA to an independent AUDITOR.
+  No merge, tag or publication.
