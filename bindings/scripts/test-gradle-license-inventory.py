@@ -571,7 +571,11 @@ class GradleLicenseInventoryTests(unittest.TestCase):
             ])
         self.assertEqual(texts, [])
         self.assertEqual(status, "LICENSE_OR_NOTICE_TEXT_OMITTED_BY_ARCHIVE_SCAN_TRUNCATED")
-        self.assertTrue(any("compressed archive size cap 64 bytes exceeded" in item for item in omissions))
+        self.assertTrue(any(
+            "archive file omitted by no-follow cache traversal" in item
+            and "regular file size cap 64 bytes exceeded" in item
+            for item in omissions
+        ))
         self.assertTrue(any("exact uninspected LICENSE/NOTICE omission count is unknown" in item for item in omissions))
         self.assertTrue(MODULE.row_needs_independent_disposition({
             "license_declared": "MIT",
