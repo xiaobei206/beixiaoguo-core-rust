@@ -19,6 +19,7 @@ import struct
 import stat as stat_module
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 from bounded_scan import (
@@ -477,17 +478,30 @@ def safe_component(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-._" else "_" for ch in value)
 
 
-def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
-    """Count central-directory records incrementally, stopping at the supplied budget."""
+def zip_archive_member_count(path: Path | BinaryIO, maximum_members: int) -> int | None:
+    """Count central-directory records from a no-follow path or an already-open file."""
+    owned_handle = None
     try:
-        file_size = os.fstat(path.fileno()).st_size
+        if isinstance(path, Path):
+            if not hasattr(os, "O_NOFOLLOW"):
+                return None
+            file_fd = os.open(
+                path,
+                os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0),
+            )
+            owned_handle = os.fdopen(file_fd, "rb")
+            source_handle = owned_handle
+        else:
+            source_handle = path
+
+        file_size = os.fstat(source_handle.fileno()).st_size
         if file_size < _ZIP_EOCD_RECORD.size:
             return None
         tail_size = min(
             file_size,
             _ZIP_EOCD_RECORD.size + 65535 + _ZIP64_EOCD_LOCATOR_RECORD.size,
         )
-        with os.fdopen(os.dup(path.fileno()), "rb") as handle:
+        with os.fdopen(os.dup(source_handle.fileno()), "rb") as handle:
             tail_start = file_size - tail_size
             handle.seek(tail_start)
             tail = handle.read(tail_size)
@@ -586,6 +600,9 @@ def zip_archive_member_count(path: Path, maximum_members: int) -> int | None:
                 search_end = eocd_position
     except (OSError, OverflowError, struct.error, ValueError):
         return None
+    finally:
+        if owned_handle is not None:
+            owned_handle.close()
 
 
 
