@@ -23129,3 +23129,54 @@ background_worker: NONE
 progress_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-progress-c299bd7f.md
 next_task: >-
   DEVELOPER: continue exact-candidate c299bd7f91aedbfe5b50f992cb1ba84b638a0037 CI. Complete Release Core SDK PR and branch-push verify/build/freeze jobs and Mobile Bindings Android/iOS jobs; inspect exact-head step conclusions and logs. Download both current-SHA release-candidate-bundle artifacts and verify outer size/digest, 20 payload manifest hashes, nested AAR/XCFramework/docs/NOTICE/Android license archives, provenance source SHA and run IDs. Then persist a complete developer-to-auditor handoff and request independent AUDITOR re-review of RGL-035 and retained controls. No merge, tag, publish or DONE.
+
+
+---
+
+## Append-only DEVELOPER progress checkpoint — PR candidate bundle verified; push and Mobile completion pending — 2026-12-09T08:01:39.703Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-PR-BUNDLE-VERIFIED-C299BD7F
+recorded_at_utc: "2026-12-09T08:01:39.703Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: PR_EXACT_SHA_CI_AND_CANDIDATE_BUNDLE_VERIFICATION
+next_role: DEVELOPER
+status: PR_CI_AND_PR_BUNDLE_VERIFIED_PUSH_AND_MOBILE_CI_PENDING
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 91fa356bc46da06599f6cc7a23c755ca9601ab65
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+candidate_diff: {commits: 66, files: 15, additions: 6708, deletions: 48}
+remediation:
+  RGL-035: IMPLEMENTED_PENDING_INDEPENDENT_AUDIT
+  code_review: SAME_PINNED_SPDX_NORMALIZER; EXACT_CARGO_AND_SPDX_PACKAGE_IDENTITY_SET; PURL_LICENSE_AND_LOCK_CHECKSUM_BINDING; CANONICAL_PACKAGE_BOUND_METADATA_DIAGNOSTICS
+  regression_coverage: INVALID_NONEMPTY_SPDX_WITH_COPIED_LICENSE; UNRESOLVED_METADATA_DIAGNOSTIC; MISSING_LOCAL_PATH_LICENSE_TEXT; VALID_MIT_POSITIVE; OWNER_ACCEPTED_UNVERIFIED_CONTROL
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48255786925, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, job_id: 148137036413, conclusion: SUCCESS}
+  Release_Core_SDK_PR: {run_id: 48255786929, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, verify_job: 148137037213, android_job: 148138327788, ios_job: 148138327814, freeze_job: 148140140692, conclusion: SUCCESS, publish_guard_job: 148137039247, publish_guard: SKIPPED_EXPECTED_PULL_REQUEST_GUARD}
+  Mobile_Bindings_CI_PR: {run_id: 48255787044, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, android_job: 148137185143, android_conclusion: SUCCESS, ios_job: 148137185596, ios_status: IN_PROGRESS_AT_COMPLETE_JOB, ios_artifact_uploaded: true}
+  Release_Core_SDK_branch_push: {run_id: 48255778215, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, verify_job: 148137006893, verify_conclusion: SUCCESS, android_job: 148138149254, android_conclusion: SUCCESS, ios_job: 148138149217, ios_status: IN_PROGRESS, freeze_job: PENDING, publish_guard_job: 148137010987, publish_guard: SKIPPED_EXPECTED_NON_TAG_PUSH_GUARD}
+  all_run_heads_match_candidate: true
+  failed_jobs_or_steps: NONE_OBSERVED
+candidate_bundles:
+  PR: {run_id: 48255786929, artifact_id: 16260744971, bytes: 36569848, github_and_recomputed_sha256: 1c7f7c60155a6669ab48d0791c115706d583213e0a5904dbd82a1b804d55547f, outer_zip_entries: 21, unique_entries: 21, manifest_payloads: 20, all_payload_hashes: PASS, nested_AAR: 12_ENTRIES_PASS, nested_XCFramework: 12_ENTRIES_PASS, SDK_docs: 8_ENTRIES_PASS, Cargo_notices: 76_ENTRIES_PASS, Android_license_evidence: 74_ENTRIES_PASS, provenance: EXACT_SOURCE_C299_AND_PR_RUN_48255786929_NONPUBLISHING}
+  branch_push: PENDING_FREEZE_ARTIFACT_AND_FINAL_WORKFLOW_COMPLETION
+mobile_artifacts:
+  Android_AAR: {run_id: 48255787044, artifact_id: 16261067803, size_bytes: 2031172, artifact_digest: sha256:d165fa4c515d113c7ec2b3acfb9f82b65fbf23d056e46e8f4fcaf2fa13bd8085, job: 148137185143, conclusion: SUCCESS}
+  iOS_XCFramework: {run_id: 48255787044, artifact_id: 16259934833, size_bytes: 35134476, artifact_digest: sha256:b8c494c9890068323fbc92e1eb82a9fa7e197093b54bbc3c2500e35e000243ca, job: 148137185596, status: ARTIFACT_UPLOADED_COMPLETE_JOB_NOT_FINAL}
+owner_disposition:
+  four_rights_license_gates: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  independent_rights_or_license_verification_claimed: false
+  actual_public_release_authorized: false
+android_inventory_review_status: OPEN_PENDING_INDEPENDENT_REVIEW
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_EXECUTION_CLAIMED
+failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-progress-pr-bundle-c299bd7f.md
+next_task: >-
+  DEVELOPER: refresh exact-head Mobile Bindings CI run 48255787044 and Release Core SDK branch-push run 48255778215. Confirm all required jobs/steps complete successfully, fetch any failure logs if a job fails, and download the exact-c299 branch-push release-candidate-bundle. Verify the complete 21-entry archive, 20 payload SHA256SUMS, nested AAR/XCFramework/docs/NOTICE/Android-license archives, provenance source SHA and push run ID. Do not reuse artifacts from prior SHAs. After all checks pass, write the final developer-to-AUDITOR handoff and checkpoint, then hand exact SHA c299bd7f91aedbfe5b50f992cb1ba84b638a0037 to independent AUDITOR for RGL-035 and retained-control re-review. Keep PR #9 DRAFT; no merge, tag, release, publication or DONE.
