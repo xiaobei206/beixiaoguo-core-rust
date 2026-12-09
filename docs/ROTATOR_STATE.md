@@ -24298,3 +24298,114 @@ next_task: >-
   MAINTAINER: RGL-037 remains the only retained P2. The available GitHub connection exposes no branch-protection write action and the detailed read endpoint returns HTTP 403; no write was attempted and no settings were changed. Configure and independently verify main protection through an authorized GitHub administration path with >=1 required approving review, stale-review dismissal, latest-push approval and administrator enforcement. Then explicitly select and authorize the exact source SHA and semantic tag (the current main HEAD is not implicitly selected). Only after those owner-controlled decisions may build-candidate be dispatched from main. Keep tag creation, publish-only, public distribution and DONE unauthorized until the exact-run/artifact-bound rights approval and license disposition exist and all publish-only validators pass. No new Milestone branch is needed; M0-M8 and post-M8 remediation are complete. Historical refs and deferred cleanup are not gates.
 
 background_worker: NONE
+
+
+---
+
+## Append-only MAINTAINER checkpoint — live post-M8 release authorization verification — 2026-12-09T09:50:13Z
+
+checkpoint_id: POST-M8-RELEASE-AUTHORIZATION-MAINTAINER-RECHECK-20261209T095013Z
+recorded_at_utc: "2026-12-09T09:50:13Z"
+role_at_checkpoint: MAINTAINER
+last_completed_role: REVIEWER
+next_role: MAINTAINER
+status: MERGED_AWAITING_EXACT_PER_RELEASE_AUTHORIZATION
+mode: POST_M8_RELEASE_AUTHORIZATION
+work_item_id: RELEASE-AUTHORIZATION-PENDING
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+rotator_state_parent_sha: "a5b60c6c0d8f287a41f74191799f2f9ee5dd32cb"
+state_document_blob_before_checkpoint: "215c419aa4493bef557f0c8d9d176eab86cb447f"
+
+live_refs:
+  main: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rotator-state_before_checkpoint: "a5b60c6c0d8f287a41f74191799f2f9ee5dd32cb"
+  branch_classification:
+    permanent: [main, rotator-state]
+    active_milestone_branches: []
+    active_release_remediation_branches: []
+    historical_retired:
+      - "rotator/m6-runtime-rpc-20261207@c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+      - "rotator/m7-ffi-mobile-bindings-20261207@ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+      - "rotator/m8-full-audit-release-gates-20261208@6ff165347233b5b135d9977a50781e4444526770"
+      - "rotator/release-pipeline-gates-20261208@ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+    cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  pull_requests:
+    open_count: 0
+    open_prs: []
+    merged:
+      - {number: 6, state: CLOSED_MERGED, merge_sha: "cc506ea971d3c4599c87c7f04a8f02de94a52d37"}
+      - {number: 7, state: CLOSED_MERGED, merge_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"}
+      - {number: 8, state: CLOSED_MERGED, merge_sha: "8b1805a2a188476d87bc29cfab76491b77c0c921"}
+      - {number: 9, state: CLOSED_MERGED, head_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3", merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"}
+
+main_exact_sha_ci:
+  exact_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+  rust_fast:
+    run_id: 48268264403
+    event: push
+    head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    status: "completed"
+    conclusion: "success"
+    job_id: 148179134856
+    job_conclusion: "success"
+    successful_steps: [release_panic_unsafe_policy, format, clippy, build, test, m8_fixture_contract_verifier, dependency_license_advisory]
+    failed_steps: []
+  mobile_bindings:
+    run_id: 48268264379
+    event: push
+    head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    status: "completed"
+    conclusion: "success"
+    android_job: {id: 148179134026, status: "completed", conclusion: "success"}
+    ios_job: {id: 148179134545, status: "completed", conclusion: "success"}
+    failed_steps: []
+  all_run_head_shas_match_main: true
+  evidence_scope: "Automated CI, synthetic contracts, Android emulator and iOS simulator only; no live-upstream or physical-device claim."
+  local_toolchain: NOT_RUN_BY_THIS_CALL; no local test/build claim
+
+release_authorization_recheck:
+  main_branches_api_protected: false
+  detailed_protection_endpoint: "HTTP 403 Resource not accessible by integration"
+  branch_protection_write_capability: NO_BRANCH_PROTECTION_MUTATION_ACTION_EXPOSED
+  branch_protection_write_attempt: NOT_ATTEMPTED_NO_WRITE_ACTION
+  no_branch_protection_settings_changed: true
+  repository_rulesets: []
+  tag_refs: []
+  published_releases: []
+  per_release_rights_approval: ABSENT_ON_MAIN_HTTP_404
+  per_release_license_disposition: ABSENT_ON_MAIN_HTTP_404
+  selected_exact_release_source_sha: NOT_AUTHORIZED
+  selected_semantic_tag: NOT_AUTHORIZED
+  build_candidate_dispatch: NOT_AUTHORIZED
+  release_authorized: false
+  tag_authorized: false
+  publish_only_authorized: false
+  done_authorized: false
+  four_project_wide_rights_license_gates: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  retained_unverified_items: [RGL-001, RGL-002, RGL-004]
+  no_independent_rights_or_license_clearance_claimed: true
+
+failure_counters_preserved:
+  root_attempt_count: 228
+  strategy_switch_count: 36
+  infra_failure_count: 4
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+  note: "Counters retained unchanged; branch-protection detail read remains restricted, but no write attempt was possible because no mutation action is exposed. No failure count was reset or incremented."
+
+code_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+patch_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+audit_sha: "8c8f4e751f3a8c67c29b57fd8b0a797093ae8be1"
+reviewed_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+docs_sha_before_checkpoint: "215c419aa4493bef557f0c8d9d176eab86cb447f"
+active_milestone_branch: NONE
+active_release_remediation_branch: NONE
+active_pr: NONE
+branch_cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+background_worker: NONE
+next_role: MAINTAINER
+next_task: >-
+  MAINTAINER: RGL-037 remains the only retained P2. The linked GitHub integration exposes no branch-protection write action; the detailed read endpoint returns HTTP 403, and main is reported unprotected with no repository rulesets. Configure and independently verify main protection via an authorized GitHub administration path with >=1 required approving review, stale-review dismissal, approval of the latest push, and administrator enforcement. Then the maintainer must explicitly authorize an exact source SHA and semantic tag; current main HEAD 55bab208bd59d8aa43fa75720f27cc47313eebab is not implicitly selected. Only after those owner-controlled inputs are complete may build-candidate be dispatched from main. Keep tag creation, publish-only, public distribution and DONE unauthorized until exact-run/artifact-bound per-release approval and license disposition exist and publish validators pass. No new Milestone branch is needed; historical refs and deferred cleanup are not gates.
+
+background_worker: NONE
