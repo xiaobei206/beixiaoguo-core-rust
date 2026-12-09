@@ -22,9 +22,14 @@ def _require_descriptor_support() -> None:
 def open_package_root(package_root: Path) -> int:
     """Open a canonical package root by walking from / without following links."""
     _require_descriptor_support()
-    canonical_root = Path(package_root).resolve(strict=True)
+    canonical_root = Path(package_root)
     if not canonical_root.is_absolute():
         raise OSError(errno.EINVAL, "package root must be absolute")
+    if any(
+        component in {"", ".", ".."} or "\\" in component
+        for component in canonical_root.parts[1:]
+    ):
+        raise OSError(errno.EINVAL, "unsafe package-root path component")
     directory_flags = (
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
     )
@@ -74,10 +79,15 @@ def open_regular_file_beneath(
     file_fd = None
     try:
         for component in parts[:-1]:
-            next_fd = os.open(component, directory_flags, dir_fd=current_fd)
-            if not stat.S_ISDIR(os.fstat(next_fd).st_mode):
-                os.close(next_fd)
-                raise OSError(errno.ENOTDIR, "package license parent is not a directory")
+            next_fd = None
+            try:
+                next_fd = os.open(component, directory_flags, dir_fd=current_fd)
+                if not stat.S_ISDIR(os.fstat(next_fd).st_mode):
+                    raise OSError(errno.ENOTDIR, "package license parent is not a directory")
+            except BaseException:
+                if next_fd is not None:
+                    os.close(next_fd)
+                raise
             os.close(current_fd)
             current_fd = next_fd
         file_fd = os.open(parts[-1], file_flags, dir_fd=current_fd)

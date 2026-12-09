@@ -54,6 +54,20 @@ class ReleaseLicenseCopyTests(unittest.TestCase):
             finally:
                 os.close(root_fd)
 
+    def test_package_root_symlink_replacement_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package = root / "package"
+            package.mkdir()
+            outside = root / "outside"
+            outside.mkdir()
+            (outside / "LICENSE").write_bytes(b"EXTERNAL-ROOT-SENTINEL")
+            package.rename(root / "package-original")
+            package.symlink_to(outside, target_is_directory=True)
+
+            with self.assertRaises(OSError):
+                MODULE.open_package_root(package)
+
     def test_larger_path_replacement_after_open_copies_only_the_opened_inode(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
