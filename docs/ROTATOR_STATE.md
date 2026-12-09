@@ -21174,3 +21174,107 @@ next_task: >-
   remains open. Even if technical audit passes, hand off to independent REVIEWER with all four external
   rights/license gates OPEN and PR #9 Draft/unmerged; no tag, publication, approval-file creation, gate
   closure or DONE.
+
+
+---
+
+## Append-only independent Auditor checkpoint — RELEASE-RIGHTS-LICENSE-GATES-001 — 2026-12-09T00:21:54Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-AUDITOR-7A140E17-RETURN-DEVELOPER-20261209T002154Z
+recorded_at_utc: "2026-12-09T00:21:54Z"
+role_at_checkpoint: AUDITOR
+next_role: DEVELOPER
+status: AUDIT_RETURN_TO_DEVELOPER_P1_AND_P2_ONE_REMEDIATION_BATCH_REQUIRED
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 203a345327ca10d5c71f62edf3836ea59de8119b
+rotator_state_blob_before_write: 264b71618d0d3af053362b6691f3305c46c71ae6
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+audited_code_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+reviewed_sha: 7a140e176c15d15cd770862b0c43eea859711f0a
+pr_changed_paths: 12
+candidate_findings:
+  P0: 0
+  P1: 1
+  P2: 1
+  RGL-026: P1_OPEN_WINDOWS_TRAILING_SPACE_DOT_ALIAS_ZIP_PATH_TRAVERSAL
+  RGL-027: P2_OPEN_CARGO_SYMLINK_DIRECTORY_OMISSION_NOT_MARKED_INCOMPLETE
+audit_decision: RETURN_TO_DEVELOPER_FOR_P1_REMEDIATION
+audit_report_path: audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-audit-7a140e1.md
+audit_report_blob_sha: 86e72261bd9a0ea57fed8bf25963bb040aaabadc
+auditor_to_developer_handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-08-auditor-to-developer-7a140e1.md
+auditor_handoff_blob_sha: c1f5ccd4b7dceb20f22c7d51d27f1fb90d58f4e2
+exact_head_ci:
+  rust_fast_ci_pr: {run_id: 48192161240, job_id: 147922510367, head_sha: 7a140e176c15d15cd770862b0c43eea859711f0a, conclusion: SUCCESS}
+  release_core_sdk_pr: {run_id: 48192161376, verify_job: 147922510481, android_job: 147923753859, ios_job: 147923753293, freeze_job: 147925899962, conclusion: SUCCESS}
+  mobile_bindings_ci_pr: {run_id: 48192161243, android_job: 147922673718, ios_job: 147922674040, conclusion: SUCCESS}
+  release_core_sdk_push: {run_id: 48192149912, verify_job: 147922474738, android_job: 147923821908, ios_job: 147923821785, freeze_job: 147925658363, conclusion: SUCCESS}
+  publish_only_guards: SKIPPED_EXPECTED_NON_PUBLISHING_EVENTS
+  exact_head_sha_verified: true
+candidate_bundle_verification:
+  pr_run_id: 48192161376
+  pr_artifact_id: 16232660587
+  pr_artifact_bytes: 36570034
+  pr_artifact_sha256: 939e60f0f2b9d956bf80b31a99f9aacf07044b4948a3fdaab88e4d6b280949fb
+  push_run_id: 48192149912
+  push_artifact_id: 16232397404
+  push_artifact_bytes: 36570004
+  push_artifact_sha256: 7f5de2653663be980270456cb52c365caf2c46bd76ff47f685acdd73223ce246
+  both_archives: OUTER_ZIP_INTEGRITY_PASS
+  both_manifest_paths: EXACT_20_PAYLOAD_PATHS_MATCH
+  payload_hash_mismatches: 0
+  nested_archive_integrity_and_duplicate_paths: PASS
+  artifacts_are_publishable: false
+verified_prior_findings:
+  - RGL-011_THROUGH_RGL-013_REMEDIATIONS_PRESENT
+  - RGL-014_THROUGH_RGL-016_REMEDIATIONS_PRESENT_FOR_PRIOR_REPRODUCTIONS
+  - RGL-017_THROUGH_RGL-020_RESOURCE_AND_FAIL_CLOSED_READ_PROTECTIONS_PRESENT
+  - RGL-021_THROUGH_RGL-024_FIXES_VERIFIED
+  - RGL-025_SPDX_VALIDATOR_FIX_AND_NEGATIVE_TESTS_PRESENT
+external_rights_license_gates:
+  AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE: OPEN
+  PM-FIXTURE-029_GLOBAL_AUDIT: OPEN
+  resolved_build_tool_license_gate: OPEN
+  NOTICE_ATTRIBUTION_GATE: OPEN
+retained_external_findings:
+  RGL-001: P1_OPEN_UPSTREAM_SOURCE_REUSE_AND_REDISTRIBUTION_RIGHTS
+  RGL-002: P1_OPEN_FIXTURE_PROVENANCE_AND_REDISTRIBUTION_RIGHTS
+  RGL-004: P2_OPEN_BUILD_TOOL_LICENSE_NOTICE_DISPOSITION
+source_rights_approval_file: ABSENT_ON_MAIN
+independent_license_disposition_file: ABSENT_ON_MAIN
+main_branch_protection:
+  live_protected_field: false
+  live_protection_enabled: false
+  status: PUBLICATION_CONFIGURATION_BLOCKER_FAIL_CLOSED
+merge_authorized: false
+release_authorized: false
+tag_authorized: false
+done_authorized: false
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_COMMANDS_CLAIMED
+failure_counters:
+  root_attempt_count: 221
+  strategy_switch_count: 36
+  infra_failure_count: 3
+  same_root_failure_streak: 0
+  failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+background_worker: NONE
+next_task: >-
+  DEVELOPER: remediate RGL-026 and RGL-027 together in one complete batch on the existing
+  rotator/release-pipeline-gates-20261208 branch and PR #9. For RGL-026, extend portable
+  ZIP component validation to reject Windows trailing-space/dot normalization aliases and
+  revalidate the final joined archive member path; add synthetic malicious NOTICE/LICENSE
+  member regressions. For RGL-027, keep symlink directories no-follow but mark every
+  otherwise non-excluded symlink directory as collection-incomplete/unresolved; add a root
+  LICENSE plus arbitrary-named symlink-to- NOTICE fixture proving external content is not
+  copied and the unresolved omission is visible. Preserve every prior fix, KEEP, resource
+  cap and all four OPEN gates. Push one batch to this existing branch/PR, verify the new
+  exact-head Rust, Release PR/push, Mobile Android/iOS jobs/steps and candidate bundle
+  hashes, then return the new exact SHA to independent AUDITOR. Do not create a new branch
+  or PR, force-push, merge, create approval/disposition files, tag, publish, close gates
+  or mark DONE.
