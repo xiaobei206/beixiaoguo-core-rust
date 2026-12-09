@@ -28323,3 +28323,139 @@ live_github_facts:
       then consider the guarded tag and publish-only flow. Do not create a new Milestone branch.
 
 This checkpoint supersedes earlier conflicting status text for the live facts above. PR #9 remains merged; all leftover refs are retired and cleanup is not a gate. Main exact-SHA Rust Fast and Mobile Bindings CI and their required job steps are green. RGL-037 and the absence of exact source-SHA/tag authorization still block any public release. No branch-protection setting was changed; no build workflow dispatch, tag, public release, or DONE transition was attempted. Local Rust/Cargo/Rustfmt/Gradle/Xcode commands were not run in this Rotator environment.
+
+
+---
+
+## Maintainer live recheck — 2026-12-09T15:06:30Z (current Rotator invocation; exact-head CI and release authorization gates)
+
+status: MERGED_AWAITING_EXACT_PER_RELEASE_AUTHORIZATION
+role: MAINTAINER
+last_completed_role: REVIEWER
+mode: POST_M8_RELEASE_AUTHORIZATION
+work_item_id: RELEASE-AUTHORIZATION-PENDING
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+observed_at_utc: "2026-12-09T15:06:30Z"
+rotator_state_head_before_checkpoint: "7469ec03bc494fc4d0140c0f81ced3d0f8902900"
+rotator_state_file_blob_before_checkpoint: "326be753fe390b2d5a7cc72c0aaad026880772db"
+
+live_github_facts:
+  main_ref:
+    sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    commit_message: "Merge pull request #9 from xiaobei206/rotator/release-pipeline-gates-20261208"
+    merge_verified: true
+  permanent_refs:
+    main: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    rotator-state_before_checkpoint: "7469ec03bc494fc4d0140c0f81ced3d0f8902900"
+  remote_branch_heads:
+    main: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+    rotator-state: "7469ec03bc494fc4d0140c0f81ced3d0f8902900"
+    rotator/m6-runtime-rpc-20261207: "c47dcfcb69d797f5c500ba37d1742d05f85f89cf"
+    rotator/m7-ffi-mobile-bindings-20261207: "ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb"
+    rotator/m8-full-audit-release-gates-20261208: "6ff165347233b5b135d9977a50781e4444526770"
+    rotator/release-pipeline-gates-20261208: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3"
+  branch_classification:
+    permanent: [main, rotator-state]
+    active_milestone_branches: []
+    active_release_remediation_branches: []
+    historical_retired:
+      - "rotator/m6-runtime-rpc-20261207"
+      - "rotator/m7-ffi-mobile-bindings-20261207"
+      - "rotator/m8-full-audit-release-gates-20261208"
+      - "rotator/release-pipeline-gates-20261208"
+    cleanup: CLEANUP_DEFERRED_NOT_A_GATE
+  pull_requests:
+    open_count: 0
+    PR_6: {state: CLOSED_MERGED, base: "main", head_sha: "c47dcfcb69d797f5c500ba37d1742d05f85f89cf", merge_sha: "cc506ea971d3c4599c87c7f04a8f02de94a52d37"}
+    PR_7: {state: CLOSED_MERGED, base: "main", head_sha: "ae2677bfd0b6e2cf9847b175fb0ced204d92eaeb", merge_sha: "5bf7a6325001b95307760f2cfc32022947fa1570"}
+    PR_8: {state: CLOSED_MERGED, base: "main", head_sha: "6ff165347233b5b135d9977a50781e4444526770", merge_sha: "8b1805a2a188476d87bc29cfab76491b77c0c921"}
+    PR_9: {state: CLOSED_MERGED, base: "main", base_sha: "8e713ab94963be450059e11098081e382c3ea08a", head_sha: "ff74a5e2a25f10ec8157a7bdd56b1bb3ccda18f3", merge_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"}
+  effective_main_documents:
+    docs/ROTATOR_AUTOMATION_POLICY.md: "22aa2b0d45670758d8bc91d394e6e7adb28a7dcc"
+    AGENTS.md: "6c92e2aff221f6f142d807a58de44d1833a7491f"
+    docs/ROADMAP.md: "f253016efb6e9f028188d860b87def78e515cfff"
+    docs/PARITY_MATRIX.md: "27354bd84ee3c1fc9a62dee9c0d01c86593638d"
+    docs/PARITY_ACCEPTANCE.md: "03223e3330557d4bd5f27db6c3ab5c0578b57f0f"
+    .github/workflows/release.yml: "1c294cbf992a37d56becc886c12f4ed27ad213ef"
+    docs/RELEASE_RIGHTS_INVENTORY.md: "50b3bdf6b7dbe2908bb013cfbe28d037394bbffc"
+  exact_main_sha_ci:
+    rust_fast:
+      run_id: 48268264403
+      event: push
+      head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+      status: completed
+      conclusion: success
+      job_id: 148179134856
+      verified_steps: [Verify release panic and unsafe policy, Format, Clippy, Build, Test, M8 fixture provenance and Android package contract verifier, Dependency license and advisory checks]
+      failed_steps: []
+    mobile_bindings:
+      run_id: 48268264379
+      event: push
+      head_sha: "55bab208bd59d8aa43fa75720f27cc47313eebab"
+      status: completed
+      conclusion: success
+      android_job: {id: 148179134026, status: completed, conclusion: success, failed_steps: []}
+      android_verified_steps: [Verify generated C header symbols, native and M8 fixture contract tests, Android AAR build/inspection, Android emulator minified Release AAR smoke, artifact upload]
+      ios_job: {id: 148179134545, status: completed, conclusion: success, failed_steps: []}
+      ios_verified_steps: [Verify generated C header symbols, native and M8 fixture contract tests, iOS 15 XCFramework build/inspection, simulator ABI/client lifecycle smoke, artifact upload]
+  combined_commit_status:
+    source: get_commit_combined_status
+    statuses: []
+    interpretation: "No legacy combined-status entries were returned; the two direct workflow-run records and exact-head jobs above are the positive current CI evidence."
+  release_authorization_gates:
+    main_branch_protected: false
+    latest_protection_GET_evidence: "HTTP 403 Resource not accessible by integration (retained from same-day live check)"
+    repository_rulesets: []
+    rights_approval_file:
+      path: "docs/RELEASE_RIGHTS_APPROVAL.md"
+      current_lookup: "ABSENT; NOT_FOUND: Error code: NOT_FOUND; Error: GitHub API error 404: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}"
+    license_disposition_file:
+      path: "docs/RELEASE_LICENSE_DISPOSITION.json"
+      current_lookup: "ABSENT; NOT_FOUND: Error code: NOT_FOUND; Error: GitHub API error 404: {"message":"Not Found","documentation_url":"https://docs.github.com/rest/repos/contents#get-repository-content","status":"404"}"
+    branch_protection_or_ruleset_write_action_available: false
+    workflow_dispatch_write_action_available: false
+    exact_source_sha_supplied_by_maintainer_this_invocation: false
+    semantic_release_tag_supplied_by_maintainer_this_invocation: false
+    build_candidate_dispatch: NOT_DISPATCHED
+    tag_creation: NOT_AUTHORIZED
+    publish_only: NOT_AUTHORIZED
+    public_distribution: NOT_AUTHORIZED
+    done: NOT_AUTHORIZED
+  verified_open_finding:
+    id: RGL-037_MAIN_BRANCH_PROTECTION_PUBLISH_PREREQUISITE
+    severity: P2
+    required_settings: [required_approving_review_count>=1, dismiss_stale_reviews=true, require_last_push_approval=true, enforce_admins.enabled=true]
+    consequence: "Publication remains fail-closed; no settings or validators were changed."
+  relevant_reports:
+    auditor_path: "audits/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-audit-ff74a5e.md"
+    auditor_blob_sha: "47b712a1b5ea195706132a2dd0c79cf71407e4f1"
+    reviewer_path: "reviews/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-review-ff74a5e.md"
+    reviewer_blob_sha: "2d3e5b1cb6f4c44247178a694dd1d9cc116332e4"
+    reviewer_decision: "APPROVE_FOR_MERGE_WITH_P2_FOLLOW_UP"
+    findings: {P0: 0, P1: 0, P2: 1}
+    retained_finding: "RGL-037_MAIN_BRANCH_PROTECTION_PUBLISH_PREREQUISITE"
+  counters_preserved:
+    root_attempt_count: 228
+    strategy_switch_count: 36
+    infra_failure_count: 4
+    same_root_failure_streak: 0
+    failure_group_id: "RELEASE-RIGHTS-LICENSE-GATES-001"
+    counters_changed_this_invocation: false
+  role_handoff:
+    last_completed_role: REVIEWER
+    next_role: MAINTAINER
+    next_task: >-
+      Use an authorized GitHub administration route to configure and independently verify main
+      protection with at least one approving review, stale-review dismissal, latest-push approval,
+      and administrator enforcement. After verification, require a distinct explicit maintainer
+      decision naming the exact 40-character source SHA and semantic release tag. Then run
+      .github/workflows/release.yml mode=build-candidate from main through an authorized Actions
+      dispatch route; inspect and hash the immutable bundle and bind approval/disposition to that
+      exact run, artifact ID/digest, manifest and evidence hashes before any guarded tag or
+      publish-only operation. No new Milestone branch is authorized or needed.
+  local_toolchain: UNAVAILABLE_NO_LOCAL_RUST_CARGO_RUSTFMT_GRADLE_XCODE_EXECUTION_CLAIMED
+  background_worker: NONE
+  next_session_trigger: CORE_NEXT_SESSION_TRIGGER_8246
+
+This checkpoint supersedes older conflicting checkpoint wording for the live facts above. PR #9 is merged at main SHA 55bab208bd59d8aa43fa75720f27cc47313eebab; all 4 non-permanent branch refs are historical, and cleanup is not a gate. The latest main SHA Rust Fast and Mobile Bindings workflows and all listed required steps are green on the exact SHA. Publication remains blocked by RGL-037 plus missing per-release authorization inputs. No branch protection setting was changed; this invocation supplied neither exact release SHA nor semantic tag, and no build dispatch, tag, public Release or DONE transition was attempted. No local Rust/Cargo/Rustfmt/Gradle/Xcode commands were run.
+
