@@ -233,6 +233,54 @@ class ReleaseAuthorizationTests(unittest.TestCase):
     def _rows(self):
         return MODULE.parse_inventory(self.output / "android-component-license-inventory.tsv")
 
+    def _use_independent_disposition(self) -> None:
+        approval = self.approval.read_text(encoding="utf-8").replace(
+            "status: OWNER_ACCEPTED_UNVERIFIED",
+            "status: APPROVED",
+            1,
+        )
+        self.approval.write_text(approval, encoding="utf-8")
+        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
+        for field in ("decision_owner", "verification_status", "risk_acceptance", "decision_at_utc"):
+            doc.pop(field, None)
+        doc.update({
+            "status": "APPROVED",
+            "reviewer": "Independent Reviewer Example",
+            "reviewer_role": "INDEPENDENT_LICENSE_REVIEWER",
+            "review_scope": "Full exact-SHA Cargo, Gradle, Android, Apple, Rust, toolchain, NOTICE and release asset review.",
+            "authorization_evidence": "Independent review record LIC-REVIEW-TEST-001 with supporting records.",
+            "reviewed_at_utc": "2026-12-09T00:00:00Z",
+            "reviewed_record_keys": [row["review_key"] for row in self._rows()],
+            "unresolved_exceptions": [],
+            "toolchain_reviews": {
+                filename: {
+                    "decision": "REVIEWED",
+                    "scope": "Exact evidence scope for the release gate.",
+                    "rationale": "Reviewer checked the exact evidence file and recorded its distribution scope.",
+                    "notice_disposition": "Recorded notice treatment for this reviewed evidence artifact.",
+                    "evidence_reference": "LIC-REVIEW-TEST-001",
+                }
+                for filename in MODULE.TOOLCHAIN_REVIEW_FILES
+            },
+        })
+        for row in self._rows():
+            if MODULE.row_is_unresolved(row):
+                doc["unresolved_exceptions"].append({
+                    "review_key": row["review_key"],
+                    "component_type": row["component_type"],
+                    "coordinate": row["coordinate"],
+                    "version": row["version"],
+                    "scope": row["scope"],
+                    "distribution_scope": row["distribution_scope"],
+                    "decision": "APPROVED_EXCEPTION",
+                    "license_basis": "Reviewer recorded the available declared-license evidence and the component's distribution scope.",
+                    "notice_disposition": "The component is documented as CI-host-only and not shipped in the runtime SDK package.",
+                    "rationale": "The exact component and distribution scope were examined and recorded for this independent test case.",
+                    "evidence_reference": "LIC-REVIEW-TEST-001",
+                })
+        write_json(self.disposition, doc)
+        self._capture_main_authorization()
+
     def test_build_review_main_authorization_publish_same_immutable_artifact(self):
         before = {path.name: file_sha(path) for path in self.output.iterdir() if path.is_file()}
         result = self.validate()
@@ -465,6 +513,28 @@ class ReleaseAuthorizationTests(unittest.TestCase):
                 MODULE.validate_build_run_artifact(
                     changed, artifacts, CODE_SHA, BUILD_RUN_ID, ARTIFACT_ID
                 )
+
+    def test_missing_unresolved_exception_is_rejected(self):
+        self._use_independent_disposition()
+        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
+        doc["unresolved_exceptions"] = []
+        write_json(self.disposition, doc)
+        with self.assertRaises(MODULE.ValidationError):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
+
+    def test_incomplete_reviewed_record_keys_is_rejected(self):
+        self._use_independent_disposition()
+        doc = json.loads(self.disposition.read_text(encoding="utf-8"))
+        doc["reviewed_record_keys"].pop()
+        write_json(self.disposition, doc)
+        with self.assertRaises(MODULE.ValidationError):
+            MODULE.validate_license_disposition(
+                self.disposition, self.output, CODE_SHA, TAG, self._rows(),
+                BUILD_RUN_ID, ARTIFACT_ID, ARTIFACT_DIGEST,
+            )
 
     def test_owner_acceptance_does_not_claim_per_row_review(self):
         doc = json.loads(self.disposition.read_text(encoding="utf-8"))
