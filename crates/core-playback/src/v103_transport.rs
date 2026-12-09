@@ -485,7 +485,8 @@ mod tests {
     }
 
     #[test]
-    fn signature_headers_override_non_sensitive_names_but_reject_protected_and_duplicates() {
+    fn signature_headers_override_non_sensitive_names_but_reject_protected_and_duplicates()
+    -> Result<(), Box<dyn std::error::Error>> {
         let request_headers = vec![
             ("x-ss-req-ticket".to_owned(), "old".to_owned()),
             ("Cookie".to_owned(), "session=preserved".to_owned()),
@@ -497,7 +498,7 @@ mod tests {
                 ("x-ss-stub".to_owned(), "digest".to_owned()),
             ],
         )
-        .expect("non-sensitive signature headers should merge");
+        .map_err(|_| std::io::Error::other("non-sensitive signature headers should merge"))?;
         assert_eq!(
             merged
                 .iter()
@@ -528,6 +529,7 @@ mod tests {
             )
             .is_err()
         );
+        Ok(())
     }
 
     #[test]
