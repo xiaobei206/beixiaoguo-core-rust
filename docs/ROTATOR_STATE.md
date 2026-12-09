@@ -23222,3 +23222,56 @@ failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_fai
 background_worker: NONE
 next_task: >-
   DEVELOPER: recheck Release Core SDK branch-push run 48255778215 for iOS job 148138149217 and freeze job. After all required jobs succeed, download the exact-c299 release-candidate-bundle from the branch-push run; validate exact 21 unique ZIP entries, 20 payload hashes, nested archives and provenance source SHA/run ID. If a job fails, fetch complete failed step/job logs and remediate as one batch on the existing PR. Then write a final developer-to-AUDITOR handoff and checkpoint for independent review of exact SHA c299bd7f91aedbfe5b50f992cb1ba84b638a0037. No merge, tag, publish or DONE.
+
+
+---
+
+## Append-only DEVELOPER checkpoint — RGL-035 remediation complete; exact candidate CI and both bundles verified; handed to independent AUDITOR — 2026-12-09T08:05:21.266Z
+
+checkpoint_id: RELEASE-RIGHTS-LICENSE-GATES-001-DEV-FINAL-AUDIT-HANDOFF-C299BD7F
+recorded_at_utc: "2026-12-09T08:05:21.266Z"
+role_at_checkpoint: DEVELOPER
+last_completed_role: EXACT_HEAD_CI_AND_BOTH_CANDIDATE_BUNDLE_VERIFICATION
+next_role: AUDITOR
+status: READY_FOR_INDEPENDENT_REAUDIT
+work_item_id: RELEASE-RIGHTS-LICENSE-GATES-001
+failure_group_id: RELEASE-RIGHTS-LICENSE-GATES-001
+main_sha: 8e713ab94963be450059e11098081e382c3ea08a
+rotator_state_parent_sha: 71a164b61f4595c425eda941446ce6d98072c042
+candidate_branch: rotator/release-pipeline-gates-20261208
+candidate_pr_number: 9
+candidate_pr_state: OPEN_DRAFT_UNMERGED
+candidate_base_sha: 8e713ab94963be450059e11098081e382c3ea08a
+candidate_head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037
+candidate_diff: {commits_ahead: 66, commits_behind: 0, files: 15, additions: 6708, deletions: 48}
+remediation:
+  RGL-035: IMPLEMENTED_DEVELOPER_REVIEW_COMPLETE_INDEPENDENT_AUDIT_PENDING
+  independent_approved_path: SAME_PINNED_SPDX_NORMALIZER; INVALID_NONEMPTY_EXPRESSION_REJECTED; EXACT_CARGO_SPDX_PACKAGE_SET_AND_PURL_BINDING; LICENSE_NORMALIZATION_AND_CARGO_LOCK_CHECKSUM_MATCH; PACKAGE_METADATA_DIAGNOSTICS_PACKAGE_BOUND_AND_FAIL_CLOSED
+  regression_coverage: INVALID_NONEMPTY_SPDX_WITH_COPIED_LICENSE; UNRESOLVED_METADATA_DIAGNOSTIC; MISSING_LOCAL_PATH_LICENSE_TEXT; VALID_MIT_POSITIVE; OWNER_ACCEPTED_UNVERIFIED_CONTROL
+  owner_accepted_unverified: PRESERVED_NO_PER_ROW_REVIEW_OR_INDEPENDENT_RIGHTS_CLAIM
+exact_head_ci:
+  Rust_Fast_CI_PR: {run_id: 48255786925, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, status: COMPLETED, conclusion: SUCCESS, job_id: 148137036413}
+  Release_Core_SDK_PR: {run_id: 48255786929, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, status: COMPLETED, conclusion: SUCCESS, verify_job: 148137037213, android_job: 148138327788, ios_job: 148138327814, freeze_job: 148140140692, publish_guard: SKIPPED_EXPECTED_PR_GUARD}
+  Mobile_Bindings_CI_PR: {run_id: 48255787044, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, status: COMPLETED, conclusion: SUCCESS, android_job: 148137185143, ios_job: 148137185596}
+  Release_Core_SDK_branch_push: {run_id: 48255778215, head_sha: c299bd7f91aedbfe5b50f992cb1ba84b638a0037, status: COMPLETED, conclusion: SUCCESS, verify_job: 148137006893, android_job: 148138149254, ios_job: 148138149217, freeze_job: 148141695888, publish_guard: SKIPPED_EXPECTED_NON_TAG_PUSH_GUARD}
+  all_run_head_shas_match_candidate: true
+  required_jobs_and_steps: PASS
+  failed_jobs_or_steps: NONE
+candidate_bundles:
+  PR: {run_id: 48255786929, artifact_id: 16260744971, bytes: 36569848, github_and_recomputed_sha256: 1c7f7c60155a6669ab48d0791c115706d583213e0a5904dbd82a1b804d55547f, outer_zip: 21_UNIQUE_ENTRIES_PASS, manifest: 20_PAYLOADS_ALL_HASHES_PASS, nested_archives: AAR_12_XCFRAMEWORK_12_SDK_DOCS_8_CARGO_NOTICES_76_ANDROID_LICENSE_74_ALL_PASS, provenance: SOURCE_C299_RUN_48255786929_PULL_REQUEST_NONPUBLISHING}
+  branch_push: {run_id: 48255778215, artifact_id: 16261696431, bytes: 36569872, github_and_recomputed_sha256: 90eb5320254882d12b0b40d3395914fd6a5f77ff023a211ad4d39d8acbafeec9, outer_zip: 21_UNIQUE_ENTRIES_PASS, manifest: 20_PAYLOADS_ALL_HASHES_PASS, nested_archives: AAR_12_XCFRAMEWORK_12_SDK_DOCS_8_CARGO_NOTICES_76_ANDROID_LICENSE_74_ALL_PASS, provenance: SOURCE_C299_RUN_48255778215_BRANCH_PUSH_NONPUBLISHING}
+bundle_comparison: {payload_name_sets_equal: true, identical_payloads: 9, expected_run_specific_differences: 11, xcframework_difference: INFO_PLIST_AVAILABLELIBRARIES_ENTRY_ORDER_ONLY_ALL_BINARY_CONTENTS_IDENTICAL, notice_archive_difference: GENERATED_TIMESTAMP_IN_THIRD_PARTY_LICENSES_AND_NOTICES_MD_ONLY, android_inventory_hash: SAME, report_differences: RUN_TIMING_AND_INPUT_REPORT_HASHES, sbom_difference: CREATION_TIMESTAMP_ONLY, provenance_difference: RUN_EVENT_REF_AND_BUILD_SHA}
+release_inventory_evidence: {cargo_rows: 44, sbom_packages: 44, unresolved_cargo_diagnostics: 40_RETAINED_IN_OWNER_ACCEPTED_UNVERIFIED, android_resolved_coordinates: 168, android_inventory_rows: 182, android_copied_texts: 73, android_noassertion_rows: 15, android_modules_without_copied_text: 112, android_unresolved_items: 128, android_review_status: OPEN_PENDING_INDEPENDENT_REVIEW}
+owner_disposition:
+  four_rights_license_gates: CLOSED_OWNER_ACCEPTED_UNVERIFIED
+  independent_rights_or_license_verification_claimed: false
+  actual_public_release_authorized: false
+main_branch_protection: NOT_VERIFIED_API_PERMISSION_RESTRICTED
+branch_cleanup: CLEANUP_DEFERRED_M6_M7_M8_RETIRED_REFS_NOT_A_GATE
+local_toolchains: UNAVAILABLE_CI_ONLY_NO_LOCAL_RUST_CARGO_GRADLE_XCODE_EXECUTION_CLAIMED
+failure_counters: {root_attempt_count: 228, strategy_switch_count: 36, infra_failure_count: 3, same_root_failure_streak: 0}
+background_worker: NONE
+handoff_path: handoffs/RELEASE-RIGHTS-LICENSE-GATES-001-2026-12-09-developer-to-auditor-c299bd7f.md
+handoff_blob_sha: d10ffee4d5a4176a34c4bb77c5c1bdd84a571dff
+next_task: >-
+  AUDITOR: independently re-read live main/state, PR #9 full 66-commit diff and exact c299bd7f91aedbfe5b50f992cb1ba84b638a0037; independently review RGL-035 implementation/tests, all retained KEEP/rights/license controls, every exact-head CI job/step and both downloaded non-publishing bundle artifacts/provenance. Reassess RGL-031 through RGL-035 on this SHA and produce a fresh report with P0/P1/P2 evidence, paths/lines, impact, reproduction and closure criteria. Preserve four gates CLOSED_OWNER_ACCEPTED_UNVERIFIED and Android OPEN_PENDING_INDEPENDENT_REVIEW. Do not merge, tag, publish or mark DONE. Hand to independent REVIEWER only if P0/P1 are zero.
