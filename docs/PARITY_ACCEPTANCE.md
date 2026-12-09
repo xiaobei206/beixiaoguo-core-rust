@@ -469,3 +469,80 @@ This is developer evidence only. `AUD-M8-001` and `AUD-M8-004` remain reopened P
 - **Decision: M8 TECHNICAL ACCEPTANCE; PR #8 MERGED; technical status `RELEASE_CANDIDATE`.**
 - **Release remains `BLOCKED_ON_RIGHTS`.** `PM-FIXTURE-029_GLOBAL_AUDIT` remains OPEN pending independent fixture-by-fixture origin/provenance acceptance. `AUD-M0-002_PRE_PUBLIC_RELEASE_RIGHTS_GATE` remains OPEN / NOT APPROVED FOR PUBLIC DISTRIBUTION. Resolved production/build/test dependency licenses, NOTICE/attribution, valid maintainer/source-rights authorization, release workflow, and SHA-256 verification of the actual published AAR, XCFramework, C header, SDK docs and SBOM are still required.
 - No tag, public Release, public SDK asset, source-rights approval or DONE status is authorized by this technical acceptance. The next work item is a separate release-rights/license gate review; no new Milestone branch is authorized by this record.
+
+
+---
+
+## Full-source audit remediation Batch 1 — exact implementation SHA CI evidence — 2026-12-10
+
+This entry records **Developer-side implementation and CI evidence** for the P0/P1 remediation candidate. It is not an independent AUDITOR report, REVIEWER decision, merge authorization, public-release approval, or claim of live-upstream/physical-device validation.
+
+### Identity and scope
+
+- Work item: `FULL-CODE-AUDIT-REMEDIATION-001`.
+- Repository: `xiaobei206/beixiaoguo-core-rust`.
+- Base: `main@ad3fdbad53710750e1bf7476bc66f18fcaf1cd69`.
+- PR: [#11 — fix(core): remediate full-source audit P0/P1 findings](https://github.com/xiaobei206/beixiaoguo-core-rust/pull/11).
+- Work branch: `rotator/full-audit-remediation-20261210`.
+- Exact implementation code SHA exercised by the CI listed below: `bd696f9c01813efa3f4dabf1d883d7a3057988c3`.
+- Code commit sequence: `4633dc05edb2f202c455e03344b66e7d840c4b6a`, `c8887c8ff17c3e50130f2a85b8e7b62cd6dd55c6`, and `bd696f9c01813efa3f4dabf1d883d7a3057988c3`.
+- Final code PR diff at this implementation SHA: 10 paths — 9 Rust source/test paths and deletion of `.github/workflows/rotator-format-m2.yml`.
+- No existing `fixtures/m1`–`fixtures/m8` file, `fixtures/m8/fixture_manifest.json`, or `Cargo.lock` was changed. No public Kotlin/Swift wrapper API was changed.
+- This PR creates neither a tag nor a GitHub Release.
+
+### Implemented audit remediations and regression coverage
+
+| Finding | Implementation in this candidate | Regression coverage |
+|---|---|---|
+| P0-1 | Added header-preserving signed-request execution. Original protocol-owned headers survive; signer-controlled output cannot set protected headers and can replace only non-sensitive matching headers. | Capture transport asserts Cookie, User-Agent, Content-Type, x-ss-stub and signer x-ss-req-ticket all reach the exchange. |
+| P0-2 | Added Legacy signing-family classification for `POST /reading/distribution/short_filter/v1/`. | Short-filter route classification test. |
+| P0-3 | Added `selections_json` ↔ `selectionsJSON` argument alias. | Mobile camelCase argument mapping test. |
+| P0-4 | Deleted `.github/workflows/rotator-format-m2.yml`, which had write permissions and direct push-to-main behavior. | PR file diff confirms deletion; workflow is absent from the PR tree. |
+| P1-1 | Exported and reused the M8 Go-compatible allowlisted guest-cookie merger; removed the stale FFI duplicate. | FFI test covers case-insensitive Set-Cookie, quoted value, empty value, oversize value, valid store-region and preservation of the previous value. |
+| P1-2 | Response cookies merge into the latest locked Profile rather than replacing it with a stale request snapshot. | Stale concurrent snapshot regression confirms a later response without Set-Cookie cannot erase a newer ttreq. |
+| P1-3 | Direct VOD fallback data is wrapped at `data.video_model` when the upstream payload has no video_model envelope. | Direct VOD fallback fixture regression. |
+| P1-4 | Playback signature headers may case-insensitively replace existing non-sensitive headers; protected and duplicate signer headers remain rejected. | Override, protected Cookie and duplicate-name regression test. |
+| P1-5 | Raised the bounded series episode-list maximum from 100 to 2,000. | A 120-episode detail parses; 2,001 episodes are rejected. |
+| P1-6 | Added bounded one-shot recovery to ordinary catalog requests, rebuilds requests after identity rotation, serializes compare-and-replace, reuses the winning identity on concurrent rejection, and suppresses immediate heartbeat after first registration. | First-registration heartbeat, concurrent recovery identity and bounded recovery-path regressions. |
+| P1-7 | Validates callback ABI prefix/version/size before copying the full callback table; Close timeout still closes runtime/host and clears Profile state. | Truncated callback table rejection and Close-timeout cleanup regressions. |
+
+### Exact implementation-SHA CI
+
+All rows below ran against exact code SHA `bd696f9c01813efa3f4dabf1d883d7a3057988c3`, before this evidence-only acceptance-file update.
+
+| Workflow / job | Run / job | Result |
+|---|---|---|
+| Rust Fast CI | [Run 48362654197](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654197) | Completed / success. Format, Clippy (`-D warnings`), workspace Build, workspace Test, unsafe/panic policy, M8 Fixture provenance and Android package contract verifier, cargo-deny advisories/bans/licenses/sources all passed. |
+| Release Core SDK — exact-source checks, parity, headers, docs and SBOM | [Run 48362654447](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654447), job `148513109065` | Completed / success. Workspace Format/Clippy/Build/Test; `verify-m1` through `verify-m8`; dependency advisory/ban/license/source checks; generated C header/ABI; SPDX 2.3 expressions and documents; Release package generator; Android/Gradle license inventory collector; fail-closed release authorization tests; SDK docs, resolved Cargo license inventory and SPDX SBOM all passed. |
+| Release Core SDK — Android AAR | Same run, job `148514885897` | Completed / success. Android AAR build/inspection and resolved Gradle/Maven build dependency and license evidence passed. |
+| Release Core SDK — iOS 15 XCFramework | Same run, job `148514887289` | Completed / success. iOS 15 device/simulator XCFramework build and validation passed; Apple build tool versions recorded. |
+| Release Core SDK — immutable non-publishing bundle | Same run, job `148517567448` | Completed / success. Downloaded the exact-run platform assets, bound the bundle to source/build run, validated package outputs, computed SHA-256 and uploaded the candidate bundle. |
+| Release Core SDK — publish job | Same run, job `148513111963` | Skipped as expected for this non-release PR. No public Release or tag was created. |
+| Mobile Bindings — Android AAR (arm64-v8a + x86_64) | [Run 48362654420](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48362654420), job `148513145560` | Completed / success. Header symbols, native/M8 contract tests, AAR build/inspection, KVM setup, Android Emulator library loading and minified Release AAR smoke, and artifact upload all passed. |
+| Mobile Bindings — iOS 15 XCFramework (device + simulator) | Same run, job `148513146300` | Completed / success. Header symbols, native/M8 contract tests, iOS 15 XCFramework build/inspection, iOS Simulator ABI and client-lifecycle smoke, and artifact upload all passed. |
+
+### Exact-run workflow artifacts
+
+These are GitHub workflow ZIP archive digests, not extracted binary content hashes or published Release asset checksums.
+
+**Mobile Bindings run 48362654420:**
+
+- Android artifact `16313538937`, `beixiaoguo-core-android-aar`, 2,058,206 bytes, archive digest `sha256:7b400dff37b3bd5e96011d601541574cda0ae8c46124e6a87d57b8e08e0b78e4`, created 2026-12-09T17:36:55Z, expires 2026-12-23T17:36:54Z.
+- iOS 15 artifact `16313048245`, `beixiaoguo-core-ios15-xcframework`, 35,397,671 bytes, archive digest `sha256:0497c2aa9ee42e171fcf1dfd0da00f0451eab5aeaf133eccd8f623f163456dc0`, created 2026-12-09T17:45:20Z, expires 2026-12-23T17:44:58Z.
+
+**Release Core SDK run 48362654447:**
+
+- Non-publishing `release-candidate-bundle` artifact `16314422360`, 36,848,059 bytes, archive digest `sha256:1b331d4baeb5a905b0474c76bfe9eb7bd5b587e2d03fbfd657be41d5aaccf464`, created 2026-12-09T17:37:40Z, expires 2027-03-09T17:31:22Z.
+- `release-android-assets` artifact `16315165391`, 2,204,108 bytes, archive digest `sha256:3dc6954aee3277d997ffb2a24b020d5d1b9242aa7d42055cbf7c3697b621e030`.
+- `release-ios-assets` artifact `16313633734`, 34,549,032 bytes, archive digest `sha256:0053f6acc5c74feaf788ab22dfbdccdc983aa377f27b3201232b6425b8ded28e`.
+- `release-metadata` artifact `16314961323`, 93,344 bytes, archive digest `sha256:f20d9eb26896d8c366c27e1757b68f24df8554ad46ba4887f8f76db2403a9143`.
+
+### Verification limits and independent gates
+
+- The execution environment did not provide a local Rust/Cargo toolchain; no local Cargo, Rustfmt, Clippy, Gradle or Xcode run is claimed. The results above are GitHub Actions evidence.
+- Android validation used a CI Android Emulator, not a physical Android handset. iOS validation used CI build/simulator smoke, not a physical iPhone.
+- These checks do not establish live-upstream API compatibility, production credentials/signing, DRM behavior, physical-device playback, production performance/RSS, or source/fixture redistribution rights.
+- **Developer CI status for exact implementation SHA `bd696f9c01813efa3f4dabf1d883d7a3057988c3`: PASS.**
+- **Independent AUDITOR review of this exact SHA: PENDING.**
+- **Independent REVIEWER decision: PENDING.**
+- PR #11 remains Draft/open/unmerged at the time this addendum is authored. No merge, tag, public Release, public SDK asset or DONE status is authorized by this Developer evidence. After this documentation-bearing change is pushed, Rust Fast CI, Release Core SDK and Mobile Bindings CI must be re-checked on the new exact PR head before independent audit/review handoff.
