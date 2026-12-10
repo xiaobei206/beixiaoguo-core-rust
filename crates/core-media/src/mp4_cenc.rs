@@ -325,8 +325,8 @@ pub fn validate_saio_offsets(
         ranges.push(start..end);
     }
     Ok(ranges)
-}
 
+}
 
 /// Decrypts a complete sample in place according to ISO/IEC 23001-7 `cenc` subsample entries.
 ///
@@ -348,8 +348,8 @@ pub fn decrypt_subsample_sample(
     let mut encrypted_bytes = 0u64;
     for subsample in &entry.subsamples {
         let clear = usize::from(subsample.clear_bytes);
-        let encrypted = usize::try_from(subsample.encrypted_bytes)
-            .map_err(|_| MediaError::CounterOverflow)?;
+        let encrypted =
+            usize::try_from(subsample.encrypted_bytes).map_err(|_| MediaError::CounterOverflow)?;
         sample_bytes = sample_bytes
             .checked_add(clear)
             .and_then(|value| value.checked_add(encrypted))
@@ -371,8 +371,8 @@ pub fn decrypt_subsample_sample(
         sample_offset = sample_offset
             .checked_add(usize::from(subsample.clear_bytes))
             .ok_or(MediaError::OutOfBounds)?;
-        let encrypted = usize::try_from(subsample.encrypted_bytes)
-            .map_err(|_| MediaError::CounterOverflow)?;
+        let encrypted =
+            usize::try_from(subsample.encrypted_bytes).map_err(|_| MediaError::CounterOverflow)?;
         let end = sample_offset
             .checked_add(encrypted)
             .ok_or(MediaError::OutOfBounds)?;
@@ -514,7 +514,8 @@ mod tests {
     }
 
     #[test]
-    fn decrypts_subsamples_in_place_and_preserves_clear_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    fn decrypts_subsamples_in_place_and_preserves_clear_bytes()
+    -> Result<(), Box<dyn std::error::Error>> {
         let key = [0x21; 16];
         let iv = [0x43; 8];
         let cipher = CencCipher::new(&key, &iv)?;
@@ -525,8 +526,14 @@ mod tests {
         let entry = SampleEncryptionEntry {
             iv: iv.to_vec(),
             subsamples: vec![
-                SubsampleEncryption { clear_bytes: 3, encrypted_bytes: 21 },
-                SubsampleEncryption { clear_bytes: 2, encrypted_bytes: 5 },
+                SubsampleEncryption {
+                    clear_bytes: 3,
+                    encrypted_bytes: 21,
+                },
+                SubsampleEncryption {
+                    clear_bytes: 2,
+                    encrypted_bytes: 5,
+                },
             ],
         };
         decrypt_subsample_sample(&cipher, &mut sample, &entry)?;
@@ -536,7 +543,10 @@ mod tests {
         let before = malformed.clone();
         let bad_entry = SampleEncryptionEntry {
             iv: iv.to_vec(),
-            subsamples: vec![SubsampleEncryption { clear_bytes: 3, encrypted_bytes: 99 }],
+            subsamples: vec![SubsampleEncryption {
+                clear_bytes: 3,
+                encrypted_bytes: 99,
+            }],
         };
         assert!(decrypt_subsample_sample(&cipher, &mut malformed, &bad_entry).is_err());
         assert_eq!(malformed, before);
