@@ -95,7 +95,13 @@ private func swiftInvokeHostJSON(
         let result = try invoke(context, json)
         let bytes = Array(result.utf8)
         guard bytes.count <= outputCapacity, bytes.count <= 12 * 1024 * 1024 else { return 4 }
-        for (index, byte) in bytes.enumerated() { output[index] = byte }
+        if !bytes.isEmpty {
+            bytes.withUnsafeBufferPointer { source in
+                if let base = source.baseAddress {
+                    output.update(from: base, count: bytes.count)
+                }
+            }
+        }
         outputLength.pointee = bytes.count
         return 0
     } catch {
@@ -191,11 +197,28 @@ public final class BeixiaoguoClient {
                 }
             }
         }
-        let result = try Self.unwrapEnvelope(raw)
-        guard let data = result.data(using: .utf8),
-              let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let value = object["handle"] as? NSNumber,
-              value.uint64Value > 0 else {
+        let rawText = try Self.takeString(raw)
+        let result: String
+        do {
+            result = try Self.unwrapEnvelope(rawText)
+        } catch {
+            Self.closeLeakedHandle(in: rawText)
+            throw error
+        }
+
+        let object: [String: Any]
+        do {
+            guard let data = result.data(using: .utf8),
+                  let parsed = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw BeixiaoguoCoreError(code: "invalid_handle", message: "Core returned an invalid client handle.")
+            }
+            object = parsed
+        } catch {
+            Self.closeLeakedHandle(in: result)
+            throw error
+        }
+        guard let value = object["handle"] as? NSNumber, value.uint64Value > 0 else {
+            Self.closeLeakedHandle(in: result)
             throw BeixiaoguoCoreError(code: "invalid_handle", message: "Core returned an invalid client handle.")
         }
         self.init(handle: value.uint64Value, bridge: NativeClientBridge())
@@ -222,6 +245,19 @@ public final class BeixiaoguoClient {
 
     private static func unwrapEnvelope(_ raw: UnsafeMutablePointer<CChar>?) throws -> String {
         try unwrapEnvelope(takeString(raw))
+    }
+
+    /// Best-effort cleanup if Core created a handle but its create JSON cannot
+    /// be decoded. Only a positive integer "handle" is ever acted on.
+    private static func closeLeakedHandle(in text: String) {
+        guard let key = text.range(of: "\"handle\"") else { return }
+        let tail = text[key.upperBound...]
+        guard let colon = tail.firstIndex(of: ":") else { return }
+        let digitsStart = tail.index(after: colon)
+        let candidate = tail[digitsStart...].drop(while: { $0.isWhitespace })
+        let digits = String(candidate.prefix(while: { $0 >= "0" && $0 <= "9" }))
+        guard let handle = UInt64(digits), handle > 0 else { return }
+        _ = try? NativeClientBridge().close(handle: handle, graceMillis: 0)
     }
 
     private static func unwrapEnvelope(_ text: String) throws -> String {

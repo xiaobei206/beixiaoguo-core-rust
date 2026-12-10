@@ -181,5 +181,63 @@ class ReleaseLicenseCopyTests(unittest.TestCase):
                 os.close(root_fd)
 
 
+    def test_fdopen_owned_descriptor_is_not_closed_again_after_write_failure(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            _package, _source, root_fd = self._fixture(root, b"synthetic")
+            destination = root / "out" / "LICENSE"
+            real_fdopen = MODULE.os.fdopen
+            captured = {"fd": None}
+            explicit_temp_closes = []
+
+            class FailingWriter:
+                def __init__(self, wrapped):
+                    self.wrapped = wrapped
+
+                def __enter__(self):
+                    self.wrapped.__enter__()
+                    return self
+
+                def __exit__(self, exc_type, exc, traceback):
+                    return self.wrapped.__exit__(exc_type, exc, traceback)
+
+                def write(self, _chunk):
+                    raise OSError("synthetic destination write failure")
+
+            def fdopen(fd, mode):
+                if mode != "wb":
+                    return real_fdopen(fd, mode)
+                captured["fd"] = fd
+                return FailingWriter(real_fdopen(fd, mode))
+
+            real_close = os.close
+
+            def tracked_close(fd):
+                if fd == captured["fd"]:
+                    explicit_temp_closes.append(fd)
+                return real_close(fd)
+
+            try:
+                with patch.object(MODULE.os, "fdopen", side_effect=fdopen), patch.object(
+                    MODULE.os, "close", side_effect=tracked_close
+                ):
+                    with self.assertRaisesRegex(OSError, "synthetic destination write failure"):
+                        MODULE.copy_file_beneath(
+                            root_fd, ("LICENSE",), destination,
+                            max_file_bytes=1024, max_total_bytes=1024,
+                        )
+                self.assertEqual(explicit_temp_closes, [])
+                self.assertIsNotNone(captured["fd"])
+                with self.assertRaises(OSError):
+                    os.fstat(captured["fd"])
+                self.assertFalse(destination.exists())
+                self.assertFalse(
+                    list(destination.parent.glob("*.tmp"))
+                    if destination.parent.exists() else []
+                )
+            finally:
+                os.close(root_fd)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

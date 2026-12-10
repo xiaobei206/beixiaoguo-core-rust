@@ -39,7 +39,7 @@ class MinifiedReleaseHostCallbacks : BeixiaoguoHostCallbacks {
         val url = request.optString("url")
         val responseBody = when {
             url.contains("/service/2/device_register/") -> REGISTRATION_RESPONSE
-            url.contains("/service/2/device_activate/") -> "{}"
+            url.contains("/service/2/app_alert_check/") -> "{}"
             else -> SEARCH_RESPONSE
         }
         return JSONObject()

@@ -9,7 +9,15 @@ if [[ -z "$SDK_ROOT" ]]; then
 fi
 NDK_VERSION="${ANDROID_NDK_VERSION:-27.2.12479018}"
 NDK_DIR="$SDK_ROOT/ndk/$NDK_VERSION"
-TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
+case "$(uname -s)" in
+    Darwin) HOST_TAG="darwin-x86_64" ;;
+    Linux) HOST_TAG="linux-x86_64" ;;
+    *)
+        echo "Unsupported host OS for Android NDK: $(uname -s)" >&2
+        exit 2
+        ;;
+esac
+TOOLCHAIN="$NDK_DIR/toolchains/llvm/prebuilt/$HOST_TAG/bin"
 if [[ ! -x "$TOOLCHAIN/aarch64-linux-android24-clang" || ! -x "$TOOLCHAIN/x86_64-linux-android24-clang" ]]; then
     echo "Required Android NDK toolchain was not found at $NDK_DIR." >&2
     exit 2

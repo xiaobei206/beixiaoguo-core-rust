@@ -699,6 +699,9 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
             "The client is closed; admitted C-ABI calls did not drain before the grace deadline.",
         ));
     }
+    // The handle is closed to new calls and the C-ABI call gate has drained.
+    // Clear retained profile state before any subsequent close step can time out.
+    *lock_unpoison(&client.profile) = None;
     let remaining = deadline.saturating_duration_since(Instant::now());
     if !client.runtime.close(remaining) {
         return Err(ApiError::new(
@@ -1683,12 +1686,17 @@ mod tests {
             };
             let created = invoke_create_with_host(valid_device_json(), "", callbacks)?;
             let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+            let client = crate::lookup_client(handle)?;
             let started = Instant::now();
             let result = invoke_close(handle, 40);
             assert!(started.elapsed() < Duration::from_millis(500));
             assert_eq!(
                 result.err().map(|error| error.code),
                 Some("close_timeout".to_owned())
+            );
+            assert!(
+                lock_unpoison(&client.profile).is_none(),
+                "profile state must be cleared even when host Close notification times out"
             );
             close_entered_rx.recv_timeout(Duration::from_secs(1))?;
             assert!(alive.load(Ordering::SeqCst));
