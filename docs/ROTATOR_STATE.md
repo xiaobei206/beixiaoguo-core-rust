@@ -28638,3 +28638,26 @@ This checkpoint records the maintainer's express governance decision and the pro
   - iOS job `148513146300`: header generation, C header symbols and native/M8 contract tests succeeded; iOS 15 XCFramework build/inspection is in progress; simulator ABI/client-lifecycle smoke and artifact upload are still pending.
 - Do not call Mobile Bindings CI successful until iOS job `148513146300` and its simulator smoke/upload complete successfully.
 - `docs/PARITY_ACCEPTANCE.md` remains intentionally not updated yet; wait until the full Mobile Bindings exact-head run succeeds, then add a developer evidence addendum and re-check the resulting documentation-bearing PR head.
+
+
+---
+
+## Live reconciliation — post Batch 1 merge 2722380 (2026-12-10)
+
+This is the current live correction; earlier checkpoints above are historical and must not override these verified GitHub facts.
+
+- Repository: `xiaobei206/beixiaoguo-core-rust`.
+- Current `main` SHA: `2722380afd1fdf8d684fd2441e37ff97658d97a6` (PR #11 merge commit).
+- PR #11 is `CLOSED_MERGED`; candidate head `e4b0f1021446c964c90e4df3d82e1252253c297c`; merge time reported by GitHub: `2026-12-09T18:54:13Z`.
+- Exact candidate CI: Rust Fast run `48368654705` success; Release Core SDK run `48368654711` success (non-publishing job skipped intentionally); Mobile Bindings run `48368654897` success. Post-merge `push` workflows on exact main SHA `2722380afd1fdf8d684fd2441e37ff97658d97a6`: Rust Fast run `48379444602` success and Mobile Bindings run `48379444669` success.
+- No open PRs were returned by GitHub at reconciliation time. `main` branch is not protected (`protected=false)); do not claim otherwise.
+- User-provided Gemini re-review of merged SHA `2722380`: first Batch 1 4 P0 + 7 P1 findings reported fixed, no new P0/P1 regression, M1–M8 fixture hashes unchanged. This is a maintainer-provided external review summary, not a GitHub review submission.
+- Non-blocking follow-ups identified in the Gemini summary: append exact implementation/test/merge evidence to `docs/PARITY_ACCEPTANCE.md`; move `client.profile = None` in `close_client` so runtime-close and host-close timeout paths also clear it.
+- Architecture direction for upcoming post-M8 work: prefer staged zero-new-external-dependency implementation; retain OS-native HTTP/TLS in Android/iOS host; register-envelope fallback may be implemented before making signer optional; do not enable an incomplete signer skeleton; implement and verify CENC core separately from HTTP Range proxy/FFI/mobile bindings; only make sign callback optional after Legacy, MobileSignV3 and PlaybackV5 are ported from the Go baseline and differential tests pass.
+- Go baseline is accessible at `xiaobei206/beixiaoguo-core`, default branch tree SHA `023eb853e2c784ea23429d25418ce1ee5cc5f`; its `internal/v103sign/` tree contains Legacy, V3 and Playback V5 source/tests. The tree SHA above should be re-read from live GitHub before relying on it, because default branch can move.
+- Proposed next work item: `POST-M8-P2-CLEANUP-001`; first active branch only after this checkpoint is verified. Candidate scope should be small P2/cleanup items and current acceptance evidence, with no release/tag.
+- Planned staged follow-ups after the cleanup item (one active branch/PR at a time): (1) built-in registration encoder fallback, preserving existing host callback compatibility and proving byte parity; (2) core-media ISO CENC index/decryption with progressive MP4/fMP4 fixtures and strict resource bounds; (3) rpc-http HEAD/range/cancellation and loopback proxy; (4) FFI and Android/iOS wrappers plus emulator/simulator tests; (5) Go-to-Rust V103 signer port/differential tests, making sign optional only after all families pass. Physical-device playback remains an external acceptance requirement and must never be claimed from CI emulator/simulator evidence.
+- Release/tag/public artifact publishing is not authorized by this checkpoint.
+- Current stage status: `READY_TO_START_POST_M8_P2_CLEANUP`; no active milestone branch and no open PR at reconciliation time.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
