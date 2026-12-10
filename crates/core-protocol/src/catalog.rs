@@ -6817,7 +6817,6 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
             cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
             cover_url: cover,
             episode_count,
-            ..CatalogItem::default()
         });
     }
     for card in detail_cards {
@@ -6851,7 +6850,6 @@ fn append_discover_card(card: &Value, output: &mut Vec<CatalogItem>) -> Result<(
         cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
         cover_url: cover,
         episode_count,
-        ..CatalogItem::default()
     });
     Ok(())
 }
@@ -6881,7 +6879,6 @@ fn append_discover_book(book: &Value, output: &mut Vec<CatalogItem>) -> Result<(
         cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
         cover_url: cover,
         episode_count,
-        ..CatalogItem::default()
     });
     Ok(())
 }
