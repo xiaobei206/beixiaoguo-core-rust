@@ -342,7 +342,7 @@ pub fn decrypt_range<R: Read + Seek, W: Write>(
     while done < len {
         let n = (len - done).min(buffer.len() as u64) as usize;
         source.read_exact(&mut buffer[..n])?;
-        cipher.apply_at(
+        cipher.apply_at_iso23001_7(
             range
                 .start
                 .checked_add(done)
@@ -418,7 +418,7 @@ impl<R: Read + Seek> Read for CencReader<R> {
             return Ok(0);
         }
         self.cipher
-            .apply_at(self.position, &mut out[..n])
+            .apply_at_iso23001_7(self.position, &mut out[..n])
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         self.source_position = at.checked_add(n as u64);
         self.position = self
@@ -454,6 +454,8 @@ mod tests {
     };
     use std::error::Error;
     use std::io::{Cursor, Read, Seek, SeekFrom};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
     const KEY: [u8; 16] = [
         0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xa9, 0xba, 0xcb, 0xdc, 0xed, 0xfe,
         0x0f,
@@ -546,6 +548,42 @@ mod tests {
         assert!(r.seek(SeekFrom::End(1)).is_err());
         Ok(())
     }
+
+    struct CountingCursor {
+        inner: Cursor<Vec<u8>>,
+        seeks: Arc<AtomicUsize>,
+    }
+
+    impl Read for CountingCursor {
+        fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+            self.inner.read(output)
+        }
+    }
+
+    impl Seek for CountingCursor {
+        fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
+            self.seeks.fetch_add(1, Ordering::SeqCst);
+            self.inner.seek(from)
+        }
+    }
+
+    #[test]
+    fn sequential_cenc_reader_reads_do_not_seek_each_chunk() -> Result<(), Box<dyn Error>> {
+        let ciphertext = unhex(CIPHER_HEX)?;
+        let seeks = Arc::new(AtomicUsize::new(0));
+        let source = CountingCursor {
+            inner: Cursor::new(source(&ciphertext)),
+            seeks: Arc::clone(&seeks),
+        };
+        let mut reader = CencReader::new(source, &KEY, &IV, 11, PLAINTEXT.len() as u64, 19)?;
+        assert_eq!(seeks.load(Ordering::SeqCst), 2);
+        let mut plaintext = Vec::new();
+        reader.read_to_end(&mut plaintext)?;
+        assert_eq!(plaintext, PLAINTEXT);
+        assert_eq!(seeks.load(Ordering::SeqCst), 2);
+        Ok(())
+    }
+
     #[test]
     fn parses_nested_boxes_and_rejects_invalid_sizes() -> Result<(), Box<dyn Error>> {
         let bytes = unhex(BOX_HEX)?;

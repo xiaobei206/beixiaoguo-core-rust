@@ -473,13 +473,13 @@ mod tests {
 
     #[test]
     fn parses_saiz_default_and_per_sample_sizes() -> Result<(), Box<dyn std::error::Error>> {
-        let mut payload = vec![0, 0, 0, 0, 0, 0, 0, 3, 4, 5, 6];
+        let payload = vec![0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 5, 6];
         let saiz = box_bytes(b"saiz", &payload);
         let info = parse_saiz(&saiz, 8)?;
         assert_eq!(info.size_for_sample(0), Some(4));
         assert_eq!(info.size_for_sample(2), Some(6));
         assert_eq!(info.size_for_sample(3), None);
-        payload = vec![0, 0, 0, 0, 12, 0, 0, 0, 2];
+        let payload = vec![0, 0, 0, 0, 12, 0, 0, 0, 2];
         let saiz = box_bytes(b"saiz", &payload);
         let info = parse_saiz(&saiz, 8)?;
         assert_eq!(info.size_for_sample(1), Some(12));
