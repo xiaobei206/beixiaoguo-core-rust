@@ -261,7 +261,7 @@ impl MediaSource for HostMediaSource {
                 transport: Arc::clone(&self.transport),
                 upstream_url: self.upstream_url.clone(),
                 timeout_ms: Arc::clone(&self.timeout_ms),
-                cancellation: context.cancellation_token(),
+                cancellation: context.cancellation_token().clone(),
                 length,
                 position: 0,
             }),
