@@ -63,7 +63,7 @@ fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
         ) => Some(SigningFamily::Legacy),
         ("POST", "/novel/player/album_detail/v1/")
         | ("POST", "/reading/distribution/category/landpage/v1/")
-        | ("POST", "/reading/distribution/short_filter/v1/") => Some(SigningFamily::Legacy),
+        => Some(SigningFamily::Legacy),
         _ => None,
     }
 }
@@ -570,7 +570,7 @@ mod tests {
         profile.install_id = "synthetic-install-id".to_owned();
         let request = HttpRequest {
             method: "POST".to_owned(),
-            url: "https://api.example.invalid/reading/distribution/short_filter/v1/?ts=1796382733&_rticket=1796382733456".to_owned(),
+            url: "https://api.example.invalid/reading/distribution/category/landpage/v1/?ts=1796382733&_rticket=1796382733456".to_owned(),
             headers: vec![
                 ("User-Agent".to_owned(), "synthetic-agent".to_owned()),
                 ("Content-Type".to_owned(), "application/json".to_owned()),
@@ -618,7 +618,7 @@ mod tests {
         assert_eq!(
             classify_signing_family(
                 "POST",
-                "https://api.example.invalid/reading/distribution/short_filter/v1/?ts=1796382733&_rticket=1796382733456"
+                "https://api.example.invalid/reading/distribution/category/landpage/v1/?ts=1796382733&_rticket=1796382733456"
             ),
             Some(SigningFamily::Legacy)
         );

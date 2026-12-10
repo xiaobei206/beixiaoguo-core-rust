@@ -1000,7 +1000,7 @@ fn verify_m3_person_filter(
         || !panel_request.signed
         || !panel_request
             .url
-            .starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?")
+            .starts_with("https://filter.example.invalid/reading/distribution/category/landpage/v1/?")
     {
         return Err(
             "M3 short-filter selector request did not use its independent distribution origin"
@@ -1034,7 +1034,7 @@ fn verify_m3_person_filter(
     )?;
     if !content_request
         .url
-        .starts_with("https://filter.example.invalid/reading/distribution/short_filter/v1/?")
+        .starts_with("https://filter.example.invalid/reading/distribution/category/landpage/v1/?")
     {
         return Err("M3 short-filter content route did not use distribution origin".into());
     }

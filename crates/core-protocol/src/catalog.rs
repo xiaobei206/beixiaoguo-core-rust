@@ -961,10 +961,10 @@ impl V103CatalogProtocol {
             ("channel".to_owned(), d.channel.clone()),
             ("aid".to_owned(), "8662".to_owned()),
             ("app_name".to_owned(), "novelread".to_owned()),
-            ("version_code".to_owned(), "73932".to_owned()),
-            ("version_name".to_owned(), "7.3.9.32".to_owned()),
-            ("manifest_version_code".to_owned(), "73932".to_owned()),
-            ("update_version_code".to_owned(), "73932".to_owned()),
+            ("version_code".to_owned(), "74332".to_owned()),
+            ("version_name".to_owned(), "7.4.3.32".to_owned()),
+            ("manifest_version_code".to_owned(), "74332".to_owned()),
+            ("update_version_code".to_owned(), "74332".to_owned()),
             ("resolution".to_owned(), d.resolution.clone()),
             ("dpi".to_owned(), d.dpi.to_string()),
             ("device_type".to_owned(), d.model.clone()),
@@ -975,7 +975,7 @@ impl V103CatalogProtocol {
             ("ac".to_owned(), "wifi".to_owned()),
             ("host_abi".to_owned(), "arm64-v8a".to_owned()),
             ("dragon_device_type".to_owned(), kind.0.to_owned()),
-            ("pv_player".to_owned(), "73932".to_owned()),
+            ("pv_player".to_owned(), "74332".to_owned()),
             ("compliance_status".to_owned(), "0".to_owned()),
             ("need_personal_recommend".to_owned(), "1".to_owned()),
             ("player_so_load".to_owned(), "1".to_owned()),
@@ -1024,7 +1024,7 @@ impl V103CatalogProtocol {
             .join("&");
         let url = format!("{origin}{SHORT_RANK_PATH}?{query}");
         let user_agent = format!(
-            "com.phoenix.read/73932 (Linux; U; Android {}; zh_CN; {}; Build/{};tt-ok/3.12.13.20)",
+            "com.phoenix.read/74332 (Linux; U; Android {}; zh_CN; {}; Build/{};tt-ok/3.12.13.20)",
             d.os_version, d.model, d.build
         );
         let mut headers = vec![

@@ -1007,7 +1007,14 @@ pub fn parse_v103_playback_response(
     let duration_seconds = model
         .get("video_duration")
         .and_then(Value::as_f64)
-        .map(|value| value.round() as i32)
+        .map(|value| {
+            let rounded = value.round();
+            if !rounded.is_finite() || rounded < i32::MIN as f64 || rounded > i32::MAX as f64 {
+                return Err(PlaybackError::InvalidResponse);
+            }
+            Ok(rounded as i32)
+        })
+        .transpose()?
         .unwrap_or(0);
     let expires_at = parse_expiry(model.get("url_expire").or_else(|| model.get("expire_time")))?;
 
@@ -1205,9 +1212,9 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     let backup_url = ["backup_url", "backup_url_1", "backup_url_2", "m3u8"]
         .iter()
         .map(|key| string_field(object, key))
-        .find(|candidate| !candidate.is_empty() && valid_media_url(candidate) && *candidate != url)
-        .unwrap_or_default()
-        .to_owned();
+        .filter_map(|candidate| decode_media_url(candidate))
+        .find(|candidate| !candidate.is_empty() && candidate != &url)
+        .unwrap_or_default();
     let encrypt_info = object.get("encrypt_info");
     let info_object = encrypt_info.and_then(Value::as_object);
     let encryption = info_object
@@ -1250,8 +1257,10 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         definition,
         quality,
         codec,
-        width: pick_i64("vwidth", "vwidth") as i32,
-        height: pick_i64("vheight", "vheight") as i32,
+        width: i32::try_from(pick_i64("vwidth", "vwidth"))
+            .map_err(|_| PlaybackError::InvalidResponse)?,
+        height: i32::try_from(pick_i64("vheight", "vheight"))
+            .map_err(|_| PlaybackError::InvalidResponse)?,
         bitrate: pick_i64("bitrate", "bitrate"),
         size: pick_i64("size", "size"),
         url,
@@ -1271,9 +1280,32 @@ fn first_valid_url(object: &Value, keys: &[&str]) -> String {
     };
     keys.iter()
         .map(|key| fields.get(*key).and_then(Value::as_str).unwrap_or_default())
-        .find(|candidate| valid_media_url(candidate))
+        .filter_map(|candidate| decode_media_url(candidate))
+        .next()
         .unwrap_or_default()
-        .to_owned()
+}
+
+fn decode_media_url(candidate: &str) -> Option<String> {
+    if valid_media_url(candidate) {
+        return Some(candidate.to_owned());
+    }
+    // Bound allocation before decoding, accept both RFC 4648 alphabets, and normalize missing padding.
+    if candidate.is_empty() || candidate.len() > 10_924 {
+        return None;
+    }
+    let mut encoded = candidate.replace('-', "+").replace('_', "/");
+    if encoded.len() % 4 == 1 {
+        return None;
+    }
+    while encoded.len() % 4 != 0 {
+        encoded.push('=');
+    }
+    let decoded = decode_standard_base64(&encoded).ok()?;
+    if decoded.is_empty() || decoded.len() > 8192 {
+        return None;
+    }
+    let decoded = std::str::from_utf8(&decoded).ok()?;
+    valid_media_url(decoded).then(|| decoded.to_owned())
 }
 
 fn valid_media_url(raw: &str) -> bool {
@@ -2143,4 +2175,22 @@ mod tests {
         assert!(!raw.to_ascii_lowercase().contains("cookie"));
         Ok(())
     }
+
+    #[test]
+    fn first_valid_url_decodes_bounded_base64_stream_urls() {
+        let encoded = serde_json::json!({
+            "main_url": "aHR0cHM6Ly9tZWRpYS5pbnZhbGlkL21haW4ubXA0",
+            "backup_url_1": "https://media.invalid/backup.mp4"
+        });
+        assert_eq!(
+            super::first_valid_url(&encoded, &["main_url", "backup_url_1"]),
+            "https://media.invalid/main.mp4"
+        );
+        let oversized = serde_json::json!({
+            "main_url": "A".repeat(10_925),
+            "backup_url_1": "javascript:alert(1)"
+        });
+        assert!(super::first_valid_url(&oversized, &["main_url", "backup_url_1"]).is_empty());
+    }
+
 }
