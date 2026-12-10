@@ -2,7 +2,7 @@ use aes::Aes128;
 use cbc::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
 use core_model::DeviceProfile;
 use core_protocol::{
-    DeviceProtocol, HttpRequest, RegistrationEnvelopeEncoder, V103DeviceProtocol,
+    DeviceProtocol, HttpRequest, V103DeviceProtocol,
     V103RegistrationEnvelopeEncoder,
 };
 use flate2::read::GzDecoder;
