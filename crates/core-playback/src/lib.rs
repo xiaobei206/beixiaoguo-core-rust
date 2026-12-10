@@ -1217,7 +1217,7 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     let backup_url = ["backup_url", "backup_url_1", "backup_url_2", "m3u8"]
         .iter()
         .map(|key| string_field(object, key))
-        .filter_map(|candidate| decode_media_url(candidate))
+        .filter_map(decode_media_url)
         .find(|candidate| !candidate.is_empty() && candidate != &url)
         .unwrap_or_default();
     let encrypt_info = object.get("encrypt_info");
@@ -1285,7 +1285,7 @@ fn first_valid_url(object: &Value, keys: &[&str]) -> String {
     };
     keys.iter()
         .map(|key| fields.get(*key).and_then(Value::as_str).unwrap_or_default())
-        .filter_map(|candidate| decode_media_url(candidate))
+        .filter_map(decode_media_url)
         .next()
         .unwrap_or_default()
 }
