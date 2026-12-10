@@ -1084,6 +1084,17 @@ mod registration_encoder_fallback_tests {
         1
     }
 
+    unsafe extern "C" fn failing_registration_json(
+        _context: *mut c_void,
+        _input: *const u8,
+        _input_len: usize,
+        _output: *mut u8,
+        _output_capacity: usize,
+        _output_len: *mut usize,
+    ) -> i32 {
+        6
+    }
+
     unsafe extern "C" fn registration_encoder_callback(
         _context: *mut c_void,
         input: *const u8,
@@ -1186,6 +1197,21 @@ mod registration_encoder_fallback_tests {
         assert!(heartbeat.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
 
         finish_host(&host);
+
+        // Mobile bridges can supply a callback that reports the standard unavailable
+        // status when an optional override is not implemented.
+        let host = test_host(Some(unavailable_json))?;
+        let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
+        assert_eq!(
+            encoder.encode_registration(&anonymous, timestamp)?,
+            builtin.encode_registration(&anonymous, timestamp)?
+        );
+        assert_eq!(
+            encoder.encode_heartbeat(&registered, timestamp)?,
+            builtin.encode_heartbeat(&registered, timestamp)?
+        );
+        assert_eq!(encoder.x_ss_stub(&registration)?, builtin.x_ss_stub(&registration)?);
+        finish_host(&host);
         Ok(())
     }
 
@@ -1214,7 +1240,7 @@ mod registration_encoder_fallback_tests {
     #[test]
     fn configured_registration_callback_errors_are_not_hidden_by_fallback()
     -> Result<(), Box<dyn std::error::Error>> {
-        let host = test_host(Some(unavailable_json))?;
+        let host = test_host(Some(failing_registration_json))?;
         let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
         let anonymous = test_profile(false)?;
 

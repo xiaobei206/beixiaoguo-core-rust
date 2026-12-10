@@ -25,7 +25,7 @@ private class JniClientBridge : ClientBridge {
 interface BeixiaoguoHostCallbacks {
     fun exchange(requestJSON: String): String
     fun sign(signingJSON: String): String
-    fun registrationEncode(encodingJSON: String): String
+    fun registrationEncode(encodingJSON: String): String? = null
     fun cancelAll()
     fun close()
 }

@@ -47,14 +47,14 @@ public struct BeixiaoguoCoreError: Error, CustomStringConvertible {
 public struct BeixiaoguoHostCallbacks {
     public let exchange: (String) throws -> String
     public let sign: (String) throws -> String
-    public let registrationEncode: (String) throws -> String
+    public let registrationEncode: ((String) throws -> String)?
     public let cancelAll: () -> Void
     public let close: () -> Void
 
     public init(
         exchange: @escaping (String) throws -> String,
         sign: @escaping (String) throws -> String,
-        registrationEncode: @escaping (String) throws -> String,
+        registrationEncode: ((String) throws -> String)? = nil,
         cancelAll: @escaping () -> Void = {},
         close: @escaping () -> Void = {}
     ) {
@@ -175,7 +175,7 @@ public final class BeixiaoguoClient {
                 context: opaque,
                 exchange: bxgSwiftHostExchange,
                 sign: bxgSwiftHostSign,
-                registration_encode: bxgSwiftHostRegistration,
+                registration_encode: hostCallbacks.registrationEncode == nil ? nil : bxgSwiftHostRegistration,
                 cancel_all: bxgSwiftHostCancel,
                 close: bxgSwiftHostClose
             )
