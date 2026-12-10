@@ -28740,3 +28740,23 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - Current stage status: `REGISTRATION_ENCODER_FALLBACK_CI_IN_PROGRESS`.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+
+---
+
+## Live reconciliation — PR #13 registration fallback exact-head CI green (2026-12-10)
+
+- Repository `main` remains `6cfb5565b407f86ff5cced82a3acd6b1740476d2`; this work has not been merged.
+- PR #13: https://github.com/xiaobei206/beixiaoguo-core-rust/pull/13 — open, Ready for Review, unmerged, base `main`; exact candidate HEAD `4d26ac1ae9c176866bb3b436bc51504ae709f6b7`.
+- All three exact-head pull-request workflows completed/success:
+  - Rust Fast CI [48537397143](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48537397143).
+  - Mobile Bindings CI [48537397205](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48537397205), including Android AAR/emulator smoke and iOS 15 XCFramework/simulator ABI and lifecycle smoke.
+  - Release Core SDK [48537397135](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48537397135), including exact-source/M1–M8/header/SPDX/SBOM validation, Android/iOS asset builds, and complete non-publishing candidate bundle validation. Publishing job was skipped as expected; no Release/tag/public package publication occurred.
+- Pinned Go Core checkpoint `b4e4685d1f41246b2d418c68322853c4b88a3541` differential gate passed for both registration and heartbeat: HTTP method, URL, selected protocol headers, per-body `X-SS-STUB`, envelope integrity, gzip decoding and full decrypted JSON bytes match.
+- Raw encrypted body bytes are **not** byte-for-byte identical: valid gzip byte streams differ between Go and Rust. Registration Go/Rust SHA-256: `4c8583d95d5d1310a8ad11a75a0d3f3522ef624e9f229b86dc734b3909907849` / `c7837d93ca8933f4311e8ca210be34d5a2176d601efd1c1a3a9e7baf4bb08254`; heartbeat Go/Rust SHA-256: `8e751ff2f4cab47aa25159472db9bb15bec5aeb0fafad2bddc190f249b7fdf11` / `54c30c392e4d1b1f28f8e78ac9d74f82e2283d184b4a8109cff1746a1fb07ba0`. Each body-specific stub validates against its own request. Do not state raw ciphertext equality.
+- Synthetic comparison profile is under `tools/v103-registration-parity/`, outside the fixture corpus. Existing `fixtures/m1`–`fixtures/m8` content and pinned M8 hashes remain unchanged.
+- Boundaries retained: host HTTP/TLS remains host-owned; signing callback remains required; no CENC/Range proxy changes. No merge/release authorization has been exercised.
+- PR has been marked Ready for Review. No independent Gemini audit is recorded yet; the exact candidate above is ready for the user-requested Gemini review.
+- Current stage status: `REGISTRATION_ENCODER_FALLBACK_CI_GREEN_AWAITING_GEMINI_AUDIT`.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
