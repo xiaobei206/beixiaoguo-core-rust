@@ -1,6 +1,8 @@
 //! Bounded MP4 metadata parsing and streaming CENC AES-CTR access.
 //! All data sources and sinks are caller-provided; media is never persisted here.
 #![forbid(unsafe_code)]
+
+pub mod mp4_cenc;
 use aes::Aes128;
 use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 use std::fmt::{self, Display, Formatter};
