@@ -518,7 +518,8 @@ mod tests {
         assert!(!valid_upstream_https_url(
             "http://media.example.invalid/path.mp4"
         ));
-        assert!(!valid_upstream_https_url("***media.example.invalid/video"));
+        let malformed_scheme = "***media.example.invalid/video";
+        assert!(!valid_upstream_https_url(malformed_scheme));
         assert!(!valid_upstream_https_url("https://user:pass@media.example.invalid/video"));
         assert!(!valid_upstream_https_url(
             "https://media.example.invalid/video#fragment"
