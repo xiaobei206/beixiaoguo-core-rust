@@ -9994,7 +9994,6 @@ fn validate_person_works_items(items: &[CatalogPersonWork]) -> Result<(), CoreEr
     Ok(())
 }
 
-
 #[cfg(test)]
 mod post_m8_query_escape_regressions {
     use super::*;
@@ -10027,7 +10026,10 @@ mod post_m8_query_escape_regressions {
         let mut items = Vec::new();
         append_discover_video(&valid, &mut items)?;
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].cover_expires_at, cover_expiry(cover).ok_or("missing parsed expiry")?);
+        assert_eq!(
+            items[0].cover_expires_at,
+            cover_expiry(cover).ok_or("missing parsed expiry")?
+        );
         assert_eq!(items[0].episode_count, 2);
         Ok(())
     }

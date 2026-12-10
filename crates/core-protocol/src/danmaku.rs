@@ -940,7 +940,6 @@ fn protocol(op: &str) -> CoreError {
     CoreError::new(ErrorCode::Protocol, op)
 }
 
-
 #[cfg(test)]
 mod post_m8_query_escape_regressions {
     use super::encode_component;
