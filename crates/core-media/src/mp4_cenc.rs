@@ -58,16 +58,12 @@ impl AuxiliaryInfoSizes {
 }
 
 /// Parses a complete sinf box and validates that schm explicitly selects cenc.
-pub fn parse_sinf(
-    bytes: &[u8],
-    limits: &MediaLimits,
-) -> Result<CencProtectionInfo, MediaError> {
+pub fn parse_sinf(bytes: &[u8], limits: &MediaLimits) -> Result<CencProtectionInfo, MediaError> {
     let tree = parse_box_tree(bytes, limits)?;
     if tree.len() != 1 || tree[0].kind != *b"sinf" {
         return Err(MediaError::InvalidBox("expected one sinf box"));
     }
-    let frma = find_box(&tree, *b"frma")
-        .ok_or(MediaError::InvalidBox("missing frma box"))?;
+    let frma = find_box(&tree, *b"frma").ok_or(MediaError::InvalidBox("missing frma box"))?;
     let frma_payload = payload(bytes, frma)?;
     if frma_payload.len() != 4 {
         return Err(MediaError::InvalidBox("invalid frma payload"));
@@ -75,8 +71,7 @@ pub fn parse_sinf(
     let mut original_format = [0u8; 4];
     original_format.copy_from_slice(frma_payload);
 
-    let schm = find_box(&tree, *b"schm")
-        .ok_or(MediaError::InvalidBox("missing schm box"))?;
+    let schm = find_box(&tree, *b"schm").ok_or(MediaError::InvalidBox("missing schm box"))?;
     let schm_payload = payload(bytes, schm)?;
     if schm_payload.len() != 12 || schm_payload[0] != 0 || read_u24(&schm_payload[1..4])? != 0 {
         return Err(MediaError::InvalidBox("invalid schm full-box header"));
@@ -84,16 +79,15 @@ pub fn parse_sinf(
     let mut scheme_type = [0u8; 4];
     scheme_type.copy_from_slice(&schm_payload[4..8]);
     if scheme_type != *b"cenc" {
-        return Err(MediaError::InvalidBox("only cenc AES-CTR scheme is supported"));
+        return Err(MediaError::InvalidBox(
+            "only cenc AES-CTR scheme is supported",
+        ));
     }
     let scheme_version = read_u32(&schm_payload[8..12])?;
 
-    let tenc = find_box(&tree, *b"tenc")
-        .ok_or(MediaError::InvalidBox("missing tenc box"))?;
+    let tenc = find_box(&tree, *b"tenc").ok_or(MediaError::InvalidBox("missing tenc box"))?;
     let tenc_payload = payload(bytes, tenc)?;
-    if tenc_payload.len() < 23 || tenc_payload[0] > 1
-        || read_u24(&tenc_payload[1..4])? != 0
-    {
+    if tenc_payload.len() < 23 || tenc_payload[0] > 1 || read_u24(&tenc_payload[1..4])? != 0 {
         return Err(MediaError::InvalidBox("invalid tenc full-box header"));
     }
     let version = tenc_payload[0];
@@ -107,7 +101,9 @@ pub fn parse_sinf(
         (pattern >> 4, pattern & 0x0f)
     };
     if crypt_byte_block != 0 || skip_byte_block != 0 {
-        return Err(MediaError::InvalidBox("cenc must not use a crypt/skip pattern"));
+        return Err(MediaError::InvalidBox(
+            "cenc must not use a crypt/skip pattern",
+        ));
     }
     let is_protected = match tenc_payload[5] {
         0 => false,
@@ -186,9 +182,12 @@ pub fn parse_senc(
             if protection.default_iv_size != 0 {
                 take(value, &mut cursor, usize::from(protection.default_iv_size))?.to_vec()
             } else {
-                protection.constant_iv.clone().ok_or(MediaError::InvalidBox(
-                    "protected senc sample has no IV source",
-                ))?
+                protection
+                    .constant_iv
+                    .clone()
+                    .ok_or(MediaError::InvalidBox(
+                        "protected senc sample has no IV source",
+                    ))?
             }
         } else {
             Vec::new()
@@ -199,9 +198,11 @@ pub fn parse_senc(
             if sub_count > MAX_CENC_SUBSAMPLES_PER_SAMPLE {
                 return Err(MediaError::LimitExceeded("senc subsample count"));
             }
-            let table_bytes = sub_count.checked_mul(6)
+            let table_bytes = sub_count
+                .checked_mul(6)
                 .ok_or(MediaError::LimitExceeded("senc subsample table"))?;
-            let end = cursor.checked_add(table_bytes)
+            let end = cursor
+                .checked_add(table_bytes)
                 .ok_or(MediaError::InvalidBox("senc table offset overflow"))?;
             if end > value.len() {
                 return Err(MediaError::InvalidBox("truncated senc subsample table"));
@@ -210,7 +211,10 @@ pub fn parse_senc(
             for _ in 0..sub_count {
                 let clear_bytes = read_u16(take(value, &mut cursor, 2)?)?;
                 let encrypted_bytes = read_u32(take(value, &mut cursor, 4)?)?;
-                subsamples.push(SubsampleEncryption { clear_bytes, encrypted_bytes });
+                subsamples.push(SubsampleEncryption {
+                    clear_bytes,
+                    encrypted_bytes,
+                });
             }
         }
         entries.push(SampleEncryptionEntry { iv, subsamples });
@@ -251,7 +255,11 @@ pub fn parse_saiz(bytes: &[u8], max_samples: usize) -> Result<AuxiliaryInfoSizes
     if cursor != value.len() {
         return Err(MediaError::InvalidBox("trailing saiz bytes"));
     }
-    Ok(AuxiliaryInfoSizes { default_sample_info_size, sample_count, sample_info_sizes })
+    Ok(AuxiliaryInfoSizes {
+        default_sample_info_size,
+        sample_count,
+        sample_info_sizes,
+    })
 }
 
 /// Parses every saio offset. No "first offset only" shortcut is permitted.
@@ -275,7 +283,8 @@ pub fn parse_saio_offsets(bytes: &[u8]) -> Result<Vec<u64>, MediaError> {
         return Err(MediaError::LimitExceeded("saio offset count"));
     }
     let width = if value[0] == 0 { 4 } else { 8 };
-    let table_bytes = count.checked_mul(width)
+    let table_bytes = count
+        .checked_mul(width)
         .ok_or(MediaError::LimitExceeded("saio offset table"))?;
     if value.len().checked_sub(cursor) != Some(table_bytes) {
         return Err(MediaError::InvalidBox("invalid saio offset table length"));
@@ -304,8 +313,11 @@ pub fn validate_saio_offsets(
     }
     let mut ranges = Vec::with_capacity(offsets.len());
     for offset in offsets {
-        let start = base_offset.checked_add(*offset).ok_or(MediaError::OutOfBounds)?;
-        let end = start.checked_add(minimum_bytes_at_each_offset)
+        let start = base_offset
+            .checked_add(*offset)
+            .ok_or(MediaError::OutOfBounds)?;
+        let end = start
+            .checked_add(minimum_bytes_at_each_offset)
             .ok_or(MediaError::OutOfBounds)?;
         if start > file_length || end > file_length {
             return Err(MediaError::OutOfBounds);
@@ -329,7 +341,9 @@ fn one_box(bytes: &[u8], expected: [u8; 4]) -> Result<BoxInfo, MediaError> {
     if tree.len() != 1 || tree[0].kind != expected {
         return Err(MediaError::InvalidBox("unexpected top-level CENC box"));
     }
-    tree.into_iter().next().ok_or(MediaError::InvalidBox("missing CENC box"))
+    tree.into_iter()
+        .next()
+        .ok_or(MediaError::InvalidBox("missing CENC box"))
 }
 
 fn find_box(nodes: &[BoxInfo], kind: [u8; 4]) -> Option<&BoxInfo> {
@@ -345,21 +359,25 @@ fn find_box(nodes: &[BoxInfo], kind: [u8; 4]) -> Option<&BoxInfo> {
 }
 
 fn payload<'a>(bytes: &'a [u8], info: &BoxInfo) -> Result<&'a [u8], MediaError> {
-    bytes.get(info.payload_range.clone())
+    bytes
+        .get(info.payload_range.clone())
         .ok_or(MediaError::InvalidBox("CENC payload outside input"))
 }
 
 fn take<'a>(bytes: &'a [u8], cursor: &mut usize, count: usize) -> Result<&'a [u8], MediaError> {
-    let end = cursor.checked_add(count)
+    let end = cursor
+        .checked_add(count)
         .ok_or(MediaError::InvalidBox("CENC cursor overflow"))?;
-    let value = bytes.get(*cursor..end)
+    let value = bytes
+        .get(*cursor..end)
         .ok_or(MediaError::InvalidBox("truncated CENC field"))?;
     *cursor = end;
     Ok(value)
 }
 
 fn read_u16(bytes: &[u8]) -> Result<u16, MediaError> {
-    let value: [u8; 2] = bytes.try_into()
+    let value: [u8; 2] = bytes
+        .try_into()
         .map_err(|_| MediaError::InvalidBox("invalid u16 field"))?;
     Ok(u16::from_be_bytes(value))
 }
@@ -372,13 +390,15 @@ fn read_u24(bytes: &[u8]) -> Result<u32, MediaError> {
 }
 
 fn read_u32(bytes: &[u8]) -> Result<u32, MediaError> {
-    let value: [u8; 4] = bytes.try_into()
+    let value: [u8; 4] = bytes
+        .try_into()
         .map_err(|_| MediaError::InvalidBox("invalid u32 field"))?;
     Ok(u32::from_be_bytes(value))
 }
 
 fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
-    let value: [u8; 8] = bytes.try_into()
+    let value: [u8; 8] = bytes
+        .try_into()
         .map_err(|_| MediaError::InvalidBox("invalid u64 field"))?;
     Ok(u64::from_be_bytes(value))
 }
@@ -386,7 +406,7 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CencProtectionInfo, parse_saio_offsets, parse_senc, parse_sinf, parse_saiz,
+        CencProtectionInfo, parse_saio_offsets, parse_saiz, parse_senc, parse_sinf,
         validate_saio_offsets,
     };
     use crate::{MediaError, MediaLimits};
@@ -460,10 +480,14 @@ mod tests {
     }
 
     #[test]
-    fn validates_every_saio_offset_and_rejects_out_of_range_later_offset() -> Result<(), Box<dyn std::error::Error>> {
+    fn validates_every_saio_offset_and_rejects_out_of_range_later_offset()
+    -> Result<(), Box<dyn std::error::Error>> {
         let offsets = parse_saio_offsets(&saio_box(&[16, 30]))?;
         assert_eq!(offsets, vec![16, 30]);
-        assert_eq!(validate_saio_offsets(100, 138, &offsets, 8)?, vec![116..124, 130..138]);
+        assert_eq!(
+            validate_saio_offsets(100, 138, &offsets, 8)?,
+            vec![116..124, 130..138]
+        );
         assert!(matches!(
             validate_saio_offsets(100, 137, &offsets, 8),
             Err(MediaError::OutOfBounds)
@@ -490,9 +514,15 @@ mod tests {
     fn rejects_senc_count_and_trailing_bytes() -> Result<(), Box<dyn std::error::Error>> {
         let info = parse_sinf(&protected_sinf(b"cenc", 8), &MediaLimits::default())?;
         let excessive = senc_box(&[], 0, 9);
-        assert!(matches!(parse_senc(&excessive, &info, 8), Err(MediaError::LimitExceeded(_))));
+        assert!(matches!(
+            parse_senc(&excessive, &info, 8),
+            Err(MediaError::LimitExceeded(_))
+        ));
         let trailing = senc_box(&[1, 2, 3, 4, 5, 6, 7, 8, 0], 0, 1);
-        assert!(matches!(parse_senc(&trailing, &info, 8), Err(MediaError::InvalidBox(_))));
+        assert!(matches!(
+            parse_senc(&trailing, &info, 8),
+            Err(MediaError::InvalidBox(_))
+        ));
         Ok(())
     }
 

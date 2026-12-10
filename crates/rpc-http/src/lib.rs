@@ -281,7 +281,9 @@ impl RpcServer {
                                     );
                                 });
                             match result {
-                                Ok(handle) => workers.push((handle, worker_context, shutdown_stream)),
+                                Ok(handle) => {
+                                    workers.push((handle, worker_context, shutdown_stream))
+                                }
                                 Err(_) => {
                                     // The failed spawn drops the captured lease,
                                     // returning the operation slot immediately.

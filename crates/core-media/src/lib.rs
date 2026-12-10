@@ -454,8 +454,8 @@ mod tests {
     };
     use std::error::Error;
     use std::io::{Cursor, Read, Seek, SeekFrom};
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     const KEY: [u8; 16] = [
         0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xa9, 0xba, 0xcb, 0xdc, 0xed, 0xfe,
         0x0f,

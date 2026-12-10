@@ -1022,5 +1022,4 @@ mod tests {
         assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
         Ok(())
     }
-
 }
