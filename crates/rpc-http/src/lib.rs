@@ -9,7 +9,7 @@
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
@@ -238,7 +238,7 @@ impl RpcServer {
         let listener = self.listener.try_clone()?;
         let bind_address = listener.local_addr()?;
         let capability = self.capability;
-        let mut workers: Vec<(JoinHandle<()>, OperationContext)> = Vec::new();
+        let mut workers: Vec<(JoinHandle<()>, OperationContext, TcpStream)> = Vec::new();
         let mut worker_failed = false;
         let mut accept_error: Option<io::Error> = None;
 
@@ -250,6 +250,13 @@ impl RpcServer {
                         let _ = write_error(&mut stream, 500, "connection_setup_failed", None);
                         continue;
                     }
+                    let shutdown_stream = match stream.try_clone() {
+                        Ok(clone) => clone,
+                        Err(_) => {
+                            let _ = write_error(&mut stream, 500, "connection_setup_failed", None);
+                            continue;
+                        }
+                    };
                     match runtime.begin_operation() {
                         Ok(lease) => {
                             let context = lease.context();
@@ -274,7 +281,7 @@ impl RpcServer {
                                     );
                                 });
                             match result {
-                                Ok(handle) => workers.push((handle, worker_context)),
+                                Ok(handle) => workers.push((handle, worker_context, shutdown_stream)),
                                 Err(_) => {
                                     // The failed spawn drops the captured lease,
                                     // returning the operation slot immediately.
@@ -300,10 +307,11 @@ impl RpcServer {
             }
         }
 
-        for (_, context) in &workers {
+        for (_, context, socket) in &workers {
             context.cancel();
+            let _ = socket.shutdown(Shutdown::Both);
         }
-        for (handle, _) in workers {
+        for (handle, _, _) in workers {
             if handle.join().is_err() {
                 worker_failed = true;
             }
@@ -436,7 +444,7 @@ fn read_request(
     let version = request_parts.next().ok_or(RpcError::InvalidRequest)?;
     if request_parts.next().is_some()
         || !matches!(version, "HTTP/1.0" | "HTTP/1.1")
-        || !matches!(method, "GET" | "POST")
+        || !matches!(method, "GET" | "HEAD" | "POST")
         || !path.starts_with('/')
         || path.contains('?')
         || path.contains('#')
@@ -479,7 +487,7 @@ fn read_request(
             .map_err(|_| RpcError::InvalidRequest)?,
         None => 0,
     };
-    if content_length > options.max_body_bytes {
+    if content_length > options.max_body_bytes || (method == "HEAD" && content_length != 0) {
         return Err(RpcError::InvalidRequest);
     }
     let mut body = bytes[header_end..].to_vec();
@@ -532,8 +540,13 @@ fn handle_connection(
         write_error(&mut stream, 403, "forbidden_host_or_origin", None)?;
         return Ok(());
     }
-    if request.method == "GET" && request.path == "/healthz" {
-        return write_json(&mut stream, 200, json!({"ok": true}));
+    if matches!(request.method.as_str(), "GET" | "HEAD") && request.path == "/healthz" {
+        let value = json!({"ok": true});
+        return if request.method == "HEAD" {
+            write_json_head(&mut stream, 200, value)
+        } else {
+            write_json(&mut stream, 200, value)
+        };
     }
     if !has_valid_capability(&request.headers, &capability) {
         write_error(&mut stream, 401, "capability_required", None)?;
@@ -551,7 +564,7 @@ fn handle_connection(
         }
         return handle_control_rpc(&mut stream, &request, &runtime);
     }
-    if request.method == "GET" && request.path.starts_with("/v1/media/") {
+    if matches!(request.method.as_str(), "GET" | "HEAD") && request.path.starts_with("/v1/media/") {
         let media_id = &request.path["/v1/media/".len()..];
         if !valid_media_id(media_id) {
             write_error(&mut stream, 400, "invalid_media_id", None)?;
@@ -723,10 +736,12 @@ fn serve_media(
     } else {
         selected.length()
     };
-    media
-        .reader
-        .seek(SeekFrom::Start(selected.start))
-        .map_err(RpcError::Io)?;
+    if request.method != "HEAD" {
+        media
+            .reader
+            .seek(SeekFrom::Start(selected.start))
+            .map_err(RpcError::Io)?;
+    }
 
     let status = if requested.is_some() { 206 } else { 200 };
     let content_type = safe_content_type(&media.content_type);
@@ -744,6 +759,9 @@ fn serve_media(
         content_length,
         Some(&extra_headers),
     )?;
+    if request.method == "HEAD" {
+        return Ok(());
+    }
 
     let mut remaining = content_length;
     let mut buffer = vec![0u8; options.io_chunk_bytes.min(DEFAULT_IO_CHUNK_BYTES)];
@@ -788,9 +806,24 @@ fn safe_content_type(value: &str) -> String {
 }
 
 fn write_json(stream: &mut TcpStream, status: u16, value: Value) -> Result<(), RpcError> {
+    write_json_with_body(stream, status, value, true)
+}
+
+fn write_json_head(stream: &mut TcpStream, status: u16, value: Value) -> Result<(), RpcError> {
+    write_json_with_body(stream, status, value, false)
+}
+
+fn write_json_with_body(
+    stream: &mut TcpStream,
+    status: u16,
+    value: Value,
+    send_body: bool,
+) -> Result<(), RpcError> {
     let body = serde_json::to_vec(&value).map_err(|_| RpcError::InvalidRequest)?;
     write_response_head(stream, status, "application/json", body.len() as u64, None)?;
-    stream.write_all(&body)?;
+    if send_body {
+        stream.write_all(&body)?;
+    }
     Ok(())
 }
 
@@ -850,11 +883,14 @@ fn write_response_head(
     Ok(())
 }
 
-fn reap_workers(workers: &mut Vec<(JoinHandle<()>, OperationContext)>, worker_failed: &mut bool) {
+fn reap_workers(
+    workers: &mut Vec<(JoinHandle<()>, OperationContext, TcpStream)>,
+    worker_failed: &mut bool,
+) {
     let mut index = 0;
     while index < workers.len() {
         if workers[index].0.is_finished() {
-            let (handle, _) = workers.swap_remove(index);
+            let (handle, _, _) = workers.swap_remove(index);
             if handle.join().is_err() {
                 *worker_failed = true;
             }
@@ -876,7 +912,7 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
     struct MemorySource;
 
     impl MediaSource for MemorySource {
@@ -1068,6 +1104,20 @@ mod tests {
         assert!(text.contains("Accept-Ranges: bytes"));
         assert!(text.contains("Content-Range: bytes 2-5/10"));
         assert!(text.ends_with("cdef"));
+
+        let mut head_client = TcpStream::connect(address)?;
+        write!(
+            head_client,
+            "HEAD /v1/media/sample HTTP/1.1\\r\\nHost: localhost\\r\\nX-BXG-Capability: {}\\r\\nRange: bytes=2-5\\r\\n\\r\\n",
+            capability
+        )?;
+        let mut head_response = Vec::new();
+        head_client.read_to_end(&mut head_response)?;
+        let head_text = String::from_utf8(head_response)?;
+        assert!(head_text.contains("HTTP/1.1 206 Partial Content"));
+        assert!(head_text.contains("Content-Length: 4"));
+        assert!(head_text.contains("Content-Range: bytes 2-5/10"));
+        assert!(head_text.ends_with("\\r\\n\\r\\n"));
         stop.store(true, Ordering::Release);
         worker
             .join()
@@ -1205,10 +1255,12 @@ mod tests {
         let unavailable = String::from_utf8(unavailable)?;
         assert!(unavailable.contains("HTTP/1.1 503 Service Unavailable"));
         assert!(unavailable.ends_with("{\"error\":\"runtime_unavailable\"}"));
+        let shutdown_started = Instant::now();
         stop.store(true, Ordering::Release);
         worker
             .join()
             .map_err(|_| std::io::Error::other("RPC accept loop panicked"))??;
+        assert!(shutdown_started.elapsed() < Duration::from_millis(500));
         assert_eq!(runtime.active_operations(), 0);
         drop(client);
         Ok(())

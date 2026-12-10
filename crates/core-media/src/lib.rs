@@ -261,6 +261,12 @@ impl CencCipher {
         }
         Ok(())
     }
+
+    /// Applies ISO/IEC 23001-7 `cenc` whole-sample AES-CTR semantics at a sample-relative offset.
+    /// Pattern-encrypted schemes such as `cens` are deliberately not treated as `cenc`.
+    pub fn apply_at_iso23001_7(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
+        self.apply_at(offset, bytes)
+    }
 }
 fn normalize_iv(iv: &[u8]) -> Result<[u8; AES_BLOCK_BYTES], MediaError> {
     let mut value = [0u8; AES_BLOCK_BYTES];
@@ -354,6 +360,7 @@ pub struct CencReader<R> {
     source_offset: u64,
     sample_len: u64,
     position: u64,
+    source_position: Option<u64>,
     chunk_size: usize,
 }
 impl<R: Read + Seek> CencReader<R> {
@@ -367,12 +374,14 @@ impl<R: Read + Seek> CencReader<R> {
     ) -> Result<Self, MediaError> {
         validate_chunk(chunk_size)?;
         validate_source(&mut source, source_offset, sample_len)?;
+        source.seek(SeekFrom::Start(source_offset))?;
         Ok(Self {
             source,
             cipher: CencCipher::new(key, iv)?,
             source_offset,
             sample_len,
             position: 0,
+            source_position: Some(source_offset),
             chunk_size,
         })
     }
@@ -399,7 +408,9 @@ impl<R: Read + Seek> Read for CencReader<R> {
             .source_offset
             .checked_add(self.position)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "source offset overflow"))?;
-        self.source.seek(SeekFrom::Start(at))?;
+        if self.source_position != Some(at) {
+            self.source.seek(SeekFrom::Start(at))?;
+        }
         let n = self.source.read(&mut out[..count])?;
         if n == 0 {
             return Ok(0);
@@ -407,6 +418,7 @@ impl<R: Read + Seek> Read for CencReader<R> {
         self.cipher
             .apply_at(self.position, &mut out[..n])
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        self.source_position = at.checked_add(n as u64);
         self.position = self
             .position
             .checked_add(n as u64)
