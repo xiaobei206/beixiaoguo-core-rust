@@ -787,13 +787,17 @@ fn wire_i64(value: Option<&Value>) -> Result<i64, CoreError> {
         .map_err(|_| protocol("catalog.danmaku.wire_integer"))
 }
 fn encode_component(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut output = String::with_capacity(value.len());
     for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+        if byte == b' ' {
+            output.push('+');
+        } else if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
             output.push(char::from(byte));
         } else {
             output.push('%');
-            output.push_str(&format!("{byte:02X}"));
+            output.push(char::from(HEX[usize::from(byte >> 4)]));
+            output.push(char::from(HEX[usize::from(byte & 0x0f)]));
         }
     }
     output
@@ -934,4 +938,16 @@ fn invalid(op: &str) -> CoreError {
 }
 fn protocol(op: &str) -> CoreError {
     CoreError::new(ErrorCode::Protocol, op)
+}
+
+
+#[cfg(test)]
+mod post_m8_query_escape_regressions {
+    use super::encode_component;
+
+    #[test]
+    fn query_component_matches_go_query_escape_for_reserved_bytes() {
+        assert_eq!(encode_component("a b! *'()~"), "a+b%21+%2A%27%28%29~");
+        assert_eq!(encode_component("中文"), "%E4%B8%AD%E6%96%87");
+    }
 }

@@ -136,6 +136,8 @@ def copy_file_beneath(
         )
         try:
             with os.fdopen(temporary_fd, "wb") as target:
+                # fdopen now owns the descriptor; the context manager closes it.
+                temporary_fd = None
                 copied_bytes = 0
                 while True:
                     remaining_file = max_file_bytes - copied_bytes
@@ -153,10 +155,12 @@ def copy_file_beneath(
             os.replace(temporary_name, destination)
             return copied_bytes
         except BaseException:
-            try:
-                os.close(temporary_fd)
-            except OSError:
-                pass
+            # Only close the descriptor if fdopen failed before taking ownership.
+            if temporary_fd is not None:
+                try:
+                    os.close(temporary_fd)
+                except OSError:
+                    pass
             try:
                 os.unlink(temporary_name)
             except FileNotFoundError:
