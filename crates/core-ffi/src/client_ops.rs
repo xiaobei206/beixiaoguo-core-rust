@@ -1568,6 +1568,29 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         Ok(active)
     }
 
+    fn merge_response_headers(
+        &self,
+        request_profile: &DeviceProfile,
+        headers: &[(String, String)],
+    ) -> Result<(), CoreError> {
+        let mut guard = lock_unpoison(&self.profile);
+        let current = guard.as_mut().ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "ffi.batch_cookie.profile_missing",
+            )
+        })?;
+        if profile_identity_key(current) != profile_identity_key(request_profile) {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "ffi.batch_cookie.profile_changed",
+            ));
+        }
+        merge_allowlisted_guest_cookies(current, headers)?;
+        current.validate()?;
+        Ok(())
+    }
+
     fn recover_rejected_profile(
         &self,
         rejected: &DeviceProfile,
