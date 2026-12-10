@@ -515,19 +515,16 @@ mod tests {
             "https://media.example.invalid/path.mp4?token=synthetic"
         ));
         assert!(valid_upstream_https_url("https://[2001:db8::1]:443/media"));
-        assert!(!valid_upstream_https_url(
-            "http://media.example.invalid/path.mp4"
-        ));
-        let malformed_scheme = "***media.example.invalid/video";
-        assert!(!valid_upstream_https_url(malformed_scheme));
-        assert!(!valid_upstream_https_url("https://user:pass@media.example.invalid/video"));
-        assert!(!valid_upstream_https_url(
-            "https://media.example.invalid/video#fragment"
-        ));
-        assert!(!valid_upstream_https_url("https://bad host/video"));
-        assert!(!valid_upstream_https_url(
-            "https://media.example.invalid:0/video"
-        ));
+        for invalid in [
+            "http://media.example.invalid/path.mp4",
+            "***media.example.invalid/video",
+            "https://user:pass@media.example.invalid/video",
+            "https://media.example.invalid/video#fragment",
+            "https://bad host/video",
+            "https://media.example.invalid:0/video",
+        ] {
+            assert!(!valid_upstream_https_url(invalid), "{invalid}");
+        }
     }
 
     #[test]
