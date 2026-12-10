@@ -28679,3 +28679,24 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - Current stage status: `POST_M8_P2_CLEANUP_CI_IN_PROGRESS`.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+---
+
+## Live reconciliation — PR #12 exact-head CI green (2026-12-10)
+
+- Repository: `xiaobei206/beixiaoguo-core-rust`.
+- Current `main` remains `2722380afd1fdf8d684fd2441e37ff97658d97a6`; this work item has not changed `main`.
+- Active development branch: `rotator/post-m8-p2-cleanup-20261210`.
+- Draft PR #12: https://github.com/xiaobei206/beixiaoguo-core-rust/pull/12 — open, unmerged, base `main@2722380afd1fdf8d684fd2441e37ff97658d97a6`.
+- Verified current exact PR head: `af99e3a12d12496232ba4a7495359b9a9565c80d`, commit message `test: scope fdopen failure mock to destination files`. This supersedes the earlier checkpoint at `117974bea59ae30d0bf9e2ee816da219774bc673`, because the PR advanced after that checkpoint.
+- Exact-head GitHub Actions on `af99e3a12d12496232ba4a7495359b9a9565c80d`:
+  - Rust Fast CI run [48455261808](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48455261808): completed/success; Format, Clippy, Build, Test and License job succeeded.
+  - Mobile Bindings CI run [48455261864](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48455261864): completed/success; Android AAR (arm64-v8a + x86_64) and iOS 15 XCFramework (device + simulator) jobs succeeded.
+  - Release Core SDK run [48455261844](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48455261844): completed/success; exact-source checks, parity, headers, docs and SBOM succeeded; Android AAR and iOS 15 XCFramework builds succeeded; non-publishing release bundle freeze/validation succeeded. Publish job was skipped by the expected pull-request guard. No tag, Release, or public publishing occurred.
+- The PR's latest changed-file list has 10 paths: Android build/smoke, iOS Client, release license-copy script/tests, FFI client ops/lib, catalog, danmaku, and `docs/PARITY_ACCEPTANCE.md`. Scope remains post-M8 P2 cleanup only. It does not add HTTP/TLS dependencies, change `deny.toml` or `fixtures/m1`–`fixtures/m8`, add CENC/HTTP Range proxy or media FFI, or make `sign` optional.
+- No submitted PR reviews or inline review threads were returned for PR #12 at reconciliation time. CI is green, but independent AUDITOR/Gemini review and separate REVIEWER decision are not recorded. Keep the PR Draft and unmerged pending review of this exact SHA.
+- Current stage status: `POST_M8_P2_CLEANUP_CI_GREEN_AWAITING_AUDIT`.
+- Next action: have Gemini independently audit exact head `af99e3a12d12496232ba4a7495359b9a9565c80d`; remediate any findings as one batch and rerun exact-head CI on the resulting SHA. Only after clean audit and a distinct reviewer decision may PR #12 be merged. Do not start Registration fallback or CENC/signer milestones before this item is accepted.
+- Release/tag/public artifact publishing remains unauthorized.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
