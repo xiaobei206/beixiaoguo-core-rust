@@ -2,8 +2,7 @@ use aes::Aes128;
 use cbc::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
 use core_model::DeviceProfile;
 use core_protocol::{
-    DeviceProtocol, HttpRequest, V103DeviceProtocol,
-    V103RegistrationEnvelopeEncoder,
+    DeviceProtocol, HttpRequest, V103DeviceProtocol, V103RegistrationEnvelopeEncoder,
 };
 use flate2::read::GzDecoder;
 use md5::Md5;
@@ -45,8 +44,8 @@ struct GoRequest {
 
 #[test]
 #[ignore = "runs against the pinned Go Core source through tools/verify-v103-registration-parity.sh"]
-fn pinned_go_reference_matches_registration_and_heartbeat_envelopes()
--> Result<(), Box<dyn Error>> {
+fn pinned_go_reference_matches_registration_and_heartbeat_envelopes() -> Result<(), Box<dyn Error>>
+{
     let oracle_path = env::var_os("BXG_GO_V103_ORACLE_JSON")
         .ok_or_else(|| io::Error::other("missing Go oracle output path"))?;
     let oracle_bytes = fs::read(oracle_path)?;
@@ -73,8 +72,7 @@ fn pinned_go_reference_matches_registration_and_heartbeat_envelopes()
         REGISTRATION_ORIGIN,
         ACTIVATION_ORIGIN,
     );
-    let rust_registration =
-        protocol.build_registration_request(&profile, FIXED_TIMESTAMP_MS)?;
+    let rust_registration = protocol.build_registration_request(&profile, FIXED_TIMESTAMP_MS)?;
     let rust_heartbeat =
         protocol.build_heartbeat_request(&registered_profile, FIXED_TIMESTAMP_MS)?;
 
@@ -137,16 +135,21 @@ fn compare_request(
         .into());
     }
 
-    let go_stub = go_request.headers.get("x-ss-stub").ok_or_else(|| {
-        io::Error::other(format!("{name}: Go X-SS-STUB header is missing"))
-    })?;
+    let go_stub = go_request
+        .headers
+        .get("x-ss-stub")
+        .ok_or_else(|| io::Error::other(format!("{name}: Go X-SS-STUB header is missing")))?;
     if go_stub != &uppercase_md5(&go_body) {
-        return Err(io::Error::other(format!("{name}: Go X-SS-STUB does not hash its body")).into());
+        return Err(
+            io::Error::other(format!("{name}: Go X-SS-STUB does not hash its body")).into(),
+        );
     }
     let rust_stub = header_value(rust_request, "x-ss-stub")
         .ok_or_else(|| io::Error::other(format!("{name}: Rust X-SS-STUB header is missing")))?;
     if rust_stub != uppercase_md5(rust_body) {
-        return Err(io::Error::other(format!("{name}: Rust X-SS-STUB does not hash its body")).into());
+        return Err(
+            io::Error::other(format!("{name}: Rust X-SS-STUB does not hash its body")).into(),
+        );
     }
 
     let go_plain = decrypt_envelope(&go_body)?;
@@ -230,8 +233,8 @@ fn decode_base64(value: &str) -> Result<Vec<u8>, io::Error> {
     let chunk_count = chunks.len();
     for (index, chunk) in chunks.enumerate() {
         let last = index + 1 == chunk_count;
-        let a = base64_value(chunk[0])
-            .ok_or_else(|| io::Error::other("invalid base64 first digit"))?;
+        let a =
+            base64_value(chunk[0]).ok_or_else(|| io::Error::other("invalid base64 first digit"))?;
         let b = base64_value(chunk[1])
             .ok_or_else(|| io::Error::other("invalid base64 second digit"))?;
         let c = if chunk[2] == b'=' {
@@ -240,7 +243,10 @@ fn decode_base64(value: &str) -> Result<Vec<u8>, io::Error> {
             }
             None
         } else {
-            Some(base64_value(chunk[2]).ok_or_else(|| io::Error::other("invalid base64 third digit"))?)
+            Some(
+                base64_value(chunk[2])
+                    .ok_or_else(|| io::Error::other("invalid base64 third digit"))?,
+            )
         };
         let d = if chunk[3] == b'=' {
             if !last {
@@ -248,7 +254,10 @@ fn decode_base64(value: &str) -> Result<Vec<u8>, io::Error> {
             }
             None
         } else {
-            Some(base64_value(chunk[3]).ok_or_else(|| io::Error::other("invalid base64 fourth digit"))?)
+            Some(
+                base64_value(chunk[3])
+                    .ok_or_else(|| io::Error::other("invalid base64 fourth digit"))?,
+            )
         };
         if c.is_none() && d.is_some() {
             return Err(io::Error::other("invalid base64 padding order"));
