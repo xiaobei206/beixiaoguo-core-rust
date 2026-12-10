@@ -205,6 +205,8 @@ class ReleaseLicenseCopyTests(unittest.TestCase):
                     raise OSError("synthetic destination write failure")
 
             def fdopen(fd, mode):
+                if mode != "wb":
+                    return real_fdopen(fd, mode)
                 captured["fd"] = fd
                 return FailingWriter(real_fdopen(fd, mode))
 
