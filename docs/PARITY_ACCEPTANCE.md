@@ -546,3 +546,15 @@ These are GitHub workflow ZIP archive digests, not extracted binary content hash
 - **Independent AUDITOR review of this exact SHA: PENDING.**
 - **Independent REVIEWER decision: PENDING.**
 - PR #11 remains Draft/open/unmerged at the time this addendum is authored. No merge, tag, public Release, public SDK asset or DONE status is authorized by this Developer evidence. After this documentation-bearing change is pushed, Rust Fast CI, Release Core SDK and Mobile Bindings CI must be re-checked on the new exact PR head before independent audit/review handoff.
+
+
+### Batch 1 post-merge verification and maintainer-provided Gemini re-review — 2026-12-10
+
+- PR #11 is merged. Candidate source SHA: `e4b0f1021446c964c90e4df3d82e1252253c297c`; verified main merge commit / immediate post-merge `main` HEAD: `2722380afd1fdf8d684fd2441e37ff97658d97a6`.
+- Exact candidate Rust Fast CI [run 48368654705](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48368654705): completed/success, including the three new ordinary-catalog device-rejection recovery integration tests.
+- Exact candidate Release Core SDK [run 48368654711](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48368654711): completed/success. Exact-source/parity/header/SPDX/package/SBOM checks, Android AAR, iOS 15 XCFramework, and immutable non-publishing bundle validation succeeded. Publish job was skipped as intended.
+- Exact candidate Mobile Bindings [run 48368654897](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48368654897): Android and iOS jobs completed/success, including Android emulator and iOS simulator lifecycle smoke.
+- Post-merge `main` push Rust Fast CI [run 48379444602](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48379444602) and Mobile Bindings CI [run 48379444669](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48379444669) both completed/success for the merged SHA `2722380afd1fdf8d684fd2441e37ff97658d97a6`.
+- Maintainer-provided Gemini re-review reports that all first-batch 4 P0 and 7 P1 findings are fixed, no new P0/P1 regression was found, and locked fixture hashes for `fixtures/m1`–`fixtures/m8` remain unchanged. This is the review result relayed by the maintainer; it is not a GitHub review submission authored by this Rotator node.
+- This is an append-only record for Batch 1 only. The P2 edits in the current post-M8 cleanup branch have not yet been audited or accepted by this record.
+- Verification limits: Android used an emulator; iOS used a simulator. No physical handset, live-upstream service, production signing credentials or real-world DRM playback was verified. No tag or public Release was created by PR #11.
