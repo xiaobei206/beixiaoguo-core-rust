@@ -75,7 +75,7 @@ impl Client {
     }
 
     fn start_media_proxy(&self, args: &Value) -> ApiResult<Value> {
-        let upstream_url = Self::string_arg(args, "url")?;
+        let upstream_url = Self::required_string(args, "url")?;
         let host = self.require_host()?;
         let info = self
             .media_proxy
