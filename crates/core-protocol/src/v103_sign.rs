@@ -1187,8 +1187,7 @@ fn encrypt_playback_v5(
         for j in 0..8 {
             let at = i * 8 + j;
             if at < out.len() {
-                out[at] =
-                    (out[at] & !(1u8 << wire[j])) | (((bit >> compact[j]) & 1) << wire[j]);
+                out[at] = (out[at] & !(1u8 << wire[j])) | (((bit >> compact[j]) & 1) << wire[j]);
             }
         }
     }
