@@ -1102,7 +1102,14 @@ impl Client {
                 )
             })?;
         let protocol = V103PlaybackProtocol::default();
-        let budget = PlaybackRequestBudget::new(24).map_err(|_| {
+        let budget_limit = u32::try_from(self.runtime.resolved_config().playback_request_budget)
+            .map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "The playback request budget is invalid.",
+                )
+            })?;
+        let budget = PlaybackRequestBudget::new(budget_limit).map_err(|_| {
             ApiError::new(
                 "invalid_argument",
                 "The playback request budget is invalid.",

@@ -4673,13 +4673,18 @@ fn bool_value(value: Option<&Value>, op: &str) -> Result<bool, CoreError> {
 }
 
 fn encode_component(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut encoded = String::with_capacity(value.len());
     for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
+        if byte == b' ' {
+            // Go net/url.QueryEscape encodes spaces as plus in query components.
+            encoded.push('+');
+        } else if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
             encoded.push(char::from(byte));
         } else {
             encoded.push('%');
-            encoded.push_str(&format!("{byte:02X}"));
+            encoded.push(char::from(HEX[usize::from(byte >> 4)]));
+            encoded.push(char::from(HEX[usize::from(byte & 0x0f)]));
         }
     }
     encoded
@@ -6795,19 +6800,21 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
     )?
     .trim()
     .to_owned();
-    let detail_count = discover_wire_integer(detail.and_then(|detail| detail.get("episode_cnt")));
-    let mut episode_count = detail_count.unwrap_or_default();
+    let detail_count = discover_wire_integer(detail.and_then(|detail| detail.get("episode_cnt")))?;
+    let mut episode_count = detail_count;
     if episode_count == 0 {
-        episode_count = detail_video_list.len() as i64;
+        episode_count = i64::try_from(detail_video_list.len())
+            .map_err(|_| protocol("catalog.discover.integer"))?;
     }
     if episode_count == 0 {
-        episode_count = discover_wire_integer(object.get("episode_cnt")).unwrap_or(0);
+        episode_count = discover_wire_integer(object.get("episode_cnt"))?;
     }
     if !id.is_empty() && !title.is_empty() {
         output.push(CatalogItem {
             id,
             title,
             description: intro,
+            cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
             cover_url: cover,
             episode_count,
             ..CatalogItem::default()
@@ -6831,6 +6838,7 @@ fn append_discover_card(card: &Value, output: &mut Vec<CatalogItem>) -> Result<(
         return Ok(());
     }
     let episode_count = discover_wire_integer(object.get("episode_cnt"))?;
+    let cover = strict_optional_text(object.get("series_cover"), "catalog.discover.card_cover")?;
     output.push(CatalogItem {
         id,
         title,
@@ -6840,7 +6848,8 @@ fn append_discover_card(card: &Value, output: &mut Vec<CatalogItem>) -> Result<(
         )?
         .trim()
         .to_owned(),
-        cover_url: strict_optional_text(object.get("series_cover"), "catalog.discover.card_cover")?,
+        cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
+        cover_url: cover,
         episode_count,
         ..CatalogItem::default()
     });
@@ -6859,6 +6868,7 @@ fn append_discover_book(book: &Value, output: &mut Vec<CatalogItem>) -> Result<(
         return Ok(());
     }
     let episode_count = discover_wire_integer(object.get("serial_count"))?;
+    let cover = strict_optional_text(object.get("thumb_url"), "catalog.discover.book_cover")?;
     output.push(CatalogItem {
         id,
         title,
@@ -6868,7 +6878,8 @@ fn append_discover_book(book: &Value, output: &mut Vec<CatalogItem>) -> Result<(
         )?
         .trim()
         .to_owned(),
-        cover_url: strict_optional_text(object.get("thumb_url"), "catalog.discover.book_cover")?,
+        cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
+        cover_url: cover,
         episode_count,
         ..CatalogItem::default()
     });
@@ -9981,4 +9992,43 @@ fn validate_person_works_items(items: &[CatalogPersonWork]) -> Result<(), CoreEr
         }
     }
     Ok(())
+}
+
+
+#[cfg(test)]
+mod post_m8_query_escape_regressions {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn query_component_matches_go_query_escape_for_reserved_bytes() {
+        assert_eq!(encode_component("a b! *'()~"), "a+b%21+%2A%27%28%29~");
+        assert_eq!(encode_component("中文"), "%E4%B8%AD%E6%96%87");
+    }
+
+    #[test]
+    fn discover_video_sets_cover_expiry_and_propagates_bad_episode_counts()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cover = "https://cover.invalid/path.jpg?x-expires=1735689600";
+        let malformed = json!({
+            "series_id_str": "123456",
+            "title": "Synthetic",
+            "cover": cover,
+            "episode_cnt": {"unexpected": true}
+        });
+        assert!(append_discover_video(&malformed, &mut Vec::new()).is_err());
+
+        let valid = json!({
+            "series_id_str": "123456",
+            "title": "Synthetic",
+            "cover": cover,
+            "episode_cnt": "2"
+        });
+        let mut items = Vec::new();
+        append_discover_video(&valid, &mut items)?;
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].cover_expires_at, cover_expiry(cover).ok_or("missing parsed expiry")?);
+        assert_eq!(items[0].episode_count, 2);
+        Ok(())
+    }
 }
