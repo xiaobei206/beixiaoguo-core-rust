@@ -62,8 +62,7 @@ fn family_for_path(method: &str, path: &str) -> Option<SigningFamily> {
             | "/reading/user/profile/get/v1/",
         ) => Some(SigningFamily::Legacy),
         ("POST", "/novel/player/album_detail/v1/")
-        | ("POST", "/reading/distribution/category/landpage/v1/")
-        => Some(SigningFamily::Legacy),
+        | ("POST", "/reading/distribution/category/landpage/v1/") => Some(SigningFamily::Legacy),
         _ => None,
     }
 }
@@ -132,7 +131,10 @@ impl<B: SignatureBackend> V103Signer<B> {
             return Err(CoreError::new(ErrorCode::Canceled, "signer.sign"));
         }
         if input.method == "GET" && input.body.as_ref().is_some_and(|body| !body.is_empty()) {
-            return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.get_body"));
+            return Err(CoreError::new(
+                ErrorCode::SignatureInvalid,
+                "signer.get_body",
+            ));
         }
         if parse_signing_url(&input.url).is_none() {
             return Err(CoreError::new(

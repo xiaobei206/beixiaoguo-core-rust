@@ -2190,7 +2190,8 @@ mod tests {
             "main_url": "A".repeat(10_925),
             "backup_url_1": "javascript:alert(1)"
         });
-        assert!(super::first_valid_url(&oversized, &["main_url", "backup_url_1"]).is_empty());
+        assert!(
+            super::first_valid_url(&oversized, &["main_url", "backup_url_1"]).is_empty()
+        );
     }
-
 }

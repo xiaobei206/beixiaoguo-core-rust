@@ -998,9 +998,9 @@ fn verify_m3_person_filter(
     )?;
     if panel_request.method != "POST"
         || !panel_request.signed
-        || !panel_request
-            .url
-            .starts_with("https://filter.example.invalid/reading/distribution/category/landpage/v1/?")
+        || !panel_request.url.starts_with(
+            "https://filter.example.invalid/reading/distribution/category/landpage/v1/?",
+        )
     {
         return Err(
             "M3 short-filter selector request did not use its independent distribution origin"
