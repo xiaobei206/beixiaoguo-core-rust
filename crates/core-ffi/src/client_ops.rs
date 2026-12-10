@@ -37,7 +37,6 @@ fn bounded_request_nonce(value: u32) -> u32 {
     value & i32::MAX as u32
 }
 
-const SERIES_BATCH_REQUEST_BUDGET: i64 = 10;
 const ACTIVE_CHECK_TTL_MS: u64 = 60_000;
 const HEARTBEAT_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -1089,11 +1088,16 @@ impl Client {
             std::sync::Arc::clone(&self.timeout_ms),
         ));
         let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let resolved_config = self.runtime.resolved_config();
+        let max_request_body_bytes = usize::try_from(resolved_config.max_request_body_bytes)
+            .map_err(|_| ApiError::new("invalid_argument", "Playback request body limit is invalid."))?;
+        let max_concurrent_requests = usize::try_from(resolved_config.max_concurrent_requests)
+            .map_err(|_| ApiError::new("invalid_argument", "Playback concurrency limit is invalid."))?;
         let transport = V103PlaybackTransport::new(round_tripper, signer)
             .with_config(V103TransportConfig {
                 request_timeout_ms: self.timeout_ms.load(Ordering::Acquire),
-                max_request_body_bytes: 2 * 1024 * 1024,
-                max_concurrent_requests: 4,
+                max_request_body_bytes,
+                max_concurrent_requests,
             })
             .map_err(|_| {
                 ApiError::new(
@@ -1366,8 +1370,12 @@ impl Client {
         let profile = self.profile_snapshot()?;
         let timestamp = Self::request_clock()?.0;
         let protocol = V103CatalogProtocol::default();
+        let batch_request_budget = i64::try_from(
+            self.runtime.resolved_config().series_batch_request_budget,
+        )
+        .map_err(|_| ApiError::new("invalid_argument", "Series batch request budget is invalid."))?;
         let plan = protocol
-            .resolve_series_batch_plan(&series_ids, SERIES_BATCH_REQUEST_BUDGET)
+            .resolve_series_batch_plan(&series_ids, batch_request_budget)
             .map_err(api_error_from_core)?;
         let device_protocol = V103DeviceProtocol::with_default_origins(
             CallbackRegistrationEncoder::new(host.clone()),

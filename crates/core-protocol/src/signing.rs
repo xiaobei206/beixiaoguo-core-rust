@@ -131,6 +131,9 @@ impl<B: SignatureBackend> V103Signer<B> {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "signer.sign"));
         }
+        if input.method == "GET" && input.body.as_ref().is_some_and(|body| !body.is_empty()) {
+            return Err(CoreError::new(ErrorCode::SignatureInvalid, "signer.get_body"));
+        }
         if parse_signing_url(&input.url).is_none() {
             return Err(CoreError::new(
                 ErrorCode::SignatureInvalid,
@@ -1002,4 +1005,20 @@ mod tests {
             None
         );
     }
+
+    #[test]
+    fn signer_rejects_nonempty_get_body_before_backend_invocation()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut profile = valid_anonymous_profile()?;
+        profile.device_id = "synthetic-device-id".to_owned();
+        profile.install_id = "synthetic-install-id".to_owned();
+        let mut input = signing_input(profile);
+        input.body = Some(vec![1]);
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let signer = V103Signer::new(CountingBackend(std::sync::Arc::clone(&calls)));
+        assert!(signer.sign(&input, &CancellationToken::default()).is_err());
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Acquire), 0);
+        Ok(())
+    }
+
 }

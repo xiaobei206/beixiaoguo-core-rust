@@ -718,7 +718,6 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
             ));
         }
     }
-    *lock_unpoison(&client.profile) = None;
     Ok(Value::String(String::new()))
 }
 
@@ -1846,7 +1845,7 @@ mod tests {
                 .unwrap_or_default();
             let body_base64 = if url.contains("/reading/bookapi/search/tab/v") {
                 "eyJjb2RlIjoiMCIsInNlYXJjaF90YWJzIjpbXX0="
-            } else if url.contains("/service/2/device_activate/") {
+            } else if url.contains("/service/2/app_alert_check/") {
                 "e30="
             } else {
                 "eyJkZXZpY2VfaWRfc3RyIjoiNzEwMDAwMDAwMDAwMDAxMSIsImluc3RhbGxfaWRfc3RyIjoiNzIwMDAwMDAwMDAwMDAyMiIsImtsaW5rX2VnZGkiOiJzeW50aGV0aWMtZWdkaSJ9"

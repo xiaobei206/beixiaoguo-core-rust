@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 _WINDOWS_RESERVED_DEVICE_NAMES = frozenset({
     "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
 })
-_WINDOWS_DEVICE_NUMBER = re.compile(r"(?:COM|LPT)(?:[1-9¹²³])$")
+_WINDOWS_DEVICE_NUMBER = re.compile(r"(?:COM|LPT)(?:[1-9\u00b9\u00b2\u00b3])$")
 _WINDOWS_INVALID_COMPONENT_CHARS = frozenset('<>:"|?*')
 
 
