@@ -225,15 +225,13 @@ impl CencCipher {
             initial_counter,
         })
     }
-    /// XORs the CTR keystream beginning at any sample-relative byte offset.
-    pub fn apply_at(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
-        if bytes.is_empty() {
+    /// Validates that an offset/length pair cannot exhaust the 128-bit CTR counter.
+    /// Subsample decryptors call this for the whole encrypted byte stream before
+    /// modifying any clear/encrypted region in the caller-owned sample buffer.
+    pub fn validate_range(&self, offset: u64, len: u64) -> Result<(), MediaError> {
+        if len == 0 {
             return Ok(());
         }
-        // Preflight the full half-open byte range and its last counter block before
-        // mutating the caller's buffer. Errors must never leave a partially transformed
-        // buffer, including when the final block would exhaust the 128-bit counter.
-        let len = u64::try_from(bytes.len()).map_err(|_| MediaError::CounterOverflow)?;
         let end = offset.checked_add(len).ok_or(MediaError::CounterOverflow)?;
         let last_offset = end.checked_sub(1).ok_or(MediaError::CounterOverflow)?;
         let initial = u128::from_be_bytes(self.initial_counter);
@@ -241,6 +239,21 @@ impl CencCipher {
         initial
             .checked_add(last_block)
             .ok_or(MediaError::CounterOverflow)?;
+        initial
+            .checked_add(u128::from(offset / AES_BLOCK_BYTES as u64))
+            .ok_or(MediaError::CounterOverflow)?;
+        Ok(())
+    }
+
+    /// XORs the CTR keystream beginning at any sample-relative byte offset.
+    pub fn apply_at(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        // Preflight the full half-open byte range before mutating the caller's buffer.
+        let len = u64::try_from(bytes.len()).map_err(|_| MediaError::CounterOverflow)?;
+        self.validate_range(offset, len)?;
+        let initial = u128::from_be_bytes(self.initial_counter);
         let mut counter = initial
             .checked_add(u128::from(offset / AES_BLOCK_BYTES as u64))
             .ok_or(MediaError::CounterOverflow)?;

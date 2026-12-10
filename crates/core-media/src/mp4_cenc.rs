@@ -327,6 +327,67 @@ pub fn validate_saio_offsets(
     Ok(ranges)
 }
 
+
+/// Decrypts a complete sample in place according to ISO/IEC 23001-7 `cenc` subsample entries.
+///
+/// Clear byte ranges remain untouched. AES-CTR offsets advance only over encrypted
+/// bytes, not over clear bytes between subsample ranges. The full sample coverage
+/// and counter range are validated before the first mutation.
+pub fn decrypt_subsample_sample(
+    cipher: &CencCipher,
+    sample: &mut [u8],
+    entry: &SampleEncryptionEntry,
+) -> Result<(), MediaError> {
+    if entry.subsamples.is_empty() {
+        let total = u64::try_from(sample.len()).map_err(|_| MediaError::CounterOverflow)?;
+        cipher.validate_range(0, total)?;
+        return cipher.apply_at_iso23001_7(0, sample);
+    }
+
+    let mut sample_bytes = 0usize;
+    let mut encrypted_bytes = 0u64;
+    for subsample in &entry.subsamples {
+        let clear = usize::from(subsample.clear_bytes);
+        let encrypted = usize::try_from(subsample.encrypted_bytes)
+            .map_err(|_| MediaError::CounterOverflow)?;
+        sample_bytes = sample_bytes
+            .checked_add(clear)
+            .and_then(|value| value.checked_add(encrypted))
+            .ok_or(MediaError::OutOfBounds)?;
+        encrypted_bytes = encrypted_bytes
+            .checked_add(u64::from(subsample.encrypted_bytes))
+            .ok_or(MediaError::CounterOverflow)?;
+    }
+    if sample_bytes != sample.len() {
+        return Err(MediaError::InvalidInput(
+            "CENC subsample sizes must exactly cover the sample",
+        ));
+    }
+    cipher.validate_range(0, encrypted_bytes)?;
+
+    let mut sample_offset = 0usize;
+    let mut cipher_offset = 0u64;
+    for subsample in &entry.subsamples {
+        sample_offset = sample_offset
+            .checked_add(usize::from(subsample.clear_bytes))
+            .ok_or(MediaError::OutOfBounds)?;
+        let encrypted = usize::try_from(subsample.encrypted_bytes)
+            .map_err(|_| MediaError::CounterOverflow)?;
+        let end = sample_offset
+            .checked_add(encrypted)
+            .ok_or(MediaError::OutOfBounds)?;
+        let bytes = sample
+            .get_mut(sample_offset..end)
+            .ok_or(MediaError::OutOfBounds)?;
+        cipher.apply_at_iso23001_7(cipher_offset, bytes)?;
+        sample_offset = end;
+        cipher_offset = cipher_offset
+            .checked_add(u64::from(subsample.encrypted_bytes))
+            .ok_or(MediaError::CounterOverflow)?;
+    }
+    Ok(())
+}
+
 /// Applies the bounded ISO/IEC 23001-7 cenc AES-CTR transform.
 pub fn apply_at_iso23001_7(
     cipher: &CencCipher,
@@ -406,10 +467,10 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CencProtectionInfo, parse_saio_offsets, parse_saiz, parse_senc, parse_sinf,
-        validate_saio_offsets,
+        CencProtectionInfo, SampleEncryptionEntry, SubsampleEncryption, decrypt_subsample_sample,
+        parse_saio_offsets, parse_saiz, parse_senc, parse_sinf, validate_saio_offsets,
     };
-    use crate::{MediaError, MediaLimits};
+    use crate::{CencCipher, MediaError, MediaLimits};
 
     fn box_bytes(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut result = Vec::with_capacity(payload.len() + 8);
@@ -450,6 +511,36 @@ mod tests {
             payload.extend_from_slice(&offset.to_be_bytes());
         }
         box_bytes(b"saio", &payload)
+    }
+
+    #[test]
+    fn decrypts_subsamples_in_place_and_preserves_clear_bytes() -> Result<(), Box<dyn std::error::Error>> {
+        let key = [0x21; 16];
+        let iv = [0x43; 8];
+        let cipher = CencCipher::new(&key, &iv)?;
+        let plain = b"HDRabcdefghijklmnopqrstuOKvwxyz";
+        let mut sample = plain.to_vec();
+        cipher.apply_at_iso23001_7(0, sample.get_mut(3..24).ok_or(MediaError::OutOfBounds)?)?;
+        cipher.apply_at_iso23001_7(21, sample.get_mut(26..31).ok_or(MediaError::OutOfBounds)?)?;
+        let entry = SampleEncryptionEntry {
+            iv: iv.to_vec(),
+            subsamples: vec![
+                SubsampleEncryption { clear_bytes: 3, encrypted_bytes: 21 },
+                SubsampleEncryption { clear_bytes: 2, encrypted_bytes: 5 },
+            ],
+        };
+        decrypt_subsample_sample(&cipher, &mut sample, &entry)?;
+        assert_eq!(sample.as_slice(), plain);
+
+        let mut malformed = sample.clone();
+        let before = malformed.clone();
+        let bad_entry = SampleEncryptionEntry {
+            iv: iv.to_vec(),
+            subsamples: vec![SubsampleEncryption { clear_bytes: 3, encrypted_bytes: 99 }],
+        };
+        assert!(decrypt_subsample_sample(&cipher, &mut malformed, &bad_entry).is_err());
+        assert_eq!(malformed, before);
+        Ok(())
     }
 
     #[test]
