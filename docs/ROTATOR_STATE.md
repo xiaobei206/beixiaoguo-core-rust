@@ -28721,3 +28721,22 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - No release/tag/public publishing authorization.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+
+---
+
+## Live checkpoint — PR #13 registration fallback + Go differential harness in progress (2026-12-10)
+
+- Main remains `6cfb5565b407f86ff5cced82a3acd6b1740476d2`; PR #13 is open, Draft, unmerged, base `main`.
+- Active branch: `rotator/registration-encoder-fallback-20261210`.
+- Latest candidate HEAD: `4d26ac1ae9c176866bb3b436bc51504ae709f6b7`.
+- Work in this PR: use the Rust built-in V103 registration/heartbeat encoder when the host omits `registration_encode`; preserve a configured host callback as authoritative, and never hide its errors with fallback. The signing callback remains required; HTTP/TLS stays in native host code.
+- Added a reproducible differential harness against pinned Go Core source/test checkpoint `b4e4685d1f41246b2d418c68322853c4b88a3541`, using a synthetic profile stored under `tools/v103-registration-parity/` (not inside the M1–M8 pinned fixture corpus).
+- Rust Fast CI run [48537397143](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48537397143) completed/success on exact candidate SHA `4d26ac1ae9c176866bb3b436bc51504ae709f6b7`. Go differential passed for registration and heartbeat: method, URL, selected protocol headers, per-body X-SS-STUB verification, envelope integrity, gzip decode, and exact decrypted JSON all match.
+- Binary caveat: full encrypted-body bytes are not identical between Go and Rust. Go body SHA-256/Rust body SHA-256: registration `4c8583d95d5d1310a8ad11a75a0d3f3522ef624e9f229b86dc734b3909907849` / `c7837d93ca8933f4311e8ca210be34d5a2176d601efd1c1a3a9e7baf4bb08254`; heartbeat `8e751ff2f4cab47aa25159472db9bb15bec5aeb0fafad2bddc190f249b7fdf11` / `54c30c392e4d1b1f28f8e78ac9d74f82e2283d184b4a8109cff1746a1fb07ba0`. Each X-SS-STUB validates against its own body; the decoded JSON bytes match. Do not describe this as ciphertext byte-for-byte equality.
+- Superseded candidate `b4fc4f9625b05231906ff7822f0caa958014a2c5` failed M8 fixture verification because the temporary synthetic profile was placed under `fixtures/m2/`. The latest candidate removes that path and moves the profile to `tools/`; no `fixtures/m1`–`fixtures/m8` bytes or pinned hashes are intentionally changed.
+- Exact-head Release Core SDK and Mobile Bindings workflows are still in progress/queued; do not mark stage CI-green or hand off for review until both end successfully on the latest SHA.
+- No merge, release, tag, or public publishing. No CENC/Range proxy work in this PR.
+- Current stage status: `REGISTRATION_ENCODER_FALLBACK_CI_IN_PROGRESS`.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
