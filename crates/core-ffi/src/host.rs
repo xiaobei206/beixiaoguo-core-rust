@@ -15,7 +15,7 @@ use core_runtime::ManagedRoundTripper;
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RegistrationEnvelopeEncoder, RoundTripper,
     Signature, SignatureBackend, SigningFamily, SigningInput, TransportLimits,
-    V103RegistrationEnvelopeEncoder,
+    V103BuiltinSignatureBackend, V103RegistrationEnvelopeEncoder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -122,7 +122,6 @@ impl CallbackHost {
         if callbacks.abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
             || callbacks.struct_size < std::mem::size_of::<BxgHostCallbacks>()
             || callbacks.exchange.is_none()
-            || callbacks.sign.is_none()
         {
             return Err(CoreError::new(
                 ErrorCode::InvalidArgument,
@@ -234,6 +233,12 @@ impl CallbackHost {
                 return Err(CoreError::new(
                     ErrorCode::ProtocolUnavailable,
                     "host.registration_encode.unavailable",
+                ));
+            }
+            if code == 1 && operation == "host.sign" {
+                return Err(CoreError::new(
+                    ErrorCode::SignerUnavailable,
+                    "host.sign.unavailable",
                 ));
             }
             return Err(callback_error(code, operation));
@@ -668,11 +673,22 @@ impl ManagedRoundTripper for CallbackRoundTripper {
 #[derive(Clone)]
 pub struct CallbackSignatureBackend {
     host: Option<Arc<CallbackHost>>,
+    builtin: Arc<V103BuiltinSignatureBackend>,
 }
 
 impl CallbackSignatureBackend {
     pub fn new(host: Option<Arc<CallbackHost>>) -> Self {
-        Self { host }
+        Self {
+            host,
+            builtin: Arc::new(V103BuiltinSignatureBackend::new()),
+        }
+    }
+
+    pub fn with_builtin(
+        host: Option<Arc<CallbackHost>>,
+        builtin: Arc<V103BuiltinSignatureBackend>,
+    ) -> Self {
+        Self { host, builtin }
     }
 }
 
@@ -701,10 +717,12 @@ impl SignatureBackend for CallbackSignatureBackend {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "host.sign"));
         }
-        let host = self
-            .host
-            .as_ref()
-            .ok_or_else(|| CoreError::new(ErrorCode::SignerUnavailable, "host.sign"))?;
+        let Some(host) = self.host.as_ref() else {
+            return self.builtin.sign(input, cancel);
+        };
+        if host.sign.is_none() {
+            return self.builtin.sign(input, cancel);
+        }
         let family = match input.family {
             SigningFamily::Legacy => "legacy",
             SigningFamily::MobileSignV3 => "mobile_sign_v3",
@@ -721,7 +739,13 @@ impl SignatureBackend for CallbackSignatureBackend {
         let serialized = serde_json::to_string(&request)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.sign.serialize"))?;
         let serialized = ascii_json(&serialized);
-        let response_json = host.sign(&serialized)?;
+        let response_json = match host.sign(&serialized) {
+            Ok(response) => response,
+            Err(error) if error.op() == "host.sign.unavailable" => {
+                return self.builtin.sign(input, cancel);
+            }
+            Err(error) => return Err(error),
+        };
         let response: HostSigningResponse = serde_json::from_str(&response_json)
             .map_err(|_| CoreError::new(ErrorCode::SignatureInvalid, "host.sign.response"))?;
         if response.url.is_empty()

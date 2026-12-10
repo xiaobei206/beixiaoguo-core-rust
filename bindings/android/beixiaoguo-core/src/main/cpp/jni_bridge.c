@@ -249,7 +249,8 @@ static int host_json_call(void *opaque, const uint8_t *input, size_t input_len,
                           uint8_t *output, size_t output_capacity,
                           size_t *output_len, jmethodID method) {
     HostContext *host = (HostContext *)opaque;
-    if (host == NULL || method == NULL || input == NULL || input_len > MAX_HOST_INPUT_BYTES ||
+    if (method == NULL) return 1; /* Optional host override is unavailable. */
+    if (host == NULL || input == NULL || input_len > MAX_HOST_INPUT_BYTES ||
         output == NULL || output_len == NULL || output_capacity == 0u ||
         output_capacity > MAX_HOST_OUTPUT_BYTES) {
         return 4;
@@ -355,11 +356,19 @@ static HostContext *create_host_context(JNIEnv *env, jobject adapter) {
     }
     host->exchange_method = (*env)->GetMethodID(env, cls, "exchange", "(Ljava/lang/String;)Ljava/lang/String;");
     host->sign_method = (*env)->GetMethodID(env, cls, "sign", "(Ljava/lang/String;)Ljava/lang/String;");
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        host->sign_method = NULL;
+    }
     host->registration_method = (*env)->GetMethodID(env, cls, "registrationEncode", "(Ljava/lang/String;)Ljava/lang/String;");
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        host->registration_method = NULL;
+    }
     host->cancel_method = (*env)->GetMethodID(env, cls, "cancelAll", "()V");
     host->close_method = (*env)->GetMethodID(env, cls, "close", "()V");
-    if ((*env)->ExceptionCheck(env) || host->exchange_method == NULL || host->sign_method == NULL ||
-        host->registration_method == NULL || host->cancel_method == NULL || host->close_method == NULL) {
+    if ((*env)->ExceptionCheck(env) || host->exchange_method == NULL ||
+        host->cancel_method == NULL || host->close_method == NULL) {
         if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
         (*env)->DeleteLocalRef(env, cls);
         free(host);

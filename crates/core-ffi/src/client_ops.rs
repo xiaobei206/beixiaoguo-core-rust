@@ -241,7 +241,10 @@ impl Client {
         .ok_or_else(|| {
             ApiError::new("signature_invalid", "No signing family matches this route.")
         })?;
-        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
+            self.host.clone(),
+            std::sync::Arc::clone(&self.builtin_signer),
+        ));
         self.runtime
             .execute_signed_request(&signer, request, profile, family)
             .map_err(api_error_from_core)
@@ -1112,7 +1115,10 @@ impl Client {
             Some(host),
             std::sync::Arc::clone(&self.timeout_ms),
         ));
-        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
+            self.host.clone(),
+            std::sync::Arc::clone(&self.builtin_signer),
+        ));
         let resolved_config = self.runtime.resolved_config();
         let max_request_body_bytes = usize::try_from(resolved_config.max_request_body_bytes)
             .map_err(|_| {
@@ -1417,7 +1423,10 @@ impl Client {
         let device_protocol = V103DeviceProtocol::with_default_origins(
             CallbackRegistrationEncoder::new(host.clone()),
         );
-        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
+            self.host.clone(),
+            std::sync::Arc::clone(&self.builtin_signer),
+        ));
         let operation = self
             .runtime
             .begin_operation()
