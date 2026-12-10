@@ -28700,3 +28700,24 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - Release/tag/public artifact publishing remains unauthorized.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+---
+
+## Live reconciliation — PR #12 merged into main (2026-12-10)
+
+- Maintainer instructed to merge directly because this is a personal project; applied without waiting for separate Gemini review.
+- PR #12: https://github.com/xiaobei206/beixiaoguo-core-rust/pull/12 — CLOSED / MERGED at `2026-12-10T02:53:00Z`.
+- Exact PR head merged: `af99e3a12d12496232ba4a7495359b9a9565c80d`.
+- Merge method: squash. Merge commit / new verified `main` HEAD: `6cfb5565b407f86ff5cced82a3acd6b1740476d2`; prior main was `2722380afd1fdf8d684fd2441e37ff97658d97a6`.
+- Exact PR-head CI passed before merge:
+  - Rust Fast CI [48455261808](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48455261808): success.
+  - Mobile Bindings CI [48455261864](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48455261864): Android and iOS jobs success.
+  - Release Core SDK [48455261844](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48455261844): exact-source checks, Android/iOS build and non-publishing candidate bundle validation success; publish job skipped as expected for a PR.
+- The explicit maintainer decision superseded the earlier optional step of waiting for Gemini and separate Reviewer review. No claim of independent Gemini audit is made.
+- PR #12 completed the post-M8 P2 cleanup only. It did not modify the agreed architecture direction: native host HTTP/TLS remains, registration fallback / CENC / Range proxy / mobile media FFI / V103 signer remain future work. No release tag or public Release was created.
+- Branch lifecycle: `rotator/post-m8-p2-cleanup-20261210` is now `RETIRED_MERGED`; no need to delete the remote ref to proceed.
+- Post-merge workflow-run lookup returned no runs associated with merge SHA at reconciliation time; do not claim post-merge push CI green. PR-head CI passed on the exact merged source content.
+- Next work item is registration-encoder fallback, after reading live ROADMAP and Go baseline and setting a precise byte-for-byte parity gate; retain current signer callback requirement. Do not start CENC proxy or signer port in the same PR.
+- No release/tag/public publishing authorization.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
