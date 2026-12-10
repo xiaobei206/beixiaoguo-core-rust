@@ -230,6 +230,12 @@ impl CallbackHost {
             )
         };
         if code != 0 {
+            if code == 1 && operation == "host.registration_encode" {
+                return Err(CoreError::new(
+                    ErrorCode::ProtocolUnavailable,
+                    "host.registration_encode.unavailable",
+                ));
+            }
             return Err(callback_error(code, operation));
         }
         if output_len > output.len() {
@@ -469,7 +475,12 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
             return V103RegistrationEnvelopeEncoder
                 .encode_registration(profile, generated_at_unix_ms);
         }
-        self.encode_body("encode_registration", profile, generated_at_unix_ms)
+        match self.encode_body("encode_registration", profile, generated_at_unix_ms) {
+            Err(error) if error.op() == "host.registration_encode.unavailable" => {
+                V103RegistrationEnvelopeEncoder.encode_registration(profile, generated_at_unix_ms)
+            }
+            result => result,
+        }
     }
 
     fn encode_heartbeat(
@@ -480,7 +491,12 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         if self.host.registration_encode.is_none() {
             return V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms);
         }
-        self.encode_body("encode_heartbeat", profile, generated_at_unix_ms)
+        match self.encode_body("encode_heartbeat", profile, generated_at_unix_ms) {
+            Err(error) if error.op() == "host.registration_encode.unavailable" => {
+                V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms)
+            }
+            result => result,
+        }
     }
 
     fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError> {
@@ -494,7 +510,12 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         };
         let source = serde_json::to_string(&input)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration_stub.serialize"))?;
-        let response = self.host.encode_registration(&ascii_json(&source))?;
+        let response = match self.host.encode_registration(&ascii_json(&source)) {
+            Err(error) if error.op() == "host.registration_encode.unavailable" => {
+                return V103RegistrationEnvelopeEncoder.x_ss_stub(body);
+            }
+            result => result?,
+        };
         let parsed: HostRegistrationStubResponse =
             serde_json::from_str(&response).map_err(|_| {
                 CoreError::new(
