@@ -390,7 +390,10 @@ impl Seek for HostRangeReader {
             SeekFrom::End(delta) => i128::from(self.length) + i128::from(delta),
         };
         if target < 0 || target > i128::from(self.length) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "media seek out of bounds",
+            ));
         }
         self.position = u64::try_from(target)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"))?;
