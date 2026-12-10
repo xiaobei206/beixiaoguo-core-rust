@@ -39,7 +39,9 @@ impl MediaProxyError {
     }
     pub(crate) fn message(&self) -> &'static str {
         match self {
-            Self::InvalidUrl => "Media proxy requires a valid HTTPS URL without user-info or a fragment.",
+            Self::InvalidUrl => {
+                "Media proxy requires a valid HTTPS URL without user-info or a fragment."
+            }
             Self::AlreadyRunning => "A media proxy is already active for this client.",
             Self::Startup => "The media proxy could not be started.",
         }
@@ -73,7 +75,11 @@ impl MediaProxyManager {
         }
         let mut state = lock_unpoison(&self.session);
         if let Some(session) = state.as_ref() {
-            if session.worker.as_ref().is_none_or(|worker| !worker.is_finished()) {
+            if session
+                .worker
+                .as_ref()
+                .is_none_or(|worker| !worker.is_finished())
+            {
                 return Err(MediaProxyError::AlreadyRunning);
             }
         }
@@ -95,8 +101,8 @@ impl MediaProxyManager {
         let local_address = server.local_addr().map_err(|_| MediaProxyError::Startup)?;
         let capability = server.capability_for_native_host();
         let local_url = format!("http://{local_address}/v1/media/{MEDIA_ID}");
-        let runtime = Runtime::new(RuntimeLimits::default(), 8)
-            .map_err(|_| MediaProxyError::Startup)?;
+        let runtime =
+            Runtime::new(RuntimeLimits::default(), 8).map_err(|_| MediaProxyError::Startup)?;
         let stop = Arc::new(AtomicBool::new(false));
         let worker_server = Arc::clone(&server);
         let worker_runtime = runtime.clone();
@@ -118,7 +124,10 @@ impl MediaProxyManager {
             runtime,
             worker: Some(worker),
         });
-        Ok(MediaProxyInfo { url: local_url, capability })
+        Ok(MediaProxyInfo {
+            url: local_url,
+            capability,
+        })
     }
 
     /// Requests prompt stop and never waits on a host callback that has not drained.
@@ -195,7 +204,10 @@ impl HostMediaSource {
             body: None,
             signed: false,
         };
-        let timeout_ms = self.timeout_ms.load(Ordering::Acquire).clamp(1, MAX_TIMEOUT_MS);
+        let timeout_ms = self
+            .timeout_ms
+            .load(Ordering::Acquire)
+            .clamp(1, MAX_TIMEOUT_MS);
         let limits = TransportLimits {
             request_timeout_ms: timeout_ms,
             max_response_body_bytes: max_body.max(1),
@@ -271,10 +283,16 @@ struct HostRangeReader {
 impl HostRangeReader {
     fn fetch(&self, start: u64, end: u64) -> io::Result<Vec<u8>> {
         if self.cancellation.is_cancelled() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "media request cancelled",
+            ));
         }
         if start > end || end >= self.length || end - start + 1 > RANGE_CHUNK_BYTES as u64 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "media range is invalid"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "media range is invalid",
+            ));
         }
         let expected = usize::try_from(end - start + 1)
             .map_err(|_| io::Error::other("media range length is invalid"))?;
@@ -288,7 +306,10 @@ impl HostRangeReader {
             body: None,
             signed: false,
         };
-        let timeout_ms = self.timeout_ms.load(Ordering::Acquire).clamp(1, MAX_TIMEOUT_MS);
+        let timeout_ms = self
+            .timeout_ms
+            .load(Ordering::Acquire)
+            .clamp(1, MAX_TIMEOUT_MS);
         let limits = TransportLimits {
             request_timeout_ms: timeout_ms,
             max_response_body_bytes: expected.max(1),
@@ -297,29 +318,35 @@ impl HostRangeReader {
             max_redirects: 0,
         };
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-        let response = self.transport.round_trip(
-            &request,
-            &self.cancellation,
-            deadline,
-            limits,
-        ).map_err(|_| io::Error::other("upstream media range failed"))?;
+        let response = self
+            .transport
+            .round_trip(&request, &self.cancellation, deadline, limits)
+            .map_err(|_| io::Error::other("upstream media range failed"))?;
         if self.cancellation.is_cancelled() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "media request cancelled",
+            ));
         }
         if response.final_url != request.url || response.body.len() != expected {
-            return Err(io::Error::other("upstream media range length or redirect mismatch"));
+            return Err(io::Error::other(
+                "upstream media range length or redirect mismatch",
+            ));
         }
         match response.status {
             206 => {
                 let actual = parse_content_range(
                     single_header(&response.headers, "content-range")
                         .map_err(|_| io::Error::other("invalid upstream Content-Range"))?,
-                ).map_err(|_| io::Error::other("invalid upstream Content-Range"))?;
+                )
+                .map_err(|_| io::Error::other("invalid upstream Content-Range"))?;
                 if actual != (start, end, self.length) {
                     return Err(io::Error::other("upstream Content-Range mismatch"));
                 }
             }
-            200 if start == 0 && end + 1 == self.length && response.body.len() as u64 == self.length => {}
+            200 if start == 0
+                && end + 1 == self.length
+                && response.body.len() as u64 == self.length => {}
             _ => return Err(io::Error::other("upstream did not honor byte range")),
         }
         if let Some(declared) = single_header(&response.headers, "content-length")
@@ -340,13 +367,15 @@ impl Read for HostRangeReader {
         }
         let available = usize::try_from(self.length - self.position).unwrap_or(usize::MAX);
         let count = output.len().min(RANGE_CHUNK_BYTES).min(available);
-        let end = self.position
+        let end = self
+            .position
             .checked_add(count as u64)
             .and_then(|next| next.checked_sub(1))
             .ok_or_else(|| io::Error::other("media range overflow"))?;
         let bytes = self.fetch(self.position, end)?;
         output[..bytes.len()].copy_from_slice(&bytes);
-        self.position = self.position
+        self.position = self
+            .position
             .checked_add(bytes.len() as u64)
             .ok_or_else(|| io::Error::other("media position overflow"))?;
         Ok(bytes.len())
@@ -387,14 +416,18 @@ fn single_header<'a>(
 
 fn media_content_type(headers: &[(String, String)]) -> Result<String, RpcError> {
     Ok(single_header(headers, "content-type")?
-        .filter(|value| !value.is_empty() && value.len() <= 256 && !value.chars().any(char::is_control))
+        .filter(|value| {
+            !value.is_empty() && value.len() <= 256 && !value.chars().any(char::is_control)
+        })
         .unwrap_or("application/octet-stream")
         .to_owned())
 }
 
 fn parse_content_range(value: Option<&str>) -> Result<(u64, u64, u64), RpcError> {
     let value = value.ok_or(RpcError::InvalidRequest)?.trim();
-    let bounds = value.strip_prefix("bytes ").ok_or(RpcError::InvalidRequest)?;
+    let bounds = value
+        .strip_prefix("bytes ")
+        .ok_or(RpcError::InvalidRequest)?;
     let (range, total) = bounds.split_once('/').ok_or(RpcError::InvalidRequest)?;
     let (start, end) = range.split_once('-').ok_or(RpcError::InvalidRequest)?;
     let start = start.parse::<u64>().map_err(|_| RpcError::InvalidRequest)?;
@@ -410,7 +443,9 @@ fn valid_upstream_https_url(url: &str) -> bool {
     if url.len() < 9
         || url.len() > MAX_URL_BYTES
         || !url.starts_with("https://")
-        || url.bytes().any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\' || byte == b'#')
+        || url
+            .bytes()
+            .any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\' || byte == b'#')
     {
         return false;
     }
@@ -444,7 +479,12 @@ fn valid_upstream_https_url(url: &str) -> bool {
         (authority, None)
     };
     if host.is_empty()
-        || port.is_some_and(|port| port.parse::<u16>().ok().filter(|value| *value != 0).is_none())
+        || port.is_some_and(|port| {
+            port.parse::<u16>()
+                .ok()
+                .filter(|value| *value != 0)
+                .is_none()
+        })
     {
         return false;
     }
@@ -456,7 +496,9 @@ fn valid_upstream_https_url(url: &str) -> bool {
             && label.len() <= 63
             && label.as_bytes()[0].is_ascii_alphanumeric()
             && label.as_bytes()[label.len() - 1].is_ascii_alphanumeric()
-            && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            && label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     })
 }
 
@@ -466,18 +508,29 @@ mod tests {
 
     #[test]
     fn upstream_url_policy_rejects_credentials_fragments_and_non_https() {
-        assert!(valid_upstream_https_url("https://media.example.invalid/path.mp4?token=synthetic"));
+        assert!(valid_upstream_https_url(
+            "https://media.example.invalid/path.mp4?token=synthetic"
+        ));
         assert!(valid_upstream_https_url("https://[2001:db8::1]:443/media"));
-        assert!(!valid_upstream_https_url("http://media.example.invalid/path.mp4"));
+        assert!(!valid_upstream_https_url(
+            "http://media.example.invalid/path.mp4"
+        ));
         assert!(!valid_upstream_https_url("https://user:pass@media.example.invalid/video"));
-        assert!(!valid_upstream_https_url("https://media.example.invalid/video#fragment"));
+        assert!(!valid_upstream_https_url(
+            "https://media.example.invalid/video#fragment"
+        ));
         assert!(!valid_upstream_https_url("https://bad host/video"));
-        assert!(!valid_upstream_https_url("https://media.example.invalid:0/video"));
+        assert!(!valid_upstream_https_url(
+            "https://media.example.invalid:0/video"
+        ));
     }
 
     #[test]
     fn content_range_parser_checks_bounds() {
-        assert_eq!(parse_content_range(Some("bytes 3-8/9")).ok(), Some((3, 8, 9)));
+        assert_eq!(
+            parse_content_range(Some("bytes 3-8/9")).ok(),
+            Some((3, 8, 9))
+        );
         assert!(parse_content_range(Some("bytes 9-10/10")).is_err());
         assert!(parse_content_range(Some("bytes 0-1/*")).is_err());
     }

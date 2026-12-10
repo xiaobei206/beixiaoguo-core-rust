@@ -1231,7 +1231,10 @@ mod registration_encoder_fallback_tests {
             encoder.encode_heartbeat(&registered, timestamp)?,
             builtin.encode_heartbeat(&registered, timestamp)?
         );
-        assert_eq!(encoder.x_ss_stub(&registration)?, builtin.x_ss_stub(&registration)?);
+        assert_eq!(
+            encoder.x_ss_stub(&registration)?,
+            builtin.x_ss_stub(&registration)?
+        );
         finish_host(&host);
         Ok(())
     }
