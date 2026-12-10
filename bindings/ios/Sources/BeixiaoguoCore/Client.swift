@@ -138,8 +138,10 @@ private func bxgSwiftHostRegistration(
     _ output: UnsafeMutablePointer<UInt8>?, _ outputCapacity: Int,
     _ outputLength: UnsafeMutablePointer<Int>?
 ) -> Int32 {
-    swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) {
-        try $0.callbacks.registrationEncode($1)
+    guard let hostContext = swiftHostContext(context) else { return 6 }
+    guard let registrationEncode = hostContext.callbacks.registrationEncode else { return 1 }
+    return swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) { _, inputJSON in
+        try registrationEncode(inputJSON)
     }
 }
 @_cdecl("bxg_swift_host_cancel")

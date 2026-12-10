@@ -218,7 +218,7 @@ impl HostMediaSource {
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
         let response = self
             .transport
-            .round_trip(&request, &cancellation, deadline, limits)
+            .round_trip(&request, cancellation, deadline, limits)
             .map_err(|_| RpcError::Io(io::Error::other("upstream media exchange failed")))?;
         if cancellation.is_cancelled() {
             return Err(RpcError::Cancelled);
