@@ -366,6 +366,12 @@ public final class BeixiaoguoClient {
     public func resolvePlayback(episodeID: String, optionsJSON: String) throws -> String {
         try call("ResolvePlayback", ["episodeID": episodeID, "optionsJSON": optionsJSON])
     }
+    /// Starts a loopback-only proxy. Keep its X-BXG-Capability header native-only.
+    public func startMediaProxy(url: String) throws -> String {
+        try call("StartMediaProxy", ["url": url])
+    }
+    public func stopMediaProxy() throws -> String { try call("StopMediaProxy") }
+    public func mediaProxyStatus() throws -> String { try call("GetMediaProxyStatus") }
     public func resetProfile() throws -> String { try call("ResetProfile") }
     public func replaceDeviceProfile() throws -> String { try call("ReplaceDeviceProfile") }
     public func profileJSON() throws -> String { try call("ProfileJSON") }

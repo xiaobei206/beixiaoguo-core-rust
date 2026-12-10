@@ -67,8 +67,33 @@ impl Client {
             "CatalogAlbum" => Some(self.catalog_album(args)),
             "EnsureActiveDevice" => Some(self.ensure_active_device_operation()),
             "ResolvePlayback" => Some(self.resolve_playback(args)),
+            "StartMediaProxy" => Some(self.start_media_proxy(args)),
+            "StopMediaProxy" => Some(self.stop_media_proxy()),
+            "GetMediaProxyStatus" => Some(self.media_proxy_status()),
             _ => None,
         }
+    }
+
+    fn start_media_proxy(&self, args: &Value) -> ApiResult<Value> {
+        let upstream_url = Self::string_arg(args, "url")?;
+        let host = self.require_host()?;
+        let info = self
+            .media_proxy
+            .start(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
+            .map_err(|error| ApiError::new(error.code(), error.message()))?;
+        Ok(json!({
+            "url": info.url,
+            "headers": { "X-BXG-Capability": info.capability },
+            "active": true
+        }))
+    }
+
+    fn stop_media_proxy(&self) -> ApiResult<Value> {
+        Ok(json!({ "stopped": self.media_proxy.stop(), "active": false }))
+    }
+
+    fn media_proxy_status(&self) -> ApiResult<Value> {
+        Ok(json!({ "active": self.media_proxy.is_active() }))
     }
 
     fn require_host(&self) -> ApiResult<std::sync::Arc<CallbackHost>> {

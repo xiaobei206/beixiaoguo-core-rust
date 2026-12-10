@@ -150,6 +150,11 @@ class BeixiaoguoClient internal constructor(
     fun ensureActiveDevice(): String = call("EnsureActiveDevice")
     fun resolvePlayback(episodeID: String, optionsJSON: String): String =
         call("ResolvePlayback", "episodeID" to episodeID, "optionsJSON" to optionsJSON)
+
+    /** Starts an opt-in loopback proxy. Keep its X-BXG-Capability header native-only. */
+    fun startMediaProxy(url: String): String = call("StartMediaProxy", "url" to url)
+    fun stopMediaProxy(): String = call("StopMediaProxy")
+    fun mediaProxyStatus(): String = call("GetMediaProxyStatus")
     fun resetProfile(): String = call("ResetProfile")
     fun replaceDeviceProfile(): String = call("ReplaceDeviceProfile")
     fun profileJSON(): String = call("ProfileJSON")

@@ -15,6 +15,7 @@ pub use host::{
 };
 
 mod client_ops;
+mod media_proxy;
 
 pub mod verify;
 
@@ -63,6 +64,9 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "CatalogAlbum",
     "EnsureActiveDevice",
     "ResolvePlayback",
+    "StartMediaProxy",
+    "StopMediaProxy",
+    "GetMediaProxyStatus",
     "ResetProfile",
     "ReplaceDeviceProfile",
     "ProfileJSON",
@@ -124,6 +128,7 @@ struct Client {
     profile: Mutex<Option<DeviceProfile>>,
     runtime: CoreRuntime<CallbackRoundTripper>,
     host: Option<Arc<CallbackHost>>,
+    media_proxy: media_proxy::MediaProxyManager,
     timeout_ms: Arc<AtomicU64>,
     lifecycle_lock: Mutex<()>,
     activated_identity: Mutex<Option<(String, String)>>,
@@ -603,6 +608,7 @@ fn create_client(
         profile: Mutex::new(profile),
         runtime,
         host,
+        media_proxy: media_proxy::MediaProxyManager::default(),
         timeout_ms,
         lifecycle_lock: Mutex::new(()),
         activated_identity: Mutex::new(None),
@@ -676,6 +682,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     client.call_gate.stop_admission();
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
+    let _ = client.media_proxy.stop();
     client.cancel_active_playback();
     // Signal Core-owned work first; never let foreign lifecycle callbacks delay
     // cancellation of Rust operations or the start of the shared Close deadline.
