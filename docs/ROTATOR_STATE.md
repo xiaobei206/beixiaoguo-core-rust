@@ -28661,3 +28661,21 @@ This is the current live correction; earlier checkpoints above are historical an
 - Current stage status: `READY_TO_START_POST_M8_P2_CLEANUP`; no active milestone branch and no open PR at reconciliation time.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+
+---
+
+## Live checkpoint — post-M8 P2 cleanup PR #12 exact-head 117974b (2026-12-10)
+
+- Current main remains `2722380afd1fdf8d684fd2441e37ff97658d97a6`; no change to main was made by this candidate.
+- Active work branch: `rotator/post-m8-p2-cleanup-20261210`.
+- Draft PR #12: <https://github.com/xiaobei206/beixiaoguo-core-rust/pull/12>.
+- Current exact candidate HEAD: `117974bea59ae30d0bf9e2ee816da219774bc673`; parent chain contains P2 cleanup implementation and a style-only follow-up after CI diagnostics.
+- Current exact-head runs: Rust Fast CI `48454852545`, Release Core SDK `48454852572`, and Mobile Bindings CI `48454852384` (all initiated for SHA `117974bea59ae30d0bf9e2ee816da219774bc673`). At checkpoint time they remain in progress/queued; no pass is claimed yet.
+- Superseded SHA `396e20a8ffb58d1018e02a47be58927dcd71bf41` failed Rust Format in `48454536519` and Release Core SDK Format in `48454536637`; these exact rustfmt differences were corrected in `13786ff29915875a69b947d96636d5db02868cb7`.
+- Superseded SHA `13786ff29915875a69b947d96636d5db02868cb7` passed Format but failed Clippy in `48454709326` / `48454709451` because three newly complete `CatalogItem` constructions retained redundant `..CatalogItem::default()`; removed in current SHA `117974b...`. These are known code defects introduced by this cleanup, not upstream infrastructure failures.
+- No independent AUDITOR/REVIEWER sign-off recorded for PR #12. Keep it Draft/unmerged until exact-head CI is green and Gemini independently reviews the precise candidate. No release/tag/public publish authorization.
+- Do not start Registration fallback or media work until PR #12 has passed exact-head CI and audit/review handoff; keep one active development PR/branch at a time.
+- Current stage status: `POST_M8_P2_CLEANUP_CI_IN_PROGRESS`.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
