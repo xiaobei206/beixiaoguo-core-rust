@@ -325,7 +325,6 @@ pub fn validate_saio_offsets(
         ranges.push(start..end);
     }
     Ok(ranges)
-
 }
 
 /// Decrypts a complete sample in place according to ISO/IEC 23001-7 `cenc` subsample entries.
@@ -334,10 +333,11 @@ pub fn validate_saio_offsets(
 /// bytes, not over clear bytes between subsample ranges. The full sample coverage
 /// and counter range are validated before the first mutation.
 pub fn decrypt_subsample_sample(
-    cipher: &CencCipher,
+    key: &[u8; 16],
     sample: &mut [u8],
     entry: &SampleEncryptionEntry,
 ) -> Result<(), MediaError> {
+    let cipher = CencCipher::new(key, &entry.iv)?;
     if entry.subsamples.is_empty() {
         let total = u64::try_from(sample.len()).map_err(|_| MediaError::CounterOverflow)?;
         cipher.validate_range(0, total)?;
@@ -536,7 +536,7 @@ mod tests {
                 },
             ],
         };
-        decrypt_subsample_sample(&cipher, &mut sample, &entry)?;
+        decrypt_subsample_sample(&key, &mut sample, &entry)?;
         assert_eq!(sample.as_slice(), plain);
 
         let mut malformed = sample.clone();
@@ -548,7 +548,7 @@ mod tests {
                 encrypted_bytes: 99,
             }],
         };
-        assert!(decrypt_subsample_sample(&cipher, &mut malformed, &bad_entry).is_err());
+        assert!(decrypt_subsample_sample(&key, &mut malformed, &bad_entry).is_err());
         assert_eq!(malformed, before);
         Ok(())
     }
