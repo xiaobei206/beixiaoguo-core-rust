@@ -18,7 +18,7 @@ cp "$ROOT/tools/v103-registration-parity/oracle.go" "$ORACLE_DIR/main.go"
 ORACLE_JSON="$TMP_DIR/go-v103-registration-oracle.json"
 (
   cd "$TMP_DIR/go-core"
-  BXG_GO_CORE_SHA="$GO_CORE_SHA" GOTOOLCHAIN=auto go run ./rotator-parity-oracle/main.go "$ROOT/fixtures/m2/v103_registration_profile.json"
+  BXG_GO_CORE_SHA="$GO_CORE_SHA" GOTOOLCHAIN=auto go run ./rotator-parity-oracle/main.go "$ROOT/tools/v103-registration-parity/synthetic-profile.json"
 ) > "$ORACLE_JSON"
 test -s "$ORACLE_JSON"
 

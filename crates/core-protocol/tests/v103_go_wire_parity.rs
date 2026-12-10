@@ -59,7 +59,7 @@ fn pinned_go_reference_matches_registration_and_heartbeat_envelopes() -> Result<
     }
 
     let profile: DeviceProfile = serde_json::from_str(include_str!(
-        "../../../fixtures/m2/v103_registration_profile.json"
+        "../../../tools/v103-registration-parity/synthetic-profile.json"
     ))?;
     profile.validate()?;
     let mut registered_profile = profile.clone();
