@@ -466,7 +466,7 @@ mod tests {
         parse_box_tree,
     };
     use std::error::Error;
-    use std::io::{Cursor, Read, Seek, SeekFrom};
+    use std::io::{self, Cursor, Read, Seek, SeekFrom};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     const KEY: [u8; 16] = [
