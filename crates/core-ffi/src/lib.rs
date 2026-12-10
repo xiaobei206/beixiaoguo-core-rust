@@ -1,8 +1,8 @@
 //! Narrow C-ABI boundary and mobile lifecycle facade.
 //!
-//! Construction is local and inert. Network operations are composed from the
-//! typed Rust protocols and require host-owned exchange, signing and registration
-//! callbacks; unavailable callbacks fail explicitly rather than returning mock data.
+//! Construction is local and inert. Network operations use host-owned exchange and
+//! signing callbacks; registration/heartbeat encoding has a built-in Rust implementation
+//! with an optional host override. Unavailable exchange/signing callbacks fail explicitly.
 
 #![deny(unsafe_code)]
 
