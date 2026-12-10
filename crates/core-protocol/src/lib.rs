@@ -12,8 +12,8 @@ pub mod danmaku;
 pub mod device;
 pub mod signing;
 pub mod transport;
-pub mod verify;
 pub mod v103_sign;
+pub mod verify;
 
 pub use catalog::{
     CatalogAlbum, CatalogAlbumSeason, CatalogCategories, CatalogCategoryBook,
@@ -42,8 +42,8 @@ pub use device::{
     replace_profile_transactionally,
 };
 pub use signing::{Signature, SignatureBackend, SigningFamily, SigningInput, V103Signer};
-pub use v103_sign::V103BuiltinSignatureBackend;
 pub use transport::{
     CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy, RequestBudget,
     RoundTripper, TransportLimits,
 };
+pub use v103_sign::V103BuiltinSignatureBackend;

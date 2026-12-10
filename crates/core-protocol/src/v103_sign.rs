@@ -44,8 +44,7 @@ const MEDUSA_AES_IV_HEX: &str = "1fe109a4125283f418de9e051a969e12";
 const MEDUSA_FIXED1_HEX: &str = "f7e85ffad7d7dc3bd62ac87057cf6118";
 const MEDUSA_VERSION_HEX: &str = "03000000f7e85ffad7d7dc3bd62ac87057cf6118";
 
-const ARGUS_SIGN_KEY_HEX: &str =
-    "fc78e0a9657a0c748ce51559903ccf03510e51d3cff232d71343e88a321c5304";
+const ARGUS_SIGN_KEY_HEX: &str = "fc78e0a9657a0c748ce51559903ccf03510e51d3cff232d71343e88a321c5304";
 const ARGUS_AES_KEY_HEX: &str = "d31e3718288a1027baab59f146a09a9c";
 const ARGUS_AES_IV_HEX: &str = "ea180a0336ed352fcd24e4d50018ae54";
 const ARGUS_MASK: [u8; 8] = [0xf2, 0xf7, 0xfc, 0xff, 0xf2, 0xf7, 0xfc, 0xff];
@@ -91,14 +90,70 @@ const BRANCH0_IV: [u32; 6] = [
     0x963c_2ed1,
 ];
 const BRANCH0_TT: [u32; 64] = [
-    0xebb6_4faf, 0x07aa_dcc2, 0xcf31_87bf, 0xe011_38ff, 0x6d0b_fcff, 0x5a30_a3be, 0xb41a_d638, 0x3418_0eb8,
-    0xf233_eb6f, 0xb1a5_84cc, 0xccc3_0dc7, 0x47d1_db51, 0xd556_53de, 0x70a8_4fa1, 0x5747_3c12, 0xf76f_0288,
-    0x2c07_7f0a, 0xda0d_cad0, 0xfbb8_6f6c, 0xfdc4_cf00, 0x688a_020d, 0xe676_c6a6, 0x8cd6_338b, 0x1a3c_8d0e,
-    0xcce8_b06b, 0x6ad0_ed0b, 0xa052_2717, 0xdc71_ac83, 0x2285_db71, 0xd5b4_dda6, 0x736f_8650, 0x6560_306c,
-    0x617c_e2a6, 0xe423_417e, 0x0a40_e143, 0x544e_4032, 0x88df_fb2a, 0x716c_1ae0, 0x4c46_7a88, 0x05b2_3bb3,
-    0xe1d0_b866, 0xbaa3_dcb8, 0xae33_74d3, 0xc338_1a50, 0x1702_f75b, 0xfe6d_a368, 0xf0b4_cf48, 0x4e0f_fbb8,
-    0x72aa_d10d, 0x26c5_3a3d, 0xf2bc_e0f6, 0xb455_7581, 0x4a25_7fdd, 0x8c31_82a2, 0xab0b_3b86, 0x3d5d_fb14,
-    0x4f10_3634, 0xd37b_52d7, 0x444e_ff16, 0xeb0a_33d1, 0x6ca8_6f6e, 0x0028_4ba7, 0x0838_7cfa, 0x5fb3_7586,
+    0xebb6_4faf,
+    0x07aa_dcc2,
+    0xcf31_87bf,
+    0xe011_38ff,
+    0x6d0b_fcff,
+    0x5a30_a3be,
+    0xb41a_d638,
+    0x3418_0eb8,
+    0xf233_eb6f,
+    0xb1a5_84cc,
+    0xccc3_0dc7,
+    0x47d1_db51,
+    0xd556_53de,
+    0x70a8_4fa1,
+    0x5747_3c12,
+    0xf76f_0288,
+    0x2c07_7f0a,
+    0xda0d_cad0,
+    0xfbb8_6f6c,
+    0xfdc4_cf00,
+    0x688a_020d,
+    0xe676_c6a6,
+    0x8cd6_338b,
+    0x1a3c_8d0e,
+    0xcce8_b06b,
+    0x6ad0_ed0b,
+    0xa052_2717,
+    0xdc71_ac83,
+    0x2285_db71,
+    0xd5b4_dda6,
+    0x736f_8650,
+    0x6560_306c,
+    0x617c_e2a6,
+    0xe423_417e,
+    0x0a40_e143,
+    0x544e_4032,
+    0x88df_fb2a,
+    0x716c_1ae0,
+    0x4c46_7a88,
+    0x05b2_3bb3,
+    0xe1d0_b866,
+    0xbaa3_dcb8,
+    0xae33_74d3,
+    0xc338_1a50,
+    0x1702_f75b,
+    0xfe6d_a368,
+    0xf0b4_cf48,
+    0x4e0f_fbb8,
+    0x72aa_d10d,
+    0x26c5_3a3d,
+    0xf2bc_e0f6,
+    0xb455_7581,
+    0x4a25_7fdd,
+    0x8c31_82a2,
+    0xab0b_3b86,
+    0x3d5d_fb14,
+    0x4f10_3634,
+    0xd37b_52d7,
+    0x444e_ff16,
+    0xeb0a_33d1,
+    0x6ca8_6f6e,
+    0x0028_4ba7,
+    0x0838_7cfa,
+    0x5fb3_7586,
 ];
 const BRANCH0_INIT: [u32; 8] = [
     0x7aba_4fc8, 0x6716_6507, 0x6403_fa00, 0x340f_512f,
@@ -113,14 +168,70 @@ const BRANCH0_ROUNDS: [[u32; 11]; 6] = [
     [100, 2, 0, 3, 5, 4, 6, 7, 2, 1, 5],
 ];
 const BRANCH2_SV: [u32; 64] = [
-    0xa7ae_fe20, 0x7149_f1d6, 0x47e4_ca07, 0xe9b5_8f67, 0x93b9_24de, 0xc614_d0f5, 0x38af_e0ef, 0xb2bb_ad73,
-    0xe244_44c3, 0x9d3a_ec9b, 0xdf7b_37e4, 0xd8b1_6d40, 0xf8ac_31b8, 0x76b9_a90b, 0x31d8_33ee, 0x953f_ce64,
-    0x3535_95a4, 0x4609_c13b, 0x3692_5008, 0x8c6d_0925, 0x5df5_c177, 0x1cfb_f52b, 0x8a4f_a7f0, 0x114c_a35e,
-    0x8193_f984, 0x7a7a_8733, 0x316a_b4d5, 0x3c20_cfc9, 0xa6d8_4453, 0x3a18_500c, 0x798e_c47a, 0x97a7_6b28,
-    0x66c4_ff96, 0x5171_6443, 0x0dd2_fc3b, 0xb569_6da7, 0xbbeb_3ac5, 0x5c53_d204, 0xd326_08ce, 0x7279_b9ec,
-    0xf418_8ecf, 0xf7d7_93db, 0x332c_c491, 0xab76_ae15, 0x9beb_e727, 0x18a0_1384, 0x5be9_f8a7, 0x5f90_a754,
-    0x39b6_63c0, 0x3667_3c83, 0x7c92_f514, 0x9d7d_94d7, 0xe2e8_d9aa, 0x5f7e_9ea9, 0x7abd_4551, 0x569e_05da,
-    0x40a2_5632, 0x3df5_a9a5, 0xbab3_7d80, 0x4542_86dc, 0x3f5d_4e78, 0x03d7_b75d, 0xb1fe_4af7, 0xa5ab_26a3,
+    0xa7ae_fe20,
+    0x7149_f1d6,
+    0x47e4_ca07,
+    0xe9b5_8f67,
+    0x93b9_24de,
+    0xc614_d0f5,
+    0x38af_e0ef,
+    0xb2bb_ad73,
+    0xe244_44c3,
+    0x9d3a_ec9b,
+    0xdf7b_37e4,
+    0xd8b1_6d40,
+    0xf8ac_31b8,
+    0x76b9_a90b,
+    0x31d8_33ee,
+    0x953f_ce64,
+    0x3535_95a4,
+    0x4609_c13b,
+    0x3692_5008,
+    0x8c6d_0925,
+    0x5df5_c177,
+    0x1cfb_f52b,
+    0x8a4f_a7f0,
+    0x114c_a35e,
+    0x8193_f984,
+    0x7a7a_8733,
+    0x316a_b4d5,
+    0x3c20_cfc9,
+    0xa6d8_4453,
+    0x3a18_500c,
+    0x798e_c47a,
+    0x97a7_6b28,
+    0x66c4_ff96,
+    0x5171_6443,
+    0x0dd2_fc3b,
+    0xb569_6da7,
+    0xbbeb_3ac5,
+    0x5c53_d204,
+    0xd326_08ce,
+    0x7279_b9ec,
+    0xf418_8ecf,
+    0xf7d7_93db,
+    0x332c_c491,
+    0xab76_ae15,
+    0x9beb_e727,
+    0x18a0_1384,
+    0x5be9_f8a7,
+    0x5f90_a754,
+    0x39b6_63c0,
+    0x3667_3c83,
+    0x7c92_f514,
+    0x9d7d_94d7,
+    0xe2e8_d9aa,
+    0x5f7e_9ea9,
+    0x7abd_4551,
+    0x569e_05da,
+    0x40a2_5632,
+    0x3df5_a9a5,
+    0xbab3_7d80,
+    0x4542_86dc,
+    0x3f5d_4e78,
+    0x03d7_b75d,
+    0xb1fe_4af7,
+    0xa5ab_26a3,
 ];
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -203,8 +314,7 @@ impl SignatureBackend for V103BuiltinSignatureBackend {
         let base_url = format!("{}://{}{}", parsed.scheme, parsed.authority, parsed.path);
         let (signed_query, upstream_headers) = match input.family {
             SigningFamily::Legacy => {
-                if input.method == "GET"
-                    && input.body.as_ref().is_some_and(|body| !body.is_empty())
+                if input.method == "GET" && input.body.as_ref().is_some_and(|body| !body.is_empty())
                 {
                     return Err(CoreError::new(
                         ErrorCode::SignatureInvalid,
@@ -228,8 +338,7 @@ impl SignatureBackend for V103BuiltinSignatureBackend {
                 )?
             }
             SigningFamily::MobileSignV3 => {
-                if input.method == "GET"
-                    && input.body.as_ref().is_some_and(|body| !body.is_empty())
+                if input.method == "GET" && input.body.as_ref().is_some_and(|body| !body.is_empty())
                 {
                     return Err(CoreError::new(
                         ErrorCode::SignatureInvalid,
@@ -396,12 +505,8 @@ fn sm3_sum(msg: &[u8]) -> [u8; 32] {
     for block in padded.chunks_exact(64) {
         for (i, word) in w.iter_mut().take(16).enumerate() {
             let off = i * 4;
-            *word = u32::from_be_bytes([
-                block[off],
-                block[off + 1],
-                block[off + 2],
-                block[off + 3],
-            ]);
+            *word =
+                u32::from_be_bytes([block[off], block[off + 1], block[off + 2], block[off + 3]]);
         }
         for j in 16..68 {
             let x = w[j - 16] ^ w[j - 9] ^ rol32(w[j - 3], 15);
@@ -468,12 +573,20 @@ fn sm3_pad(msg: &[u8]) -> Vec<u8> {
 
 #[inline]
 fn sm3_ff(j: usize, x: u32, y: u32, z: u32) -> u32 {
-    if j < 16 { x ^ y ^ z } else { (x & y) | (x & z) | (y & z) }
+    if j < 16 {
+        x ^ y ^ z
+    } else {
+        (x & y) | (x & z) | (y & z)
+    }
 }
 
 #[inline]
 fn sm3_gg(j: usize, x: u32, y: u32, z: u32) -> u32 {
-    if j < 16 { x ^ y ^ z } else { (x & y) | (!x & z) }
+    if j < 16 {
+        x ^ y ^ z
+    } else {
+        (x & y) | (!x & z)
+    }
 }
 
 #[inline]
@@ -557,7 +670,12 @@ fn branch_of(query: &[u8], body_md5: &[u8], ts: &[u8]) -> u32 {
     low - ((low * 171) >> 9) * 3
 }
 
-fn hash_f13(query_sm3: &[u8], body_md5: &[u8], ts: &[u8], khronos: u32) -> Result<Vec<u8>, CoreError> {
+fn hash_f13(
+    query_sm3: &[u8],
+    body_md5: &[u8],
+    ts: &[u8],
+    khronos: u32,
+) -> Result<Vec<u8>, CoreError> {
     let iv = get_iv(get_iv(get_iv(0x2023_0928, query_sm3), body_md5), ts);
     let low = iv & 15;
     let iv_v0 = (low * 171) >> 9;
@@ -602,7 +720,13 @@ fn expand_words(data: &[u8]) -> Vec<u32> {
     di
 }
 
-fn mix_rounds(mut state: [u32; 8], rounds: [u32; 11], di: &[u32], tt: &[u32; 64], iv_v1: u32) -> [u32; 8] {
+fn mix_rounds(
+    mut state: [u32; 8],
+    rounds: [u32; 11],
+    di: &[u32],
+    tt: &[u32; 64],
+    iv_v1: u32,
+) -> [u32; 8] {
     let idx = |k: usize| rounds[k] as usize;
     for i in 0..rounds[0] {
         let base = iv_v1.wrapping_add(i);
@@ -674,7 +798,16 @@ fn branch0_f13(query_sm3: &[u8], body_md5: &[u8], ts: &[u8], khronos: u32, iv_v0
 }
 
 #[allow(clippy::too_many_arguments)]
-fn md5_v3_step(kind: u32, a: u32, b: u32, c: u32, d: u32, m: u32, shift: u32, constant: u32) -> u32 {
+fn md5_v3_step(
+    kind: u32,
+    a: u32,
+    b: u32,
+    c: u32,
+    d: u32,
+    m: u32,
+    shift: u32,
+    constant: u32,
+) -> u32 {
     let f = match kind {
         0 => (b & c) | (!b & d),
         1 => (b & d) | (c & !d),
@@ -717,10 +850,26 @@ fn md5_sum_v3(message: &[u8], count_v2: u32, orders: &[u8], count_v1: u32) -> Ve
     }
     let (mut a, mut b, mut c, mut d) = (start[0], start[1], start[2], start[3]);
     let rounds: [(u32, [u32; 16], usize); 4] = [
-        (0, [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22], 0),
-        (1, [5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20], 16),
-        (2, [4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23], 32),
-        (3, [6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21], 48),
+        (
+            0,
+            [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22],
+            0,
+        ),
+        (
+            1,
+            [5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20],
+            16,
+        ),
+        (
+            2,
+            [4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23],
+            32,
+        ),
+        (
+            3,
+            [6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21],
+            48,
+        ),
     ];
     for (kind, shifts, offset) in rounds {
         for (i, &shift) in shifts.iter().enumerate() {
@@ -984,7 +1133,12 @@ fn mix_columns(state: &mut [[u8; 4]; 4]) {
     }
 }
 
-fn encrypt_playback_v5(data: &[u8], key: &[u8], iv: &[u8], timestamp: u32) -> Result<Vec<u8>, CoreError> {
+fn encrypt_playback_v5(
+    data: &[u8],
+    key: &[u8],
+    iv: &[u8],
+    timestamp: u32,
+) -> Result<Vec<u8>, CoreError> {
     let word = (timestamp & 3) as usize;
     let all_sbox = decode_hex(PLAYBACK_V5_SBOX_HEX)?;
     let sbox = all_sbox
@@ -1028,7 +1182,8 @@ fn encrypt_playback_v5(data: &[u8], key: &[u8], iv: &[u8], timestamp: u32) -> Re
         for j in 0..8 {
             let at = i * 8 + j;
             if at < out.len() {
-                out[at] = (out[at] & !(1u8 << wire[j])) | (((bits[i] >> compact[j]) & 1) << wire[j]);
+                out[at] =
+                    (out[at] & !(1u8 << wire[j])) | (((bits[i] >> compact[j]) & 1) << wire[j]);
             }
         }
     }
@@ -1066,7 +1221,14 @@ fn rc4_gorgon(data: &[u8], key: &[u8]) -> Vec<u8> {
 }
 
 fn x_gorgon(query: &str, body: Option<&[u8]>, khronos: u32, random: u32) -> String {
-    x_gorgon_with_flags(query, body, khronos, random, [0x40, 0x01], GORGON_SDK_VERSION)
+    x_gorgon_with_flags(
+        query,
+        body,
+        khronos,
+        random,
+        [0x40, 0x01],
+        GORGON_SDK_VERSION,
+    )
 }
 
 fn x_gorgon_with_flags(
@@ -1204,8 +1366,12 @@ fn ladon_header(ts: u32, nonce: u32, aid: &str) -> String {
     let mut k = u64::from_le_bytes([kb[0], kb[1], kb[2], kb[3], kb[4], kb[5], kb[6], kb[7]]);
     let mut pending = [
         u64::from_le_bytes([kb[8], kb[9], kb[10], kb[11], kb[12], kb[13], kb[14], kb[15]]),
-        u64::from_le_bytes([kb[16], kb[17], kb[18], kb[19], kb[20], kb[21], kb[22], kb[23]]),
-        u64::from_le_bytes([kb[24], kb[25], kb[26], kb[27], kb[28], kb[29], kb[30], kb[31]]),
+        u64::from_le_bytes([
+            kb[16], kb[17], kb[18], kb[19], kb[20], kb[21], kb[22], kb[23],
+        ]),
+        u64::from_le_bytes([
+            kb[24], kb[25], kb[26], kb[27], kb[28], kb[29], kb[30], kb[31],
+        ]),
     ];
     for (i, slot) in keys.iter_mut().enumerate() {
         *slot = k;
@@ -1736,7 +1902,8 @@ fn assemble_playback_v5_medusa(
     let flags = [0u8; 8];
     let magic = decode_hex(PLAYBACK_V5_MAGIC_HEX)?;
     let sign_key = decode_hex(PLAYBACK_V5_SIGN_KEY_HEX)?;
-    let f24 = r#"{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}"#;
+    let f24 =
+        r#"{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}"#;
 
     let mut message = Vec::new();
     message.extend_from_slice(&proto_bytes(1, &magic));
@@ -1987,7 +2154,15 @@ fn sign_request_v3(
     let argus_nonce = ent.argus_nonce | 1;
     let ladon_nonce = ent.ladon_nonce | 1;
     let iid = query_value(&query, "iid");
-    let argus = argus_header(&query, body_md5, khronos, argus_nonce, &aid, device_id, &iid)?;
+    let argus = argus_header(
+        &query,
+        body_md5,
+        khronos,
+        argus_nonce,
+        &aid,
+        device_id,
+        &iid,
+    )?;
     let ladon = ladon_header(khronos, ladon_nonce, &aid);
     let medusa = assemble_medusa_with_flags(
         &raw_url,
@@ -2210,12 +2385,12 @@ fn split_v103_signing_query(raw: &str) -> Result<(Vec<(String, String)>, i64), C
             "signer.legacy.query_order",
         ));
     }
-    let ts = ts_val.parse::<i64>().map_err(|_| {
-        CoreError::new(ErrorCode::SignatureInvalid, "signer.legacy.query_ts")
-    })?;
-    let ticket = rt_val.parse::<i64>().map_err(|_| {
-        CoreError::new(ErrorCode::SignatureInvalid, "signer.legacy.query_ticket")
-    })?;
+    let ts = ts_val
+        .parse::<i64>()
+        .map_err(|_| CoreError::new(ErrorCode::SignatureInvalid, "signer.legacy.query_ts"))?;
+    let ticket = rt_val
+        .parse::<i64>()
+        .map_err(|_| CoreError::new(ErrorCode::SignatureInvalid, "signer.legacy.query_ticket"))?;
     if ts <= 0 || ticket <= 0 || ticket / 1000 != ts {
         return Err(CoreError::new(
             ErrorCode::SignatureInvalid,
@@ -2280,7 +2455,10 @@ fn encode_component(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric()
-            || matches!(byte, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')')
+            || matches!(
+                byte,
+                b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
+            )
         {
             out.push(char::from(byte));
         } else {
@@ -2623,11 +2801,15 @@ mod tests {
         );
         assert_eq!(
             headers.get("x-argus").map(String::as_str),
-            Some("8oHyrVYEy1xDCDlx64ko40qCRBT7y6Vm3AX5Xs2tZKMmCNm8AzF4ltbVVIXixOtUjPsEdEpAlsim6MyfPyOBUyQWZHb1uUC+GQiTaj+Fh2e8Bccl5y0vG5IlU6kzTU2YMOIDLI7MlYSnGu/yI7yyXg743C8AsuX1j34tSNSiPOEE/s1OKdbiH2lfVPwCd9JBzCSoOL6569Gb28zXFDrpw/tOZQ2Tm36ig9zGrtHdTs4SECgxJ67Xf0AhqcpzOmLZX4ZFuj/h4rriV1j45uJyTr4aBMEYA5moghhIvFBpvsagX/uQ24588rhHXNO8BkCMhCU=")
+            Some(
+                "8oHyrVYEy1xDCDlx64ko40qCRBT7y6Vm3AX5Xs2tZKMmCNm8AzF4ltbVVIXixOtUjPsEdEpAlsim6MyfPyOBUyQWZHb1uUC+GQiTaj+Fh2e8Bccl5y0vG5IlU6kzTU2YMOIDLI7MlYSnGu/yI7yyXg743C8AsuX1j34tSNSiPOEE/s1OKdbiH2lfVPwCd9JBzCSoOL6569Gb28zXFDrpw/tOZQ2Tm36ig9zGrtHdTs4SECgxJ67Xf0AhqcpzOmLZX4ZFuj/h4rriV1j45uJyTr4aBMEYA5moghhIvFBpvsagX/uQ24588rhHXNO8BkCMhCU="
+            )
         );
         assert_eq!(
             headers.get("x-medusa").map(String::as_str),
-            Some("A9JJa/c6FpHXBZVQ1viBG1cdKHMhQwAB8jVENyIZA3KNGK+EMBCB0361tJQR/3jEZFFxFJPxLxN4qxWX4vh1ykdPu5URgrsA2UDKPtQdARSJzjdd11NVQEF1h6srymcVaOZHKgMYjpvxqk9Fz2ZUy8SqOzzqNvY152+GvvsWcY8hEAwHaySxpCekFmDK01cAnFp9HPntP0zwijH3nRb9yQcuW68PsDgKYcIaprZcSNda3xwlAJhObE5jhvsq/Qaq9hqY6QiE8ACs19VAJaDCzBdd741aBxNYSBZvzguvbMG5ckedutB2Svacg8LbE40f6LSmuPaBOT59He2NJY87vv09fegCC/Kgx8cvnjG7YfpJV1SstoVdFtWLjGvr5NWdI45hqC3RWAj19m46Ta+Uy8wr/19FainodrMwJHHqWhLCvQDBcRaUr96tMZZDY31/U4EmEI3Yrl9gM3tQuKRQxEZv3AzCQllKBkED6V9s2d9yIXnNDJuiYQjQu9rukfUzUXYBuKHP3Rf9g5nSsNLU6lHxWUY2D108eX4BuOdYOgEGuTm1L5x6EG8ennQmkCu3VX4XFZmKHV9eglSLZ45nxkYCzwOieAlgOphCAV3F9kJt98KyGDxSubKiJsnpTVHqHsbZsz1S9Tv01/SVSNz7oXy7m3IkYlrur3g8hPimSCLD19R8gW3XixEmCWtnefUnU6g6HsOA6Heslnhgvqn8GC4VP0Fbj+hwhdS+Rh0/Lhfi2HUUuFNGxH6U/B+WW6L69XnehISb1LdYZ1+SvSh2K+I+S+MSszf5u9CF0WL1Wg3BY7r7x0RQrd+CsCsN6lhd2kWcjN3U4cYEG8OpS5BFMBGHKIAgFrS+5ARLiNrrfbit2kaDamf0/Q6ifas+IrrfyCwz5T4vbo8utsmw9lybpQ26hss0J3qpRnMCf/u6RwJXIoc+VLwWcTSl1Bf/cBtTnrNjHFQKk4xq99AUiutVU84JU6OpdvWo2CJdBCQe//zXHv/812WH")
+            Some(
+                "A9JJa/c6FpHXBZVQ1viBG1cdKHMhQwAB8jVENyIZA3KNGK+EMBCB0361tJQR/3jEZFFxFJPxLxN4qxWX4vh1ykdPu5URgrsA2UDKPtQdARSJzjdd11NVQEF1h6srymcVaOZHKgMYjpvxqk9Fz2ZUy8SqOzzqNvY152+GvvsWcY8hEAwHaySxpCekFmDK01cAnFp9HPntP0zwijH3nRb9yQcuW68PsDgKYcIaprZcSNda3xwlAJhObE5jhvsq/Qaq9hqY6QiE8ACs19VAJaDCzBdd741aBxNYSBZvzguvbMG5ckedutB2Svacg8LbE40f6LSmuPaBOT59He2NJY87vv09fegCC/Kgx8cvnjG7YfpJV1SstoVdFtWLjGvr5NWdI45hqC3RWAj19m46Ta+Uy8wr/19FainodrMwJHHqWhLCvQDBcRaUr96tMZZDY31/U4EmEI3Yrl9gM3tQuKRQxEZv3AzCQllKBkED6V9s2d9yIXnNDJuiYQjQu9rukfUzUXYBuKHP3Rf9g5nSsNLU6lHxWUY2D108eX4BuOdYOgEGuTm1L5x6EG8ennQmkCu3VX4XFZmKHV9eglSLZ45nxkYCzwOieAlgOphCAV3F9kJt98KyGDxSubKiJsnpTVHqHsbZsz1S9Tv01/SVSNz7oXy7m3IkYlrur3g8hPimSCLD19R8gW3XixEmCWtnefUnU6g6HsOA6Heslnhgvqn8GC4VP0Fbj+hwhdS+Rh0/Lhfi2HUUuFNGxH6U/B+WW6L69XnehISb1LdYZ1+SvSh2K+I+S+MSszf5u9CF0WL1Wg3BY7r7x0RQrd+CsCsN6lhd2kWcjN3U4cYEG8OpS5BFMBGHKIAgFrS+5ARLiNrrfbit2kaDamf0/Q6ifas+IrrfyCwz5T4vbo8utsmw9lybpQ26hss0J3qpRnMCf/u6RwJXIoc+VLwWcTSl1Bf/cBtTnrNjHFQKk4xq99AUiutVU84JU6OpdvWo2CJdBCQe//zXHv/812WH"
+            )
         );
         Ok(())
     }

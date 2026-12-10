@@ -12,9 +12,9 @@ use crate::{
     parse_v103_playback_response_outcome,
 };
 use core_model::{DeviceDescriptor, DeviceProfile};
-use md5::{Digest, Md5};
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use md5::{Digest, Md5};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
