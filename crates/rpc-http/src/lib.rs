@@ -1108,7 +1108,7 @@ mod tests {
         let mut head_client = TcpStream::connect(address)?;
         write!(
             head_client,
-            "HEAD /v1/media/sample HTTP/1.1\\r\\nHost: localhost\\r\\nX-BXG-Capability: {}\\r\\nRange: bytes=2-5\\r\\n\\r\\n",
+            "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=2-5\r\n\r\n",
             capability
         )?;
         let mut head_response = Vec::new();
@@ -1117,7 +1117,7 @@ mod tests {
         assert!(head_text.contains("HTTP/1.1 206 Partial Content"));
         assert!(head_text.contains("Content-Length: 4"));
         assert!(head_text.contains("Content-Range: bytes 2-5/10"));
-        assert!(head_text.ends_with("\\r\\n\\r\\n"));
+        assert!(head_text.ends_with("\r\n\r\n"));
         stop.store(true, Ordering::Release);
         worker
             .join()
