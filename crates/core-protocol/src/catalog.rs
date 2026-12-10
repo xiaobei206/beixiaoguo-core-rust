@@ -8692,7 +8692,7 @@ const PERSON_SUBTABS_LIMIT: usize = 100;
 const PERSON_NEXT_CURSOR_LIMIT: usize = 1024;
 const PERSON_CURSOR_LIMIT: usize = 4096;
 
-const SHORT_FILTER_PATH: &str = "/reading/distribution/short_filter/v1/";
+const SHORT_FILTER_PATH: &str = "/reading/distribution/category/landpage/v1/";
 const SHORT_FILTER_CURSOR_LIMIT: usize = 4096;
 const SHORT_FILTER_OFFSET_LIMIT: usize = 100_000;
 const SHORT_FILTER_SEEN_LIMIT: usize = 64;
