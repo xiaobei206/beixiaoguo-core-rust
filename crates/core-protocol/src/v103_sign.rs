@@ -1026,7 +1026,7 @@ impl AesV3 {
         }
         let mut out = data.to_vec();
         let mut plaintext = [0u8; 32];
-        for i in 0..31 {
+        for (i, plain_byte) in plaintext.iter_mut().enumerate().take(31) {
             let at = i * 8;
             let n0 = (out[at] >> 4) & 2;
             let n1 = n0 | (out[at + 1] & 64);
@@ -1035,7 +1035,7 @@ impl AesV3 {
             let n4 = n3 | ((out[at + 4] >> 1) & 4);
             let n5 = n4 | ((out[at + 5] << 3) & 16);
             let n6 = n5 | ((out[at + 6] << 5) & 32);
-            plaintext[i] = n6 | ((out[at + 7] >> 4) & 8);
+            *plain_byte = n6 | ((out[at + 7] >> 4) & 8);
         }
         plaintext[31] = 1;
         let first = self.block(&xor_bytes(&plaintext[0..16], iv));
@@ -1043,9 +1043,8 @@ impl AesV3 {
         let mut blocks = [0u8; 32];
         blocks[0..16].copy_from_slice(&first);
         blocks[16..32].copy_from_slice(&second);
-        for i in 0..31 {
+        for (i, &k) in blocks.iter().take(31).enumerate() {
             let at = i * 8;
-            let k = blocks[i];
             out[at] = (out[at] & 0xdf) | ((k << 4) & 32);
             out[at + 1] = (out[at + 1] & 0xbf) | (k & 64);
             out[at + 2] = (out[at + 2] & 0xfb) | ((k << 2) & 4);
@@ -1169,11 +1168,11 @@ fn encrypt_playback_v5(
     let wire = [6u32, 5, 3, 4, 2, 7, 1, 0];
     let compact = [1u32, 7, 3, 6, 2, 0, 4, 5];
     let mut plain = [0u8; 32];
-    for i in 0..31 {
+    for (i, plain_byte) in plain.iter_mut().enumerate().take(31) {
         for j in 0..8 {
             let at = i * 8 + j;
             if at < data.len() {
-                plain[i] |= ((data[at] >> wire[j]) & 1) << compact[j];
+                *plain_byte |= ((data[at] >> wire[j]) & 1) << compact[j];
             }
         }
     }
@@ -1184,12 +1183,12 @@ fn encrypt_playback_v5(
     bits[0..16].copy_from_slice(&first);
     bits[16..32].copy_from_slice(&second);
     let mut out = data.to_vec();
-    for i in 0..31 {
+    for (i, &bit) in bits.iter().take(31).enumerate() {
         for j in 0..8 {
             let at = i * 8 + j;
             if at < out.len() {
                 out[at] =
-                    (out[at] & !(1u8 << wire[j])) | (((bits[i] >> compact[j]) & 1) << wire[j]);
+                    (out[at] & !(1u8 << wire[j])) | (((bit >> compact[j]) & 1) << wire[j]);
             }
         }
     }
@@ -1416,9 +1415,9 @@ fn simon_key_schedule() -> Result<[u64; 72], CoreError> {
         ));
     }
     let mut k = [0u64; 72];
-    for i in 0..4 {
+    for (i, slot) in k.iter_mut().take(4).enumerate() {
         let off = i * 8;
-        k[i] = u64::from_le_bytes([
+        *slot = u64::from_le_bytes([
             raw[off],
             raw[off + 1],
             raw[off + 2],
@@ -1630,12 +1629,12 @@ fn device_proto(device_id: &str) -> Vec<u8> {
     out.extend_from_slice(&proto_string(12, "Asia/Shanghai,8"));
     out.extend_from_slice(&proto_string(13, "zh_CN"));
     out.extend_from_slice(&proto_sint(14, 4));
-    out.extend_from_slice(&proto_float(16, 255.24993896484375));
-    out.extend_from_slice(&proto_float(17, 35.58599090576172));
-    out.extend_from_slice(&proto_float(18, 3.467449188232422));
-    out.extend_from_slice(&proto_float(19, 3.467449188232422));
-    out.extend_from_slice(&proto_float(20, 255.1754913330078));
-    out.extend_from_slice(&proto_float(21, 42.17544174194336));
+    out.extend_from_slice(&proto_float(16, 255.24994));
+    out.extend_from_slice(&proto_float(17, 35.58599));
+    out.extend_from_slice(&proto_float(18, 3.4674492));
+    out.extend_from_slice(&proto_float(19, 3.4674492));
+    out.extend_from_slice(&proto_float(20, 255.17549));
+    out.extend_from_slice(&proto_float(21, 42.17544));
     out.extend_from_slice(&proto_string(22, "16"));
     out.extend_from_slice(&proto_sint(23, 41));
     out.extend_from_slice(&proto_sint(24, 36));
@@ -2697,9 +2696,6 @@ fn decode_base64(input: &str) -> Result<Vec<u8>, CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::signing::V103Signer;
-    use core_model::DeviceProfile;
-
     fn test_v3_entropy() -> Entropy {
         Entropy {
             env_launch: 103,
