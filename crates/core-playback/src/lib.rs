@@ -26,6 +26,13 @@ pub use v103::{
 };
 pub use v103_transport::{V103PlaybackTransport, V103TransportConfig};
 
+/// Derives the AES-128 content key from an opaque Spade key-material envelope.
+/// The wrapper is validated and redacted before the derivation routine is called.
+pub fn derive_spade_content_key(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
+    let material = PlaybackKeyMaterial::new(encoded)?;
+    derive_spade(&material.encoded())
+}
+
 use std::fmt::{self, Debug, Display, Formatter};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -1004,18 +1011,16 @@ pub fn parse_v103_playback_response(
         .ok_or(PlaybackError::InvalidResponse)?;
     let video_id = string_field(model, "video_id").trim().to_owned();
     let media_type = string_field(model, "media_type").trim().to_owned();
-    let duration_seconds = model
-        .get("video_duration")
-        .and_then(Value::as_f64)
-        .map(|value| {
-            let rounded = value.round();
-            if !rounded.is_finite() || rounded < i32::MIN as f64 || rounded > i32::MAX as f64 {
+    let duration_seconds = match model.get("video_duration") {
+        None | Some(Value::Null) => 0,
+        Some(value) => {
+            let number = value.as_f64().ok_or(PlaybackError::InvalidResponse)?;
+            if !number.is_finite() || number < 0.0 || number > f64::from(i32::MAX) {
                 return Err(PlaybackError::InvalidResponse);
             }
-            Ok(rounded as i32)
-        })
-        .transpose()?
-        .unwrap_or(0);
+            number.round() as i32
+        }
+    };
     let expires_at = parse_expiry(model.get("url_expire").or_else(|| model.get("expire_time")))?;
 
     let mut items = parse_representation_list(model.get("video_list"), "")?;
@@ -1286,15 +1291,16 @@ fn first_valid_url(object: &Value, keys: &[&str]) -> String {
 }
 
 fn decode_media_url(candidate: &str) -> Option<String> {
+    let candidate = candidate.trim();
     if valid_media_url(candidate) {
         return Some(candidate.to_owned());
     }
-    // Bound allocation before decoding, accept both RFC 4648 alphabets, and normalize missing padding.
-    if candidate.is_empty() || candidate.len() > 10_924 {
+    // Bound both the encoded input and decoded output before accepting the URL.
+    if candidate.is_empty() || candidate.len() > 16_384 || candidate.len() % 4 == 1 {
         return None;
     }
     let mut encoded = candidate.replace('-', "+").replace('_', "/");
-    if encoded.len() % 4 == 1 {
+    if encoded.len() > 10_924 {
         return None;
     }
     while encoded.len() % 4 != 0 {
@@ -1304,7 +1310,7 @@ fn decode_media_url(candidate: &str) -> Option<String> {
     if decoded.is_empty() || decoded.len() > 8192 {
         return None;
     }
-    let decoded = std::str::from_utf8(&decoded).ok()?;
+    let decoded = std::str::from_utf8(&decoded).ok()?.trim();
     valid_media_url(decoded).then(|| decoded.to_owned())
 }
 

@@ -133,7 +133,7 @@ impl<B: SignatureBackend> V103Signer<B> {
         if input.method == "GET" && input.body.as_ref().is_some_and(|body| !body.is_empty()) {
             return Err(CoreError::new(
                 ErrorCode::SignatureInvalid,
-                "signer.get_body",
+                "signer.get_body_forbidden",
             ));
         }
         if parse_signing_url(&input.url).is_none() {

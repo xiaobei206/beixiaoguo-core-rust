@@ -1274,13 +1274,22 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             family,
         };
         let signature = signer.sign(&input, cancellation)?;
-        if signature.url != request.url {
+        let original_target = request
+            .url
+            .split_once('?')
+            .map_or(request.url.as_str(), |(base, _)| base);
+        let signed_target = signature
+            .url
+            .split_once('?')
+            .map_or(signature.url.as_str(), |(base, _)| base);
+        if !original_target.eq_ignore_ascii_case(signed_target) {
             return Err(CoreError::new(
                 ErrorCode::SignatureInvalid,
                 "runtime.series_batch.signing_target_changed",
             ));
         }
         let mut signed_request = request.clone();
+        signed_request.url = signature.url;
         merge_series_batch_signature_headers(&mut signed_request, signature.headers)?;
         self.execute_http_request(&signed_request)
     }

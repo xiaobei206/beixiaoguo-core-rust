@@ -12,6 +12,7 @@ use crate::{
     parse_v103_playback_response_outcome,
 };
 use core_model::{DeviceDescriptor, DeviceProfile};
+use md5::{Digest, Md5};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde_json::{Value, json};
@@ -302,8 +303,18 @@ impl<'a> V103PlaybackProtocol<'a> {
         }
         let url = format!("{}{}?{}", origin, path, encode_query(&query));
         let mut request = PlaybackRequest::new(method, &url, PlaybackSigningMode::V5);
+        let stub_bytes: &[u8] = if route == PlaybackRoute::VideoTab {
+            &[]
+        } else {
+            &body
+        };
+        let stub = Md5::digest(stub_bytes)
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect::<String>();
         request.body = body;
         request.headers = v5_headers(metadata, now_unix_millis, method == "POST");
+        request.headers.insert("x-ss-stub".to_owned(), stub);
         request.signing_profile = Some(profile.core_signing_profile());
         if route == PlaybackRoute::VideoTab {
             // V103 signs an explicit empty byte slice while transmitting no body.
