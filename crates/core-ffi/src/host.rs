@@ -478,8 +478,7 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
         if self.host.registration_encode.is_none() {
-            return V103RegistrationEnvelopeEncoder
-                .encode_heartbeat(profile, generated_at_unix_ms);
+            return V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms);
         }
         self.encode_body("encode_heartbeat", profile, generated_at_unix_ms)
     }
@@ -1173,10 +1172,16 @@ mod registration_encoder_fallback_tests {
         let registered = test_profile(true)?;
 
         let registration = encoder.encode_registration(&anonymous, timestamp)?;
-        assert_eq!(registration, builtin.encode_registration(&anonymous, timestamp)?);
+        assert_eq!(
+            registration,
+            builtin.encode_registration(&anonymous, timestamp)?
+        );
         let heartbeat = encoder.encode_heartbeat(&registered, timestamp)?;
         assert_eq!(heartbeat, builtin.encode_heartbeat(&registered, timestamp)?);
-        assert_eq!(encoder.x_ss_stub(&registration)?, builtin.x_ss_stub(&registration)?);
+        assert_eq!(
+            encoder.x_ss_stub(&registration)?,
+            builtin.x_ss_stub(&registration)?
+        );
         assert!(registration.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
         assert!(heartbeat.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
 
@@ -1213,7 +1218,11 @@ mod registration_encoder_fallback_tests {
         let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
         let anonymous = test_profile(false)?;
 
-        assert!(encoder.encode_registration(&anonymous, 1_796_292_672_345).is_err());
+        assert!(
+            encoder
+                .encode_registration(&anonymous, 1_796_292_672_345)
+                .is_err()
+        );
         finish_host(&host);
         Ok(())
     }
