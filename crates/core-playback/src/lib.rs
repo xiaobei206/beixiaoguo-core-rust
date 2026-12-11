@@ -2228,6 +2228,7 @@ mod tests {
 
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod playback_derived_key_export_tests {
     use super::{PlaybackDerivedKey, PlaybackError};
 

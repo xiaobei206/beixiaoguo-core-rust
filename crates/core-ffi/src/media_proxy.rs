@@ -598,6 +598,7 @@ fn valid_upstream_https_url(url: &str) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::{
         MediaProxyError, MediaProxyManager, parse_content_range, valid_upstream_https_url,

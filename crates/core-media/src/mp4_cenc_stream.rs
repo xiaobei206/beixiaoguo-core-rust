@@ -1204,6 +1204,7 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::CencMp4Reader;
     use crate::mp4_cenc::{SampleEncryptionEntry, SubsampleEncryption};
