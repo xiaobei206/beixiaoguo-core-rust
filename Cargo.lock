@@ -120,6 +120,7 @@ dependencies = [
  "cbc",
  "core-model",
  "flate2",
+ "getrandom",
  "md-5",
  "serde",
  "serde_json",
