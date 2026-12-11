@@ -47,9 +47,16 @@ pub struct MediaMetadata {
 /// existing implementations source-compatible, while range-backed sources can
 /// override it to avoid building indexes or opening decoder state for HEAD.
 pub trait MediaSource: Send + Sync {
-    fn metadata(&self, media_id: &str, context: &OperationContext) -> Result<MediaMetadata, RpcError> {
+    fn metadata(
+        &self,
+        media_id: &str,
+        context: &OperationContext,
+    ) -> Result<MediaMetadata, RpcError> {
         let media = self.open(media_id, context)?;
-        Ok(MediaMetadata { length: media.length, content_type: media.content_type })
+        Ok(MediaMetadata {
+            length: media.length,
+            content_type: media.content_type,
+        })
     }
 
     /// Receives the owning request context so blocking source adapters can
@@ -551,7 +558,13 @@ fn handle_connection(
     }
 
     if !authorize_host_and_origin(&request.headers, bind_address) {
-        write_error_for_method(&mut stream, &request.method, 403, "forbidden_host_or_origin", None)?;
+        write_error_for_method(
+            &mut stream,
+            &request.method,
+            403,
+            "forbidden_host_or_origin",
+            None,
+        )?;
         return Ok(());
     }
     if matches!(request.method.as_str(), "GET" | "HEAD") && request.path == "/healthz" {
@@ -563,7 +576,13 @@ fn handle_connection(
         };
     }
     if !has_valid_capability(&request.headers, &capability) {
-        write_error_for_method(&mut stream, &request.method, 401, "capability_required", None)?;
+        write_error_for_method(
+            &mut stream,
+            &request.method,
+            401,
+            "capability_required",
+            None,
+        )?;
         return Ok(());
     }
     if request.method == "POST" && request.path == "/v1/rpc" {
@@ -730,38 +749,45 @@ fn serve_media(
         };
         (media.length, media.content_type, Some(media.reader))
     };
-    let requested = match parse_single_range(
-        request.headers.get("range").map(String::as_str),
-        length,
-    ) {
-        Ok(range) => range,
-        Err(RangeError::Malformed) => {
-            write_error_for_method(stream, &request.method, 400, "malformed_range", None)?;
-            return Ok(());
-        }
-        Err(RangeError::Unsatisfiable) => {
-            write_error_for_method(
-                stream,
-                &request.method,
-                416,
-                "range_not_satisfiable",
-                Some(format!(
-                    "Accept-Ranges: bytes\r\nContent-Range: bytes */{}\r\n",
-                    length
-                )),
-            )?;
-            return Ok(());
-        }
-    };
+    let requested =
+        match parse_single_range(request.headers.get("range").map(String::as_str), length) {
+            Ok(range) => range,
+            Err(RangeError::Malformed) => {
+                write_error_for_method(stream, &request.method, 400, "malformed_range", None)?;
+                return Ok(());
+            }
+            Err(RangeError::Unsatisfiable) => {
+                write_error_for_method(
+                    stream,
+                    &request.method,
+                    416,
+                    "range_not_satisfiable",
+                    Some(format!(
+                        "Accept-Ranges: bytes\r\nContent-Range: bytes */{}\r\n",
+                        length
+                    )),
+                )?;
+                return Ok(());
+            }
+        };
     let selected = requested.unwrap_or(if length == 0 {
-        ByteRange { start: 0, end_inclusive: 0 }
+        ByteRange {
+            start: 0,
+            end_inclusive: 0,
+        }
     } else {
-        ByteRange { start: 0, end_inclusive: length - 1 }
+        ByteRange {
+            start: 0,
+            end_inclusive: length - 1,
+        }
     });
     let content_length = if length == 0 { 0 } else { selected.length() };
     if !is_head {
-        reader.as_mut().ok_or(RpcError::InvalidRequest)?
-            .seek(SeekFrom::Start(selected.start)).map_err(RpcError::Io)?;
+        reader
+            .as_mut()
+            .ok_or(RpcError::InvalidRequest)?
+            .seek(SeekFrom::Start(selected.start))
+            .map_err(RpcError::Io)?;
     }
     let status = if requested.is_some() { 206 } else { 200 };
     let content_type = safe_content_type(&content_type);
@@ -772,7 +798,13 @@ fn serve_media(
             range.start, range.end_inclusive, length
         ));
     }
-    write_response_head(stream, status, &content_type, content_length, Some(&extra_headers))?;
+    write_response_head(
+        stream,
+        status,
+        &content_type,
+        content_length,
+        Some(&extra_headers),
+    )?;
     if is_head {
         return Ok(());
     }
@@ -1462,7 +1494,8 @@ mod tests {
         let stop_server = Arc::clone(&stop);
         let runtime_server = runtime.clone();
         let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
-        let worker = thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
+        let worker =
+            thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
         let mut client = TcpStream::connect(address)?;
         client.write_all(format!(
             "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=20-30\r\n\r\n",
@@ -1472,8 +1505,14 @@ mod tests {
         client.read_to_end(&mut response)?;
         let text = String::from_utf8(response)?;
         assert!(text.contains("HTTP/1.1 416 Range Not Satisfiable"));
-        let body = text.split_once("\r\n\r\n").map(|(_, body)| body).unwrap_or("");
-        assert!(body.is_empty(), "HEAD error unexpectedly had a body: {body:?}");
+        let body = text
+            .split_once("\r\n\r\n")
+            .map(|(_, body)| body)
+            .unwrap_or("");
+        assert!(
+            body.is_empty(),
+            "HEAD error unexpectedly had a body: {body:?}"
+        );
         stop.store(true, Ordering::Release);
         worker.join().map_err(|_| "RPC accept loop panicked")??;
         Ok(())

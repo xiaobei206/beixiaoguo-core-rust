@@ -2843,10 +2843,19 @@ mod tests {
         let query_hash = sm3_sum(query_a.as_bytes());
         let empty_md5 = md5_raw(&[]);
         let ts = 1_800_000_000u32;
-        let iv = get_iv(get_iv(get_iv(0x2023_0928, &query_hash), &empty_md5), &ts.to_le_bytes());
+        let iv = get_iv(
+            get_iv(get_iv(0x2023_0928, &query_hash), &empty_md5),
+            &ts.to_le_bytes(),
+        );
         assert_eq!(iv & 15, 12);
-        assert_eq!(headers_a.get("x-khronos").map(String::as_str), Some("1800000000"));
-        assert_eq!(headers_a.get("x-ss-stub").map(String::as_str), Some("D41D8CD98F00B204E9800998ECF8427E"));
+        assert_eq!(
+            headers_a.get("x-khronos").map(String::as_str),
+            Some("1800000000")
+        );
+        assert_eq!(
+            headers_a.get("x-ss-stub").map(String::as_str),
+            Some("D41D8CD98F00B204E9800998ECF8427E")
+        );
         let gorgon = headers_a.get("x-gorgon").ok_or("missing x-gorgon")?;
         assert_eq!(gorgon.len(), 52);
         assert!(gorgon.starts_with("840434120000"));
@@ -2868,7 +2877,11 @@ mod tests {
             sign_playback_v5(&state, &pairs, 1_800_000_000_123, None, Some(entropy))?;
         assert!(!headers_nil.contains_key("x-ss-stub"));
         let (_, headers_post) = sign_playback_v5(
-            &state, &pairs, 1_800_000_000_123, Some(br#"{"video_id":"123"}"#), Some(entropy),
+            &state,
+            &pairs,
+            1_800_000_000_123,
+            Some(br#"{"video_id":"123"}"#),
+            Some(entropy),
         )?;
         assert_eq!(
             headers_post.get("x-ss-stub").map(String::as_str),
@@ -2930,19 +2943,28 @@ mod tests {
                 },
                 &cancel,
             )?;
-            for required in ["x-gorgon", "x-helios", "x-medusa", "x-khronos", "x-ladon", "x-argus"] {
+            for required in [
+                "x-gorgon",
+                "x-helios",
+                "x-medusa",
+                "x-khronos",
+                "x-ladon",
+                "x-argus",
+            ] {
                 assert!(signature.headers.iter().any(|(key, value)|
                     key.eq_ignore_ascii_case(required) && !value.is_empty()),
                     "{family:?} missing {required}");
             }
             for forbidden in ["accept", "content-type", "x-ss-stub"] {
-                assert!(!signature.headers.iter().any(|(key, _)|
-                    key.eq_ignore_ascii_case(forbidden)),
-                    "{family:?} leaked non-signature header {forbidden}");
+                assert!(
+                    !signature
+                        .headers
+                        .iter()
+                        .any(|(key, _)| key.eq_ignore_ascii_case(forbidden)),
+                    "{family:?} leaked non-signature header {forbidden}"
+                );
             }
         }
         Ok(())
     }
-
-
 }
