@@ -329,7 +329,7 @@ impl MediaSource for HostMediaSource {
         };
         let reader = match self.cenc_key.as_ref() {
             Some(key) => ProxyMediaReader::Cenc(Box::new(
-                CencMp4Reader::new(range_reader, &**key).map_err(|_| RpcError::InvalidRequest)?,
+                CencMp4Reader::new(range_reader, key).map_err(|_| RpcError::InvalidRequest)?,
             )),
             None => ProxyMediaReader::Range(range_reader),
         };
