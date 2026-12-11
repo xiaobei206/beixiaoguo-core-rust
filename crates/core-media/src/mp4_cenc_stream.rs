@@ -13,6 +13,8 @@ use zeroize::Zeroizing;
 const MAX_METADATA_BOX_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FRAGMENT_BOX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_FRAGMENTS: usize = 65_536;
+const MAX_TOP_LEVEL_BOXES: usize = 1_000_000;
+const READER_BUFFER_BYTES: usize = 64 * 1024;
 const MAX_SAMPLE_SIZE: u64 = 32 * 1024 * 1024;
 const MAX_SAMPLE_COUNT: usize = crate::mp4_cenc::MAX_CENC_SAMPLES;
 
@@ -85,7 +87,7 @@ impl<R: Read + Seek> CencMp4Reader<R> {
     pub fn new(source: R, key: &[u8; AES_BLOCK_BYTES]) -> Result<Self, MediaError> {
         // Buffer small metadata seeks so top-level box indexing does not issue a
         // network Range request for every eight-byte box header.
-        let mut source = BufReader::with_capacity(DEFAULT_MAX_CHUNK_BYTES, source);
+        let mut source = BufReader::with_capacity(READER_BUFFER_BYTES, source);
         let file_length = source.seek(SeekFrom::End(0))?;
         if file_length < 8 {
             return Err(MediaError::InvalidBox("media source is too short for MP4"));
@@ -108,7 +110,14 @@ impl<R: Read + Seek> CencMp4Reader<R> {
 
         let mut cursor = 0u64;
         let mut fragment_count = 0usize;
+        let mut top_level_count = 0usize;
         while cursor < file_length {
+            top_level_count = top_level_count
+                .checked_add(1)
+                .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
+            if top_level_count > MAX_TOP_LEVEL_BOXES {
+                return Err(MediaError::LimitExceeded("top-level box count"));
+            }
             let header = read_box_header(&mut source, cursor, file_length)?;
             if header.kind == *b"moof" {
                 fragment_count = fragment_count
@@ -283,8 +292,15 @@ fn scan_top_level_metadata<R: Read + Seek>(
     let mut cursor = 0u64;
     let mut moov = None;
     let mut media_ranges = Vec::new();
+    let mut top_level_count = 0usize;
 
     while cursor < file_length {
+        top_level_count = top_level_count
+            .checked_add(1)
+            .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
+        if top_level_count > MAX_TOP_LEVEL_BOXES {
+            return Err(MediaError::LimitExceeded("top-level box count"));
+        }
         let header = read_box_header(source, cursor, file_length)?;
         let box_end = cursor.checked_add(header.size).ok_or(MediaError::OutOfBounds)?;
         match &header.kind {
@@ -295,6 +311,9 @@ fn scan_top_level_metadata<R: Read + Seek>(
                 moov = Some(read_box_bytes(source, cursor, header, MAX_METADATA_BOX_BYTES)?);
             }
             b"mdat" => {
+                if media_ranges.len() >= MAX_FRAGMENTS {
+                    return Err(MediaError::LimitExceeded("mdat box count"));
+                }
                 let start = cursor
                     .checked_add(header.header_size)
                     .ok_or(MediaError::OutOfBounds)?;
