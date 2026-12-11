@@ -1342,8 +1342,7 @@ mod tests {
     }
 
     fn stsd() -> Vec<u8> {
-        let mut payload = vec![0u8; 4];
-        payload.extend_from_slice(&1u32.to_be_bytes());
+        let mut payload = 1u32.to_be_bytes().to_vec();
         payload.extend_from_slice(&protected_visual_entry());
         full_box(b"stsd", 0, &payload)
     }
