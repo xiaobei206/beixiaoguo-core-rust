@@ -916,9 +916,15 @@ mod tests {
 
     #[test]
     fn strict_url_ids_danmaku_and_half_open_probe_lease() -> Result<(), Box<dyn Error>> {
-        assert!(!is_valid_https_url("https://cdn.example.test/v.mp4\u{000b}x"));
-        assert!(!is_valid_https_url("https://cdn.example.test/v.mp4\u{0001}"));
-        assert!(!is_valid_https_url("https://cdn.example.test/v.mp4#fragment"));
+        assert!(!is_valid_https_url(
+            "https://cdn.example.test/v.mp4\u{000b}x"
+        ));
+        assert!(!is_valid_https_url(
+            "https://cdn.example.test/v.mp4\u{0001}"
+        ));
+        assert!(!is_valid_https_url(
+            "https://cdn.example.test/v.mp4#fragment"
+        ));
 
         let mut breaker = SourceCircuitBreaker::new(1, 1_000)?;
         breaker.record_failure(10);
@@ -960,7 +966,10 @@ mod tests {
             expires_at_ms: 0,
             resolved_addresses: vec!["203.0.113.1".to_owned(); 33],
         };
-        assert_eq!(rank_cdn_candidates(&[too_many_addresses], 0), Err(ServiceError::InvalidLimit));
+        assert_eq!(
+            rank_cdn_candidates(&[too_many_addresses], 0),
+            Err(ServiceError::InvalidLimit)
+        );
         Ok(())
     }
 

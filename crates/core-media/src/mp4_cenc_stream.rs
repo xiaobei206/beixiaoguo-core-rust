@@ -1299,7 +1299,12 @@ fn parse_fragment<R: Read + Seek>(
     if has_protected_tracks {
         for child in &tree[0].children {
             if child.kind == *b"pssh" {
-                push_relative_box_type_patch(metadata_patches, moof_offset, child.offset, *b"free")?;
+                push_relative_box_type_patch(
+                    metadata_patches,
+                    moof_offset,
+                    child.offset,
+                    *b"free",
+                )?;
             }
         }
     }

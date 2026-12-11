@@ -69,7 +69,12 @@ fn service_usize(args: &Value, field: &str, default: usize) -> ApiResult<usize> 
         Some(value) => value
             .as_u64()
             .and_then(|number| usize::try_from(number).ok())
-            .ok_or_else(|| ApiError::new("invalid_argument", &format!("Argument {field} must be an unsigned integer."))),
+            .ok_or_else(|| {
+                ApiError::new(
+                    "invalid_argument",
+                    &format!("Argument {field} must be an unsigned integer."),
+                )
+            }),
     }
 }
 
@@ -77,7 +82,10 @@ fn service_u64(args: &Value, field: &str, default: u64) -> ApiResult<u64> {
     match args.get(field) {
         None | Some(Value::Null) => Ok(default),
         Some(value) => value.as_u64().ok_or_else(|| {
-            ApiError::new("invalid_argument", &format!("Argument {field} must be an unsigned integer."))
+            ApiError::new(
+                "invalid_argument",
+                &format!("Argument {field} must be an unsigned integer."),
+            )
         }),
     }
 }
@@ -86,7 +94,10 @@ fn service_u64_compat(args: &Value, primary: &str, alias: &str, default: u64) ->
     match args.get(primary).or_else(|| args.get(alias)) {
         None | Some(Value::Null) => Ok(default),
         Some(value) => value.as_u64().ok_or_else(|| {
-            ApiError::new("invalid_argument", &format!("Argument {primary} must be an unsigned integer."))
+            ApiError::new(
+                "invalid_argument",
+                &format!("Argument {primary} must be an unsigned integer."),
+            )
         }),
     }
 }
@@ -95,7 +106,10 @@ fn service_bool(args: &Value, field: &str, default: bool) -> ApiResult<bool> {
     match args.get(field) {
         None | Some(Value::Null) => Ok(default),
         Some(value) => value.as_bool().ok_or_else(|| {
-            ApiError::new("invalid_argument", &format!("Argument {field} must be a boolean."))
+            ApiError::new(
+                "invalid_argument",
+                &format!("Argument {field} must be a boolean."),
+            )
         }),
     }
 }
@@ -144,7 +158,10 @@ fn parse_search_suggestions(
 ) -> ApiResult<Vec<core_runtime::services::SearchSuggestion>> {
     use core_runtime::services::SearchSuggestion;
     if values.len() > 1_000 {
-        return Err(ApiError::new("invalid_argument", "Each suggestion source is limited to 1000 rows."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Each suggestion source is limited to 1000 rows.",
+        ));
     }
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.iter().enumerate() {
@@ -165,7 +182,10 @@ fn parse_search_suggestions(
                 number.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
             }
         };
-        output.push(SearchSuggestion { text: text.to_owned(), score });
+        output.push(SearchSuggestion {
+            text: text.to_owned(),
+            score,
+        });
     }
     Ok(output)
 }
@@ -182,34 +202,57 @@ fn parse_cdn_candidates(values: &[Value]) -> ApiResult<Vec<core_runtime::service
     use core_runtime::services::CdnCandidate;
     const MAX_CDN_RESOLVED_ADDRESSES: usize = 32;
     if values.len() > 128 {
-        return Err(ApiError::new("invalid_argument", "CDN candidate list exceeds 128 entries."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "CDN candidate list exceeds 128 entries.",
+        ));
     }
     let mut candidates = Vec::with_capacity(values.len());
     for value in values {
         if !value.is_object() {
-            return Err(ApiError::new("invalid_argument", "Each CDN candidate must be a JSON object."));
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Each CDN candidate must be a JSON object.",
+            ));
         }
         let url = value.get("url").and_then(Value::as_str).ok_or_else(|| {
             ApiError::new("invalid_argument", "Each CDN candidate must have a URL.")
         })?;
-        let addresses = match value.get("resolved_addresses").or_else(|| value.get("resolvedAddresses")) {
+        let addresses = match value
+            .get("resolved_addresses")
+            .or_else(|| value.get("resolvedAddresses"))
+        {
             None | Some(Value::Null) => Vec::new(),
             Some(value) => {
                 let items = value.as_array().ok_or_else(|| {
                     ApiError::new("invalid_argument", "resolved_addresses must be an array.")
                 })?;
                 if items.len() > MAX_CDN_RESOLVED_ADDRESSES {
-                    return Err(ApiError::new("invalid_argument", "resolved_addresses exceeds 32 entries."));
+                    return Err(ApiError::new(
+                        "invalid_argument",
+                        "resolved_addresses exceeds 32 entries.",
+                    ));
                 }
-                items.iter().map(|value| {
-                    value.as_str().map(ToOwned::to_owned).ok_or_else(|| {
-                        ApiError::new("invalid_argument", "resolved_addresses values must be strings.")
+                items
+                    .iter()
+                    .map(|value| {
+                        value.as_str().map(ToOwned::to_owned).ok_or_else(|| {
+                            ApiError::new(
+                                "invalid_argument",
+                                "resolved_addresses values must be strings.",
+                            )
+                        })
                     })
-                }).collect::<ApiResult<Vec<_>>>()?
+                    .collect::<ApiResult<Vec<_>>>()?
             }
         };
-        let failure_count = u32::try_from(service_u64(value, "failure_count", 0)?)
-            .map_err(|_| ApiError::new("invalid_argument", "failure_count must fit an unsigned 32-bit integer."))?;
+        let failure_count =
+            u32::try_from(service_u64(value, "failure_count", 0)?).map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "failure_count must fit an unsigned 32-bit integer.",
+                )
+            })?;
         candidates.push(CdnCandidate {
             url: url.to_owned(),
             latency_ms: service_u64(value, "latency_ms", 0)?,
@@ -240,17 +283,24 @@ fn parse_danmaku_entries(
 ) -> ApiResult<Vec<core_runtime::services::DanmakuEntry>> {
     use core_runtime::services::DanmakuEntry;
     if values.len() > 10_000 {
-        return Err(ApiError::new("invalid_argument", "Each danmaku merge batch is limited to 10000 rows."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Each danmaku merge batch is limited to 10000 rows.",
+        ));
     }
     let mut output = Vec::with_capacity(values.len());
     for value in values {
         if !value.is_object() {
-            return Err(ApiError::new("invalid_argument", "Danmaku batch entries must be objects."));
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Danmaku batch entries must be objects.",
+            ));
         }
         let series_id = json_identifier(value.get("series_id").or_else(|| value.get("seriesId")))
             .unwrap_or_else(|| default_series_id.to_owned());
-        let episode_id = json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
-            .unwrap_or_else(|| default_episode_id.to_owned());
+        let episode_id =
+            json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
+                .unwrap_or_else(|| default_episode_id.to_owned());
         let offset_ms = match value.get("offset_ms").or_else(|| value.get("offsetMs")) {
             None | Some(Value::Null) => -1,
             Some(raw) => raw.as_i64().ok_or_else(|| {
@@ -263,7 +313,11 @@ fn parse_danmaku_entries(
             id: json_identifier(value.get("id")).unwrap_or_default(),
             series_id,
             episode_id,
-            text: value.get("text").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            text: value
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
             offset_ms,
             created_at_ms,
             likes,
@@ -881,7 +935,10 @@ impl Client {
         let mut validated_sources = Vec::with_capacity(2);
         for source in sources {
             if !source.is_object() {
-                return Err(ApiError::new("invalid_argument", "Each source entry must be a JSON object."));
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "Each source entry must be a JSON object.",
+                ));
             }
             let source_id = source.get("id").and_then(Value::as_str).ok_or_else(|| {
                 ApiError::new("invalid_argument", "Each source requires a string id.")
@@ -1863,8 +1920,8 @@ impl Client {
                 let _ = self.media_proxy.register_cenc_key(source_urls, key);
             }
         }
-        let cenc_proxy_decryption_armed = selected_stream_url
-            .is_some_and(|url| self.media_proxy.has_cenc_key_for_url(url));
+        let cenc_proxy_decryption_armed =
+            selected_stream_url.is_some_and(|url| self.media_proxy.has_cenc_key_for_url(url));
         let diagnostics = &resolved.resolution.diagnostics;
         let attempts = diagnostics
             .attempts
@@ -2658,31 +2715,44 @@ mod mobile_argument_tests {
     }
 
     #[test]
-    fn cross_platform_services_validate_inputs_and_bound_half_open_probe() -> Result<(), Box<dyn std::error::Error>> {
+    fn cross_platform_services_validate_inputs_and_bound_half_open_probe()
+    -> Result<(), Box<dyn std::error::Error>> {
         let device = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
         let created = crate::invoke_create(device, "")?;
         let handle = created["handle"].as_u64().ok_or("missing client handle")?;
 
-        assert!(crate::invoke_call(
-            handle,
-            "SelectCdnEndpoint",
-            r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","expires_at_ms":"100"}]}"#
-        ).is_err());
-        assert!(crate::invoke_call(
-            handle,
-            "SelectCdnEndpoint",
-            r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","circuit_open_until_ms":-1}]}"#
-        ).is_err());
-        assert!(crate::invoke_call(
-            handle,
-            "Plan1080pPrewarm",
-            r#"{"enabled":true,"low_power":"true","candidates":[]}"#
-        ).is_err());
-        assert!(crate::invoke_call(
-            handle,
-            "Plan1080pPrewarm",
-            r#"{"enabled":true,"max_items":-5,"candidates":[]}"#
-        ).is_err());
+        assert!(
+            crate::invoke_call(
+                handle,
+                "SelectCdnEndpoint",
+                r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","expires_at_ms":"100"}]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            crate::invoke_call(
+                handle,
+                "SelectCdnEndpoint",
+                r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","circuit_open_until_ms":-1}]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            crate::invoke_call(
+                handle,
+                "Plan1080pPrewarm",
+                r#"{"enabled":true,"low_power":"true","candidates":[]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            crate::invoke_call(
+                handle,
+                "Plan1080pPrewarm",
+                r#"{"enabled":true,"max_items":-5,"candidates":[]}"#
+            )
+            .is_err()
+        );
 
         let too_many_addresses = (0..33).map(|_| "203.0.113.1").collect::<Vec<_>>();
         let bad_cdn = json!({"candidates": [{
@@ -2695,35 +2765,38 @@ mod mobile_argument_tests {
         let suggestions = crate::invoke_call(
             handle,
             "MergeSearchSuggestions",
-            r#"{"primary":[{"text":" Star Light ","score":4}],"secondary":[{"text":"star light","score":8}],"limit":20}"#
+            r#"{"primary":[{"text":" Star Light ","score":4}],"secondary":[{"text":"star light","score":8}],"limit":20}"#,
         )?;
         assert_eq!(suggestions["suggestions"].as_array().map(Vec::len), Some(1));
 
         let filtered = crate::invoke_call(
             handle,
             "FilterForYouFeed",
-            r#"{"items":[{"id":"a"},{"id":"b"},{"id":"b"}],"seen_ids":[" a "],"limit":20,"max_seen_ids":20}"#
+            r#"{"items":[{"id":"a"},{"id":"b"},{"id":"b"}],"seen_ids":[" a "],"limit":20,"max_seen_ids":20}"#,
         )?;
         assert_eq!(filtered["items"].as_array().map(Vec::len), Some(1));
 
         let selected = crate::invoke_call(
             handle,
             "SelectCdnEndpoint",
-            r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","latency_ms":12}]}"#
+            r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","latency_ms":12}]}"#,
         )?;
-        assert_eq!(selected["selected"]["url"].as_str(), Some("https://cdn.example.test/v.mp4"));
+        assert_eq!(
+            selected["selected"]["url"].as_str(),
+            Some("https://cdn.example.test/v.mp4")
+        );
 
         let prewarm = crate::invoke_call(
             handle,
             "Plan1080pPrewarm",
-            r#"{"enabled":true,"wifi_only":true,"on_wifi":true,"metered":false,"low_power":false,"app_foreground":true,"candidates":[{"episode_id":" ep1 ","url_1080p":"https://cdn.example.test/ep1.mp4","estimated_bytes":1024,"cached":false}]}"#
+            r#"{"enabled":true,"wifi_only":true,"on_wifi":true,"metered":false,"low_power":false,"app_foreground":true,"candidates":[{"episode_id":" ep1 ","url_1080p":"https://cdn.example.test/ep1.mp4","estimated_bytes":1024,"cached":false}]}"#,
         )?;
         assert_eq!(prewarm["items"].as_array().map(Vec::len), Some(1));
 
         let danmaku = crate::invoke_call(
             handle,
             "MergeDanmakuPool",
-            r#"{"series_id":"s1","episode_id":"ep1","now_ms":100000,"max_age_ms":1000000,"local":[{"id":" ","series_id":"s1","episode_id":"ep1","text":" Hello ","offset_ms":12,"created_at_ms":95000,"likes":1,"device_id":" phone "}]}"#
+            r#"{"series_id":"s1","episode_id":"ep1","now_ms":100000,"max_age_ms":1000000,"local":[{"id":" ","series_id":"s1","episode_id":"ep1","text":" Hello ","offset_ms":12,"created_at_ms":95000,"likes":1,"device_id":" phone "}]}"#,
         )?;
         assert_eq!(danmaku["items"].as_array().map(Vec::len), Some(1));
 
@@ -2734,31 +2807,39 @@ mod mobile_argument_tests {
         let blocked = crate::invoke_call(
             handle,
             "PlanDualSourceSearch",
-            r#"{"prefix":"spring","now_ms":10000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#
+            r#"{"prefix":"spring","now_ms":10000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
         )?;
-        assert_eq!(blocked["eligible_sources"].as_array().map(Vec::len), Some(1));
+        assert_eq!(
+            blocked["eligible_sources"].as_array().map(Vec::len),
+            Some(1)
+        );
 
         let probe = crate::invoke_call(
             handle,
             "PlanDualSourceSearch",
-            r#"{"prefix":"spring","now_ms":33000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#
+            r#"{"prefix":"spring","now_ms":33000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
         )?;
         assert_eq!(probe["eligible_sources"].as_array().map(Vec::len), Some(2));
         let during_probe = crate::invoke_call(
             handle,
             "PlanDualSourceSearch",
-            r#"{"prefix":"spring","now_ms":33500,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#
+            r#"{"prefix":"spring","now_ms":33500,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
         )?;
-        assert_eq!(during_probe["eligible_sources"].as_array().map(Vec::len), Some(1));
+        assert_eq!(
+            during_probe["eligible_sources"].as_array().map(Vec::len),
+            Some(1)
+        );
         let after_lease = crate::invoke_call(
             handle,
             "PlanDualSourceSearch",
-            r#"{"prefix":"spring","now_ms":34000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#
+            r#"{"prefix":"spring","now_ms":34000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
         )?;
-        assert_eq!(after_lease["eligible_sources"].as_array().map(Vec::len), Some(2));
+        assert_eq!(
+            after_lease["eligible_sources"].as_array().map(Vec::len),
+            Some(2)
+        );
 
         crate::invoke_close(handle, 1_000)?;
         Ok(())
     }
-
 }
