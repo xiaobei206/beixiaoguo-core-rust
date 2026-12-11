@@ -91,6 +91,12 @@ the host callback implementations must come from the application's authorized
 implementation—not from copied Go implementation code or production credentials
 embedded in this SDK.
 
+## Protected MP4 playback proxy (PR #13 integration)
+
+When the native host opts into the media proxy, Core returns a loopback-only URL and capability to its native caller. The proxy performs bounded upstream Range reads and streams the selected protected source through the Rust CENC reader; media bytes are not persisted to disk. The per-URL AES-128 key cache is bounded to 32 entries, uses zeroizing key storage and is cleared on client shutdown. Key material is not returned through ordinary JSON/FFI data.
+
+The supported decryption scope is ISO CENC AES-CTR `cenc` for implemented classic MP4 and fragmented MP4 layouts, including supported `senc` or paired CENC `saiz/saio` auxiliary metadata. `cbcs/cens`, `seig` overrides, constant-IV and unsupported layouts are not claimed; they fail closed. CI uses synthetic samples and emulator/simulator smoke tests. It does not establish playback of a real protected service sample or audiovisual/performance acceptance on a physical phone.
+
 ## Update asset verification
 
 `ValidateUpdateManifest` validates the schema, current ABI compatibility, HTTPS

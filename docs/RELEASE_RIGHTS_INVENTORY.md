@@ -14,7 +14,7 @@ This document records the owner's explicit decision to close four internal relea
 
 - Root `LICENSE` declares MIT. Workspace Cargo manifests currently inherit `license = "MIT"`.
 - `deny.toml` permits only MIT dependencies and denies wildcard versions, multiple versions, unknown registries and unknown Git sources. Rust Fast CI runs cargo-deny advisories, bans, licenses and sources checks.
-- M8 adds no Cargo dependency; the fixture Git-blob SHA-1 function is implemented with bounded, safe Rust and the standard library.
+- The original M8 fixture Git-blob SHA-1 function used bounded safe Rust and the standard library without adding a Cargo dependency. Later PR #13 CENC integration pins `zeroize = 1.9.2` in `core-media` and `core-ffi` for key-buffer zeroization. The exact PR #13 candidate passed configured Cargo advisory/license/source checks; those automated checks do not substitute for an independent full source-rights or third-party licensing opinion.
 - The live exact-candidate Rust Fast CI result, Cargo.lock dependency inventory, resolved license text and any transitive build/test tool license still need independent review on the final code SHA. A repository MIT declaration does not transfer copyright or third-party rights.
 
 ## 2. Upstream/reference sources
