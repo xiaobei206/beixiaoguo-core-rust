@@ -1,0 +1,681 @@
+//! Provider-neutral cross-platform services for catalog, network, prewarm and danmaku.
+//!
+//! The Core owns deterministic policy and bounded merging. Host adapters perform
+//! actual HTTP/DNS operations, media cache writes, and optional remote synchronization.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::error::Error;
+use std::fmt::{self, Display, Formatter};
+use std::net::IpAddr;
+
+const MAX_SUGGESTIONS_PER_SOURCE: usize = 1_000;
+const MAX_FEED_INPUT: usize = 10_000;
+const MAX_FEED_PAGE: usize = 1_000;
+const MAX_SEEN_IDS: usize = 50_000;
+const MAX_CDN_CANDIDATES: usize = 128;
+const MAX_PREWARM_CANDIDATES: usize = 256;
+const MAX_DANMAKU_INPUT: usize = 20_000;
+const MAX_DANMAKU_OUTPUT: usize = 5_000;
+const MAX_TEXT_BYTES: usize = 4 * 1024;
+const MIB: u64 = 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ServiceError {
+    InvalidInput,
+    InvalidLimit,
+    NoEligibleEndpoint,
+}
+
+impl ServiceError {
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::InvalidInput => "invalid_service_input",
+            Self::InvalidLimit => "invalid_service_limit",
+            Self::NoEligibleEndpoint => "no_eligible_endpoint",
+        }
+    }
+
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::InvalidInput => "The service input is malformed or exceeds its bound.",
+            Self::InvalidLimit => "The requested service limit is outside the supported range.",
+            Self::NoEligibleEndpoint => "No healthy, unexpired HTTPS endpoint is eligible.",
+        }
+    }
+}
+
+impl Display for ServiceError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message())
+    }
+}
+
+impl Error for ServiceError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SearchSuggestion {
+    pub text: String,
+    pub score: i32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MergedSuggestion {
+    pub text: String,
+    pub score: i32,
+    pub sources: Vec<String>,
+}
+
+/// Merge results from two independently queried sources. The host performs the source I/O.
+pub fn merge_search_suggestions(
+    primary: &[SearchSuggestion],
+    secondary: &[SearchSuggestion],
+    limit: usize,
+) -> Result<Vec<MergedSuggestion>, ServiceError> {
+    if limit == 0
+        || limit > 100
+        || primary.len() > MAX_SUGGESTIONS_PER_SOURCE
+        || secondary.len() > MAX_SUGGESTIONS_PER_SOURCE
+    {
+        return Err(ServiceError::InvalidLimit);
+    }
+
+    let mut merged: Vec<MergedSuggestion> = Vec::new();
+    let mut positions: HashMap<String, usize> = HashMap::new();
+
+    for (source, suggestions) in [("primary", primary), ("secondary", secondary)] {
+        for suggestion in suggestions {
+            let text = suggestion.text.trim();
+            if text.is_empty() || text.len() > 512 {
+                continue;
+            }
+            let normalized = normalize_text(text);
+            if normalized.is_empty() {
+                continue;
+            }
+
+            if let Some(index) = positions.get(&normalized).copied() {
+                if let Some(existing) = merged.get_mut(index) {
+                    existing.score = existing.score.max(suggestion.score);
+                    if !existing.sources.iter().any(|value| value == source) {
+                        existing.sources.push(source.to_owned());
+                    }
+                }
+                continue;
+            }
+
+            positions.insert(normalized, merged.len());
+            merged.push(MergedSuggestion {
+                text: text.to_owned(),
+                score: suggestion.score,
+                sources: vec![source.to_owned()],
+            });
+        }
+    }
+
+    // Stable sorting keeps primary-source order as the tie-breaker.
+    merged.sort_by(|left, right| right.score.cmp(&left.score));
+    merged.truncate(limit);
+    Ok(merged)
+}
+
+/// Mutable source health policy. The caller owns and persists one instance per source.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SourceCircuitBreaker {
+    failure_threshold: u32,
+    cooldown_ms: u64,
+    consecutive_failures: u32,
+    open_until_ms: u64,
+    half_open_probe_in_flight: bool,
+}
+
+impl SourceCircuitBreaker {
+    pub fn new(failure_threshold: u32, cooldown_ms: u64) -> Result<Self, ServiceError> {
+        if failure_threshold == 0 || failure_threshold > 100 || cooldown_ms == 0 {
+            return Err(ServiceError::InvalidLimit);
+        }
+        Ok(Self {
+            failure_threshold,
+            cooldown_ms,
+            consecutive_failures: 0,
+            open_until_ms: 0,
+            half_open_probe_in_flight: false,
+        })
+    }
+
+    /// After cooldown, admit only one half-open probe until its outcome is recorded.
+    pub fn allow_request(&mut self, now_ms: u64) -> bool {
+        if self.open_until_ms > now_ms {
+            return false;
+        }
+        if self.open_until_ms != 0 {
+            if self.half_open_probe_in_flight {
+                return false;
+            }
+            self.half_open_probe_in_flight = true;
+        }
+        true
+    }
+
+    pub fn record_success(&mut self) {
+        self.consecutive_failures = 0;
+        self.open_until_ms = 0;
+        self.half_open_probe_in_flight = false;
+    }
+
+    pub fn record_failure(&mut self, now_ms: u64) {
+        self.half_open_probe_in_flight = false;
+        self.consecutive_failures = self.consecutive_failures.saturating_add(1);
+        if self.consecutive_failures >= self.failure_threshold {
+            self.open_until_ms = now_ms.saturating_add(self.cooldown_ms).max(1);
+        }
+    }
+
+    pub fn open_until_ms(&self) -> u64 {
+        self.open_until_ms
+    }
+
+    pub fn consecutive_failures(&self) -> u32 {
+        self.consecutive_failures
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FeedFilterResult {
+    /// Original indices let a host preserve every field of its feed DTO.
+    pub kept_indices: Vec<usize>,
+    pub kept_ids: Vec<String>,
+    pub next_seen_ids: Vec<String>,
+    pub dropped_duplicate_count: usize,
+    pub dropped_invalid_count: usize,
+}
+
+/// Filter a ForYou page against prior and in-page seen IDs. Persist next_seen_ids in the app.
+pub fn filter_feed_ids(
+    ids: &[String],
+    prior_seen_ids: &[String],
+    limit: usize,
+    max_seen_ids: usize,
+) -> Result<FeedFilterResult, ServiceError> {
+    if ids.len() > MAX_FEED_INPUT
+        || prior_seen_ids.len() > MAX_SEEN_IDS
+        || limit == 0
+        || limit > MAX_FEED_PAGE
+        || max_seen_ids == 0
+        || max_seen_ids > MAX_SEEN_IDS
+    {
+        return Err(ServiceError::InvalidLimit);
+    }
+
+    let mut ordered_seen = VecDeque::new();
+    let mut seen = HashSet::new();
+    for id in prior_seen_ids {
+        if !id.trim().is_empty() && id.len() <= 256 && seen.insert(id.clone()) {
+            ordered_seen.push_back(id.clone());
+        }
+    }
+    while ordered_seen.len() > max_seen_ids {
+        if let Some(oldest) = ordered_seen.pop_front() {
+            seen.remove(&oldest);
+        }
+    }
+
+    let mut result = FeedFilterResult {
+        kept_indices: Vec::new(),
+        kept_ids: Vec::new(),
+        next_seen_ids: Vec::new(),
+        dropped_duplicate_count: 0,
+        dropped_invalid_count: 0,
+    };
+
+    for (index, id) in ids.iter().enumerate() {
+        if result.kept_indices.len() >= limit {
+            break;
+        }
+        let id = id.trim();
+        if id.is_empty() || id.len() > 256 {
+            result.dropped_invalid_count = result.dropped_invalid_count.saturating_add(1);
+            continue;
+        }
+        if !seen.insert(id.to_owned()) {
+            result.dropped_duplicate_count = result.dropped_duplicate_count.saturating_add(1);
+            continue;
+        }
+
+        let owned = id.to_owned();
+        ordered_seen.push_back(owned.clone());
+        result.kept_indices.push(index);
+        result.kept_ids.push(owned);
+        while ordered_seen.len() > max_seen_ids {
+            if let Some(oldest) = ordered_seen.pop_front() {
+                seen.remove(&oldest);
+            }
+        }
+    }
+    result.next_seen_ids = ordered_seen.into_iter().collect();
+    Ok(result)
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CdnCandidate {
+    /// Keep the hostname URL for TLS/SNI and certificate verification.
+    pub url: String,
+    /// Host-measured RTT; zero means not yet measured.
+    pub latency_ms: u64,
+    pub failure_count: u32,
+    pub circuit_open_until_ms: u64,
+    /// Zero means no known expiry; otherwise this is the DNS/CDN record expiry.
+    pub expires_at_ms: u64,
+    /// IPs supplied by a trusted host resolver; the Core never rewrites the URL host.
+    pub resolved_addresses: Vec<String>,
+}
+
+/// Rank host-resolved HTTPS candidates. DNS, probes, and HTTP are performed by the host adapter.
+pub fn rank_cdn_candidates(
+    candidates: &[CdnCandidate],
+    now_ms: u64,
+) -> Result<Vec<CdnCandidate>, ServiceError> {
+    if candidates.is_empty() || candidates.len() > MAX_CDN_CANDIDATES {
+        return Err(ServiceError::InvalidLimit);
+    }
+
+    let mut eligible: Vec<(u64, usize, CdnCandidate)> = Vec::new();
+    for (index, candidate) in candidates.iter().enumerate() {
+        if !is_valid_https_url(&candidate.url)
+            || candidate.circuit_open_until_ms > now_ms
+            || (candidate.expires_at_ms != 0 && candidate.expires_at_ms <= now_ms)
+        {
+            continue;
+        }
+
+        let resolved_addresses = candidate
+            .resolved_addresses
+            .iter()
+            .filter_map(|address| address.parse::<IpAddr>().ok().map(|ip| ip.to_string()))
+            .collect::<Vec<_>>();
+        if !candidate.resolved_addresses.is_empty() && resolved_addresses.is_empty() {
+            continue;
+        }
+
+        let measured_latency = if candidate.latency_ms == 0 {
+            5_000
+        } else {
+            candidate.latency_ms.min(60_000)
+        };
+        let failure_penalty = u64::from(candidate.failure_count.min(2_000)).saturating_mul(500);
+        let score = measured_latency.saturating_add(failure_penalty);
+        let mut clean = candidate.clone();
+        clean.resolved_addresses = resolved_addresses;
+        eligible.push((score, index, clean));
+    }
+
+    eligible.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
+    if eligible.is_empty() {
+        return Err(ServiceError::NoEligibleEndpoint);
+    }
+    Ok(eligible.into_iter().map(|(_, _, candidate)| candidate).collect())
+}
+
+pub fn is_valid_https_url(url: &str) -> bool {
+    if url.len() > 8_192 || url.bytes().any(|byte| byte.is_ascii_whitespace() || byte == 0) {
+        return false;
+    }
+    let Some(authority_and_path) = url
+        .get(..8)
+        .filter(|scheme| scheme.eq_ignore_ascii_case("https://"))
+        .and_then(|_| url.get(8..))
+    else {
+        return false;
+    };
+    let authority = authority_and_path
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    !authority.is_empty() && !authority.contains('@') && !authority.ends_with(':')
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PrewarmCandidate {
+    pub episode_id: String,
+    /// Must already be the 1080p rendition chosen by the playback adapter.
+    pub url_1080p: String,
+    pub estimated_bytes: u64,
+    pub cached: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PrewarmEnvironment {
+    pub on_wifi: bool,
+    pub metered: bool,
+    pub low_power: bool,
+    pub app_foreground: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PrewarmPolicy {
+    pub enabled: bool,
+    pub wifi_only: bool,
+    pub max_items: usize,
+    pub max_total_bytes: u64,
+    pub max_item_bytes: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PrewarmPlanItem {
+    pub episode_id: String,
+    pub url: String,
+    pub estimated_bytes: u64,
+    pub priority: i32,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct PrewarmPlan {
+    pub items: Vec<PrewarmPlanItem>,
+    pub reserved_bytes: u64,
+    pub skipped_cached: usize,
+    pub skipped_invalid: usize,
+    pub skipped_budget: usize,
+    pub skipped_environment: usize,
+}
+
+/// Build a bounded plan for future 1080p segments; the host performs downloads and cache writes.
+pub fn plan_1080p_prewarm(
+    candidates: &[PrewarmCandidate],
+    environment: PrewarmEnvironment,
+    policy: PrewarmPolicy,
+) -> Result<PrewarmPlan, ServiceError> {
+    if candidates.len() > MAX_PREWARM_CANDIDATES
+        || policy.max_items == 0
+        || policy.max_items > 8
+        || policy.max_total_bytes == 0
+        || policy.max_total_bytes > 512 * MIB
+        || policy.max_item_bytes == 0
+        || policy.max_item_bytes > 256 * MIB
+        || policy.max_item_bytes > policy.max_total_bytes
+    {
+        return Err(ServiceError::InvalidLimit);
+    }
+
+    let mut plan = PrewarmPlan::default();
+    let environment_allows = policy.enabled
+        && !environment.low_power
+        && environment.app_foreground
+        && (!policy.wifi_only || (environment.on_wifi && !environment.metered));
+    if !environment_allows {
+        plan.skipped_environment = candidates.len();
+        return Ok(plan);
+    }
+
+    let mut seen_episodes = HashSet::new();
+    let mut seen_urls = HashSet::new();
+    for candidate in candidates {
+        if candidate.cached {
+            plan.skipped_cached = plan.skipped_cached.saturating_add(1);
+            continue;
+        }
+        if candidate.episode_id.trim().is_empty()
+            || candidate.episode_id.len() > 256
+            || !is_valid_https_url(&candidate.url_1080p)
+            || candidate.estimated_bytes == 0
+        {
+            plan.skipped_invalid = plan.skipped_invalid.saturating_add(1);
+            continue;
+        }
+        if !seen_episodes.insert(candidate.episode_id.clone())
+            || !seen_urls.insert(candidate.url_1080p.clone())
+        {
+            plan.skipped_invalid = plan.skipped_invalid.saturating_add(1);
+            continue;
+        }
+        if candidate.estimated_bytes > policy.max_item_bytes
+            || plan.items.len() >= policy.max_items
+            || plan.reserved_bytes.saturating_add(candidate.estimated_bytes) > policy.max_total_bytes
+        {
+            plan.skipped_budget = plan.skipped_budget.saturating_add(1);
+            continue;
+        }
+
+        let priority = 100_i32.saturating_sub(i32::try_from(plan.items.len()).unwrap_or(99));
+        plan.reserved_bytes = plan.reserved_bytes.saturating_add(candidate.estimated_bytes);
+        plan.items.push(PrewarmPlanItem {
+            episode_id: candidate.episode_id.clone(),
+            url: candidate.url_1080p.clone(),
+            estimated_bytes: candidate.estimated_bytes,
+            priority,
+        });
+    }
+    Ok(plan)
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DanmakuEntry {
+    pub id: String,
+    pub series_id: String,
+    pub episode_id: String,
+    pub text: String,
+    pub offset_ms: i64,
+    pub created_at_ms: u64,
+    pub likes: u64,
+    pub device_id: String,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DanmakuMergeResult {
+    pub items: Vec<DanmakuEntry>,
+    pub dropped_duplicate_count: usize,
+    pub dropped_stale_count: usize,
+    pub dropped_invalid_count: usize,
+}
+
+/// Merge local and remote pools deterministically. Remote transport remains an optional host adapter.
+pub fn merge_danmaku_pool(
+    local: &[DanmakuEntry],
+    remote: &[DanmakuEntry],
+    series_id: &str,
+    episode_id: &str,
+    now_ms: u64,
+    max_items: usize,
+    max_age_ms: u64,
+) -> Result<DanmakuMergeResult, ServiceError> {
+    if series_id.trim().is_empty()
+        || series_id.len() > 256
+        || episode_id.trim().is_empty()
+        || episode_id.len() > 256
+        || max_items == 0
+        || max_items > MAX_DANMAKU_OUTPUT
+        || max_age_ms == 0
+        || local.len().saturating_add(remote.len()) > MAX_DANMAKU_INPUT
+    {
+        return Err(ServiceError::InvalidLimit);
+    }
+
+    let mut result = DanmakuMergeResult::default();
+    let mut positions: HashMap<String, usize> = HashMap::new();
+    for entry in local.iter().chain(remote.iter()) {
+        if entry.series_id != series_id
+            || entry.episode_id != episode_id
+            || entry.text.trim().is_empty()
+            || entry.text.len() > MAX_TEXT_BYTES
+            || entry.id.len() > 256
+            || entry.device_id.len() > 256
+            || entry.offset_ms < 0
+        {
+            result.dropped_invalid_count = result.dropped_invalid_count.saturating_add(1);
+            continue;
+        }
+        if entry.created_at_ms != 0 {
+            if entry.created_at_ms > now_ms.saturating_add(300_000) {
+                result.dropped_invalid_count = result.dropped_invalid_count.saturating_add(1);
+                continue;
+            }
+            if now_ms.saturating_sub(entry.created_at_ms) > max_age_ms {
+                result.dropped_stale_count = result.dropped_stale_count.saturating_add(1);
+                continue;
+            }
+        }
+
+        let key = danmaku_key(entry);
+        if let Some(index) = positions.get(&key).copied() {
+            result.dropped_duplicate_count = result.dropped_duplicate_count.saturating_add(1);
+            if let Some(existing) = result.items.get_mut(index) {
+                if (entry.created_at_ms, entry.likes) > (existing.created_at_ms, existing.likes) {
+                    *existing = entry.clone();
+                }
+            }
+            continue;
+        }
+        positions.insert(key, result.items.len());
+        result.items.push(entry.clone());
+    }
+
+    result.items.sort_by(|left, right| {
+        left.offset_ms
+            .cmp(&right.offset_ms)
+            .then_with(|| left.created_at_ms.cmp(&right.created_at_ms))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    if result.items.len() > max_items {
+        result.items.truncate(max_items);
+    }
+    Ok(result)
+}
+
+fn danmaku_key(entry: &DanmakuEntry) -> String {
+    if !entry.id.is_empty() {
+        format!("id:{}:{}:{}", entry.series_id, entry.episode_id, entry.id)
+    } else {
+        format!(
+            "text:{}:{}:{}:{}",
+            entry.series_id,
+            entry.episode_id,
+            entry.offset_ms,
+            normalize_text(&entry.text)
+        )
+    }
+}
+
+fn normalize_text(value: &str) -> String {
+    value.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        CdnCandidate, DanmakuEntry, PrewarmCandidate, PrewarmEnvironment, PrewarmPolicy,
+        SearchSuggestion, ServiceError, SourceCircuitBreaker, filter_feed_ids,
+        is_valid_https_url, merge_danmaku_pool, merge_search_suggestions, plan_1080p_prewarm,
+        rank_cdn_candidates,
+    };
+    use std::error::Error;
+
+    #[test]
+    fn merges_suggestions_across_sources_and_deduplicates_case_and_space() -> Result<(), Box<dyn Error>> {
+        let primary = vec![
+            SearchSuggestion { text: "  Star Light ".to_owned(), score: 4 },
+            SearchSuggestion { text: "Spring Letter".to_owned(), score: 3 },
+        ];
+        let secondary = vec![
+            SearchSuggestion { text: "star light".to_owned(), score: 9 },
+            SearchSuggestion { text: "Three AM".to_owned(), score: 5 },
+        ];
+        let merged = merge_search_suggestions(&primary, &secondary, 10)?;
+        assert_eq!(merged.len(), 3);
+        assert_eq!(merged[0].text, "Star Light");
+        assert_eq!(merged[0].score, 9);
+        assert_eq!(merged[0].sources, vec!["primary".to_owned(), "secondary".to_owned()]);
+        Ok(())
+    }
+
+    #[test]
+    fn source_breaker_opens_then_allows_one_half_open_probe() -> Result<(), Box<dyn Error>> {
+        let mut breaker = SourceCircuitBreaker::new(2, 1_000)?;
+        assert!(breaker.allow_request(10));
+        breaker.record_failure(10);
+        assert!(breaker.allow_request(20));
+        breaker.record_failure(20);
+        assert_eq!(breaker.open_until_ms(), 1_020);
+        assert!(!breaker.allow_request(1_019));
+        assert!(breaker.allow_request(1_020));
+        assert!(!breaker.allow_request(1_020));
+        breaker.record_success();
+        assert!(breaker.allow_request(1_021));
+        assert_eq!(breaker.consecutive_failures(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn feed_filter_removes_prior_seen_and_within_page_duplicates() -> Result<(), Box<dyn Error>> {
+        let ids = vec!["old".to_owned(), "new".to_owned(), "new".to_owned(), "third".to_owned()];
+        let seen = vec!["old".to_owned()];
+        let filtered = filter_feed_ids(&ids, &seen, 10, 10)?;
+        assert_eq!(filtered.kept_ids, vec!["new".to_owned(), "third".to_owned()]);
+        assert_eq!(filtered.kept_indices, vec![1, 3]);
+        assert_eq!(filtered.dropped_duplicate_count, 2);
+        assert!(filtered.next_seen_ids.contains(&"old".to_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn endpoint_rank_skips_open_expired_and_invalid_tls_candidates() -> Result<(), Box<dyn Error>> {
+        assert!(is_valid_https_url("https://cdn.example.test/path.mp4"));
+        assert!(!is_valid_https_url("http://cdn.example.test/path.mp4"));
+        assert!(!is_valid_https_url("https://user:secret@cdn.example.test/path.mp4"));
+        let candidates = vec![
+            CdnCandidate { url: "https://slow.example.test/v.m3u8".to_owned(), latency_ms: 800, failure_count: 0, circuit_open_until_ms: 0, expires_at_ms: 0, resolved_addresses: vec![] },
+            CdnCandidate { url: "https://fast.example.test/v.m3u8".to_owned(), latency_ms: 40, failure_count: 0, circuit_open_until_ms: 0, expires_at_ms: 0, resolved_addresses: vec!["203.0.113.7".to_owned()] },
+            CdnCandidate { url: "https://open.example.test/v.m3u8".to_owned(), latency_ms: 1, failure_count: 0, circuit_open_until_ms: 9_000, expires_at_ms: 0, resolved_addresses: vec![] },
+            CdnCandidate { url: "https://expired.example.test/v.m3u8".to_owned(), latency_ms: 1, failure_count: 0, circuit_open_until_ms: 0, expires_at_ms: 500, resolved_addresses: vec![] },
+        ];
+        let ranked = rank_cdn_candidates(&candidates, 1_000)?;
+        assert_eq!(ranked[0].url, "https://fast.example.test/v.m3u8");
+        assert_eq!(ranked.len(), 2);
+        assert_eq!(ranked[0].resolved_addresses, vec!["203.0.113.7".to_owned()]);
+        Ok(())
+    }
+
+    #[test]
+    fn prewarm_is_wifi_gated_cached_aware_and_byte_bounded() -> Result<(), Box<dyn Error>> {
+        let candidates = vec![
+            PrewarmCandidate { episode_id: "ep1".to_owned(), url_1080p: "https://cdn.example.test/ep1.mp4".to_owned(), estimated_bytes: 80 * 1024 * 1024, cached: false },
+            PrewarmCandidate { episode_id: "ep2".to_owned(), url_1080p: "https://cdn.example.test/ep2.mp4".to_owned(), estimated_bytes: 80 * 1024 * 1024, cached: false },
+            PrewarmCandidate { episode_id: "ep3".to_owned(), url_1080p: "https://cdn.example.test/ep3.mp4".to_owned(), estimated_bytes: 10 * 1024 * 1024, cached: true },
+        ];
+        let policy = PrewarmPolicy { enabled: true, wifi_only: true, max_items: 3, max_total_bytes: 100 * 1024 * 1024, max_item_bytes: 90 * 1024 * 1024 };
+        let wifi = PrewarmEnvironment { on_wifi: true, metered: false, low_power: false, app_foreground: true };
+        let plan = plan_1080p_prewarm(&candidates, wifi, policy)?;
+        assert_eq!(plan.items.len(), 1);
+        assert_eq!(plan.reserved_bytes, 80 * 1024 * 1024);
+        assert_eq!(plan.skipped_budget, 1);
+        assert_eq!(plan.skipped_cached, 1);
+        let cellular = PrewarmEnvironment { on_wifi: false, metered: true, low_power: false, app_foreground: true };
+        let skipped = plan_1080p_prewarm(&candidates, cellular, policy)?;
+        assert!(skipped.items.is_empty());
+        assert_eq!(skipped.skipped_environment, 3);
+        Ok(())
+    }
+
+    #[test]
+    fn danmaku_pool_merges_devices_deduplicates_and_drops_stale_rows() -> Result<(), Box<dyn Error>> {
+        let local = vec![
+            DanmakuEntry { id: "c1".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "Sweet".to_owned(), offset_ms: 100, created_at_ms: 90_000, likes: 1, device_id: "phone".to_owned() },
+            DanmakuEntry { id: "old".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "Expired".to_owned(), offset_ms: 200, created_at_ms: 1, likes: 0, device_id: "phone".to_owned() },
+        ];
+        let remote = vec![
+            DanmakuEntry { id: "c1".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "Sweet".to_owned(), offset_ms: 100, created_at_ms: 95_000, likes: 7, device_id: "tablet".to_owned() },
+            DanmakuEntry { id: "c2".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "High Alert".to_owned(), offset_ms: 250, created_at_ms: 99_000, likes: 0, device_id: "tablet".to_owned() },
+        ];
+        let merged = merge_danmaku_pool(&local, &remote, "s1", "e1", 100_000, 10, 20_000)?;
+        assert_eq!(merged.items.len(), 2);
+        assert_eq!(merged.items[0].id, "c1");
+        assert_eq!(merged.items[0].device_id, "tablet");
+        assert_eq!(merged.dropped_duplicate_count, 1);
+        assert_eq!(merged.dropped_stale_count, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_and_unbounded_inputs_fail_closed() {
+        assert_eq!(SourceCircuitBreaker::new(0, 100), Err(ServiceError::InvalidLimit));
+        assert_eq!(filter_feed_ids(&[], &[], 0, 10), Err(ServiceError::InvalidLimit));
+        assert_eq!(rank_cdn_candidates(&[], 0), Err(ServiceError::InvalidLimit));
+    }
+}
