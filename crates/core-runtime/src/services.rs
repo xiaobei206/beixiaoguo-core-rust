@@ -208,6 +208,9 @@ pub fn filter_feed_ids(
 
     let mut ordered_seen = VecDeque::new();
     let mut seen = HashSet::new();
+    // Page-local dedupe is independent of the rolling persistence window. Evicting
+    // an old ID from that window must never allow a duplicate later in this page.
+    let mut page_seen = HashSet::new();
     for id in prior_seen_ids {
         if !id.trim().is_empty() && id.len() <= 256 && seen.insert(id.clone()) {
             ordered_seen.push_back(id.clone());
@@ -236,12 +239,12 @@ pub fn filter_feed_ids(
             result.dropped_invalid_count = result.dropped_invalid_count.saturating_add(1);
             continue;
         }
-        if !seen.insert(id.to_owned()) {
+        let owned = id.to_owned();
+        if !page_seen.insert(owned.clone()) || !seen.insert(owned.clone()) {
             result.dropped_duplicate_count = result.dropped_duplicate_count.saturating_add(1);
             continue;
         }
 
-        let owned = id.to_owned();
         ordered_seen.push_back(owned.clone());
         result.kept_indices.push(index);
         result.kept_ids.push(owned);
@@ -322,24 +325,67 @@ pub fn is_valid_https_url(url: &str) -> bool {
     if url.len() > 8_192
         || url
             .bytes()
-            .any(|byte| byte.is_ascii_whitespace() || byte == 0)
+            .any(|byte| byte.is_ascii_whitespace() || byte == 0 || byte == b'\\' || byte == 0x7f)
     {
         return false;
     }
-    let Some(authority_and_path) = url
+    let Some(rest) = url
         .get(..8)
         .filter(|scheme| scheme.eq_ignore_ascii_case("https://"))
         .and_then(|_| url.get(8..))
     else {
         return false;
     };
-    let authority = authority_and_path
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
-    !authority.is_empty() && !authority.contains('@') && !authority.ends_with(':')
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+
+    if let Some(bracketed) = authority.strip_prefix('[') {
+        let Some(close) = bracketed.find(']') else {
+            return false;
+        };
+        let host = &bracketed[..close];
+        if !matches!(host.parse::<IpAddr>(), Ok(IpAddr::V6(_))) {
+            return false;
+        }
+        let suffix = &bracketed[close + 1..];
+        return suffix.is_empty() || (suffix.starts_with(':') && valid_port(&suffix[1..]));
+    }
+
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) if !host.contains(':') => (host, Some(port)),
+        Some(_) => return false, // IPv6 literals must use brackets in a URL authority.
+        None => (authority, None),
+    };
+    if host.is_empty() || port.is_some_and(|value| !valid_port(value)) {
+        return false;
+    }
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return matches!(ip, IpAddr::V4(_));
+    }
+    if host.len() > 253 || !host.is_ascii() {
+        return false;
+    }
+
+    host.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    })
 }
 
+fn valid_port(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|byte| byte.is_ascii_digit())
+        && value
+            .parse::<u32>()
+            .is_ok_and(|port| (1..=65_535).contains(&port))
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PrewarmCandidate {
     pub episode_id: String,
@@ -654,12 +700,29 @@ mod tests {
     }
 
     #[test]
+    fn page_deduplication_survives_seen_window_eviction() -> Result<(), Box<dyn Error>> {
+        let ids = vec!["a".to_owned(), "b".to_owned(), "a".to_owned()];
+        let filtered = filter_feed_ids(&ids, &[], 10, 1)?;
+        assert_eq!(filtered.kept_ids, vec!["a".to_owned(), "b".to_owned()]);
+        assert_eq!(filtered.dropped_duplicate_count, 1);
+        assert_eq!(filtered.next_seen_ids, vec!["b".to_owned()]);
+        Ok(())
+    }
+
+    #[test]
     fn endpoint_rank_skips_open_expired_and_invalid_tls_candidates() -> Result<(), Box<dyn Error>> {
         assert!(is_valid_https_url("https://cdn.example.test/path.mp4"));
+        assert!(is_valid_https_url("https://cdn.example.test:8443/path.mp4"));
+        assert!(is_valid_https_url("https://[2001:db8::1]:8443/path.mp4"));
         assert!(!is_valid_https_url("http://cdn.example.test/path.mp4"));
         assert!(!is_valid_https_url(
             "https://user:secret@cdn.example.test/path.mp4"
         ));
+        assert!(!is_valid_https_url(
+            "https://cdn.example.test:not-a-port/path.mp4"
+        ));
+        assert!(!is_valid_https_url("https://cdn..example.test/path.mp4"));
+        assert!(!is_valid_https_url("https://2001:db8::1/path.mp4"));
         let candidates = vec![
             CdnCandidate {
                 url: "https://slow.example.test/v.m3u8".to_owned(),

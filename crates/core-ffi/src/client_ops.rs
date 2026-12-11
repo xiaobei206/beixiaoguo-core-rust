@@ -33,6 +33,8 @@ use serde_json::{Value, json};
 use super::host::{CallbackHost, CallbackRegistrationEncoder, CallbackSignatureBackend};
 use super::{ApiError, ApiResult, Client, api_error_from_core, lock_unpoison};
 
+const MAX_TRACKED_SEARCH_SOURCES: usize = 8;
+
 fn map_service_error(error: core_runtime::services::ServiceError) -> ApiError {
     ApiError::new(error.code(), error.message())
 }
@@ -870,9 +872,7 @@ impl Client {
         }
         let now_ms = service_u64(args, "now_ms", current_epoch_ms());
         let mut seen_ids = HashSet::new();
-        let mut eligible_sources = Vec::new();
-        let mut skipped_sources = Vec::new();
-        let mut breakers = lock_unpoison(&self.source_circuit_breakers);
+        let mut validated_sources = Vec::with_capacity(2);
         for source in sources {
             let source_id = source.get("id").and_then(Value::as_str).ok_or_else(|| {
                 ApiError::new("invalid_argument", "Each source requires a string id.")
@@ -890,14 +890,32 @@ impl Client {
                     "Each source timeout must be 250 to 15000 ms.",
                 ));
             }
-            if !breakers.contains_key(source_id) {
+            validated_sources.push((source_id.to_owned(), timeout_ms));
+        }
+
+        let mut breakers = lock_unpoison(&self.source_circuit_breakers);
+        let new_source_count = validated_sources
+            .iter()
+            .filter(|(source_id, _)| !breakers.contains_key(source_id))
+            .count();
+        if breakers.len().saturating_add(new_source_count) > MAX_TRACKED_SEARCH_SOURCES {
+            return Err(ApiError::new(
+                "service_limit_reached",
+                "This client already tracks the maximum number of search sources.",
+            ));
+        }
+
+        let mut eligible_sources = Vec::new();
+        let mut skipped_sources = Vec::new();
+        for (source_id, timeout_ms) in validated_sources {
+            if !breakers.contains_key(&source_id) {
                 breakers.insert(
-                    source_id.to_owned(),
+                    source_id.clone(),
                     core_runtime::services::SourceCircuitBreaker::new(3, 30_000)
                         .map_err(map_service_error)?,
                 );
             }
-            let breaker = breakers.get_mut(source_id).ok_or_else(|| {
+            let breaker = breakers.get_mut(&source_id).ok_or_else(|| {
                 ApiError::new(
                     "internal_error",
                     "Suggestion source state could not be initialized.",
@@ -930,6 +948,12 @@ impl Client {
         let now_ms = service_u64(args, "now_ms", current_epoch_ms());
         let mut breakers = lock_unpoison(&self.source_circuit_breakers);
         if !breakers.contains_key(&source_id) {
+            if breakers.len() >= MAX_TRACKED_SEARCH_SOURCES {
+                return Err(ApiError::new(
+                    "service_limit_reached",
+                    "This client already tracks the maximum number of search sources.",
+                ));
+            }
             breakers.insert(
                 source_id.clone(),
                 core_runtime::services::SourceCircuitBreaker::new(3, 30_000)
