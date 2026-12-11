@@ -10,6 +10,7 @@ use crate::{
 };
 use std::collections::HashMap;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
+use std::sync::Arc;
 use zeroize::Zeroizing;
 
 const MAX_METADATA_BOX_BYTES: usize = 64 * 1024 * 1024;
@@ -100,33 +101,31 @@ impl TrackInfo {
     }
 }
 
-/// A length-preserving clear-media MP4 view with CENC payload decryption and DRM-box masking.
-pub struct CencMp4Reader<R> {
-    source: BufReader<R>,
-    key: Zeroizing<[u8; AES_BLOCK_BYTES]>,
+/// Key-free immutable CENC sample index reusable across concurrent Range readers.
+#[derive(Clone, Debug)]
+pub struct CencMp4Index {
     file_length: u64,
-    position: u64,
     samples: Vec<EncryptedSample>,
     metadata_patches: Vec<MetadataPatch>,
 }
 
-impl<R: Read + Seek> CencMp4Reader<R> {
-    /// Indexes classic sample tables and fragmented MP4 runs using bounded metadata reads.
-    pub fn new(source: R, key: &[u8; AES_BLOCK_BYTES]) -> Result<Self, MediaError> {
-        // Buffer small metadata seeks so top-level box indexing does not issue a
-        // network Range request for every eight-byte box header.
-        let mut source = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+impl CencMp4Index {
+    pub fn build<R: Read + Seek>(source: R) -> Result<Self, MediaError> {
+        let mut buffered = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+        Self::build_from_reader(&mut buffered)
+    }
+
+    fn build_from_reader<R: Read + Seek>(source: &mut R) -> Result<Self, MediaError> {
         let file_length = source.seek(SeekFrom::End(0))?;
         if file_length < 8 {
             return Err(MediaError::InvalidBox("media source is too short for MP4"));
         }
-
         let TopLevelMetadata {
             moov_offset,
             moov_bytes,
             media_ranges: mdat_ranges,
             mut metadata_patches,
-        } = scan_top_level_metadata(&mut source, file_length)?;
+        } = scan_top_level_metadata(source, file_length)?;
         let moov_tree = parse_box_tree(
             &moov_bytes,
             &MediaLimits {
@@ -137,84 +136,85 @@ impl<R: Read + Seek> CencMp4Reader<R> {
         if moov_tree.len() != 1 || moov_tree[0].kind != *b"moov" {
             return Err(MediaError::InvalidBox("expected one moov box"));
         }
-
         let ParsedMovieMetadata {
             tracks,
             mut samples,
             metadata_patches: mut moov_patches,
-        } = parse_movie_metadata(&moov_bytes, &moov_tree[0], moov_offset, file_length)?;
+        } = parse_movie_metadata(source, &moov_bytes, &moov_tree[0], moov_offset, file_length)?;
         metadata_patches.append(&mut moov_patches);
 
         let mut cursor = 0u64;
         let mut fragment_count = 0usize;
         let mut top_level_count = 0usize;
         while cursor < file_length {
-            top_level_count = top_level_count
-                .checked_add(1)
+            top_level_count = top_level_count.checked_add(1)
                 .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
             if top_level_count > MAX_TOP_LEVEL_BOXES {
                 return Err(MediaError::LimitExceeded("top-level box count"));
             }
-            let header = read_box_header(&mut source, cursor, file_length)?;
+            let header = read_box_header(source, cursor, file_length)?;
             if header.kind == *b"moof" {
-                fragment_count = fragment_count
-                    .checked_add(1)
+                fragment_count = fragment_count.checked_add(1)
                     .ok_or(MediaError::LimitExceeded("fragment count overflow"))?;
                 if fragment_count > MAX_FRAGMENTS {
                     return Err(MediaError::LimitExceeded("fragment count"));
                 }
-                let bytes = read_box_bytes(&mut source, cursor, header, MAX_FRAGMENT_BOX_BYTES)?;
+                let bytes = read_box_bytes(source, cursor, header, MAX_FRAGMENT_BOX_BYTES)?;
                 let mut fragment_patches = Vec::new();
-                parse_fragment(
-                    &bytes,
-                    cursor,
-                    file_length,
-                    &tracks,
-                    &mut samples,
-                    &mut fragment_patches,
-                )?;
+                parse_fragment(source, &bytes, cursor, file_length, &tracks, &mut samples, &mut fragment_patches)?;
                 metadata_patches.append(&mut fragment_patches);
                 if samples.len() > MAX_SAMPLE_COUNT {
                     return Err(MediaError::LimitExceeded("encrypted sample count"));
                 }
             }
-            cursor = cursor
-                .checked_add(header.size)
-                .ok_or(MediaError::OutOfBounds)?;
+            cursor = cursor.checked_add(header.size).ok_or(MediaError::OutOfBounds)?;
         }
-
         if samples.is_empty() {
-            return Err(MediaError::InvalidBox(
-                "no supported CENC sample encryption entries were found",
-            ));
+            return Err(MediaError::InvalidBox("no supported CENC sample encryption entries were found"));
         }
         samples.sort_by_key(|sample| sample.offset);
         validate_sample_ranges(&samples, &mdat_ranges, file_length)?;
         validate_metadata_patches(&mut metadata_patches, file_length)?;
+        Ok(Self { file_length, samples, metadata_patches })
+    }
+
+    pub fn len(&self) -> u64 { self.file_length }
+    pub fn is_empty(&self) -> bool { self.file_length == 0 }
+    pub fn encrypted_sample_count(&self) -> usize { self.samples.len() }
+}
+
+/// A length-preserving clear-media MP4 view with CENC payload decryption and DRM-box masking.
+pub struct CencMp4Reader<R> {
+    source: BufReader<R>,
+    index: Arc<CencMp4Index>,
+    key: Zeroizing<[u8; AES_BLOCK_BYTES]>,
+    position: u64,
+    source_position: Option<u64>,
+}
+
+impl<R: Read + Seek> CencMp4Reader<R> {
+    pub fn new(source: R, key: &[u8; AES_BLOCK_BYTES]) -> Result<Self, MediaError> {
+        let mut source = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+        let index = Arc::new(CencMp4Index::build_from_reader(&mut source)?);
         source.seek(SeekFrom::Start(0))?;
+        Ok(Self { source, index, key: Zeroizing::new(*key), position: 0, source_position: Some(0) })
+    }
 
-        Ok(Self {
-            source,
+    pub fn from_index(source: R, index: Arc<CencMp4Index>, key: &[u8; AES_BLOCK_BYTES]) -> Self {
+        Self {
+            source: BufReader::with_capacity(READER_BUFFER_BYTES, source),
+            index,
             key: Zeroizing::new(*key),
-            file_length,
             position: 0,
-            samples,
-            metadata_patches,
-        })
+            source_position: None,
+        }
     }
 
-    pub fn len(&self) -> u64 {
-        self.file_length
-    }
+    pub fn len(&self) -> u64 { self.index.file_length }
+    pub fn is_empty(&self) -> bool { self.index.file_length == 0 }
+    pub fn encrypted_sample_count(&self) -> usize { self.index.samples.len() }
 
-    pub fn is_empty(&self) -> bool {
-        self.file_length == 0
-    }
-
-    pub fn encrypted_sample_count(&self) -> usize {
-        self.samples.len()
-    }
-
+    fn decrypt_overlap(
     fn decrypt_overlap(
         &self,
         sample: &EncryptedSample,
@@ -284,53 +284,33 @@ impl<R: Read + Seek> CencMp4Reader<R> {
 
 impl<R: Read + Seek> Read for CencMp4Reader<R> {
     fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
-        if output.is_empty() || self.position >= self.file_length {
-            return Ok(0);
-        }
-        let remaining = self.file_length - self.position;
-        let count = output
-            .len()
-            .min(DEFAULT_MAX_CHUNK_BYTES)
+        if output.is_empty() || self.position >= self.index.file_length { return Ok(0); }
+        let remaining = self.index.file_length - self.position;
+        let count = output.len().min(DEFAULT_MAX_CHUNK_BYTES)
             .min(usize::try_from(remaining).unwrap_or(usize::MAX));
-        let end = self
-            .position
-            .checked_add(count as u64)
+        let end = self.position.checked_add(count as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "media range overflow"))?;
-
-        self.source.seek(SeekFrom::Start(self.position))?;
+        if self.source_position != Some(self.position) {
+            self.source.seek(SeekFrom::Start(self.position))?;
+        }
         self.source.read_exact(&mut output[..count])?;
-        apply_metadata_patches(
-            &self.metadata_patches,
-            self.position,
-            end,
-            &mut output[..count],
-        )?;
-
-        let first = self
-            .samples
-            .partition_point(|sample| sample.offset.saturating_add(sample.size) <= self.position);
-        for sample in &self.samples[first..] {
-            if sample.offset >= end {
-                break;
-            }
-            let sample_end = sample
-                .offset
-                .checked_add(sample.size)
+        self.source_position = Some(end);
+        apply_metadata_patches(&self.index.metadata_patches, self.position, end, &mut output[..count])?;
+        let first = self.index.samples.partition_point(|sample|
+            sample.offset.saturating_add(sample.size) <= self.position);
+        for sample in &self.index.samples[first..] {
+            if sample.offset >= end { break; }
+            let sample_end = sample.offset.checked_add(sample.size)
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample end overflow"))?;
             let overlap_start = sample.offset.max(self.position);
             let overlap_end = sample_end.min(end);
-            if overlap_start >= overlap_end {
-                continue;
-            }
-            let output_start = usize::try_from(overlap_start - self.position).map_err(|_| {
-                io::Error::new(io::ErrorKind::InvalidData, "output offset overflow")
-            })?;
-            let output_end = usize::try_from(overlap_end - self.position).map_err(|_| {
-                io::Error::new(io::ErrorKind::InvalidData, "output offset overflow")
-            })?;
+            if overlap_start >= overlap_end { continue; }
+            let output_start = usize::try_from(overlap_start - self.position)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "output offset overflow"))?;
+            let output_end = usize::try_from(overlap_end - self.position)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "output offset overflow"))?;
             self.decrypt_overlap(sample, overlap_start, &mut output[output_start..output_end])?;
         }
-
         self.position = end;
         Ok(count)
     }
@@ -341,13 +321,10 @@ impl<R: Read + Seek> Seek for CencMp4Reader<R> {
         let target = match from {
             SeekFrom::Start(value) => i128::from(value),
             SeekFrom::Current(delta) => i128::from(self.position) + i128::from(delta),
-            SeekFrom::End(delta) => i128::from(self.file_length) + i128::from(delta),
+            SeekFrom::End(delta) => i128::from(self.index.file_length) + i128::from(delta),
         };
-        if target < 0 || target > i128::from(self.file_length) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "media seek out of bounds",
-            ));
+        if target < 0 || target > i128::from(self.index.file_length) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"));
         }
         self.position = u64::try_from(target)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"))?;
@@ -1481,7 +1458,7 @@ mod tests {
         schm_payload.extend_from_slice(b"cenc");
         schm_payload.extend_from_slice(&0x0001_0000u32.to_be_bytes());
         let schm = box_bytes(b"schm", &schm_payload);
-        let mut tenc_payload = vec![0, 0, 0, 0, 0, 1, 8];
+        let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 1, 8];
         tenc_payload.extend_from_slice(&[0x44; 16]);
         let tenc = box_bytes(b"tenc", &tenc_payload);
         let schi = box_bytes(b"schi", &tenc);
