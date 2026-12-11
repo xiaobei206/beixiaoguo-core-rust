@@ -28784,3 +28784,24 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - Next action: re-check exact run IDs 48689853228 and 48689853219. If green, reconcile PR #13 scope and complete required audit/review gates before any merge decision; then work on the missing bounded MP4/fMP4 CENC index → per-stream key derivation → subsample decrypt → proxy Range read chain with synthetic byte-exact fixtures and mobile integration tests. No physical-device acceptance is claimed.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+ 
+## CENC proxy decryption integration and CI checkpoint — 2026-12-11
+
+- PR #13 current head: `7576e2d39a1b12e4e4969029f2c337d424fd0f0c`, still open against `main@6cfb5565b407f86ff5cced82a3acd6b1740476d2`. No merge, tag, Release or publication was performed.
+- Completed CENC read-path integration:
+  - Added bounded seekable `core-media::mp4_cenc_stream::CencMp4Reader` for classic MP4 sample tables and fragmented MP4 `moof/traf/trun` indexing.
+  - Decrypts AES-CTR `cenc` encrypted sample regions while preserving clear-byte runs and correct CTR byte offsets; supports random `Read/Seek`.
+  - Adds length-preserving metadata overlays: restore the original sample-entry codec FourCC from `frma`; replace `sinf`, `senc`, and `pssh` box types with `free` so the output no longer advertises CENC signaling.
+  - `ResolvePlayback` derives AES-128 key and arms a one-shot URL-bound key in `MediaProxyManager`; `HostMediaSource::open` wraps upstream `HostRangeReader` in `CencMp4Reader`. A URL mismatch consumes/zeroizes the pending key and fails closed.
+  - Key material remains in zeroizing Rust memory and is not serialized through JSON/FFI.
+- Exact-head CI on `7576e2d39a1b12e4e4969029f2c337d424fd0f0c` is fully green:
+  - Rust Fast run [48699069474](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48699069474): Format, Clippy, Build, Test, pinned Go parity, M8 fixture and dependency checks passed.
+  - Release Core SDK [48699069515](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48699069515): workspace Format/Clippy/Build/Test, M1–M8, ABI/header, dependency/license/advisory, SBOM, Android AAR, iOS 15 XCFramework and non-publishing immutable bundle validation passed. Publish job was skipped as expected.
+  - Mobile Bindings CI [48699069471](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48699069471): iOS 15 device/simulator XCFramework build + simulator ABI/client lifecycle smoke passed; Android AAR + emulator and minified Release AAR smoke passed.
+- CENC-specific tests in `mp4_cenc_stream.rs`: progressive MP4 clear subsample + random seek; fragmented MP4 clear subsample + random seek; multiple encrypted regions with clear gaps + cross-boundary seek + 3-byte chunked reads; invalid subsample coverage rejection. Tests validate output bytes, including FourCC/PSSH overlay.
+- Supported scope remains intentionally limited to `cenc` AES-CTR with in-box `senc`. `cbcs/cens`, external `saiz/saio` auxiliary data, `seig` sample-group overrides, and constant-IV policy requiring no per-sample IV are not claimed complete; unsupported layouts reject rather than silently passing ciphertext.
+- Still not claimed: playback verification with real protected media from the target service, device-level audiovisual sync/performance, or universal DRM compatibility. Need a real encrypted sample and/or target-device session before claiming production playback compatibility.
+- Next actions: perform independent whole-PR audit (scope description is broader now and must be reconciled), inspect actual service-provided CENC sample formats against supported layouts, add real media fixture where licensing permits, then test through the native player on target devices. Do not merge/release until audit and authorized gates are satisfied.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
