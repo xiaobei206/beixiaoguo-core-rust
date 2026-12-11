@@ -2761,13 +2761,30 @@ mod tests {
             ("_rticket".to_owned(), String::new()),
         ];
         let post_body = br#"{"video_id":"123"}"#;
-        let cases: [(&str, &[(String, String)], Option<&[u8]>); 3] = [
-            ("video_tab_empty_body", &common, Some(&[])),
-            ("single_v5_post", &common, Some(post_body)),
-            ("short_rank_bodyless", &short_rank, None),
+        struct PlaybackV5Case<'a> {
+            name: &'a str,
+            pairs: &'a [(String, String)],
+            body: Option<&'a [u8]>,
+        }
+        let cases = [
+            PlaybackV5Case {
+                name: "video_tab_empty_body",
+                pairs: &common,
+                body: Some(&[]),
+            },
+            PlaybackV5Case {
+                name: "single_v5_post",
+                pairs: &common,
+                body: Some(post_body),
+            },
+            PlaybackV5Case {
+                name: "short_rank_bodyless",
+                pairs: &short_rank,
+                body: None,
+            },
         ];
         let entropy = test_v3_entropy();
-        for (index, (name, pairs, body)) in cases.into_iter().enumerate() {
+        for (index, case) in cases.into_iter().enumerate() {
             let vector = vectors
                 .get(index)
                 .ok_or_else(|| std::io::Error::other("missing Go PlaybackV5 vector"))?;
@@ -2775,19 +2792,19 @@ mod tests {
                 .get("name")
                 .and_then(serde_json::Value::as_str)
                 .ok_or_else(|| std::io::Error::other("Go PlaybackV5 vector name is missing"))?;
-            if go_name != name {
+            if go_name != case.name {
                 return Err(std::io::Error::other(format!(
-                    "Go PlaybackV5 vector order/name mismatch: expected {name}, got {go_name}"
+                    "Go PlaybackV5 vector order/name mismatch: expected {}, got {go_name}", case.name
                 ))
                 .into());
             }
             let (query, headers) =
-                sign_playback_v5(&state, pairs, 1_800_000_000_123, body, Some(entropy))?;
+                sign_playback_v5(&state, case.pairs, 1_800_000_000_123, case.body, Some(entropy))?;
             let go_query = vector
                 .get("query")
                 .and_then(serde_json::Value::as_str)
                 .ok_or_else(|| std::io::Error::other("Go PlaybackV5 query is missing"))?;
-            assert_eq!(query, go_query, "{name}: query string differs from Go");
+            assert_eq!(query, go_query, "{}: query string differs from Go", case.name);
             let go_headers = vector
                 .get("headers")
                 .and_then(serde_json::Value::as_object)
@@ -2797,12 +2814,12 @@ mod tests {
                     .get(header)
                     .and_then(serde_json::Value::as_str)
                     .ok_or_else(|| {
-                        std::io::Error::other(format!("Go {name} header {header} is missing"))
+                        std::io::Error::other(format!("Go {} header {header} is missing", case.name))
                     })?;
                 assert_eq!(
                     headers.get(header).map(String::as_str),
                     Some(expected),
-                    "{name}: {header} differs from pinned Go"
+                    "{}: {header} differs from pinned Go", case.name
                 );
             }
             match go_headers
@@ -2812,11 +2829,11 @@ mod tests {
                 Some(expected) => assert_eq!(
                     headers.get("x-ss-stub").map(String::as_str),
                     Some(expected),
-                    "{name}: x-ss-stub differs from pinned Go"
+                    "{}: x-ss-stub differs from pinned Go", case.name
                 ),
                 None => assert!(
                     !headers.contains_key("x-ss-stub"),
-                    "{name}: Rust emitted x-ss-stub for a bodyless request"
+                    "{}: Rust emitted x-ss-stub for a bodyless request", case.name
                 ),
             }
         }
