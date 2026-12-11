@@ -19,19 +19,71 @@ struct LevelLimit {
 }
 
 const LEVEL_LIMITS: [LevelLimit; 13] = [
-    LevelLimit { idc: 30, max_luma_picture: 36_864, max_luma_rate: 552_960 },
-    LevelLimit { idc: 60, max_luma_picture: 122_880, max_luma_rate: 3_686_400 },
-    LevelLimit { idc: 63, max_luma_picture: 245_760, max_luma_rate: 7_372_800 },
-    LevelLimit { idc: 90, max_luma_picture: 552_960, max_luma_rate: 16_588_800 },
-    LevelLimit { idc: 93, max_luma_picture: 983_040, max_luma_rate: 33_177_600 },
-    LevelLimit { idc: 120, max_luma_picture: 2_228_224, max_luma_rate: 66_846_720 },
-    LevelLimit { idc: 123, max_luma_picture: 2_228_224, max_luma_rate: 133_693_440 },
-    LevelLimit { idc: 150, max_luma_picture: 8_912_896, max_luma_rate: 267_386_880 },
-    LevelLimit { idc: 153, max_luma_picture: 8_912_896, max_luma_rate: 534_773_760 },
-    LevelLimit { idc: 156, max_luma_picture: 8_912_896, max_luma_rate: 1_069_547_520 },
-    LevelLimit { idc: 180, max_luma_picture: 35_651_584, max_luma_rate: 1_069_547_520 },
-    LevelLimit { idc: 183, max_luma_picture: 35_651_584, max_luma_rate: 2_139_095_040 },
-    LevelLimit { idc: 186, max_luma_picture: 35_651_584, max_luma_rate: 4_278_190_080 },
+    LevelLimit {
+        idc: 30,
+        max_luma_picture: 36_864,
+        max_luma_rate: 552_960,
+    },
+    LevelLimit {
+        idc: 60,
+        max_luma_picture: 122_880,
+        max_luma_rate: 3_686_400,
+    },
+    LevelLimit {
+        idc: 63,
+        max_luma_picture: 245_760,
+        max_luma_rate: 7_372_800,
+    },
+    LevelLimit {
+        idc: 90,
+        max_luma_picture: 552_960,
+        max_luma_rate: 16_588_800,
+    },
+    LevelLimit {
+        idc: 93,
+        max_luma_picture: 983_040,
+        max_luma_rate: 33_177_600,
+    },
+    LevelLimit {
+        idc: 120,
+        max_luma_picture: 2_228_224,
+        max_luma_rate: 66_846_720,
+    },
+    LevelLimit {
+        idc: 123,
+        max_luma_picture: 2_228_224,
+        max_luma_rate: 133_693_440,
+    },
+    LevelLimit {
+        idc: 150,
+        max_luma_picture: 8_912_896,
+        max_luma_rate: 267_386_880,
+    },
+    LevelLimit {
+        idc: 153,
+        max_luma_picture: 8_912_896,
+        max_luma_rate: 534_773_760,
+    },
+    LevelLimit {
+        idc: 156,
+        max_luma_picture: 8_912_896,
+        max_luma_rate: 1_069_547_520,
+    },
+    LevelLimit {
+        idc: 180,
+        max_luma_picture: 35_651_584,
+        max_luma_rate: 1_069_547_520,
+    },
+    LevelLimit {
+        idc: 183,
+        max_luma_picture: 35_651_584,
+        max_luma_rate: 2_139_095_040,
+    },
+    LevelLimit {
+        idc: 186,
+        max_luma_picture: 35_651_584,
+        max_luma_rate: 4_278_190_080,
+    },
 ];
 
 /// Returns byte patches relative to the hvcC payload. If hvcC is malformed,
@@ -116,19 +168,18 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
     }
     required_dpb = required_dpb.clamp(1, MAX_DPB_FRAMES);
 
-    let target_level = select_level(
-        u64::from(width),
-        u64::from(height),
-        required_dpb,
-        high_tier,
-    )?;
+    let target_level = select_level(u64::from(width), u64::from(height), required_dpb, high_tier)?;
     if current_level <= target_level {
         return None;
     }
 
     let mut patches = Vec::with_capacity(parameter_set_offsets.len() + 1);
     patches.push((12, target_level));
-    patches.extend(parameter_set_offsets.into_iter().map(|offset| (offset, target_level)));
+    patches.extend(
+        parameter_set_offsets
+            .into_iter()
+            .map(|offset| (offset, target_level)),
+    );
     Some(patches)
 }
 
@@ -158,8 +209,7 @@ fn select_level(width: u64, height: u64, required_dpb: u32, high_tier: bool) -> 
         } else {
             MAX_DPB_PIC_BUF
         };
-        (u64::from(required_dpb) <= max_dpb.min(u64::from(MAX_DPB_FRAMES)))
-            .then_some(level.idc)
+        (u64::from(required_dpb) <= max_dpb.min(u64::from(MAX_DPB_FRAMES))).then_some(level.idc)
     })
 }
 
@@ -194,7 +244,11 @@ fn parse_vps_max_dpb(nal: &[u8]) -> Option<u32> {
     }
 
     let ordering_present = bits.read_bit()?;
-    let first_layer = if ordering_present { 0 } else { max_sub_layers_minus_one };
+    let first_layer = if ordering_present {
+        0
+    } else {
+        max_sub_layers_minus_one
+    };
     let mut max_frames = 1u32;
     for _ in first_layer..=max_sub_layers_minus_one {
         let frames = bits.read_ue()?.checked_add(1)?;
@@ -224,7 +278,11 @@ fn remove_emulation_prevention(ebsp: &[u8]) -> Option<Vec<u8>> {
             continue;
         }
         rbsp.push(byte);
-        zero_count = if byte == 0 { zero_count.saturating_add(1) } else { 0 };
+        zero_count = if byte == 0 {
+            zero_count.saturating_add(1)
+        } else {
+            0
+        };
         cursor = cursor.checked_add(1)?;
     }
     Some(rbsp)
@@ -248,7 +306,11 @@ fn rbsp_byte_offset(nal: &[u8], target: usize) -> Option<usize> {
         if rbsp_index == target {
             return Some(offset);
         }
-        zero_count = if *byte == 0 { zero_count.saturating_add(1) } else { 0 };
+        zero_count = if *byte == 0 {
+            zero_count.saturating_add(1)
+        } else {
+            0
+        };
         rbsp_index = rbsp_index.checked_add(1)?;
     }
     None
@@ -313,24 +375,39 @@ impl<'a> BitReader<'a> {
 mod tests {
     use super::{level_patches, parse_vps_max_dpb, select_level};
 
-    struct BitWriter { bits: Vec<bool> }
+    struct BitWriter {
+        bits: Vec<bool>,
+    }
     impl BitWriter {
-        fn new() -> Self { Self { bits: Vec::new() } }
+        fn new() -> Self {
+            Self { bits: Vec::new() }
+        }
         fn write_bits(&mut self, value: u64, count: usize) {
-            for shift in (0..count).rev() { self.bits.push(((value >> shift) & 1) != 0); }
+            for shift in (0..count).rev() {
+                self.bits.push(((value >> shift) & 1) != 0);
+            }
         }
         fn write_ue(&mut self, value: u32) {
             let code_num = u64::from(value) + 1;
             let width = usize::try_from(u64::BITS - code_num.leading_zeros()).unwrap();
-            for _ in 1..width { self.bits.push(false); }
+            for _ in 1..width {
+                self.bits.push(false);
+            }
             self.write_bits(code_num, width);
         }
         fn finish(mut self) -> Vec<u8> {
             self.bits.push(true);
-            while self.bits.len() % 8 != 0 { self.bits.push(false); }
-            self.bits.chunks(8).map(|chunk| {
-                chunk.iter().fold(0u8, |value, bit| (value << 1) | u8::from(*bit))
-            }).collect()
+            while self.bits.len() % 8 != 0 {
+                self.bits.push(false);
+            }
+            self.bits
+                .chunks(8)
+                .map(|chunk| {
+                    chunk
+                        .iter()
+                        .fold(0u8, |value, bit| (value << 1) | u8::from(*bit))
+                })
+                .collect()
         }
     }
 
@@ -338,7 +415,10 @@ mod tests {
         let mut output = Vec::with_capacity(rbsp.len());
         let mut zero_count = 0usize;
         for byte in rbsp {
-            if zero_count == 2 && *byte <= 3 { output.push(3); zero_count = 0; }
+            if zero_count == 2 && *byte <= 3 {
+                output.push(3);
+                zero_count = 0;
+            }
             output.push(*byte);
             zero_count = if *byte == 0 { zero_count + 1 } else { 0 };
         }
@@ -406,7 +486,9 @@ mod tests {
         let mut payload = test_hvcc(Some(8));
         let patches = level_patches(&payload, 1920, 1080).unwrap();
         assert_eq!(patches.len(), 3);
-        for (offset, value) in patches { payload[offset] = value; }
+        for (offset, value) in patches {
+            payload[offset] = value;
+        }
         assert_eq!(payload[12], 150);
     }
 
@@ -414,13 +496,17 @@ mod tests {
     fn absent_or_malformed_vps_uses_eight_frame_requirement() {
         let mut payload = test_hvcc(None);
         let patches = level_patches(&payload, 1920, 1080).unwrap();
-        for (offset, value) in patches { payload[offset] = value; }
+        for (offset, value) in patches {
+            payload[offset] = value;
+        }
         assert_eq!(payload[12], 150);
 
         let mut malformed = test_hvcc(Some(8));
         malformed[28] = 0;
         let patches = level_patches(&malformed, 1920, 1080).unwrap();
-        for (offset, value) in patches { malformed[offset] = value; }
+        for (offset, value) in patches {
+            malformed[offset] = value;
+        }
         assert_eq!(malformed[12], 150);
     }
 

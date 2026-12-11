@@ -303,7 +303,10 @@ impl<R: Read + Seek> CencMp4Reader<R> {
             .checked_add(bytes.len() as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample range overflow"))?;
         let key = self.key.as_ref().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidData, "missing key for encrypted MP4 sample")
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "missing key for encrypted MP4 sample",
+            )
         })?;
         let cipher = CencCipher::new(key, &sample.encryption.iv)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -469,7 +472,9 @@ fn push_relative_byte_patch(
     replacement: u8,
 ) -> Result<(), MediaError> {
     let relative = u64::try_from(relative_offset).map_err(|_| MediaError::OutOfBounds)?;
-    let absolute = base_offset.checked_add(relative).ok_or(MediaError::OutOfBounds)?;
+    let absolute = base_offset
+        .checked_add(relative)
+        .ok_or(MediaError::OutOfBounds)?;
     patches.push(MetadataPatch {
         offset: absolute,
         bytes: vec![replacement],
@@ -488,7 +493,10 @@ fn validate_metadata_patches(
         if patch_len == 0 {
             return Err(MediaError::InvalidBox("empty MP4 metadata patch"));
         }
-        let end = patch.offset.checked_add(patch_len).ok_or(MediaError::OutOfBounds)?;
+        let end = patch
+            .offset
+            .checked_add(patch_len)
+            .ok_or(MediaError::OutOfBounds)?;
         if patch.offset < previous_end || end > file_length {
             return Err(MediaError::InvalidBox(
                 "metadata rewrite ranges overlap or exceed the media source",
@@ -512,7 +520,8 @@ fn apply_metadata_patches(
         if patch.offset >= range_end {
             break;
         }
-        let patch_end = patch.offset
+        let patch_end = patch
+            .offset
             .checked_add(patch.bytes.len() as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "metadata patch overflow"))?;
         let overlap_start = patch.offset.max(range_start);
@@ -1073,11 +1082,13 @@ fn parse_sample_descriptions(
                     .get(payload_start..payload_end)
                     .ok_or(MediaError::InvalidBox("hvcC payload outside sample entry"))?;
                 let width = read_u16(
-                    bytes.get(body_start + 24..body_start + 26)
+                    bytes
+                        .get(body_start + 24..body_start + 26)
                         .ok_or(MediaError::InvalidBox("missing HEVC sample-entry width"))?,
                 )?;
                 let height = read_u16(
-                    bytes.get(body_start + 26..body_start + 28)
+                    bytes
+                        .get(body_start + 26..body_start + 28)
                         .ok_or(MediaError::InvalidBox("missing HEVC sample-entry height"))?,
                 )?;
                 if let Some(patches) = crate::hevc::level_patches(payload, width, height) {
@@ -2379,14 +2390,18 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let file = clear_hevc_file();
         let original_len = file.len();
-        let original_mdat = file.windows(11).position(|window| window == b"clear-media")
+        let original_mdat = file
+            .windows(11)
+            .position(|window| window == b"clear-media")
             .ok_or("clear media fixture missing")?;
-        let hvcc = file.windows(4).position(|window| window == b"hvcC")
+        let hvcc = file
+            .windows(4)
+            .position(|window| window == b"hvcC")
             .ok_or("hvcC fixture missing")?;
         let hvcc_level = hvcc + 4 + 12;
-        let index = std::sync::Arc::new(
-            super::CencMp4Index::build_for_media(Cursor::new(file.clone()))?
-        );
+        let index = std::sync::Arc::new(super::CencMp4Index::build_for_media(Cursor::new(
+            file.clone(),
+        ))?);
         assert!(!index.has_encrypted_samples());
         assert!(super::CencMp4Index::build(Cursor::new(file.clone())).is_err());
 
@@ -2400,7 +2415,10 @@ mod tests {
         let mut normalized = Vec::new();
         reader.read_to_end(&mut normalized)?;
         assert_eq!(normalized.len(), original_len);
-        assert_eq!(&normalized[original_mdat..original_mdat + 11], b"clear-media");
+        assert_eq!(
+            &normalized[original_mdat..original_mdat + 11],
+            b"clear-media"
+        );
         assert_eq!(normalized[hvcc_level], 150);
 
         let sps_array = hvcc + 4 + 23;
@@ -2410,8 +2428,7 @@ mod tests {
         ]));
         let sps_start = sps_array + 5;
         let sps = &normalized[sps_start..sps_start + sps_len];
-        let sps_level = test_rbsp_byte_offset(sps, 12)
-            .ok_or("SPS level offset missing")?;
+        let sps_level = test_rbsp_byte_offset(sps, 12).ok_or("SPS level offset missing")?;
         assert_eq!(sps[sps_level], 150);
         Ok(())
     }
@@ -2420,12 +2437,10 @@ mod tests {
     fn protected_hevc_cenc_reader_normalizes_codec_metadata_and_keeps_decryption()
     -> Result<(), Box<dyn std::error::Error>> {
         let (ciphertext, encryption) = encrypted_sample();
-        let file = progressive_file_with_entry(
-            &ciphertext,
-            &encryption,
-            hevc_visual_entry(true),
-        );
-        let hvcc = file.windows(4).position(|window| window == b"hvcC")
+        let file = progressive_file_with_entry(&ciphertext, &encryption, hevc_visual_entry(true));
+        let hvcc = file
+            .windows(4)
+            .position(|window| window == b"hvcC")
             .ok_or("hvcC fixture missing")?;
         let hvcc_level = hvcc + 4 + 12;
         let index = std::sync::Arc::new(super::CencMp4Index::build(Cursor::new(file.clone()))?);
@@ -2441,5 +2456,4 @@ mod tests {
         assert!(!output.windows(4).any(|window| window == b"sinf"));
         Ok(())
     }
-
 }

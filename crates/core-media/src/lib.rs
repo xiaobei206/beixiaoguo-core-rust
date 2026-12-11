@@ -2,9 +2,9 @@
 //! All data sources and sinks are caller-provided; media is never persisted here.
 #![forbid(unsafe_code)]
 
+pub(crate) mod hevc;
 pub mod mp4_cenc;
 pub mod mp4_cenc_stream;
-pub(crate) mod hevc;
 use aes::Aes128;
 use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 use std::fmt::{self, Display, Formatter};
