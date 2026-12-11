@@ -28861,3 +28861,22 @@ Mobile Bindings CI has now completed successfully on exact PR HEAD `7f86d338411c
 - Current completed task: PR #13 merge verification and PR #14 development-document reconciliation/merge. Continue only from the live GitHub main/state facts and the current user instruction; do not revive the historical PR #13 "open/unmerged" next-task notes.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+---
+
+## M9 HEVC hvcC / VPS DPB normalization — PR #15 — 2026-12-11
+
+- Feature branch: rotator/m9-hevc-dpb-normalization-20261211.
+- Draft PR: [#15](https://github.com/xiaobei206/beixiaoguo-core-rust/pull/15).
+- Code/test SHA with all three exact-candidate workflows successful: 2d5bad3d808486e94f37bc25b1724c1257c51f8d.
+- PR HEAD after append-only M9 acceptance/matrix/Roadmap documentation update: 18906081ef99ba372fe5112ab7de7d1070758cfe. That later commit changes documentation only; it does not change production code or tests. Exact-head CI reruns are in progress at this checkpoint: Rust Fast 48762592285, Release Core SDK 48762592280, Mobile Bindings 48762592318.
+- Exact code/test SHA CI:
+  - Rust Fast [48760641119](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760641119): success — format, Clippy, build, tests, pinned V103 Go parity, M8 fixture checks, dependency/license/advisory checks.
+  - Release Core SDK [48760640927](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760640927): success — M1–M8 verifier, C header/ABI, SPDX/SBOM, release package/authorization tests, Android AAR, iOS 15 XCFramework, non-publishing bundle validation. Publish job skipped as expected.
+  - Mobile Bindings [48760641009](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760641009): success — Android AAR + emulator/minified Release AAR smoke; iOS 15 XCFramework + simulator ABI/client lifecycle smoke.
+- Implemented clean-room HEVC metadata normalization: VPS DPB parsing, 60-fps picture-rate/size/dimension/DPB-aware level selection, length-preserving hvcC/VPS/SPS patches, conservative eight-frame fallback for missing/malformed VPS, clear MP4 and protected CENC Range paths. Strict CENC builder remains strict; unsupported protection layouts and schemes unchanged.
+- Existing Rust CatalogShortRank filter_ids behavior was retained. Lvguo dual-source rich suggestions and its distinct ForYou feed request remain separate additive upstream API candidates; they are not represented as implemented by PR #15.
+- Independent AUDITOR and REVIEWER reports for M9 have not yet been recorded. PR remains Draft and unmerged. No tag, GitHub Release or public package was created. No real service HEVC source or physical-device decoder acceptance is claimed.
+
+Next-session marker: CORE_NEXT_SESSION_TRIGGER_8246.
+
