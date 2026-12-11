@@ -113,6 +113,47 @@ class BeixiaoguoClient internal constructor(
         }
     }
 
+    private fun callRaw(operation: String, argumentsJSON: String): String {
+        val parsed = try {
+            JSONObject(argumentsJSON)
+        } catch (_: Exception) {
+            throw CoreException("invalid_argument", "Operation arguments must be a valid JSON object.")
+        }
+        val values = mutableListOf<Pair<String, Any?>>()
+        val keys = parsed.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            values.add(key to parsed.get(key))
+        }
+        return call(operation, *values.toTypedArray())
+    }
+
+    fun planDualSourceSearch(requestJSON: String): String =
+        callRaw("PlanDualSourceSearch", requestJSON)
+
+    @JvmOverloads
+    fun recordSearchSourceResult(sourceID: String, success: Boolean, nowMS: Long? = null): String =
+        if (nowMS != null) {
+            call("RecordSearchSourceResult", "source_id" to sourceID, "success" to success, "now_ms" to nowMS)
+        } else {
+            call("RecordSearchSourceResult", "source_id" to sourceID, "success" to success)
+        }
+
+    fun mergeSearchSuggestions(requestJSON: String): String =
+        callRaw("MergeSearchSuggestions", requestJSON)
+
+    fun filterForYouFeed(requestJSON: String): String =
+        callRaw("FilterForYouFeed", requestJSON)
+
+    fun selectCdnEndpoint(requestJSON: String): String =
+        callRaw("SelectCdnEndpoint", requestJSON)
+
+    fun plan1080pPrewarm(requestJSON: String): String =
+        callRaw("Plan1080pPrewarm", requestJSON)
+
+    fun mergeDanmakuPool(requestJSON: String): String =
+        callRaw("MergeDanmakuPool", requestJSON)
+
     fun searchCatalog(query: String, cursor: String, pageSize: Int): String =
         call("SearchCatalog", "query" to query, "cursor" to cursor, "pageSize" to pageSize)
 

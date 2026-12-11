@@ -43,7 +43,7 @@ struct TopLevelMetadata {
     moov_offset: u64,
     moov_bytes: Vec<u8>,
     media_ranges: Vec<std::ops::Range<u64>>,
-    metadata_patches: Vec<MetadataPatch>,
+    top_level_pssh_offsets: Vec<u64>,
 }
 
 struct ParsedMovieMetadata {
@@ -144,7 +144,7 @@ impl CencMp4Index {
             moov_offset,
             moov_bytes,
             media_ranges: mdat_ranges,
-            mut metadata_patches,
+            top_level_pssh_offsets,
         } = scan_top_level_metadata(source, file_length)?;
         let moov_tree = parse_box_tree(
             &moov_bytes,
@@ -161,6 +161,13 @@ impl CencMp4Index {
             mut samples,
             metadata_patches: mut moov_patches,
         } = parse_movie_metadata(source, &moov_bytes, &moov_tree[0], moov_offset, file_length)?;
+        let has_protected_tracks = tracks.values().any(|track| track.protection.is_some());
+        let mut metadata_patches = Vec::new();
+        if has_protected_tracks {
+            for pssh_offset in top_level_pssh_offsets {
+                push_absolute_box_type_patch(&mut metadata_patches, pssh_offset, *b"free")?;
+            }
+        }
         metadata_patches.append(&mut moov_patches);
 
         let mut cursor = 0u64;
@@ -189,6 +196,7 @@ impl CencMp4Index {
                     cursor,
                     file_length,
                     &tracks,
+                    has_protected_tracks,
                     &mut samples,
                     &mut fragment_patches,
                 )?;
@@ -559,7 +567,7 @@ fn scan_top_level_metadata<R: Read + Seek>(
     let mut cursor = 0u64;
     let mut moov = None;
     let mut media_ranges = Vec::new();
-    let mut metadata_patches = Vec::new();
+    let mut top_level_pssh_offsets = Vec::new();
     let mut top_level_count = 0usize;
 
     while cursor < file_length {
@@ -584,7 +592,10 @@ fn scan_top_level_metadata<R: Read + Seek>(
                 ));
             }
             b"pssh" => {
-                push_absolute_box_type_patch(&mut metadata_patches, cursor, *b"free")?;
+                if top_level_pssh_offsets.len() >= MAX_FRAGMENTS {
+                    return Err(MediaError::LimitExceeded("pssh box count"));
+                }
+                top_level_pssh_offsets.push(cursor);
             }
             b"mdat" => {
                 if media_ranges.len() >= MAX_FRAGMENTS {
@@ -608,7 +619,7 @@ fn scan_top_level_metadata<R: Read + Seek>(
         moov_offset,
         moov_bytes,
         media_ranges,
-        metadata_patches,
+        top_level_pssh_offsets,
     })
 }
 
@@ -1271,6 +1282,7 @@ fn parse_fragment<R: Read + Seek>(
     moof_offset: u64,
     file_length: u64,
     tracks: &HashMap<u32, TrackInfo>,
+    has_protected_tracks: bool,
     output: &mut Vec<EncryptedSample>,
     metadata_patches: &mut Vec<MetadataPatch>,
 ) -> Result<(), MediaError> {
@@ -1284,9 +1296,11 @@ fn parse_fragment<R: Read + Seek>(
     if tree.len() != 1 || tree[0].kind != *b"moof" {
         return Err(MediaError::InvalidBox("expected one moof box"));
     }
-    for child in &tree[0].children {
-        if child.kind == *b"pssh" {
-            push_relative_box_type_patch(metadata_patches, moof_offset, child.offset, *b"free")?;
+    if has_protected_tracks {
+        for child in &tree[0].children {
+            if child.kind == *b"pssh" {
+                push_relative_box_type_patch(metadata_patches, moof_offset, child.offset, *b"free")?;
+            }
         }
     }
     let moof_end = moof_offset

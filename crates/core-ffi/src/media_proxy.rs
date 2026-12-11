@@ -251,6 +251,7 @@ struct CachedMediaMetadata {
     length: u64,
     content_type: String,
     cenc_index: Option<Arc<CencMp4Index>>,
+    index_probed: bool,
 }
 
 struct HostMediaSource {
@@ -350,6 +351,7 @@ impl HostMediaSource {
             length,
             content_type,
             cenc_index: None,
+            index_probed: false,
         };
         *lock_unpoison(&self.cached) = Some(result.clone());
         Ok(result)
@@ -357,20 +359,23 @@ impl HostMediaSource {
 
     fn probe_and_index(&self, context: &OperationContext) -> Result<CachedMediaMetadata, RpcError> {
         let mut metadata = self.probe_metadata(context)?;
-        if metadata.cenc_index.is_some() {
+        if metadata.cenc_index.is_some() || metadata.index_probed {
             return Ok(metadata);
         }
         let has_cenc_key = self.cenc_key.is_some();
-        if !has_cenc_key && !is_mp4_media(&metadata) {
-            return Ok(metadata);
-        }
         let _init = lock_unpoison(&self.init_lock);
         metadata = lock_unpoison(&self.cached)
             .clone()
             .ok_or(RpcError::InvalidRequest)?;
-        if metadata.cenc_index.is_some() {
+        if metadata.cenc_index.is_some() || metadata.index_probed {
             return Ok(metadata);
         }
+        if !has_cenc_key && !is_mp4_media(&metadata) {
+            metadata.index_probed = true;
+            *lock_unpoison(&self.cached) = Some(metadata.clone());
+            return Ok(metadata);
+        }
+
         let probe_reader = HostRangeReader {
             transport: Arc::clone(&self.transport),
             upstream_url: metadata.resolved_url.clone(),
@@ -386,20 +391,28 @@ impl HostMediaSource {
         };
         let index = match built {
             Ok(index) => Arc::new(index),
-            Err(_) if !has_cenc_key => return Ok(metadata),
+            Err(_) if !has_cenc_key => {
+                metadata.index_probed = true;
+                *lock_unpoison(&self.cached) = Some(metadata.clone());
+                return Ok(metadata);
+            }
             Err(_) => return Err(RpcError::InvalidRequest),
         };
         if index.len() != metadata.length {
             if has_cenc_key {
                 return Err(RpcError::InvalidRequest);
             }
+            metadata.index_probed = true;
+            *lock_unpoison(&self.cached) = Some(metadata.clone());
             return Ok(metadata);
         }
-        // Protected media without a selected content key must remain untouched.
         if !has_cenc_key && index.has_encrypted_samples() {
+            metadata.index_probed = true;
+            *lock_unpoison(&self.cached) = Some(metadata.clone());
             return Ok(metadata);
         }
         metadata.cenc_index = Some(index);
+        metadata.index_probed = true;
         *lock_unpoison(&self.cached) = Some(metadata.clone());
         Ok(metadata)
     }

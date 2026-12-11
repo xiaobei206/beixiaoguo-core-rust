@@ -88,6 +88,13 @@ const LEVEL_LIMITS: [LevelLimit; 13] = [
 
 /// Returns byte patches relative to the hvcC payload. If hvcC is malformed,
 /// no patch is made. A missing or malformed VPS falls back to eight DPB frames.
+fn valid_hevc_nal_header(nal: &[u8], expected_type: u8) -> bool {
+    nal.len() >= 2
+        && nal[0] & 0x80 == 0
+        && ((nal[0] >> 1) & 0x3f) == expected_type
+        && (nal[1] & 0x07) != 0
+}
+
 pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<Vec<(usize, u8)>> {
     if payload.len() < 23 || payload[0] != 1 || width == 0 || height == 0 {
         return None;
@@ -140,13 +147,20 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
                 32 => {
                     vps_count = vps_count.checked_add(1)?;
                     match parse_vps_max_dpb(nal) {
-                        Some(frames) => required_dpb = required_dpb.max(frames),
-                        None => malformed_vps = true,
+                        Some(frames) => {
+                            required_dpb = required_dpb.max(frames);
+                            let offset = rbsp_byte_offset(nal, 15)?;
+                            parameter_set_offsets.push(nal_start.checked_add(offset)?);
+                        }
+                        None => {
+                            malformed_vps = true;
+                        }
                     }
-                    let offset = rbsp_byte_offset(nal, 15)?;
-                    parameter_set_offsets.push(nal_start.checked_add(offset)?);
                 }
                 33 => {
+                    if !valid_hevc_nal_header(nal, 33) {
+                        return None;
+                    }
                     has_sps = true;
                     let offset = rbsp_byte_offset(nal, 12)?;
                     parameter_set_offsets.push(nal_start.checked_add(offset)?);
@@ -172,11 +186,11 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
 
     let mut patches = Vec::with_capacity(parameter_set_offsets.len() + 1);
     patches.push((12, target_level));
-    patches.extend(
-        parameter_set_offsets
-            .into_iter()
-            .map(|offset| (offset, target_level)),
-    );
+    for offset in parameter_set_offsets {
+        if payload.get(offset).is_some_and(|byte| *byte > target_level) {
+            patches.push((offset, target_level));
+        }
+    }
     Some(patches)
 }
 
@@ -506,6 +520,32 @@ mod tests {
             malformed[offset] = value;
         }
         assert_eq!(malformed[12], 150);
+    }
+
+    #[test]
+    fn truncated_vps_falls_back_and_low_sps_is_never_raised() {
+        let mut payload = vec![0u8; 23];
+        payload[0] = 1;
+        payload[12] = 186;
+        payload[22] = 2;
+        let truncated_vps = [0x40u8, 0x01, 0x00, 0x00];
+        payload.extend_from_slice(&[0xa0, 0, 1]);
+        payload.extend_from_slice(&(truncated_vps.len() as u16).to_be_bytes());
+        payload.extend_from_slice(&truncated_vps);
+        let sps = test_sps(0);
+        payload.extend_from_slice(&[0xa1, 0, 1]);
+        payload.extend_from_slice(&(sps.len() as u16).to_be_bytes());
+        payload.extend_from_slice(&sps);
+
+        let patches = level_patches(&payload, 1920, 1080).unwrap();
+        assert_eq!(patches, vec![(12, 150)]);
+    }
+
+    #[test]
+    fn rejects_invalid_sps_nal_header() {
+        let mut payload = test_hvcc(None);
+        payload[28] |= 0x80;
+        assert!(level_patches(&payload, 1920, 1080).is_none());
     }
 
     #[test]

@@ -691,7 +691,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     // hold a client lease are allowed to finish; no callback is invoked under this lock.
     client.call_gate.stop_admission();
     client.closed.store(true, Ordering::Release);
-    client.playback_identity_cache.invalidate();
+    client.playback_identity_cache.close();
     let _ = client.media_proxy.stop();
     client.media_proxy.clear_all_cenc_keys();
     client.cancel_active_playback();
