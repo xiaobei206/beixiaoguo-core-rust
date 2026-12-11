@@ -33,7 +33,6 @@ use serde_json::{Value, json};
 use super::host::{CallbackHost, CallbackRegistrationEncoder, CallbackSignatureBackend};
 use super::{ApiError, ApiResult, Client, api_error_from_core, lock_unpoison};
 
-
 fn map_service_error(error: core_runtime::services::ServiceError) -> ApiError {
     ApiError::new(error.code(), error.message())
 }
@@ -42,16 +41,23 @@ fn service_array<'a>(args: &'a Value, field: &str) -> ApiResult<&'a [Value]> {
     args.get(field)
         .and_then(Value::as_array)
         .map(Vec::as_slice)
-        .ok_or_else(|| ApiError::new("invalid_argument", "A required service field must be an array."))
+        .ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                "A required service field must be an array.",
+            )
+        })
 }
 
 fn optional_service_array<'a>(args: &'a Value, field: &str) -> ApiResult<&'a [Value]> {
     match args.get(field) {
         None | Some(Value::Null) => Ok(&[]),
-        Some(value) => value
-            .as_array()
-            .map(Vec::as_slice)
-            .ok_or_else(|| ApiError::new("invalid_argument", "An optional service field must be an array.")),
+        Some(value) => value.as_array().map(Vec::as_slice).ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                "An optional service field must be an array.",
+            )
+        }),
     }
 }
 
@@ -92,7 +98,14 @@ fn feed_item_id(item: &Value) -> String {
     if let Some(value) = item.as_str() {
         return value.to_owned();
     }
-    for key in ["id", "series_id", "seriesId", "book_id", "bookId", "short_id"] {
+    for key in [
+        "id",
+        "series_id",
+        "seriesId",
+        "book_id",
+        "bookId",
+        "short_id",
+    ] {
         if let Some(value) = json_identifier(item.get(key)) {
             if !value.trim().is_empty() {
                 return value;
@@ -102,10 +115,15 @@ fn feed_item_id(item: &Value) -> String {
     String::new()
 }
 
-fn parse_search_suggestions(values: &[Value]) -> ApiResult<Vec<core_runtime::services::SearchSuggestion>> {
+fn parse_search_suggestions(
+    values: &[Value],
+) -> ApiResult<Vec<core_runtime::services::SearchSuggestion>> {
     use core_runtime::services::SearchSuggestion;
     if values.len() > 1_000 {
-        return Err(ApiError::new("invalid_argument", "Each suggestion source is limited to 1000 rows."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Each suggestion source is limited to 1000 rows.",
+        ));
     }
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.iter().enumerate() {
@@ -122,7 +140,10 @@ fn parse_search_suggestions(values: &[Value]) -> ApiResult<Vec<core_runtime::ser
             .and_then(Value::as_i64)
             .map(|score| score.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32)
             .unwrap_or(default_score);
-        output.push(SearchSuggestion { text: text.to_owned(), score });
+        output.push(SearchSuggestion {
+            text: text.to_owned(),
+            score,
+        });
     }
     Ok(output)
 }
@@ -138,29 +159,42 @@ fn valid_source_id(value: &str) -> bool {
 fn parse_cdn_candidates(values: &[Value]) -> ApiResult<Vec<core_runtime::services::CdnCandidate>> {
     use core_runtime::services::CdnCandidate;
     if values.len() > 128 {
-        return Err(ApiError::new("invalid_argument", "CDN candidate list exceeds 128 entries."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "CDN candidate list exceeds 128 entries.",
+        ));
     }
     let mut candidates = Vec::with_capacity(values.len());
     for value in values {
-        let url = value
-            .get("url")
-            .and_then(Value::as_str)
-            .ok_or_else(|| ApiError::new("invalid_argument", "Each CDN candidate must have a URL."))?;
-        let addresses = match value.get("resolved_addresses").or_else(|| value.get("resolvedAddresses")) {
+        let url = value.get("url").and_then(Value::as_str).ok_or_else(|| {
+            ApiError::new("invalid_argument", "Each CDN candidate must have a URL.")
+        })?;
+        let addresses = match value
+            .get("resolved_addresses")
+            .or_else(|| value.get("resolvedAddresses"))
+        {
             None | Some(Value::Null) => Vec::new(),
             Some(value) => value
                 .as_array()
-                .ok_or_else(|| ApiError::new("invalid_argument", "resolved_addresses must be an array."))?
+                .ok_or_else(|| {
+                    ApiError::new("invalid_argument", "resolved_addresses must be an array.")
+                })?
                 .iter()
-                .map(|value| value.as_str().map(ToOwned::to_owned).ok_or_else(|| {
-                    ApiError::new("invalid_argument", "resolved_addresses values must be strings.")
-                }))
+                .map(|value| {
+                    value.as_str().map(ToOwned::to_owned).ok_or_else(|| {
+                        ApiError::new(
+                            "invalid_argument",
+                            "resolved_addresses values must be strings.",
+                        )
+                    })
+                })
                 .collect::<ApiResult<Vec<_>>>()?,
         };
         candidates.push(CdnCandidate {
             url: url.to_owned(),
             latency_ms: service_u64(value, "latency_ms", 0),
-            failure_count: u32::try_from(service_u64(value, "failure_count", 0)).unwrap_or(u32::MAX),
+            failure_count: u32::try_from(service_u64(value, "failure_count", 0))
+                .unwrap_or(u32::MAX),
             circuit_open_until_ms: service_u64(value, "circuit_open_until_ms", 0),
             expires_at_ms: service_u64(value, "expires_at_ms", 0),
             resolved_addresses: addresses,
@@ -187,25 +221,43 @@ fn parse_danmaku_entries(
 ) -> ApiResult<Vec<core_runtime::services::DanmakuEntry>> {
     use core_runtime::services::DanmakuEntry;
     if values.len() > 10_000 {
-        return Err(ApiError::new("invalid_argument", "Each danmaku merge batch is limited to 10000 rows."));
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Each danmaku merge batch is limited to 10000 rows.",
+        ));
     }
     let mut output = Vec::with_capacity(values.len());
     for value in values {
         if !value.is_object() {
-            return Err(ApiError::new("invalid_argument", "Danmaku batch entries must be objects."));
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Danmaku batch entries must be objects.",
+            ));
         }
         let series_id = json_identifier(value.get("series_id").or_else(|| value.get("seriesId")))
             .unwrap_or_else(|| default_series_id.to_owned());
-        let episode_id = json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
-            .unwrap_or_else(|| default_episode_id.to_owned());
+        let episode_id =
+            json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
+                .unwrap_or_else(|| default_episode_id.to_owned());
         output.push(DanmakuEntry {
             id: json_identifier(value.get("id")).unwrap_or_default(),
             series_id,
             episode_id,
-            text: value.get("text").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            offset_ms: value.get("offset_ms").or_else(|| value.get("offsetMs"))
-                .and_then(Value::as_i64).unwrap_or(-1),
-            created_at_ms: service_u64(value, "created_at_ms", service_u64(value, "createdAtMs", 0)),
+            text: value
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            offset_ms: value
+                .get("offset_ms")
+                .or_else(|| value.get("offsetMs"))
+                .and_then(Value::as_i64)
+                .unwrap_or(-1),
+            created_at_ms: service_u64(
+                value,
+                "created_at_ms",
+                service_u64(value, "createdAtMs", 0),
+            ),
             likes: service_u64(value, "likes", 0),
             device_id: json_identifier(value.get("device_id").or_else(|| value.get("deviceId")))
                 .unwrap_or_default(),
@@ -801,15 +853,20 @@ impl Client {
         )
     }
 
-
     fn plan_dual_source_search(&self, args: &Value) -> ApiResult<Value> {
         let prefix = Self::required_string(args, "prefix")?;
         if prefix.trim().is_empty() || prefix.len() > 512 {
-            return Err(ApiError::new("invalid_argument", "Search prefix must contain 1 to 512 bytes."));
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Search prefix must contain 1 to 512 bytes.",
+            ));
         }
         let sources = service_array(args, "sources")?;
         if sources.len() != 2 {
-            return Err(ApiError::new("invalid_argument", "Exactly two configured suggestion sources are required."));
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Exactly two configured suggestion sources are required.",
+            ));
         }
         let now_ms = service_u64(args, "now_ms", current_epoch_ms());
         let mut seen_ids = HashSet::new();
@@ -817,14 +874,21 @@ impl Client {
         let mut skipped_sources = Vec::new();
         let mut breakers = lock_unpoison(&self.source_circuit_breakers);
         for source in sources {
-            let source_id = source.get("id").and_then(Value::as_str)
-                .ok_or_else(|| ApiError::new("invalid_argument", "Each source requires a string id."))?;
+            let source_id = source.get("id").and_then(Value::as_str).ok_or_else(|| {
+                ApiError::new("invalid_argument", "Each source requires a string id.")
+            })?;
             if !valid_source_id(source_id) || !seen_ids.insert(source_id.to_owned()) {
-                return Err(ApiError::new("invalid_argument", "Suggestion source ids must be unique bounded identifiers."));
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "Suggestion source ids must be unique bounded identifiers.",
+                ));
             }
             let timeout_ms = service_u64(source, "timeout_ms", 1_500);
             if !(250..=15_000).contains(&timeout_ms) {
-                return Err(ApiError::new("invalid_argument", "Each source timeout must be 250 to 15000 ms."));
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "Each source timeout must be 250 to 15000 ms.",
+                ));
             }
             if !breakers.contains_key(source_id) {
                 breakers.insert(
@@ -832,8 +896,12 @@ impl Client {
                     SourceCircuitBreaker::new(3, 30_000).map_err(map_service_error)?,
                 );
             }
-            let breaker = breakers.get_mut(source_id)
-                .ok_or_else(|| ApiError::new("internal_error", "Suggestion source state could not be initialized."))?;
+            let breaker = breakers.get_mut(source_id).ok_or_else(|| {
+                ApiError::new(
+                    "internal_error",
+                    "Suggestion source state could not be initialized.",
+                )
+            })?;
             if breaker.allow_request(now_ms) {
                 eligible_sources.push(json!({"id": source_id, "timeout_ms": timeout_ms}));
             } else {
@@ -854,7 +922,9 @@ impl Client {
         if !valid_source_id(&source_id) {
             return Err(ApiError::new("invalid_argument", "source_id is invalid."));
         }
-        let success = args.get("success").and_then(Value::as_bool)
+        let success = args
+            .get("success")
+            .and_then(Value::as_bool)
             .ok_or_else(|| ApiError::new("invalid_argument", "success must be a boolean."))?;
         let now_ms = service_u64(args, "now_ms", current_epoch_ms());
         let mut breakers = lock_unpoison(&self.source_circuit_breakers);
@@ -864,8 +934,12 @@ impl Client {
                 SourceCircuitBreaker::new(3, 30_000).map_err(map_service_error)?,
             );
         }
-        let breaker = breakers.get_mut(&source_id)
-            .ok_or_else(|| ApiError::new("internal_error", "Suggestion source state could not be initialized."))?;
+        let breaker = breakers.get_mut(&source_id).ok_or_else(|| {
+            ApiError::new(
+                "internal_error",
+                "Suggestion source state could not be initialized.",
+            )
+        })?;
         if success {
             breaker.record_success();
         } else {
@@ -883,8 +957,9 @@ impl Client {
         let primary = parse_search_suggestions(service_array(args, "primary")?)?;
         let secondary = parse_search_suggestions(service_array(args, "secondary")?)?;
         let limit = service_usize(args, "limit", 20);
-        let suggestions = core_runtime::services::merge_search_suggestions(&primary, &secondary, limit)
-            .map_err(map_service_error)?;
+        let suggestions =
+            core_runtime::services::merge_search_suggestions(&primary, &secondary, limit)
+                .map_err(map_service_error)?;
         Ok(json!({
             "suggestions": suggestions.iter().map(|item| json!({
                 "text": item.text,
@@ -898,14 +973,20 @@ impl Client {
         let items = service_array(args, "items")?;
         let ids = items.iter().map(feed_item_id).collect::<Vec<_>>();
         let seen_values = optional_service_array(args, "seen_ids")?;
-        let seen_ids = seen_values.iter().filter_map(|value| json_identifier(Some(value))).collect::<Vec<_>>();
+        let seen_ids = seen_values
+            .iter()
+            .filter_map(|value| json_identifier(Some(value)))
+            .collect::<Vec<_>>();
         let filtered = core_runtime::services::filter_feed_ids(
             &ids,
             &seen_ids,
             service_usize(args, "limit", 20),
             service_usize(args, "max_seen_ids", 5_000),
-        ).map_err(map_service_error)?;
-        let kept_items = filtered.kept_indices.iter()
+        )
+        .map_err(map_service_error)?;
+        let kept_items = filtered
+            .kept_indices
+            .iter()
             .filter_map(|index| items.get(*index).cloned())
             .collect::<Vec<_>>();
         Ok(json!({
@@ -922,9 +1003,14 @@ impl Client {
         let ranked = core_runtime::services::rank_cdn_candidates(
             &candidates,
             service_u64(args, "now_ms", current_epoch_ms()),
-        ).map_err(map_service_error)?;
-        let selected = ranked.first()
-            .ok_or_else(|| ApiError::new("no_eligible_endpoint", "No healthy CDN candidate is available."))?;
+        )
+        .map_err(map_service_error)?;
+        let selected = ranked.first().ok_or_else(|| {
+            ApiError::new(
+                "no_eligible_endpoint",
+                "No healthy CDN candidate is available.",
+            )
+        })?;
         Ok(json!({
             "selected": cdn_candidate_json(selected),
             "ordered": ranked.iter().map(cdn_candidate_json).collect::<Vec<_>>(),
@@ -936,18 +1022,31 @@ impl Client {
         use core_runtime::services::{PrewarmCandidate, PrewarmEnvironment, PrewarmPolicy};
         let values = service_array(args, "candidates")?;
         if values.len() > 256 {
-            return Err(ApiError::new("invalid_argument", "Prewarm candidate list exceeds 256 entries."));
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Prewarm candidate list exceeds 256 entries.",
+            ));
         }
         let mut candidates = Vec::with_capacity(values.len());
         for value in values {
-            let episode_id = json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
-                .unwrap_or_default();
-            let url_1080p = value.get("url_1080p").or_else(|| value.get("url1080p"))
-                .or_else(|| value.get("url")).and_then(Value::as_str).unwrap_or_default().to_owned();
+            let episode_id =
+                json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
+                    .unwrap_or_default();
+            let url_1080p = value
+                .get("url_1080p")
+                .or_else(|| value.get("url1080p"))
+                .or_else(|| value.get("url"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
             candidates.push(PrewarmCandidate {
                 episode_id,
                 url_1080p,
-                estimated_bytes: service_u64(value, "estimated_bytes", service_u64(value, "estimatedBytes", 0)),
+                estimated_bytes: service_u64(
+                    value,
+                    "estimated_bytes",
+                    service_u64(value, "estimatedBytes", 0),
+                ),
                 cached: service_bool(value, "cached", false),
             });
         }
@@ -985,8 +1084,16 @@ impl Client {
     fn merge_danmaku_pool(&self, args: &Value) -> ApiResult<Value> {
         let series_id = Self::required_string(args, "series_id")?;
         let episode_id = Self::required_string(args, "episode_id")?;
-        let local = parse_danmaku_entries(optional_service_array(args, "local")?, &series_id, &episode_id)?;
-        let remote = parse_danmaku_entries(optional_service_array(args, "remote")?, &series_id, &episode_id)?;
+        let local = parse_danmaku_entries(
+            optional_service_array(args, "local")?,
+            &series_id,
+            &episode_id,
+        )?;
+        let remote = parse_danmaku_entries(
+            optional_service_array(args, "remote")?,
+            &series_id,
+            &episode_id,
+        )?;
         let merged = core_runtime::services::merge_danmaku_pool(
             &local,
             &remote,
@@ -995,7 +1102,8 @@ impl Client {
             service_u64(args, "now_ms", current_epoch_ms()),
             service_usize(args, "max_items", 2_000),
             service_u64(args, "max_age_ms", 30 * 24 * 60 * 60 * 1_000),
-        ).map_err(map_service_error)?;
+        )
+        .map_err(map_service_error)?;
         Ok(json!({
             "items": merged.items.iter().map(danmaku_entry_json).collect::<Vec<_>>(),
             "dropped_duplicate_count": merged.dropped_duplicate_count,

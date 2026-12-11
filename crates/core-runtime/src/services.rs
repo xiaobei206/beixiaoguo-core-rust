@@ -312,11 +312,18 @@ pub fn rank_cdn_candidates(
     if eligible.is_empty() {
         return Err(ServiceError::NoEligibleEndpoint);
     }
-    Ok(eligible.into_iter().map(|(_, _, candidate)| candidate).collect())
+    Ok(eligible
+        .into_iter()
+        .map(|(_, _, candidate)| candidate)
+        .collect())
 }
 
 pub fn is_valid_https_url(url: &str) -> bool {
-    if url.len() > 8_192 || url.bytes().any(|byte| byte.is_ascii_whitespace() || byte == 0) {
+    if url.len() > 8_192
+        || url
+            .bytes()
+            .any(|byte| byte.is_ascii_whitespace() || byte == 0)
+    {
         return false;
     }
     let Some(authority_and_path) = url
@@ -428,14 +435,19 @@ pub fn plan_1080p_prewarm(
         }
         if candidate.estimated_bytes > policy.max_item_bytes
             || plan.items.len() >= policy.max_items
-            || plan.reserved_bytes.saturating_add(candidate.estimated_bytes) > policy.max_total_bytes
+            || plan
+                .reserved_bytes
+                .saturating_add(candidate.estimated_bytes)
+                > policy.max_total_bytes
         {
             plan.skipped_budget = plan.skipped_budget.saturating_add(1);
             continue;
         }
 
         let priority = 100_i32.saturating_sub(i32::try_from(plan.items.len()).unwrap_or(99));
-        plan.reserved_bytes = plan.reserved_bytes.saturating_add(candidate.estimated_bytes);
+        plan.reserved_bytes = plan
+            .reserved_bytes
+            .saturating_add(candidate.estimated_bytes);
         plan.items.push(PrewarmPlanItem {
             episode_id: candidate.episode_id.clone(),
             url: candidate.url_1080p.clone(),
@@ -554,34 +566,53 @@ fn danmaku_key(entry: &DanmakuEntry) -> String {
 }
 
 fn normalize_text(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
         CdnCandidate, DanmakuEntry, PrewarmCandidate, PrewarmEnvironment, PrewarmPolicy,
-        SearchSuggestion, ServiceError, SourceCircuitBreaker, filter_feed_ids,
-        is_valid_https_url, merge_danmaku_pool, merge_search_suggestions, plan_1080p_prewarm,
-        rank_cdn_candidates,
+        SearchSuggestion, ServiceError, SourceCircuitBreaker, filter_feed_ids, is_valid_https_url,
+        merge_danmaku_pool, merge_search_suggestions, plan_1080p_prewarm, rank_cdn_candidates,
     };
     use std::error::Error;
 
     #[test]
-    fn merges_suggestions_across_sources_and_deduplicates_case_and_space() -> Result<(), Box<dyn Error>> {
+    fn merges_suggestions_across_sources_and_deduplicates_case_and_space()
+    -> Result<(), Box<dyn Error>> {
         let primary = vec![
-            SearchSuggestion { text: "  Star Light ".to_owned(), score: 4 },
-            SearchSuggestion { text: "Spring Letter".to_owned(), score: 3 },
+            SearchSuggestion {
+                text: "  Star Light ".to_owned(),
+                score: 4,
+            },
+            SearchSuggestion {
+                text: "Spring Letter".to_owned(),
+                score: 3,
+            },
         ];
         let secondary = vec![
-            SearchSuggestion { text: "star light".to_owned(), score: 9 },
-            SearchSuggestion { text: "Three AM".to_owned(), score: 5 },
+            SearchSuggestion {
+                text: "star light".to_owned(),
+                score: 9,
+            },
+            SearchSuggestion {
+                text: "Three AM".to_owned(),
+                score: 5,
+            },
         ];
         let merged = merge_search_suggestions(&primary, &secondary, 10)?;
         assert_eq!(merged.len(), 3);
         assert_eq!(merged[0].text, "Star Light");
         assert_eq!(merged[0].score, 9);
-        assert_eq!(merged[0].sources, vec!["primary".to_owned(), "secondary".to_owned()]);
+        assert_eq!(
+            merged[0].sources,
+            vec!["primary".to_owned(), "secondary".to_owned()]
+        );
         Ok(())
     }
 
@@ -604,10 +635,18 @@ mod tests {
 
     #[test]
     fn feed_filter_removes_prior_seen_and_within_page_duplicates() -> Result<(), Box<dyn Error>> {
-        let ids = vec!["old".to_owned(), "new".to_owned(), "new".to_owned(), "third".to_owned()];
+        let ids = vec![
+            "old".to_owned(),
+            "new".to_owned(),
+            "new".to_owned(),
+            "third".to_owned(),
+        ];
         let seen = vec!["old".to_owned()];
         let filtered = filter_feed_ids(&ids, &seen, 10, 10)?;
-        assert_eq!(filtered.kept_ids, vec!["new".to_owned(), "third".to_owned()]);
+        assert_eq!(
+            filtered.kept_ids,
+            vec!["new".to_owned(), "third".to_owned()]
+        );
         assert_eq!(filtered.kept_indices, vec![1, 3]);
         assert_eq!(filtered.dropped_duplicate_count, 2);
         assert!(filtered.next_seen_ids.contains(&"old".to_owned()));
@@ -618,12 +657,42 @@ mod tests {
     fn endpoint_rank_skips_open_expired_and_invalid_tls_candidates() -> Result<(), Box<dyn Error>> {
         assert!(is_valid_https_url("https://cdn.example.test/path.mp4"));
         assert!(!is_valid_https_url("http://cdn.example.test/path.mp4"));
-        assert!(!is_valid_https_url("https://user:secret@cdn.example.test/path.mp4"));
+        assert!(!is_valid_https_url(
+            "https://user:secret@cdn.example.test/path.mp4"
+        ));
         let candidates = vec![
-            CdnCandidate { url: "https://slow.example.test/v.m3u8".to_owned(), latency_ms: 800, failure_count: 0, circuit_open_until_ms: 0, expires_at_ms: 0, resolved_addresses: vec![] },
-            CdnCandidate { url: "https://fast.example.test/v.m3u8".to_owned(), latency_ms: 40, failure_count: 0, circuit_open_until_ms: 0, expires_at_ms: 0, resolved_addresses: vec!["203.0.113.7".to_owned()] },
-            CdnCandidate { url: "https://open.example.test/v.m3u8".to_owned(), latency_ms: 1, failure_count: 0, circuit_open_until_ms: 9_000, expires_at_ms: 0, resolved_addresses: vec![] },
-            CdnCandidate { url: "https://expired.example.test/v.m3u8".to_owned(), latency_ms: 1, failure_count: 0, circuit_open_until_ms: 0, expires_at_ms: 500, resolved_addresses: vec![] },
+            CdnCandidate {
+                url: "https://slow.example.test/v.m3u8".to_owned(),
+                latency_ms: 800,
+                failure_count: 0,
+                circuit_open_until_ms: 0,
+                expires_at_ms: 0,
+                resolved_addresses: vec![],
+            },
+            CdnCandidate {
+                url: "https://fast.example.test/v.m3u8".to_owned(),
+                latency_ms: 40,
+                failure_count: 0,
+                circuit_open_until_ms: 0,
+                expires_at_ms: 0,
+                resolved_addresses: vec!["203.0.113.7".to_owned()],
+            },
+            CdnCandidate {
+                url: "https://open.example.test/v.m3u8".to_owned(),
+                latency_ms: 1,
+                failure_count: 0,
+                circuit_open_until_ms: 9_000,
+                expires_at_ms: 0,
+                resolved_addresses: vec![],
+            },
+            CdnCandidate {
+                url: "https://expired.example.test/v.m3u8".to_owned(),
+                latency_ms: 1,
+                failure_count: 0,
+                circuit_open_until_ms: 0,
+                expires_at_ms: 500,
+                resolved_addresses: vec![],
+            },
         ];
         let ranked = rank_cdn_candidates(&candidates, 1_000)?;
         assert_eq!(ranked[0].url, "https://fast.example.test/v.m3u8");
@@ -635,18 +704,49 @@ mod tests {
     #[test]
     fn prewarm_is_wifi_gated_cached_aware_and_byte_bounded() -> Result<(), Box<dyn Error>> {
         let candidates = vec![
-            PrewarmCandidate { episode_id: "ep1".to_owned(), url_1080p: "https://cdn.example.test/ep1.mp4".to_owned(), estimated_bytes: 80 * 1024 * 1024, cached: false },
-            PrewarmCandidate { episode_id: "ep2".to_owned(), url_1080p: "https://cdn.example.test/ep2.mp4".to_owned(), estimated_bytes: 80 * 1024 * 1024, cached: false },
-            PrewarmCandidate { episode_id: "ep3".to_owned(), url_1080p: "https://cdn.example.test/ep3.mp4".to_owned(), estimated_bytes: 10 * 1024 * 1024, cached: true },
+            PrewarmCandidate {
+                episode_id: "ep1".to_owned(),
+                url_1080p: "https://cdn.example.test/ep1.mp4".to_owned(),
+                estimated_bytes: 80 * 1024 * 1024,
+                cached: false,
+            },
+            PrewarmCandidate {
+                episode_id: "ep2".to_owned(),
+                url_1080p: "https://cdn.example.test/ep2.mp4".to_owned(),
+                estimated_bytes: 80 * 1024 * 1024,
+                cached: false,
+            },
+            PrewarmCandidate {
+                episode_id: "ep3".to_owned(),
+                url_1080p: "https://cdn.example.test/ep3.mp4".to_owned(),
+                estimated_bytes: 10 * 1024 * 1024,
+                cached: true,
+            },
         ];
-        let policy = PrewarmPolicy { enabled: true, wifi_only: true, max_items: 3, max_total_bytes: 100 * 1024 * 1024, max_item_bytes: 90 * 1024 * 1024 };
-        let wifi = PrewarmEnvironment { on_wifi: true, metered: false, low_power: false, app_foreground: true };
+        let policy = PrewarmPolicy {
+            enabled: true,
+            wifi_only: true,
+            max_items: 3,
+            max_total_bytes: 100 * 1024 * 1024,
+            max_item_bytes: 90 * 1024 * 1024,
+        };
+        let wifi = PrewarmEnvironment {
+            on_wifi: true,
+            metered: false,
+            low_power: false,
+            app_foreground: true,
+        };
         let plan = plan_1080p_prewarm(&candidates, wifi, policy)?;
         assert_eq!(plan.items.len(), 1);
         assert_eq!(plan.reserved_bytes, 80 * 1024 * 1024);
         assert_eq!(plan.skipped_budget, 1);
         assert_eq!(plan.skipped_cached, 1);
-        let cellular = PrewarmEnvironment { on_wifi: false, metered: true, low_power: false, app_foreground: true };
+        let cellular = PrewarmEnvironment {
+            on_wifi: false,
+            metered: true,
+            low_power: false,
+            app_foreground: true,
+        };
         let skipped = plan_1080p_prewarm(&candidates, cellular, policy)?;
         assert!(skipped.items.is_empty());
         assert_eq!(skipped.skipped_environment, 3);
@@ -654,14 +754,51 @@ mod tests {
     }
 
     #[test]
-    fn danmaku_pool_merges_devices_deduplicates_and_drops_stale_rows() -> Result<(), Box<dyn Error>> {
+    fn danmaku_pool_merges_devices_deduplicates_and_drops_stale_rows() -> Result<(), Box<dyn Error>>
+    {
         let local = vec![
-            DanmakuEntry { id: "c1".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "Sweet".to_owned(), offset_ms: 100, created_at_ms: 90_000, likes: 1, device_id: "phone".to_owned() },
-            DanmakuEntry { id: "old".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "Expired".to_owned(), offset_ms: 200, created_at_ms: 1, likes: 0, device_id: "phone".to_owned() },
+            DanmakuEntry {
+                id: "c1".to_owned(),
+                series_id: "s1".to_owned(),
+                episode_id: "e1".to_owned(),
+                text: "Sweet".to_owned(),
+                offset_ms: 100,
+                created_at_ms: 90_000,
+                likes: 1,
+                device_id: "phone".to_owned(),
+            },
+            DanmakuEntry {
+                id: "old".to_owned(),
+                series_id: "s1".to_owned(),
+                episode_id: "e1".to_owned(),
+                text: "Expired".to_owned(),
+                offset_ms: 200,
+                created_at_ms: 1,
+                likes: 0,
+                device_id: "phone".to_owned(),
+            },
         ];
         let remote = vec![
-            DanmakuEntry { id: "c1".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "Sweet".to_owned(), offset_ms: 100, created_at_ms: 95_000, likes: 7, device_id: "tablet".to_owned() },
-            DanmakuEntry { id: "c2".to_owned(), series_id: "s1".to_owned(), episode_id: "e1".to_owned(), text: "High Alert".to_owned(), offset_ms: 250, created_at_ms: 99_000, likes: 0, device_id: "tablet".to_owned() },
+            DanmakuEntry {
+                id: "c1".to_owned(),
+                series_id: "s1".to_owned(),
+                episode_id: "e1".to_owned(),
+                text: "Sweet".to_owned(),
+                offset_ms: 100,
+                created_at_ms: 95_000,
+                likes: 7,
+                device_id: "tablet".to_owned(),
+            },
+            DanmakuEntry {
+                id: "c2".to_owned(),
+                series_id: "s1".to_owned(),
+                episode_id: "e1".to_owned(),
+                text: "High Alert".to_owned(),
+                offset_ms: 250,
+                created_at_ms: 99_000,
+                likes: 0,
+                device_id: "tablet".to_owned(),
+            },
         ];
         let merged = merge_danmaku_pool(&local, &remote, "s1", "e1", 100_000, 10, 20_000)?;
         assert_eq!(merged.items.len(), 2);
@@ -674,8 +811,14 @@ mod tests {
 
     #[test]
     fn malformed_and_unbounded_inputs_fail_closed() {
-        assert_eq!(SourceCircuitBreaker::new(0, 100), Err(ServiceError::InvalidLimit));
-        assert_eq!(filter_feed_ids(&[], &[], 0, 10), Err(ServiceError::InvalidLimit));
+        assert_eq!(
+            SourceCircuitBreaker::new(0, 100),
+            Err(ServiceError::InvalidLimit)
+        );
+        assert_eq!(
+            filter_feed_ids(&[], &[], 0, 10),
+            Err(ServiceError::InvalidLimit)
+        );
         assert_eq!(rank_cdn_candidates(&[], 0), Err(ServiceError::InvalidLimit));
     }
 }
