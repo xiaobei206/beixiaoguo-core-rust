@@ -35,11 +35,23 @@ pub struct MediaHandle {
     pub content_type: String,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaMetadata {
+    pub length: u64,
+    pub content_type: String,
+}
+
 /// The host owns URL resolution and media access. Implementations should return
-/// a seekable CencReader or another bounded source, not a whole-file media Vec.
-/// A reader that performs blocking I/O should retain the supplied context token
-/// and check it during reads; the server also checks cancellation between chunks.
+/// a seekable CENC reader or another bounded source, not a whole-file media Vec.
+/// Metadata can be resolved without opening a byte stream; the default keeps
+/// existing implementations source-compatible, while range-backed sources can
+/// override it to avoid building indexes or opening decoder state for HEAD.
 pub trait MediaSource: Send + Sync {
+    fn metadata(&self, media_id: &str, context: &OperationContext) -> Result<MediaMetadata, RpcError> {
+        let media = self.open(media_id, context)?;
+        Ok(MediaMetadata { length: media.length, content_type: media.content_type })
+    }
+
     /// Receives the owning request context so blocking source adapters can
     /// cooperatively stop before opening or fetching a media resource.
     fn open(&self, media_id: &str, context: &OperationContext) -> Result<MediaHandle, RpcError>;
@@ -539,7 +551,7 @@ fn handle_connection(
     }
 
     if !authorize_host_and_origin(&request.headers, bind_address) {
-        write_error(&mut stream, 403, "forbidden_host_or_origin", None)?;
+        write_error_for_method(&mut stream, &request.method, 403, "forbidden_host_or_origin", None)?;
         return Ok(());
     }
     if matches!(request.method.as_str(), "GET" | "HEAD") && request.path == "/healthz" {
@@ -551,7 +563,7 @@ fn handle_connection(
         };
     }
     if !has_valid_capability(&request.headers, &capability) {
-        write_error(&mut stream, 401, "capability_required", None)?;
+        write_error_for_method(&mut stream, &request.method, 401, "capability_required", None)?;
         return Ok(());
     }
     if request.method == "POST" && request.path == "/v1/rpc" {
@@ -569,12 +581,12 @@ fn handle_connection(
     if matches!(request.method.as_str(), "GET" | "HEAD") && request.path.starts_with("/v1/media/") {
         let media_id = &request.path["/v1/media/".len()..];
         if !valid_media_id(media_id) {
-            write_error(&mut stream, 400, "invalid_media_id", None)?;
+            write_error_for_method(&mut stream, &request.method, 400, "invalid_media_id", None)?;
             return Ok(());
         }
         return serve_media(&mut stream, media_id, &request, &context, &source, &options);
     }
-    write_error(&mut stream, 404, "not_found", None)?;
+    write_error_for_method(&mut stream, &request.method, 404, "not_found", None)?;
     Ok(())
 }
 
@@ -688,83 +700,83 @@ fn serve_media(
     if context.is_cancelled() {
         return Ok(());
     }
-    let mut media = match source.open(media_id, context) {
-        Ok(media) => media,
-        Err(RpcError::Cancelled) => return Ok(()),
-        Err(RpcError::NotFound) => {
-            write_error(stream, 404, "media_not_found", None)?;
-            return Ok(());
-        }
-        Err(_) => {
-            write_error(stream, 502, "media_unavailable", None)?;
-            return Ok(());
-        }
+    let is_head = request.method == "HEAD";
+    let (length, content_type, mut reader) = if is_head {
+        let metadata = match source.metadata(media_id, context) {
+            Ok(metadata) => metadata,
+            Err(RpcError::Cancelled) => return Ok(()),
+            Err(RpcError::NotFound) => {
+                write_error_for_method(stream, &request.method, 404, "media_not_found", None)?;
+                return Ok(());
+            }
+            Err(_) => {
+                write_error_for_method(stream, &request.method, 502, "media_unavailable", None)?;
+                return Ok(());
+            }
+        };
+        (metadata.length, metadata.content_type, None)
+    } else {
+        let media = match source.open(media_id, context) {
+            Ok(media) => media,
+            Err(RpcError::Cancelled) => return Ok(()),
+            Err(RpcError::NotFound) => {
+                write_error_for_method(stream, &request.method, 404, "media_not_found", None)?;
+                return Ok(());
+            }
+            Err(_) => {
+                write_error_for_method(stream, &request.method, 502, "media_unavailable", None)?;
+                return Ok(());
+            }
+        };
+        (media.length, media.content_type, Some(media.reader))
     };
     let requested = match parse_single_range(
         request.headers.get("range").map(String::as_str),
-        media.length,
+        length,
     ) {
         Ok(range) => range,
         Err(RangeError::Malformed) => {
-            write_error(stream, 400, "malformed_range", None)?;
+            write_error_for_method(stream, &request.method, 400, "malformed_range", None)?;
             return Ok(());
         }
         Err(RangeError::Unsatisfiable) => {
-            write_error(
+            write_error_for_method(
                 stream,
+                &request.method,
                 416,
                 "range_not_satisfiable",
                 Some(format!(
                     "Accept-Ranges: bytes\r\nContent-Range: bytes */{}\r\n",
-                    media.length
+                    length
                 )),
             )?;
             return Ok(());
         }
     };
-    let selected = requested.unwrap_or(if media.length == 0 {
-        ByteRange {
-            start: 0,
-            end_inclusive: 0,
-        }
+    let selected = requested.unwrap_or(if length == 0 {
+        ByteRange { start: 0, end_inclusive: 0 }
     } else {
-        ByteRange {
-            start: 0,
-            end_inclusive: media.length - 1,
-        }
+        ByteRange { start: 0, end_inclusive: length - 1 }
     });
-    let content_length = if media.length == 0 {
-        0
-    } else {
-        selected.length()
-    };
-    if request.method != "HEAD" {
-        media
-            .reader
-            .seek(SeekFrom::Start(selected.start))
-            .map_err(RpcError::Io)?;
+    let content_length = if length == 0 { 0 } else { selected.length() };
+    if !is_head {
+        reader.as_mut().ok_or(RpcError::InvalidRequest)?
+            .seek(SeekFrom::Start(selected.start)).map_err(RpcError::Io)?;
     }
-
     let status = if requested.is_some() { 206 } else { 200 };
-    let content_type = safe_content_type(&media.content_type);
+    let content_type = safe_content_type(&content_type);
     let mut extra_headers = String::from("Accept-Ranges: bytes\r\n");
     if let Some(range) = requested {
         extra_headers.push_str(&format!(
             "Content-Range: bytes {}-{}/{}\r\n",
-            range.start, range.end_inclusive, media.length
+            range.start, range.end_inclusive, length
         ));
     }
-    write_response_head(
-        stream,
-        status,
-        &content_type,
-        content_length,
-        Some(&extra_headers),
-    )?;
-    if request.method == "HEAD" {
+    write_response_head(stream, status, &content_type, content_length, Some(&extra_headers))?;
+    if is_head {
         return Ok(());
     }
-
+    let mut reader = reader.ok_or(RpcError::InvalidRequest)?;
     let mut remaining = content_length;
     let mut buffer = vec![0u8; options.io_chunk_bytes.min(DEFAULT_IO_CHUNK_BYTES)];
     while remaining > 0 {
@@ -773,7 +785,7 @@ fn serve_media(
         }
         let wanted = usize::try_from(remaining.min(buffer.len() as u64))
             .map_err(|_| RpcError::InvalidRequest)?;
-        let read = media.reader.read(&mut buffer[..wanted])?;
+        let read = reader.read(&mut buffer[..wanted])?;
         if read == 0 {
             return Err(RpcError::Io(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
@@ -835,6 +847,26 @@ fn write_error(
     code: &str,
     extra_header: Option<String>,
 ) -> Result<(), RpcError> {
+    write_error_with_body(stream, status, code, extra_header, true)
+}
+
+fn write_error_for_method(
+    stream: &mut TcpStream,
+    method: &str,
+    status: u16,
+    code: &str,
+    extra_header: Option<String>,
+) -> Result<(), RpcError> {
+    write_error_with_body(stream, status, code, extra_header, method != "HEAD")
+}
+
+fn write_error_with_body(
+    stream: &mut TcpStream,
+    status: u16,
+    code: &str,
+    extra_header: Option<String>,
+    send_body: bool,
+) -> Result<(), RpcError> {
     let body = format!("{{\"error\":\"{}\"}}", code);
     write_response_head(
         stream,
@@ -843,7 +875,9 @@ fn write_error(
         body.len() as u64,
         extra_header.as_deref(),
     )?;
-    stream.write_all(body.as_bytes())?;
+    if send_body {
+        stream.write_all(body.as_bytes())?;
+    }
     Ok(())
 }
 
@@ -1413,6 +1447,36 @@ mod tests {
         client.read_to_end(&mut response)?;
         String::from_utf8(response)
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    }
+
+    #[test]
+    fn head_range_errors_have_no_response_body() -> Result<(), Box<dyn std::error::Error>> {
+        let server = RpcServer::bind(
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            RpcServerOptions::default(),
+        )?;
+        let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
+        let runtime = Runtime::new(RuntimeLimits::default(), 8)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_server = Arc::clone(&stop);
+        let runtime_server = runtime.clone();
+        let source: Arc<dyn MediaSource> = Arc::new(MemorySource);
+        let worker = thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
+        let mut client = TcpStream::connect(address)?;
+        client.write_all(format!(
+            "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=20-30\r\n\r\n",
+            capability
+        ).as_bytes())?;
+        let mut response = Vec::new();
+        client.read_to_end(&mut response)?;
+        let text = String::from_utf8(response)?;
+        assert!(text.contains("HTTP/1.1 416 Range Not Satisfiable"));
+        let body = text.split_once("\r\n\r\n").map(|(_, body)| body).unwrap_or("");
+        assert!(body.is_empty(), "HEAD error unexpectedly had a body: {body:?}");
+        stop.store(true, Ordering::Release);
+        worker.join().map_err(|_| "RPC accept loop panicked")??;
+        Ok(())
     }
 
     #[test]
