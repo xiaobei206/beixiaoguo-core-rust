@@ -555,9 +555,7 @@ fn normalize_https_url_path(url: &str) -> Option<String> {
         return None;
     }
 
-    let trailing_slash = path.ends_with('/')
-        || path.ends_with("/.")
-        || path.ends_with("/..");
+    let trailing_slash = path.ends_with('/') || path.ends_with("/.") || path.ends_with("/..");
     let mut segments: Vec<&str> = Vec::new();
     for segment in path.split('/') {
         match segment {
