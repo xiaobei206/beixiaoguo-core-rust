@@ -23,3 +23,4 @@ ORACLE_JSON="$TMP_DIR/go-v103-registration-oracle.json"
 test -s "$ORACLE_JSON"
 
 BXG_GO_V103_ORACLE_JSON="$ORACLE_JSON" cargo test --locked -p core-protocol --test v103_go_wire_parity -- --ignored --exact pinned_go_reference_matches_registration_and_heartbeat_envelopes --nocapture
+BXG_GO_V103_ORACLE_JSON="$ORACLE_JSON" cargo test --locked -p core-protocol --lib -- --ignored --exact v103_sign::tests::pinned_go_playback_v5_reference_matches_fixed_entropy_vectors --nocapture

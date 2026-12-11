@@ -2711,6 +2711,112 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "runs against pinned Go Core through tools/verify-v103-registration-parity.sh"]
+    fn pinned_go_playback_v5_reference_matches_fixed_entropy_vectors()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let oracle_path = std::env::var_os("BXG_GO_V103_ORACLE_JSON")
+            .ok_or_else(|| std::io::Error::other("missing Go oracle output path"))?;
+        let oracle_bytes = std::fs::read(oracle_path)?;
+        let oracle: serde_json::Value = serde_json::from_slice(&oracle_bytes)?;
+        let source_sha = oracle
+            .get("source_sha")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| std::io::Error::other("Go oracle source SHA is missing"))?;
+        if source_sha != "b4e4685d1f41246b2d418c68322853c4b88a3541" {
+            return Err(std::io::Error::other("Go oracle source SHA does not match pinned reference").into());
+        }
+        let vectors = oracle
+            .get("playback_v5")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| std::io::Error::other("Go PlaybackV5 vectors are missing"))?;
+        if vectors.len() != 3 {
+            return Err(std::io::Error::other("Go PlaybackV5 oracle must contain exactly three vectors").into());
+        }
+        let state = PlaybackV5State {
+            started: 1_799_999_000_000,
+            nonce: "ABCDEFGHIJKLMNOPQRSTUVWX".to_owned(),
+        };
+        let common = vec![
+            ("aid".to_owned(), "8662".to_owned()),
+            ("device_id".to_owned(), "7100000000000011".to_owned()),
+            ("iid".to_owned(), "7200000000000022".to_owned()),
+            ("device_type".to_owned(), "25053RT47C".to_owned()),
+            ("device_brand".to_owned(), "Redmi".to_owned()),
+            ("os_version".to_owned(), "16".to_owned()),
+            ("version_name".to_owned(), "7.4.3.32".to_owned()),
+            ("channel".to_owned(), "update_64".to_owned()),
+            ("_rticket".to_owned(), String::new()),
+        ];
+        let short_rank = vec![
+            ("aid".to_owned(), "8662".to_owned()),
+            ("device_id".to_owned(), "7100000000000011".to_owned()),
+            ("iid".to_owned(), "7200000000000022".to_owned()),
+            ("cell_id".to_owned(), "7470092475068071998".to_owned()),
+            ("_rticket".to_owned(), String::new()),
+        ];
+        let post_body = br#"{"video_id":"123"}"#;
+        let cases: [(&str, &[(String, String)], Option<&[u8]>); 3] = [
+            ("video_tab_empty_body", &common, Some(&[])),
+            ("single_v5_post", &common, Some(post_body)),
+            ("short_rank_bodyless", &short_rank, None),
+        ];
+        let entropy = test_v3_entropy();
+        for (index, (name, pairs, body)) in cases.into_iter().enumerate() {
+            let vector = vectors
+                .get(index)
+                .ok_or_else(|| std::io::Error::other("missing Go PlaybackV5 vector"))?;
+            let go_name = vector
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| std::io::Error::other("Go PlaybackV5 vector name is missing"))?;
+            if go_name != name {
+                return Err(std::io::Error::other(format!(
+                    "Go PlaybackV5 vector order/name mismatch: expected {name}, got {go_name}"
+                )).into());
+            }
+            let (query, headers) = sign_playback_v5(
+                &state,
+                pairs,
+                1_800_000_000_123,
+                body,
+                Some(entropy),
+            )?;
+            let go_query = vector
+                .get("query")
+                .and_then(serde_json::Value::as_str)
+                .ok_or_else(|| std::io::Error::other("Go PlaybackV5 query is missing"))?;
+            assert_eq!(query, go_query, "{name}: query string differs from Go");
+            let go_headers = vector
+                .get("headers")
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| std::io::Error::other("Go PlaybackV5 headers are missing"))?;
+            for header in ["x-khronos", "x-gorgon", "x-helios", "x-xs-from-web"] {
+                let expected = go_headers
+                    .get(header)
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| std::io::Error::other(format!("Go {name} header {header} is missing")))?;
+                assert_eq!(
+                    headers.get(header).map(String::as_str),
+                    Some(expected),
+                    "{name}: {header} differs from pinned Go"
+                );
+            }
+            match go_headers.get("x-ss-stub").and_then(serde_json::Value::as_str) {
+                Some(expected) => assert_eq!(
+                    headers.get("x-ss-stub").map(String::as_str),
+                    Some(expected),
+                    "{name}: x-ss-stub differs from pinned Go"
+                ),
+                None => assert!(
+                    !headers.contains_key("x-ss-stub"),
+                    "{name}: Rust emitted x-ss-stub for a bodyless request"
+                ),
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn sm3_abc_matches_standard_vector() {
         assert_eq!(
             hex_lower(&sm3_sum(b"abc")),

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	core "github.com/xiaobei206/beixiaoguo-core"
+	"github.com/xiaobei206/beixiaoguo-core/internal/v103sign"
 )
 
 const (
@@ -19,6 +20,8 @@ const (
 	registerOrigin    = "https://register.example.invalid"
 	activationOrigin  = "https://activation.example.invalid"
 	fixedTimestampMS  = int64(1796292672345)
+	playbackStartedMS = int64(1799999000000)
+	playbackTimestampMS = int64(1800000000123)
 )
 
 type requestSnapshot struct {
@@ -29,10 +32,17 @@ type requestSnapshot struct {
 	BodySHA256  string            `json:"body_sha256"`
 }
 
+type playbackV5Snapshot struct {
+	Name    string            `json:"name"`
+	Query   string            `json:"query"`
+	Headers map[string]string `json:"headers"`
+}
+
 type oracleSnapshot struct {
 	SourceSHA    string          `json:"source_sha"`
 	Registration requestSnapshot `json:"registration"`
 	Heartbeat    requestSnapshot `json:"heartbeat"`
+	PlaybackV5   []playbackV5Snapshot `json:"playback_v5"`
 }
 
 func main() {
@@ -79,11 +89,81 @@ func main() {
 	if err != nil {
 		fail("snapshot heartbeat request: %v", err)
 	}
+	playbackV5, err := buildPlaybackV5Snapshots()
+	if err != nil {
+		fail("build PlaybackV5 vectors: %v", err)
+	}
 	if err := json.NewEncoder(os.Stdout).Encode(oracleSnapshot{
 		SourceSHA: sourceSHA, Registration: registration, Heartbeat: heartbeat,
+		PlaybackV5: playbackV5,
 	}); err != nil {
 		fail("encode oracle output: %v", err)
 	}
+}
+
+func buildPlaybackV5Snapshots() ([]playbackV5Snapshot, error) {
+	signer := v103sign.NewPlaybackV5Signer(playbackStartedMS)
+	entropy := &v103sign.Entropy{
+		EnvLaunch:     103,
+		EnvPID:        11691,
+		NowSecs:       1800000000,
+		MessageRandom: 0x12345678,
+		Random:        0x87654321,
+		PackedRandom:  0x11223344,
+		GorgonRandom:  0x1234,
+		HeliosRandom:  0x55667788,
+		ArgusNonce:    0x10203040,
+		LadonNonce:    0x50607080,
+	}
+	common := [][2]string{
+		{"aid", "8662"},
+		{"device_id", "7100000000000011"},
+		{"iid", "7200000000000022"},
+		{"device_type", "25053RT47C"},
+		{"device_brand", "Redmi"},
+		{"os_version", "16"},
+		{"version_name", "7.4.3.32"},
+		{"channel", "update_64"},
+		{"_rticket", ""},
+	}
+	emptyBody := make([]byte, 0)
+	postBody := []byte(`{"video_id":"123"}`)
+	shortRank := [][2]string{
+		{"aid", "8662"},
+		{"device_id", "7100000000000011"},
+		{"iid", "7200000000000022"},
+		{"cell_id", "7470092475068071998"},
+		{"_rticket", ""},
+	}
+	cases := []struct {
+		name  string
+		pairs [][2]string
+		body  []byte
+	}{
+		{name: "video_tab_empty_body", pairs: common, body: emptyBody},
+		{name: "single_v5_post", pairs: common, body: postBody},
+		{name: "short_rank_bodyless", pairs: shortRank, body: nil},
+	}
+	out := make([]playbackV5Snapshot, 0, len(cases))
+	for _, test := range cases {
+		query, headers, err := signer.Sign(test.pairs, playbackTimestampMS, test.body, entropy)
+		if err != nil {
+			return nil, fmt.Errorf("%s: sign PlaybackV5: %w", test.name, err)
+		}
+		stable := map[string]string{
+			"x-khronos":    headers["x-khronos"],
+			"x-gorgon":     headers["x-gorgon"],
+			"x-helios":     headers["x-helios"],
+			"x-xs-from-web": headers["x-xs-from-web"],
+		}
+		if stub, ok := headers["x-ss-stub"]; ok {
+			stable["x-ss-stub"] = stub
+		}
+		out = append(out, playbackV5Snapshot{
+			Name: test.name, Query: query, Headers: stable,
+		})
+	}
+	return out, nil
 }
 
 func snapshot(request *http.Request) (requestSnapshot, error) {
