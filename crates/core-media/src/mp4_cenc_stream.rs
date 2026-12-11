@@ -336,8 +336,10 @@ impl<R: Read + Seek> Read for CencMp4Reader<R> {
             .checked_add(count as u64)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "media range overflow"))?;
         if self.source_position != Some(self.position) {
+            self.source_position = None;
             self.source.seek(SeekFrom::Start(self.position))?;
         }
+        self.source_position = None;
         self.source.read_exact(&mut output[..count])?;
         self.source_position = Some(end);
         apply_metadata_patches(

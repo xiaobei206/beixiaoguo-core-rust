@@ -425,8 +425,10 @@ impl<R: Read + Seek> Read for CencReader<R> {
             .checked_add(self.position)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "source offset overflow"))?;
         if self.source_position != Some(at) {
+            self.source_position = None;
             self.source.seek(SeekFrom::Start(at))?;
         }
+        self.source_position = None;
         let n = self.source.read(&mut out[..count])?;
         if n == 0 {
             return Ok(0);

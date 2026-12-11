@@ -691,6 +691,25 @@ fn query_pairs(
     Ok(query)
 }
 
+fn format_v103_cookie_header(metadata: &V103DeviceMetadata) -> Option<String> {
+    let trimmed = metadata.guest_cookie.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+        return None;
+    }
+    if trimmed.contains('=') {
+        return Some(trimmed.to_owned());
+    }
+    let cookie = format!(
+        "passport_csrf_token=; passport_csrf_token_default=; store-region={}; store-region-src={}; install_id={}; ttreq={trimmed}",
+        metadata.store_region, metadata.store_region_src, metadata.install_id
+    );
+    if cookie.chars().any(char::is_control) {
+        None
+    } else {
+        Some(cookie)
+    }
+}
+
 fn v5_headers(
     metadata: &V103DeviceMetadata,
     now_unix_millis: u64,
@@ -717,8 +736,8 @@ fn v5_headers(
         );
         headers.insert("Content-Encoding".to_owned(), "gzip".to_owned());
     }
-    if !metadata.guest_cookie.is_empty() {
-        headers.insert("Cookie".to_owned(), metadata.guest_cookie.clone());
+    if let Some(cookie) = format_v103_cookie_header(metadata) {
+        headers.insert("Cookie".to_owned(), cookie);
     }
     if !metadata.store_region.is_empty() {
         headers.insert(

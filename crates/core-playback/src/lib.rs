@@ -615,6 +615,17 @@ impl Debug for PlaybackStream {
     }
 }
 
+impl PlaybackStream {
+    /// Derives the AES-128 content key for this specific protected stream.
+    /// The raw key material remains private to the playback implementation.
+    pub fn derive_content_key(&self) -> Result<PlaybackDerivedKey, PlaybackError> {
+        if !self.protected || self.key_material.is_zero() {
+            return Err(PlaybackError::InvalidKeyMaterial);
+        }
+        derive_spade(self.key_material.encoded.as_str())
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Playback {
     pub episode_id: String,

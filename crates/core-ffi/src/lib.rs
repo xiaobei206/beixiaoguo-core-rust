@@ -130,6 +130,7 @@ struct Client {
     timeout_ms: Arc<AtomicU64>,
     lifecycle_lock: Mutex<()>,
     activated_identity: Mutex<Option<(String, String)>>,
+    recently_recovered_identity: Mutex<Option<(String, String)>>,
     playback_identity_cache: PlaybackIdentityCache,
     active_playback: Mutex<HashMap<u64, PlaybackCancellationToken>>,
     next_playback_operation_id: AtomicU64,
@@ -611,6 +612,7 @@ fn create_client(
         timeout_ms,
         lifecycle_lock: Mutex::new(()),
         activated_identity: Mutex::new(None),
+        recently_recovered_identity: Mutex::new(None),
         playback_identity_cache,
         active_playback: Mutex::new(HashMap::new()),
         next_playback_operation_id: AtomicU64::new(1),
@@ -682,7 +684,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
     let _ = client.media_proxy.stop();
-    client.media_proxy.clear_pending_cenc_key();
+    client.media_proxy.clear_all_cenc_keys();
     client.cancel_active_playback();
     // Signal Core-owned work first; never let foreign lifecycle callbacks delay
     // cancellation of Rust operations or the start of the shared Close deadline.

@@ -839,16 +839,27 @@ fn valid_media_id(value: &str) -> bool {
 }
 
 fn safe_content_type(value: &str) -> String {
-    if !value.is_empty()
-        && value.len() <= 128
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"/-+.;=".contains(&byte))
-    {
-        value.to_owned()
-    } else {
-        "application/octet-stream".to_owned()
+    if value.len() > 1024 {
+        return "application/octet-stream".to_owned();
     }
+    let media_type = value.split(';').next().unwrap_or("").trim();
+    if let Some((ty, subty)) = media_type.split_once('/') {
+        let ty = ty.trim();
+        let subty = subty.trim();
+        let valid_token = |s: &str| {
+            !s.is_empty()
+                && s.bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte))
+        };
+        if !subty.contains('/')
+            && ty.len() + 1 + subty.len() <= 128
+            && valid_token(ty)
+            && valid_token(subty)
+        {
+            return format!("{}/{}", ty.to_ascii_lowercase(), subty.to_ascii_lowercase());
+        }
+    }
+    "application/octet-stream".to_owned()
 }
 
 fn write_json(stream: &mut TcpStream, status: u16, value: Value) -> Result<(), RpcError> {

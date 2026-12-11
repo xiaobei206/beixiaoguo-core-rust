@@ -231,8 +231,6 @@ jobs:
           grep -Fq -- 'kotlin.jvm.internal.Intrinsics -> kotlin.jvm.internal.Intrinsics:' "$MAPPING_FILE"
           grep -Fq -- 'kotlin.LazyKt -> kotlin.LazyKt:' "$MAPPING_FILE"
           # Kotlin call sites use the companion singleton field even with @JvmStatic APIs.
-          grep -Fq -- 'BeixiaoguoClient$Companion' "$MERGED_RULES"
-          grep -Fq -- 'BeixiaoguoClient$Companion -> ' "$MAPPING_FILE"
           # Kotlin callers reference the public Companion field. R8 mapping files may omit
           # identity-mapped members, so check the merged keep rule here and let the real
           # instrumentation against the minified Release target prove the field is retained.

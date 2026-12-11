@@ -3,6 +3,7 @@
 //! The listener is loopback-only, follows no redirects, stores no media on disk,
 //! and returns its bearer capability only to the native caller that starts it.
 
+use std::collections::VecDeque;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -24,12 +25,12 @@ const MAX_MEDIA_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 const RANGE_CHUNK_BYTES: usize = 64 * 1024;
 const MAX_HEAD_BODY_BYTES: usize = 4096;
 const MAX_TIMEOUT_MS: u64 = 300_000;
+const MAX_CACHED_CENC_KEYS: usize = 32;
 
 #[derive(Debug)]
 pub(crate) enum MediaProxyError {
     InvalidUrl,
     AlreadyRunning,
-    CencKeyMismatch,
     Startup,
 }
 impl MediaProxyError {
@@ -37,7 +38,6 @@ impl MediaProxyError {
         match self {
             Self::InvalidUrl => "invalid_argument",
             Self::AlreadyRunning => "already_running",
-            Self::CencKeyMismatch => "cenc_key_mismatch",
             Self::Startup => "media_proxy_start_failed",
         }
     }
@@ -47,9 +47,6 @@ impl MediaProxyError {
                 "Media proxy requires a valid HTTPS URL without user-info or a fragment."
             }
             Self::AlreadyRunning => "A media proxy is already active for this client.",
-            Self::CencKeyMismatch => {
-                "The requested media URL does not match the protected playback selection."
-            }
             Self::Startup => "The media proxy could not be started.",
         }
     }
@@ -63,11 +60,11 @@ pub(crate) struct MediaProxyInfo {
 #[derive(Default)]
 pub(crate) struct MediaProxyManager {
     session: Mutex<Option<ProxySession>>,
-    armed_cenc_key: Mutex<Option<PendingCencKey>>,
+    cenc_keys: Mutex<VecDeque<CencKeyEntry>>,
 }
 
-struct PendingCencKey {
-    source_urls: Vec<String>,
+struct CencKeyEntry {
+    url: String,
     key: Zeroizing<[u8; 16]>,
 }
 struct ProxySession {
@@ -77,13 +74,13 @@ struct ProxySession {
 }
 
 impl MediaProxyManager {
-    /// Arms one short-lived CENC key for the exact selected playback URL(s).
-    /// The key never crosses the JSON or native ABI boundary.
-    pub(crate) fn prepare_cenc_key(
+    /// Registers CENC keys against validated URLs without replacing unrelated streams.
+    /// The cache is bounded and never exposes key material outside this native component.
+    pub(crate) fn register_cenc_key(
         &self,
         source_urls: Vec<String>,
         key: Zeroizing<[u8; 16]>,
-    ) -> bool {
+    ) -> usize {
         let mut accepted = source_urls
             .into_iter()
             .filter(|url| valid_upstream_https_url(url))
@@ -91,33 +88,42 @@ impl MediaProxyManager {
         accepted.sort();
         accepted.dedup();
         if accepted.is_empty() {
-            self.clear_pending_cenc_key();
-            return false;
+            return 0;
         }
-        *lock_unpoison(&self.armed_cenc_key) = Some(PendingCencKey {
-            source_urls: accepted,
-            key,
-        });
-        true
+        let mut cache = lock_unpoison(&self.cenc_keys);
+        for url in &accepted {
+            if let Some(pos) = cache.iter().position(|entry| entry.url == *url) {
+                cache.remove(pos);
+            }
+            cache.push_back(CencKeyEntry {
+                url: url.clone(),
+                key: key.clone(),
+            });
+            while cache.len() > MAX_CACHED_CENC_KEYS {
+                cache.pop_front();
+            }
+        }
+        accepted.len()
     }
 
-    pub(crate) fn clear_pending_cenc_key(&self) {
-        let _ = lock_unpoison(&self.armed_cenc_key).take();
+    /// Clears all retained CENC keys during client shutdown.
+    pub(crate) fn clear_all_cenc_keys(&self) {
+        lock_unpoison(&self.cenc_keys).clear();
     }
 
-    fn resolve_cenc_key(
-        &self,
-        upstream_url: &str,
-    ) -> Result<Option<Zeroizing<[u8; 16]>>, MediaProxyError> {
-        let guard = lock_unpoison(&self.armed_cenc_key);
-        let Some(armed) = guard.as_ref() else {
-            return Ok(None);
-        };
-        if armed.source_urls.iter().any(|url| url == upstream_url) {
-            Ok(Some(armed.key.clone()))
-        } else {
-            Err(MediaProxyError::CencKeyMismatch)
-        }
+    fn resolve_cenc_key(&self, upstream_url: &str) -> Option<Zeroizing<[u8; 16]>> {
+        let mut cache = lock_unpoison(&self.cenc_keys);
+        let pos = cache.iter().position(|entry| entry.url == upstream_url)?;
+        let entry = cache.remove(pos)?;
+        let key = entry.key.clone();
+        cache.push_back(entry);
+        Some(key)
+    }
+
+    pub(crate) fn has_cenc_key_for_url(&self, upstream_url: &str) -> bool {
+        lock_unpoison(&self.cenc_keys)
+            .iter()
+            .any(|entry| entry.url == upstream_url)
     }
 
     pub(crate) fn start(
@@ -149,7 +155,7 @@ impl MediaProxyManager {
 
         // Keep the key URL-bound to this playback's primary + backup URLs so a stop/restart
         // can retry the backup without silently feeding ciphertext through the raw reader.
-        let cenc_key = self.resolve_cenc_key(upstream_url)?;
+        let cenc_key = self.resolve_cenc_key(upstream_url);
 
         let address: SocketAddr = "127.0.0.1:0"
             .parse()
@@ -396,17 +402,32 @@ impl MediaSource for HostMediaSource {
             length: metadata.length,
             position: 0,
         };
-        let reader = match (self.cenc_key.as_ref(), metadata.cenc_index) {
-            (Some(key), Some(index)) => ProxyMediaReader::Cenc(Box::new(
-                CencMp4Reader::from_index(range_reader, index, key),
-            )),
-            (None, None) => ProxyMediaReader::Range(range_reader),
+        let (reader, content_type) = match (self.cenc_key.as_ref(), metadata.cenc_index) {
+            (Some(key), Some(index)) => {
+                let content_type = if metadata.content_type == "application/octet-stream" {
+                    "video/mp4".to_owned()
+                } else {
+                    metadata.content_type.clone()
+                };
+                (
+                    ProxyMediaReader::Cenc(Box::new(CencMp4Reader::from_index(
+                        range_reader,
+                        index,
+                        key,
+                    ))),
+                    content_type,
+                )
+            }
+            (None, None) => (
+                ProxyMediaReader::Range(range_reader),
+                metadata.content_type.clone(),
+            ),
             _ => return Err(RpcError::InvalidRequest),
         };
         Ok(MediaHandle {
             reader: Box::new(reader),
             length: metadata.length,
-            content_type: metadata.content_type,
+            content_type,
         })
     }
 }
@@ -796,9 +817,7 @@ fn valid_upstream_https_url(url: &str) -> bool {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{
-        MediaProxyError, MediaProxyManager, parse_content_range, valid_upstream_https_url,
-    };
+    use super::{MediaProxyManager, parse_content_range, valid_upstream_https_url};
     use zeroize::Zeroizing;
 
     #[test]
@@ -820,63 +839,47 @@ mod tests {
     }
 
     #[test]
-    fn prepared_cenc_key_survives_primary_backup_retries_until_cleared() {
+    fn cenc_key_cache_supports_multi_quality_backup_and_plaintext() {
         let manager = MediaProxyManager::default();
-        assert!(manager.prepare_cenc_key(
-            vec![
-                "https://media.example.invalid/primary.mp4?token=one".to_owned(),
-                "https://media.example.invalid/backup.mp4?token=two".to_owned(),
-            ],
-            Zeroizing::new([0x5a; 16]),
-        ));
+        assert_eq!(
+            manager.register_cenc_key(
+                vec![
+                    "https://media.example.invalid/ep1_1080.mp4?token=one".to_owned(),
+                    "https://media.example.invalid/ep1_1080_bak.mp4?token=two".to_owned(),
+                ],
+                Zeroizing::new([0x5a; 16]),
+            ),
+            2
+        );
+        assert_eq!(
+            manager.register_cenc_key(
+                vec!["https://media.example.invalid/ep1_720.mp4?token=three".to_owned()],
+                Zeroizing::new([0x33; 16]),
+            ),
+            1
+        );
         assert_eq!(
             *manager
-                .resolve_cenc_key("https://media.example.invalid/primary.mp4?token=one")
-                .unwrap()
+                .resolve_cenc_key("https://media.example.invalid/ep1_1080_bak.mp4?token=two")
                 .unwrap(),
             [0x5a; 16]
         );
         assert_eq!(
             *manager
-                .resolve_cenc_key("https://media.example.invalid/backup.mp4?token=two")
-                .unwrap()
-                .unwrap(),
-            [0x5a; 16]
-        );
-        assert!(!manager.stop());
-        assert_eq!(
-            *manager
-                .resolve_cenc_key("https://media.example.invalid/backup.mp4?token=two")
-                .unwrap()
-                .unwrap(),
-            [0x5a; 16]
-        );
-        manager.clear_pending_cenc_key();
-        assert!(
-            manager
-                .resolve_cenc_key("https://media.example.invalid/primary.mp4?token=one")
-                .unwrap()
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn mismatched_url_fails_closed_without_discarding_the_selected_key() {
-        let manager = MediaProxyManager::default();
-        assert!(manager.prepare_cenc_key(
-            vec!["https://media.example.invalid/selected.mp4".to_owned()],
-            Zeroizing::new([0x33; 16]),
-        ));
-        assert!(matches!(
-            manager.resolve_cenc_key("https://media.example.invalid/other.mp4"),
-            Err(MediaProxyError::CencKeyMismatch)
-        ));
-        assert_eq!(
-            *manager
-                .resolve_cenc_key("https://media.example.invalid/selected.mp4")
-                .unwrap()
+                .resolve_cenc_key("https://media.example.invalid/ep1_720.mp4?token=three")
                 .unwrap(),
             [0x33; 16]
+        );
+        assert!(
+            manager
+                .resolve_cenc_key("https://media.example.invalid/plain.mp4")
+                .is_none()
+        );
+        manager.clear_all_cenc_keys();
+        assert!(
+            manager
+                .resolve_cenc_key("https://media.example.invalid/ep1_720.mp4?token=three")
+                .is_none()
         );
     }
 
