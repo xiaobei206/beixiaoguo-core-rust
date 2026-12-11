@@ -143,11 +143,8 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
                         Some(frames) => required_dpb = required_dpb.max(frames),
                         None => malformed_vps = true,
                     }
-                    if let Some(offset) = rbsp_byte_offset(nal, 15) {
-                        parameter_set_offsets.push(nal_start.checked_add(offset)?);
-                    } else {
-                        return None;
-                    }
+                    let offset = rbsp_byte_offset(nal, 15)?;
+                    parameter_set_offsets.push(nal_start.checked_add(offset)?);
                 }
                 33 => {
                     has_sps = true;
