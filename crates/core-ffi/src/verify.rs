@@ -91,7 +91,11 @@ pub fn verify_m7(directory: &Path) -> Result<(), Box<dyn std::error::Error>> {
                 .ok_or_else(|| io::Error::other("M7 method name is not a string"))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    if expected.as_slice() != public_mobile_operations() {
+    // M7 is a pinned historical baseline. New releases may extend the public
+    // mobile API; every method in the M7 contract must remain available, while
+    // the current complete inventory is checked by core-ffi's own contract test.
+    let actual = public_mobile_operations();
+    if expected.iter().any(|method| !actual.contains(method)) {
         return Err(io::Error::other("M7 public mobile method inventory mismatch").into());
     }
 
