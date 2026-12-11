@@ -70,85 +70,88 @@ pub fn parse_sinf(bytes: &[u8], limits: &MediaLimits) -> Result<CencProtectionIn
     }
     let mut original_format = [0u8; 4];
     original_format.copy_from_slice(frma_payload);
-
     let schm = find_box(&tree, *b"schm").ok_or(MediaError::InvalidBox("missing schm box"))?;
     let schm_payload = payload(bytes, schm)?;
-    if schm_payload.len() != 12 || schm_payload[0] != 0 || read_u24(&schm_payload[1..4])? != 0 {
+    if schm_payload.len() < 12 || schm_payload[0] != 0 {
+        return Err(MediaError::InvalidBox("invalid schm full-box header"));
+    }
+    let schm_flags = read_u24(&schm_payload[1..4])?;
+    if schm_flags & !1 != 0
+        || (schm_flags & 1 == 0 && schm_payload.len() != 12)
+        || (schm_flags & 1 != 0
+            && (schm_payload.len() <= 12
+                || schm_payload.last() != Some(&0)
+                || schm_payload[12..schm_payload.len() - 1].contains(&0)))
+    {
         return Err(MediaError::InvalidBox("invalid schm full-box header"));
     }
     let mut scheme_type = [0u8; 4];
     scheme_type.copy_from_slice(&schm_payload[4..8]);
     if scheme_type != *b"cenc" {
-        return Err(MediaError::InvalidBox(
-            "only cenc AES-CTR scheme is supported",
-        ));
+        return Err(MediaError::InvalidBox("only cenc AES-CTR scheme is supported"));
     }
     let scheme_version = read_u32(&schm_payload[8..12])?;
 
+    // FullBox('tenc'): offsets include both reserved/pattern bytes. The
+    // protected flag, IV size, KID and optional constant IV start at 6, 7, 8, 24.
     let tenc = find_box(&tree, *b"tenc").ok_or(MediaError::InvalidBox("missing tenc box"))?;
     let tenc_payload = payload(bytes, tenc)?;
-    if tenc_payload.len() < 23 || tenc_payload[0] > 1 || read_u24(&tenc_payload[1..4])? != 0 {
+    if tenc_payload.len() < 24 || tenc_payload[0] > 1 || read_u24(&tenc_payload[1..4])? != 0 {
         return Err(MediaError::InvalidBox("invalid tenc full-box header"));
     }
+    if tenc_payload[4] != 0 {
+        return Err(MediaError::InvalidBox("non-zero tenc reserved byte"));
+    }
     let version = tenc_payload[0];
-    let pattern = tenc_payload[4];
+    let pattern = tenc_payload[5];
     let (crypt_byte_block, skip_byte_block) = if version == 0 {
         if pattern != 0 {
-            return Err(MediaError::InvalidBox("non-zero tenc reserved byte"));
+            return Err(MediaError::InvalidBox("non-zero tenc version-0 reserved byte"));
         }
         (0, 0)
     } else {
         (pattern >> 4, pattern & 0x0f)
     };
     if crypt_byte_block != 0 || skip_byte_block != 0 {
-        return Err(MediaError::InvalidBox(
-            "cenc must not use a crypt/skip pattern",
-        ));
+        return Err(MediaError::InvalidBox("cenc must not use a crypt/skip pattern"));
     }
-    let is_protected = match tenc_payload[5] {
+    let is_protected = match tenc_payload[6] {
         0 => false,
         1 => true,
         _ => return Err(MediaError::InvalidBox("invalid tenc isProtected value")),
     };
-    let default_iv_size = tenc_payload[6];
+    let default_iv_size = tenc_payload[7];
     let mut default_kid = [0u8; 16];
-    default_kid.copy_from_slice(&tenc_payload[7..23]);
+    default_kid.copy_from_slice(&tenc_payload[8..24]);
     let constant_iv = if !is_protected {
-        if default_iv_size != 0 || tenc_payload.len() != 23 {
+        if default_iv_size != 0 || tenc_payload.len() != 24 {
             return Err(MediaError::InvalidBox("invalid unprotected tenc fields"));
         }
         None
     } else {
         match default_iv_size {
             8 | 16 => {
-                if tenc_payload.len() != 23 {
+                if tenc_payload.len() != 24 {
                     return Err(MediaError::InvalidBox("unexpected tenc constant IV"));
                 }
                 None
             }
             0 => {
-                if tenc_payload.len() < 24 {
+                if tenc_payload.len() < 25 {
                     return Err(MediaError::InvalidBox("missing tenc constant IV size"));
                 }
-                let size = usize::from(tenc_payload[23]);
-                if !matches!(size, 8 | 16) || tenc_payload.len() != 24 + size {
+                let size = usize::from(tenc_payload[24]);
+                if !matches!(size, 8 | 16) || tenc_payload.len() != 25 + size {
                     return Err(MediaError::InvalidBox("invalid tenc constant IV"));
                 }
-                Some(tenc_payload[24..].to_vec())
+                Some(tenc_payload[25..].to_vec())
             }
             _ => return Err(MediaError::InvalidBox("invalid default IV size")),
         }
     };
     Ok(CencProtectionInfo {
-        original_format,
-        scheme_type,
-        scheme_version,
-        is_protected,
-        default_iv_size,
-        default_kid,
-        crypt_byte_block,
-        skip_byte_block,
-        constant_iv,
+        original_format, scheme_type, scheme_version, is_protected, default_iv_size,
+        default_kid, crypt_byte_block, skip_byte_block, constant_iv,
     })
 }
 
@@ -223,6 +226,48 @@ pub fn parse_senc(
         return Err(MediaError::InvalidBox("trailing senc bytes"));
     }
     Ok(entries)
+}
+
+/// Parses one sample's auxiliary encryption record described by ISO/IEC 23001-7 saiz/saio.
+pub fn parse_sample_aux_encryption(
+    record: &[u8],
+    protection: &CencProtectionInfo,
+) -> Result<SampleEncryptionEntry, MediaError> {
+    if !protection.is_protected {
+        if !record.is_empty() {
+            return Err(MediaError::InvalidBox("unexpected aux bytes for clear track"));
+        }
+        return Ok(SampleEncryptionEntry { iv: Vec::new(), subsamples: Vec::new() });
+    }
+    let mut cursor = 0usize;
+    let iv = if protection.default_iv_size != 0 {
+        take(record, &mut cursor, usize::from(protection.default_iv_size))?.to_vec()
+    } else {
+        protection.constant_iv.clone()
+            .ok_or(MediaError::InvalidBox("protected aux sample has no IV source"))?
+    };
+    let mut subsamples = Vec::new();
+    if cursor < record.len() {
+        let count = usize::from(read_u16(take(record, &mut cursor, 2)?)?);
+        if count > MAX_CENC_SUBSAMPLES_PER_SAMPLE {
+            return Err(MediaError::LimitExceeded("aux subsample count"));
+        }
+        let expected = count.checked_mul(6).ok_or(MediaError::LimitExceeded("aux subsample table"))?;
+        if record.len().checked_sub(cursor) != Some(expected) {
+            return Err(MediaError::InvalidBox("invalid aux subsample table length"));
+        }
+        subsamples.reserve(count);
+        for _ in 0..count {
+            subsamples.push(SubsampleEncryption {
+                clear_bytes: read_u16(take(record, &mut cursor, 2)?)?,
+                encrypted_bytes: read_u32(take(record, &mut cursor, 4)?)?,
+            });
+        }
+    }
+    if cursor != record.len() {
+        return Err(MediaError::InvalidBox("trailing auxiliary encryption bytes"));
+    }
+    Ok(SampleEncryptionEntry { iv, subsamples })
 }
 
 /// Parses saiz, enforcing the sample cap before allocating the per-sample table.
@@ -468,7 +513,7 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 mod tests {
     use super::{
         CencProtectionInfo, SampleEncryptionEntry, SubsampleEncryption, decrypt_subsample_sample,
-        parse_saio_offsets, parse_saiz, parse_senc, parse_sinf, validate_saio_offsets,
+        parse_saio_offsets, parse_sample_aux_encryption, parse_saiz, parse_senc, parse_sinf, validate_saio_offsets,
     };
     use crate::{CencCipher, MediaError, MediaLimits};
 
@@ -487,7 +532,7 @@ mod tests {
         schm_payload.extend_from_slice(scheme);
         schm_payload.extend_from_slice(&0x0001_0000_u32.to_be_bytes());
         let schm = box_bytes(b"schm", &schm_payload);
-        let mut tenc_payload = vec![0, 0, 0, 0, 0, 1, iv_size];
+        let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 1, iv_size];
         tenc_payload.extend_from_slice(&[0x22; 16]);
         let tenc = box_bytes(b"tenc", &tenc_payload);
         let schi = box_bytes(b"schi", &tenc);
@@ -550,6 +595,37 @@ mod tests {
         };
         assert!(decrypt_subsample_sample(&key, &mut malformed, &bad_entry).is_err());
         assert_eq!(malformed, before);
+        Ok(())
+    }
+
+    #[test]
+    fn accepts_schm_scheme_uri_and_parses_auxiliary_sample_record()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let frma = box_bytes(b"frma", b"avc1");
+        let mut schm_payload = vec![0, 0, 0, 1];
+        schm_payload.extend_from_slice(b"cenc");
+        schm_payload.extend_from_slice(&0x0001_0000_u32.to_be_bytes());
+        schm_payload.extend_from_slice(b"https://example.invalid/cenc\\0");
+        let schm = box_bytes(b"schm", &schm_payload);
+        let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 1, 8];
+        tenc_payload.extend_from_slice(&[0x22; 16]);
+        let tenc = box_bytes(b"tenc", &tenc_payload);
+        let schi = box_bytes(b"schi", &tenc);
+        let mut sinf_payload = frma;
+        sinf_payload.extend_from_slice(&schm);
+        sinf_payload.extend_from_slice(&schi);
+        let info = parse_sinf(&box_bytes(b"sinf", &sinf_payload), &MediaLimits::default())?;
+        assert_eq!(info.default_iv_size, 8);
+        assert_eq!(info.default_kid, [0x22; 16]);
+        let mut record = vec![1, 2, 3, 4, 5, 6, 7, 8];
+        record.extend_from_slice(&1u16.to_be_bytes());
+        record.extend_from_slice(&4u16.to_be_bytes());
+        record.extend_from_slice(&16u32.to_be_bytes());
+        let entry = parse_sample_aux_encryption(&record, &info)?;
+        assert_eq!(entry.iv, vec![1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(entry.subsamples.len(), 1);
+        assert_eq!(entry.subsamples[0].clear_bytes, 4);
+        assert_eq!(entry.subsamples[0].encrypted_bytes, 16);
         Ok(())
     }
 
