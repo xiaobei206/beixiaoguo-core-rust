@@ -4,6 +4,7 @@
 
 pub mod mp4_cenc;
 pub mod mp4_cenc_stream;
+pub(crate) mod hevc;
 use aes::Aes128;
 use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 use std::fmt::{self, Display, Formatter};

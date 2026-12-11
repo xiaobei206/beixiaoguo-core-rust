@@ -1,11 +1,11 @@
-# ROADMAP — M0–M8 唯一里程碑基准
+# ROADMAP — M0–M9 唯一里程碑基准
 
-本文件是 M0–M8 编号、目标、允许 Crate 和退出标准的唯一真源。ROTATOR_STATE 引用本表，不得重编号、跳级或降低 KEEP。
+本文件是 M0–M9 编号、目标、允许 Crate 和退出标准的唯一真源。ROTATOR_STATE 引用本表，不得重编号、跳级或降低 KEEP。
 
 ## 共享写入白名单
 当前阶段确有必要时，可受控修改 `Cargo.toml`（只添加本阶段 crate/member/依赖）、`Cargo.lock` 和 `docs/PARITY_ACCEPTANCE.md`。其余代码严格受当前状态文件的 `allowed_crates` / `allowed_paths` 约束。治理文档的维护者授权变更不构成业务代码越界。
 
-## M0–M8 总控表
+## M0–M9 总控表
 
 | 阶段 | 允许范围 | 工作内容 | 退出验收 |
 |---|---|---|---|
@@ -18,12 +18,20 @@
 | M6 | core-runtime, rpc-http, parity-cli | 统一 Facade、生命周期、有界并发/取消、缓存/预加载、本地 HTTP RPC、Range 206 | 生命周期、并发断连、取消、资源回收和并发 Range 集成测试 |
 | M7 | core-ffi, bindings/, parity-cli | C-ABI、cbindgen、JNI、Swift/Kotlin SDK、版本/更新 Manifest 与校验、AAR/XCFramework | ABI/符号/所有权/panic 边界测试；Android AAR 与 iOS 15.0 XCFramework 构建和冒烟 |
 | M8 | 全仓受控审计 | 安全、并发、性能、依赖/license、来源权利、API/ABI、文档和 Release Candidate | P0/P1 关闭、KEEP 全覆盖、Fast/Mobile CI 精确 SHA 全绿、Release 预检通过，进入 RELEASE_CANDIDATE |
+| M9 | core-media, core-ffi | 吸收公开 HEVC/hvcC 兼容改进：解析 VPS DPB 需求，按 picture size/rate/DPB 修正过度声明的 level；清晰 MP4 与 CENC Range reader 共用等长 metadata patch | 合成 VPS/SPS、1080p 6/8 DPB、720p 7 DPB、RBSP 防竞争字节、clear/CENC MP4 Range 与 Seek 对账；不改样本/box 长度；Unsupported DRM 继续 fail closed |
 
 ## 合并后状态说明（2026-12-11）
 
 PR #13 已按维护者指令合并，main 合并 SHA 为 `3b885066ff9c74e07c70023a83501d57533da876`。该批次纳入内置 V103 signer/registration encoder 与 CENC MP4 Range proxy 集成；具体代码、CI 和能力边界见 [PARITY_ACCEPTANCE.md](PARITY_ACCEPTANCE.md) 的 PR #13 追加记录。
 
 这不改变 M0–M8 的范围定义，也不自动代表最新 SHA 已有独立 Reviewer 审批。真实受保护服务样本、目标设备音画播放、来源权利/许可证与发布资产核验仍须按 Release 状态机单独处理。本次没有 Tag、公开 Release 或 DONE 声明。
+
+## M9 — HEVC metadata compatibility upgrade（进行中）
+
+- 目标：对齐 OpenHongguo v1.0.8 的 HEVC `hvcC` level 修正要求，并吸收 lvguo-core 1.2.3 关于真实 VPS DPB 帧数与流式参数集一致性的公开行为改进；Rust 实现必须独立编写，不复制 GPL 实现。
+- 范围：`core-media` 与可选 loopback MP4 Range proxy；修正只落在 `hvcC`、VPS、SPS 的等长元数据字节，绝不改动样本载荷、box 大小或偏移。
+- 兼容：严格 CENC `build()` 保持原样；新增 clear-media metadata path 仅供已识别 MP4 使用。无 key 的受保护媒体不得当作 clear media 改写；解析失败则普通媒体回退原始 Range，带 key 的受保护媒体仍按既有 fail-closed 行为处理。
+- 验收：在 M9 精确候选 SHA 上完成 Rust Fast、Release Core SDK、Mobile Bindings CI；AUDITOR / REVIEWER 分别审查该 SHA。CI 与合成 fixtures 不等于真实服务 HEVC 样本或真机硬解验收。
 
 ## 里程碑内部工作切片规则
 

@@ -33,6 +33,14 @@ Core 返回协议结果、候选播放资源、编码/清晰度、URL/有效期�
 - `CencMp4Index` 在同一媒体源的 Range 请求间复用；`CencMp4Reader` 对读取的 sample 区域按 AES-CTR byte offset 解密并保留 clear-byte runs。支持范围限于 ISO CENC AES-CTR `cenc` 已实现布局（受支持的 `senc` 或配对 CENC `saiz/saio`）；`cbcs/cens`、`seig` overrides、constant-IV 等不支持布局 fail closed。
 - 该路径有合成 progressive/fMP4、随机 Seek、clear/encrypted region 和分块读取回归；不等于真实服务受保护样本、目标播放器、真机音画同步或性能验证。详见 [PARITY_ACCEPTANCE.md](PARITY_ACCEPTANCE.md) 的 PR #13 追加记录。
 
+### 4.2 HEVC hvcC level normalization（M9）
+
+- 对 clear `hvc1` / `hev1` sample entries 及 CENC `encv` 中 `frma` 声明为 HEVC 的条目，检查 `hvcC` 参数集数组。
+- 解析 VPS `vps_max_dec_pic_buffering_minus1`，对缺失/损坏 VPS 使用保守八帧需求；候选 level 必须同时满足 picture size、保守 60-fps picture rate、最大维度与 DPB 容量。
+- 仅当原 `general_level_idc` 高于所需 level 时，同步修正 `hvcC`、可解析的 VPS/SPS 等长字节。参数集的 RBSP 偏移必须跳过 emulation-prevention bytes；不增删任何 MP4 字节、不重写样本、不重算 chunk offset。
+- 该逻辑走现有 metadata Range patch 流程，适用于普通 MP4 和带受支持 CENC key 的 MP4。无 key 的受保护文件不做 clear-media 修正；异常/不支持格式保持原始媒体或按现有 CENC 规则 fail closed。
+- 这是容器元数据兼容修正，不是 HEVC 解码器，也不保证设备一定具备对应硬解能力。合成 CI 通过不能替代真实片源、电视芯片和目标播放器验收。
+
 ## 5. DRM 不变量
 区分内容受保护、存在受保护 stream、当前选中 stream 受保护。每个受保护 stream 必须绑定正确 KeyMaterial 上下文；不得跨 stream 随意合并不同密钥材料。密钥不进入普通 UI DTO、日志、fixture、常规缓存或持久化。无法证明一致性时返回独立候选或安全失败，不伪装成功。
 
