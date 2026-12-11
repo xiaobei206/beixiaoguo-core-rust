@@ -46,6 +46,11 @@ struct TopLevelMetadata {
     top_level_pssh_offsets: Vec<u64>,
 }
 
+struct FragmentTrackContext<'a> {
+    tracks: &'a HashMap<u32, TrackInfo>,
+    has_protected_tracks: bool,
+}
+
 struct ParsedMovieMetadata {
     tracks: HashMap<u32, TrackInfo>,
     samples: Vec<EncryptedSample>,
@@ -195,8 +200,10 @@ impl CencMp4Index {
                     &bytes,
                     cursor,
                     file_length,
-                    &tracks,
-                    has_protected_tracks,
+                    FragmentTrackContext {
+                        tracks: &tracks,
+                        has_protected_tracks,
+                    },
                     &mut samples,
                     &mut fragment_patches,
                 )?;
@@ -1281,11 +1288,14 @@ fn parse_fragment<R: Read + Seek>(
     bytes: &[u8],
     moof_offset: u64,
     file_length: u64,
-    tracks: &HashMap<u32, TrackInfo>,
-    has_protected_tracks: bool,
+    track_context: FragmentTrackContext<'_>,
     output: &mut Vec<EncryptedSample>,
     metadata_patches: &mut Vec<MetadataPatch>,
 ) -> Result<(), MediaError> {
+    let FragmentTrackContext {
+        tracks,
+        has_protected_tracks,
+    } = track_context;
     let tree = parse_box_tree(
         bytes,
         &MediaLimits {
