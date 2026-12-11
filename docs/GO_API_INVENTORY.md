@@ -193,3 +193,12 @@ The inventory count is 44 non-test Go implementation files in the requested root
 - Corrective strategy: document every listed field independently under its concrete Go type, including the exact json tag, omitempty marker, json:"-" exclusion, and fields that have no JSON tag. Do not derive one type’s mapping from a sibling type. Keep this change documentation-only and preserve the existing KEEP labels and acceptance obligations.
 - Source evidence: the rows above are checked against Go Core code/test checkpoint b4e4685d1f41246b2d418c68322853c4b88a3541 and the pinned file blobs: danmaku.go 754db1369a845a2f4294e4e55a0e1b4624ef9db1; catalog_person.go 0d5ded522cf837cdec78c108cc6f761aa7cfed08; catalog_rank.go 1d9cc55d6ff1fe18b0ff0a21c68251379913e35b; catalog_short_rank.go 73aac665e1bae5defc942599f56b4b5133ca7ed1; playback.go 2125500ebe5ee60bd1fbfe813149bcefd169a7e3.
 - Verification status: this is the developer’s proposed correction, not a closure of AUD-M0-001. An independent AUDITOR must re-check every field/tag against the pinned source and the exact committed diff; REVIEWER must then independently verify the report and applicable CI before M0 can advance.
+
+
+## Current integration status — 2026-12-11
+
+This file remains a pinned source-backed inventory of the Go Core API at the code/test checkpoint stated above. It is not a live inventory of Rust implementation status and must not be read as evidence that every mapped Rust API is still pending or already equivalent.
+
+The PR #13 merge on Rust Core `3b885066ff9c74e07c70023a83501d57533da876` adds built-in Rust V103 signing/registration-envelope paths and a bounded CENC loopback Range proxy integration. Current Rust implementation, exact-SHA CI and unsupported-format/device/live-service limitations are recorded in [PARITY_ACCEPTANCE.md](PARITY_ACCEPTANCE.md), with capability mapping in [PARITY_MATRIX.md](PARITY_MATRIX.md).
+
+This integration does not update the pinned Go source checkpoint, prove every Go KEEP behavior equivalent, close the independent `AUD-M0-001` matrix/inventory freeze review, or establish live-upstream/physical-device playback. The current source-rights and release disposition remains tracked in [RELEASE_RIGHTS_INVENTORY.md](RELEASE_RIGHTS_INVENTORY.md) and the latest append-only acceptance entry. Owner acceptance of residual rights risk is not an independent legal/redistribution clearance.

@@ -3,7 +3,7 @@
 本文件是 M0–M8 编号、目标、允许 Crate 和退出标准的唯一真源。ROTATOR_STATE 引用本表，不得重编号、跳级或降低 KEEP。
 
 ## 共享写入白名单
-当前阶段确有必要时，可受控修改 `Cargo.toml`（只添加本阶段 crate/member/依赖）、`Cargo.lock` 和 `docs/PARITY_ACCEPTANCE.md\)。其余代码严格受当前状态文件的 `allowed_crates` / `allowed_paths` 约束。治理文档的维护者授权变更不构成业务代码越界。
+当前阶段确有必要时，可受控修改 `Cargo.toml`（只添加本阶段 crate/member/依赖）、`Cargo.lock` 和 `docs/PARITY_ACCEPTANCE.md`。其余代码严格受当前状态文件的 `allowed_crates` / `allowed_paths` 约束。治理文档的维护者授权变更不构成业务代码越界。
 
 ## M0–M8 总控表
 
