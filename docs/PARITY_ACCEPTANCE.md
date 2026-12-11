@@ -558,3 +558,44 @@ These are GitHub workflow ZIP archive digests, not extracted binary content hash
 - Maintainer-provided Gemini re-review reports that all first-batch 4 P0 and 7 P1 findings are fixed, no new P0/P1 regression was found, and locked fixture hashes for `fixtures/m1`–`fixtures/m8` remain unchanged. This is the review result relayed by the maintainer; it is not a GitHub review submission authored by this Rotator node.
 - This is an append-only record for Batch 1 only. The P2 edits in the current post-M8 cleanup branch have not yet been audited or accepted by this record.
 - Verification limits: Android used an emulator; iOS used a simulator. No physical handset, live-upstream service, production signing credentials or real-world DRM playback was verified. No tag or public Release was created by PR #11.
+
+
+## PR #13 post-merge documentation reconciliation — 2026-12-11
+
+This append-only entry records the maintainer-directed merge of PR #13. It does not rewrite earlier checkpoints or retroactively upgrade an audit decision.
+
+### Identity and merge
+
+- PR: [#13 — integrate CENC media proxy and built-in V103 signing](https://github.com/xiaobei206/beixiaoguo-core-rust/pull/13).
+- Work branch: `rotator/registration-encoder-fallback-20261210`.
+- Exact final PR head exercised by candidate CI: `8bd3ca641f42aefa90409bbc4ed8271641238ac5`.
+- Base main before merge: `6cfb5565b407f86ff5cced82a3acd6b1740476d2`.
+- Merge commit and verified post-merge main SHA: `3b885066ff9c74e07c70023a83501d57533da876`.
+- GitHub reports PR #13 merged and closed. The merge was performed by explicit maintainer instruction. No separate independent AUDITOR report or independent REVIEWER decision on this exact final SHA is recorded here; do not infer one from green workflows or from the earlier audit SHA `7f86d338411cab5ef75c9daa73ba3ea733498f3d`.
+
+### Integrated changes and tests
+
+| Area | Current implementation / evidence | Boundaries |
+|---|---|---|
+| Rust V103 signer | Built-in Rust signer paths cover tested VideoTab/SingleV5/ShortRank signing cases; host signing callback is an optional override. The pinned Go oracle compares stable request/signing fields using synthetic profile/entropy inputs. | Registration/heartbeat raw gzip bytes may differ bytewise between Go and Rust; compare decoded envelope JSON and documented wire fields, not raw gzip bytes or production secrets. |
+| Registration / heartbeat encoding | Built-in Rust V103 envelope encoding is default; host registration-encoding callback may override. Candidate CI ran the pinned Go registration/heartbeat differential and M8 fixture checks. | Synthetic differential evidence only, not live service acceptance or production credential validation. |
+| CENC media path | `ResolvePlayback` derives content key for the selected protected stream, associates it with validated source URLs, and the opt-in loopback Range proxy opens bounded `CencMp4Index` / `CencMp4Reader` for classic and fragmented MP4 sources. Per-URL key retention is capped at 32 entries; key buffers use `Zeroizing` and are cleared on Close. Same-source index metadata is reused across Range requests. | Supported scope is ISO CENC AES-CTR `cenc` in implemented layouts (`senc` or supported paired CENC `saiz/saio`). `cbcs/cens`, `seig` overrides, constant-IV and other unsupported layouts are not claimed and must fail closed. No real service protected sample or player-level audiovisual test has been verified. |
+| HTTP/FFI boundary | Opt-in proxy is loopback-only and uses a capability for the native caller; upstream access uses bounded host exchange/Range operations; HEAD is metadata-only and unsuitable HEAD responses can fall back to a one-byte GET probe. JNI/Swift APIs pass optional sign/registration callbacks consistently. | Host TLS/network policy and UI/player rendering remain host responsibilities. CI does not validate every Android vendor or physical iOS/Android device. |
+| Audit remediation compatibility | Candidate includes playback-cookie/identity isolation, per-URL key retention, options naming/empty-input compatibility, content-type fallback, heartbeat recovery and error cleanup regressions covered by source tests. | Earlier Gemini review inspected a prior SHA. The current final SHA was merged at maintainer request without a new independent review submission being recorded. |
+
+### Exact candidate CI
+
+All three workflows completed successfully on exact candidate head `8bd3ca641f42aefa90409bbc4ed8271641238ac5`:
+
+- Rust Fast CI [run 48727599178](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48727599178): Format, Clippy, Build, Test, pinned Go registration/heartbeat differential, M8 fixture checks, and configured dependency/license/advisory checks passed.
+- Release Core SDK [run 48727599197](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48727599197): workspace and M1–M8 verification, ABI/header, SPDX/SBOM, package tooling, Android AAR, iOS 15 XCFramework and non-publishing candidate bundle validation passed. Publish job was skipped for the PR.
+- Mobile Bindings CI [run 48727599198](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48727599198): Android AAR + emulator/minified Release AAR smoke and iOS 15 XCFramework + simulator ABI/client-lifecycle smoke passed.
+
+Post-merge main Rust Fast CI [run 48729077524](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48729077524) completed successfully for the merge commit. Post-merge Mobile Bindings CI [run 48729077430](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48729077430) was still in progress when this entry was prepared; verify its final conclusion rather than inferring it from the PR-head run.
+
+### Release and verification limits
+
+- No tag, published GitHub Release or public SDK asset was created by PR #13.
+- Source-rights / third-party license and fixture provenance remain `OWNER-ACCEPTED UNVERIFIED`; this is an owner risk disposition, not an independent legal or source-similarity audit. Per-release source SHA, tag, build and actual asset integrity checks remain mandatory.
+- No service-provided protected media sample, live-upstream playback, physical-device audiovisual sync, universal DRM compatibility, or production performance/RSS result is claimed.
+- PR merge does not close `AUD-M0-001` matrix freeze or the remaining rights/provenance gates. Future work must read live GitHub and the latest valid `rotator-state` checkpoint rather than treating old next-task text as authoritative.

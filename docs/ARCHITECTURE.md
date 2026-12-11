@@ -25,6 +25,14 @@ core-model 不依赖其他业务 crate。core-protocol 依赖 core-model。core-
 ## 4. 运行与播放边界
 Core 返回协议结果、候选播放资源、编码/清晰度、URL/有效期、受保护状态及安全的密钥交付材料。Core 不创建播放器、不解码视频帧、不实现 UI/倍速控制。播放路线由显式状态机/策略表驱动，具有总 deadline、请求预算、可取消和可观测的诊断，不并行轰炸所有路线。
 
+### 4.1 当前签名与受保护媒体集成（PR #13，2026-12-11）
+
+- V103 签名/注册心跳编码默认由 Rust 内置实现提供；宿主签名或注册编码 callback 可作为 override。缺少必要且可用的 HTTP exchange 时返回明确错误，不伪造目录或播放成功。
+- 受保护 classic MP4 与 fragmented MP4 可经可选 loopback media proxy 请求。代理只监听 loopback，向 native caller 提供 capability，使用有界 upstream Range I/O，不把媒体持久化到磁盘。
+- Playback resolver 只为本次选中的受保护 stream 派生 content key，并绑定到验证过的来源 URL。代理最多保留 32 个 URL/key 项；AES key 使用 `Zeroizing`，Close 清理缓存，key 不通过 JSON/FFI 暴露。
+- `CencMp4Index` 在同一媒体源的 Range 请求间复用；`CencMp4Reader` 对读取的 sample 区域按 AES-CTR byte offset 解密并保留 clear-byte runs。支持范围限于 ISO CENC AES-CTR `cenc` 已实现布局（受支持的 `senc` 或配对 CENC `saiz/saio`）；`cbcs/cens`、`seig` overrides、constant-IV 等不支持布局 fail closed。
+- 该路径有合成 progressive/fMP4、随机 Seek、clear/encrypted region 和分块读取回归；不等于真实服务受保护样本、目标播放器、真机音画同步或性能验证。详见 [PARITY_ACCEPTANCE.md](PARITY_ACCEPTANCE.md) 的 PR #13 追加记录。
+
 ## 5. DRM 不变量
 区分内容受保护、存在受保护 stream、当前选中 stream 受保护。每个受保护 stream 必须绑定正确 KeyMaterial 上下文；不得跨 stream 随意合并不同密钥材料。密钥不进入普通 UI DTO、日志、fixture、常规缓存或持久化。无法证明一致性时返回独立候选或安全失败，不伪装成功。
 

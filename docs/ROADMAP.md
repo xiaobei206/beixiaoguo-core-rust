@@ -19,6 +19,12 @@
 | M7 | core-ffi, bindings/, parity-cli | C-ABI、cbindgen、JNI、Swift/Kotlin SDK、版本/更新 Manifest 与校验、AAR/XCFramework | ABI/符号/所有权/panic 边界测试；Android AAR 与 iOS 15.0 XCFramework 构建和冒烟 |
 | M8 | 全仓受控审计 | 安全、并发、性能、依赖/license、来源权利、API/ABI、文档和 Release Candidate | P0/P1 关闭、KEEP 全覆盖、Fast/Mobile CI 精确 SHA 全绿、Release 预检通过，进入 RELEASE_CANDIDATE |
 
+## 合并后状态说明（2026-12-11）
+
+PR #13 已按维护者指令合并，main 合并 SHA 为 `3b885066ff9c74e07c70023a83501d57533da876`。该批次纳入内置 V103 signer/registration encoder 与 CENC MP4 Range proxy 集成；具体代码、CI 和能力边界见 [PARITY_ACCEPTANCE.md](PARITY_ACCEPTANCE.md) 的 PR #13 追加记录。
+
+这不改变 M0–M8 的范围定义，也不自动代表最新 SHA 已有独立 Reviewer 审批。真实受保护服务样本、目标设备音画播放、来源权利/许可证与发布资产核验仍须按 Release 状态机单独处理。本次没有 Tag、公开 Release 或 DONE 声明。
+
 ## 里程碑内部工作切片规则
 
 1. M4A–M4E 是 M4 的内部验收分解，不是五个独立 work item、分支、PR 或会话接力。DEVELOPER 应在一个 M4 工作项内完成所有适用切片，再提交一个完整候选；只有发现真实独立阻塞或授权路径变更时，才可拆成新的 work item，并保留原 failure_group_id。
@@ -29,7 +35,7 @@
    - **M4C**：通用路线顺序、每路线尝试上限、单一不可重置请求预算、响应体上限、错误分类、降级条件和诊断；认证/限流/服务端/超时/取消等终止性错误不得静默降级。
    - **M4D**：V103 VideoTab、SingleV5、DynamicV5、MultiV5、NoSceneMultiV5、Legacy 请求方法、路径、Query、Gzip body、headers、origin failover 和 fallback URL；必须验证与 M2 签名器/Transport 的真实接线，无可验证签名后端时 Legacy 禁用。
    - **M4E**：脱敏 Golden/Fake Transport 覆盖真实 adapter → resolver → parser → selection → diagnostics；执行 `parity-cli verify-m4`、全 KEEP 对账和精确候选 SHA CI。
-4. 当前 M4 候选的已有实现只算代码进度，不自动构成 M4D/M4E 完成。仍须逐项核对 PM-PLAYBACK-023、PM-PLAYBACK-024/030、PM-IDENTITY-025 及 M3 验收账本同步。
+4. M4A–M4E 是稳定的验收分解，不是当前工作指针。是否完成须看 `PARITY_ACCEPTANCE.md` 中带精确 SHA、CI 与角色结论的记录；历史账本中的“当前 M4 候选”只描述当时的状态，不能作为今天的 next task。
 
 ## 统一退出条件
 
