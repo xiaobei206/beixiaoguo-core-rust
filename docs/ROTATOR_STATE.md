@@ -28837,3 +28837,27 @@ Mobile Bindings CI has now completed successfully on exact PR HEAD `7f86d338411c
   - [Mobile Bindings CI 48723308101](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48723308101): success.
 - PR #13 remains open and unmerged. No tag/Release/public package publish. No real protected service fixture or physical-device audiovisual acceptance is claimed.
 - Next gate is independent human audit and then live/physical test with a real protected media sample; do not merge/release without explicit authorization.
+
+
+---
+
+## Live reconciliation — PR #13 merge and development-doc synchronization — 2026-12-11
+
+- Live GitHub verification supersedes the older PR #13 checkpoints below that describe the PR as open/unmerged. Those entries remain append-only historical observations; they are not the current repository state.
+- PR #13 is **MERGED**. Merge commit / verified `main` HEAD immediately after merge: `3b885066ff9c74e07c70023a83501d57533da876`.
+- Post-merge exact merge-SHA workflows:
+  - Rust Fast CI [48729077524](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48729077524): completed/success.
+  - Mobile Bindings CI [48729077430](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48729077430): completed/success, Android AAR and iOS 15 XCFramework/simulator lifecycle smoke.
+- PR #14, `docs: reconcile development docs after PR #13 merge`, is **MERGED**. Documentation branch: `docs/main-docs-reconciliation-20261211`. Final PR head: `d01f3b1eec3d67fe38b6f011e19b33ddfaf910d9`. Squash merge commit / current verified `main` HEAD at this checkpoint: `8db632bf8d9bf5ac39e5dc3d290a1d6059c2538e`.
+- The PR #14 merge tree `9dd5d178e655fe9f035b1a14048aa7bf60e4c857` is identical to the exact PR head tree; no post-review tree delta was introduced by the merge.
+- PR #14 changed only 12 documentation files: root README, bindings README, Android README, iOS README, ARCHITECTURE, GO_API_INVENTORY, GPT_HANDOFF_PROMPT, PARITY_ACCEPTANCE, PARITY_MATRIX, RELEASE_RIGHTS_INVENTORY, ROADMAP and TECH_REFERENCE. No Rust production code, tests, fixtures, Cargo manifests/lockfile, CI workflow or release asset was changed.
+- All three exact PR-head workflows passed on `d01f3b1eec3d67fe38b6f011e19b33ddfaf910d9`:
+  - Rust Fast CI [48730010755](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48730010755): completed/success.
+  - Release Core SDK [48730010846](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48730010846): completed/success; Android AAR, iOS 15 XCFramework, non-publishing release-bundle validation all passed. Publish job skipped as expected.
+  - Mobile Bindings CI [48730010815](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48730010815): completed/success; Android emulator/Release AAR and iOS simulator smoke passed.
+- PR #14 updates the development overview and architecture for built-in V103 signing/registration encoding and CENC loopback Range proxy; corrects the stale fixed M4/PR #4 handoff; maps RU-001–RU-006 to actual accepted evidence; appends the PR #13 merge/CI/boundary record; clarifies Android/iOS platform integration docs, pinned Go inventory scope, Roadmap whitelist syntax, and zeroize dependency evidence.
+- Accuracy boundaries remain: the PR #13 final exact SHA was merged at the maintainer's direction without a new independent AUDITOR/REVIEWER record being made for that final SHA; CI success is not that review. No real target-service protected-media sample, live-upstream playback, physical-device audiovisual synchronization, universal DRM compatibility or production performance/RSS is claimed.
+- Release boundary remains unchanged: no Tag or public GitHub Release was created by PR #13 or PR #14. Source/fixture provenance and third-party rights remain owner-accepted but unverified; published-asset SHA-256 checks and per-release authorization remain required.
+- Current completed task: PR #13 merge verification and PR #14 development-document reconciliation/merge. Continue only from the live GitHub main/state facts and the current user instruction; do not revive the historical PR #13 "open/unmerged" next-task notes.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
