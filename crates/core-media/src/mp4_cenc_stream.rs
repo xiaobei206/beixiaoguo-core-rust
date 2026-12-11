@@ -34,6 +34,19 @@ struct MetadataPatch {
     bytes: [u8; 4],
 }
 
+struct TopLevelMetadata {
+    moov_offset: u64,
+    moov_bytes: Vec<u8>,
+    media_ranges: Vec<std::ops::Range<u64>>,
+    metadata_patches: Vec<MetadataPatch>,
+}
+
+struct ParsedMovieMetadata {
+    tracks: HashMap<u32, TrackInfo>,
+    samples: Vec<EncryptedSample>,
+    metadata_patches: Vec<MetadataPatch>,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct BoxHeader {
     kind: [u8; 4],
@@ -108,8 +121,12 @@ impl<R: Read + Seek> CencMp4Reader<R> {
             return Err(MediaError::InvalidBox("media source is too short for MP4"));
         }
 
-        let (moov_offset, moov_bytes, mdat_ranges, mut metadata_patches) =
-            scan_top_level_metadata(&mut source, file_length)?;
+        let TopLevelMetadata {
+            moov_offset,
+            moov_bytes,
+            media_ranges: mdat_ranges,
+            mut metadata_patches,
+        } = scan_top_level_metadata(&mut source, file_length)?;
         let moov_tree = parse_box_tree(
             &moov_bytes,
             &MediaLimits {
@@ -121,8 +138,11 @@ impl<R: Read + Seek> CencMp4Reader<R> {
             return Err(MediaError::InvalidBox("expected one moov box"));
         }
 
-        let (tracks, mut samples, mut moov_patches) =
-            parse_movie_metadata(&moov_bytes, &moov_tree[0], moov_offset, file_length)?;
+        let ParsedMovieMetadata {
+            tracks,
+            mut samples,
+            metadata_patches: mut moov_patches,
+        } = parse_movie_metadata(&moov_bytes, &moov_tree[0], moov_offset, file_length)?;
         metadata_patches.append(&mut moov_patches);
 
         let mut cursor = 0u64;
@@ -422,7 +442,7 @@ fn apply_metadata_patches(
 fn scan_top_level_metadata<R: Read + Seek>(
     source: &mut R,
     file_length: u64,
-) -> Result<(u64, Vec<u8>, Vec<std::ops::Range<u64>>, Vec<MetadataPatch>), MediaError> {
+) -> Result<TopLevelMetadata, MediaError> {
     let mut cursor = 0u64;
     let mut moov = None;
     let mut media_ranges = Vec::new();
@@ -471,7 +491,12 @@ fn scan_top_level_metadata<R: Read + Seek>(
     if media_ranges.is_empty() {
         return Err(MediaError::InvalidBox("MP4 has no media data box"));
     }
-    Ok((moov_offset, moov_bytes, media_ranges, metadata_patches))
+    Ok(TopLevelMetadata {
+        moov_offset,
+        moov_bytes,
+        media_ranges,
+        metadata_patches,
+    })
 }
 
 fn read_box_header<R: Read + Seek>(
@@ -538,14 +563,7 @@ fn parse_movie_metadata(
     moov: &crate::BoxInfo,
     moov_offset: u64,
     file_length: u64,
-) -> Result<
-    (
-        HashMap<u32, TrackInfo>,
-        Vec<EncryptedSample>,
-        Vec<MetadataPatch>,
-    ),
-    MediaError,
-> {
+) -> Result<ParsedMovieMetadata, MediaError> {
     let mut tracks = HashMap::new();
     let mut metadata_patches = Vec::new();
     for child in &moov.children {
@@ -736,7 +754,11 @@ fn parse_movie_metadata(
         }
     }
 
-    Ok((tracks, samples, metadata_patches))
+    Ok(ParsedMovieMetadata {
+        tracks,
+        samples,
+        metadata_patches,
+    })
 }
 
 fn parse_track(
