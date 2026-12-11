@@ -313,6 +313,32 @@ impl PlaybackDerivedKey {
     pub fn version(&self) -> String {
         self.version.clone()
     }
+
+    /// Returns the derived AES-128 key in zeroizing binary storage.
+    /// Callers must never log, serialize, or persist this value.
+    pub fn aes128_key(&self) -> Result<Zeroizing<[u8; 16]>, PlaybackError> {
+        let encoded = self.hex.as_bytes();
+        if encoded.len() != 32 {
+            return Err(PlaybackError::InvalidKeyMaterial);
+        }
+        let mut key = [0u8; 16];
+        for (index, pair) in encoded.chunks_exact(2).enumerate() {
+            let high = match pair[0] {
+                b'0'..=b'9' => pair[0] - b'0',
+                b'a'..=b'f' => pair[0] - b'a' + 10,
+                b'A'..=b'F' => pair[0] - b'A' + 10,
+                _ => return Err(PlaybackError::InvalidKeyMaterial),
+            };
+            let low = match pair[1] {
+                b'0'..=b'9' => pair[1] - b'0',
+                b'a'..=b'f' => pair[1] - b'a' + 10,
+                b'A'..=b'F' => pair[1] - b'A' + 10,
+                _ => return Err(PlaybackError::InvalidKeyMaterial),
+            };
+            key[index] = (high << 4) | low;
+        }
+        Ok(Zeroizing::new(key))
+    }
 }
 
 impl Display for PlaybackDerivedKey {
@@ -2197,5 +2223,73 @@ mod tests {
             "backup_url_1": "javascript:alert(1)"
         });
         assert!(super::first_valid_url(&oversized, &["main_url", "backup_url_1"]).is_empty());
+    }
+}
+
+
+#[cfg(test)]
+mod playback_derived_key_export_tests {
+    use super::{PlaybackDerivedKey, PlaybackError};
+
+    #[test]
+    fn derived_key_is_exported_as_a_zeroizing_aes128_array() {
+        let derived = PlaybackDerivedKey {
+            hex: "00112233445566778899aabbccddeeff".to_owned(),
+            version: "test".to_owned(),
+        };
+        let key = derived.aes128_key().unwrap();
+        assert_eq!(*key, [
+            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+            0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+        ]);
+    }
+
+    #[test]
+    fn derived_key_rejects_non_aes128_material() {
+        let short = PlaybackDerivedKey {
+            hex: "0011".to_owned(),
+            version: "test".to_owned(),
+        };
+        assert!(matches!(short.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+
+        let malformed = PlaybackDerivedKey {
+            hex: "00112233445566778899aabbccddeefg".to_owned(),
+            version: "test".to_owned(),
+        };
+        assert!(matches!(malformed.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+    }
+}
+
+
+#[cfg(test)]
+mod playback_derived_key_export_tests {
+    use super::{PlaybackDerivedKey, PlaybackError};
+
+    #[test]
+    fn derived_key_is_exported_as_a_zeroizing_aes128_array() {
+        let derived = PlaybackDerivedKey {
+            hex: "00112233445566778899aabbccddeeff".to_owned(),
+            version: "test".to_owned(),
+        };
+        let key = derived.aes128_key().unwrap();
+        assert_eq!(*key, [
+            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+            0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+        ]);
+    }
+
+    #[test]
+    fn derived_key_rejects_non_aes128_material() {
+        let short = PlaybackDerivedKey {
+            hex: "0011".to_owned(),
+            version: "test".to_owned(),
+        };
+        assert!(matches!(short.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+
+        let malformed = PlaybackDerivedKey {
+            hex: "00112233445566778899aabbccddeefg".to_owned(),
+            version: "test".to_owned(),
+        };
+        assert!(matches!(malformed.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
     }
 }

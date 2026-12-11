@@ -15,6 +15,8 @@ use core_runtime::protocol::{
 };
 use core_runtime::{OperationContext, Runtime, RuntimeLimits};
 use rpc_http::{MediaHandle, MediaSource, RpcError, RpcServer, RpcServerOptions};
+use core_media::mp4_cenc_stream::CencMp4Reader;
+use zeroize::Zeroizing;
 
 const MEDIA_ID: &str = "stream";
 const MAX_URL_BYTES: usize = 8192;
@@ -27,6 +29,7 @@ const MAX_TIMEOUT_MS: u64 = 300_000;
 pub(crate) enum MediaProxyError {
     InvalidUrl,
     AlreadyRunning,
+    CencKeyMismatch,
     Startup,
 }
 impl MediaProxyError {
@@ -34,6 +37,7 @@ impl MediaProxyError {
         match self {
             Self::InvalidUrl => "invalid_argument",
             Self::AlreadyRunning => "already_running",
+            Self::CencKeyMismatch => "cenc_key_mismatch",
             Self::Startup => "media_proxy_start_failed",
         }
     }
@@ -43,6 +47,7 @@ impl MediaProxyError {
                 "Media proxy requires a valid HTTPS URL without user-info or a fragment."
             }
             Self::AlreadyRunning => "A media proxy is already active for this client.",
+            Self::CencKeyMismatch => "The requested media URL does not match the protected playback selection.",
             Self::Startup => "The media proxy could not be started.",
         }
     }
@@ -56,6 +61,12 @@ pub(crate) struct MediaProxyInfo {
 #[derive(Default)]
 pub(crate) struct MediaProxyManager {
     session: Mutex<Option<ProxySession>>,
+    pending_cenc_key: Mutex<Option<PendingCencKey>>,
+}
+
+struct PendingCencKey {
+    source_urls: Vec<String>,
+    key: Zeroizing<[u8; 16]>,
 }
 struct ProxySession {
     stop: Arc<AtomicBool>,
@@ -64,6 +75,48 @@ struct ProxySession {
 }
 
 impl MediaProxyManager {
+    /// Arms one short-lived CENC key for the exact selected playback URL(s).
+    /// The key never crosses the JSON or native ABI boundary.
+    pub(crate) fn prepare_cenc_key(
+        &self,
+        source_urls: Vec<String>,
+        key: Zeroizing<[u8; 16]>,
+    ) -> bool {
+        let mut accepted = source_urls
+            .into_iter()
+            .filter(|url| valid_upstream_https_url(url))
+            .collect::<Vec<_>>();
+        accepted.sort();
+        accepted.dedup();
+        if accepted.is_empty() {
+            self.clear_pending_cenc_key();
+            return false;
+        }
+        *lock_unpoison(&self.pending_cenc_key) = Some(PendingCencKey {
+            source_urls: accepted,
+            key,
+        });
+        true
+    }
+
+    pub(crate) fn clear_pending_cenc_key(&self) {
+        let _ = lock_unpoison(&self.pending_cenc_key).take();
+    }
+
+    fn take_pending_cenc_key(
+        &self,
+        upstream_url: &str,
+    ) -> Result<Option<Zeroizing<[u8; 16]>>, MediaProxyError> {
+        let Some(pending) = lock_unpoison(&self.pending_cenc_key).take() else {
+            return Ok(None);
+        };
+        if pending.source_urls.iter().any(|url| url == upstream_url) {
+            Ok(Some(pending.key))
+        } else {
+            Err(MediaProxyError::CencKeyMismatch)
+        }
+    }
+
     pub(crate) fn start(
         &self,
         upstream_url: &str,
@@ -91,6 +144,10 @@ impl MediaProxyManager {
             }
         }
 
+        // A prepared key is one-shot and URL-bound. A mismatched start consumes
+        // and zeroizes it rather than leaving stale sensitive material armed.
+        let cenc_key = self.take_pending_cenc_key(upstream_url)?;
+
         let address: SocketAddr = "127.0.0.1:0"
             .parse()
             .map_err(|_| MediaProxyError::Startup)?;
@@ -114,6 +171,7 @@ impl MediaProxyManager {
             )),
             upstream_url: upstream_url.to_owned(),
             timeout_ms,
+            cenc_key,
         });
         let worker = thread::Builder::new()
             .name("bxg-media-proxy".to_owned())
@@ -132,7 +190,9 @@ impl MediaProxyManager {
 
     /// Requests prompt stop and never waits on a host callback that has not drained.
     pub(crate) fn stop(&self) -> bool {
-        let Some(session) = lock_unpoison(&self.session).take() else {
+        let session = lock_unpoison(&self.session).take();
+        self.clear_pending_cenc_key();
+        let Some(session) = session else {
             return false;
         };
         session.stop.store(true, Ordering::Release);
@@ -179,6 +239,7 @@ struct HostMediaSource {
     transport: Arc<super::host::CallbackRoundTripper>,
     upstream_url: String,
     timeout_ms: Arc<AtomicU64>,
+    cenc_key: Option<Zeroizing<[u8; 16]>>,
 }
 
 impl HostMediaSource {
@@ -256,18 +317,49 @@ impl MediaSource for HostMediaSource {
         if length == 0 || length > MAX_MEDIA_BYTES {
             return Err(RpcError::InvalidRequest);
         }
+        let range_reader = HostRangeReader {
+            transport: Arc::clone(&self.transport),
+            upstream_url: self.upstream_url.clone(),
+            timeout_ms: Arc::clone(&self.timeout_ms),
+            cancellation: context.cancellation_token().clone(),
+            length,
+            position: 0,
+        };
+        let reader = match self.cenc_key.as_ref() {
+            Some(key) => ProxyMediaReader::Cenc(
+                CencMp4Reader::new(range_reader, &**key)
+                    .map_err(|_| RpcError::InvalidRequest)?,
+            ),
+            None => ProxyMediaReader::Range(range_reader),
+        };
         Ok(MediaHandle {
-            reader: Box::new(HostRangeReader {
-                transport: Arc::clone(&self.transport),
-                upstream_url: self.upstream_url.clone(),
-                timeout_ms: Arc::clone(&self.timeout_ms),
-                cancellation: context.cancellation_token().clone(),
-                length,
-                position: 0,
-            }),
+            reader: Box::new(reader),
             length,
             content_type,
         })
+    }
+}
+
+enum ProxyMediaReader<R> {
+    Range(R),
+    Cenc(CencMp4Reader<R>),
+}
+
+impl<R: Read + Seek> Read for ProxyMediaReader<R> {
+    fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Self::Range(reader) => reader.read(output),
+            Self::Cenc(reader) => reader.read(output),
+        }
+    }
+}
+
+impl<R: Read + Seek> Seek for ProxyMediaReader<R> {
+    fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
+        match self {
+            Self::Range(reader) => reader.seek(from),
+            Self::Cenc(reader) => reader.seek(from),
+        }
     }
 }
 
@@ -507,7 +599,10 @@ fn valid_upstream_https_url(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_content_range, valid_upstream_https_url};
+    use super::{
+        MediaProxyError, MediaProxyManager, parse_content_range, valid_upstream_https_url,
+    };
+    use zeroize::Zeroizing;
 
     #[test]
     fn upstream_url_policy_rejects_credentials_fragments_and_non_https() {
@@ -525,6 +620,41 @@ mod tests {
         ] {
             assert!(!valid_upstream_https_url(invalid), "{invalid}");
         }
+    }
+
+    #[test]
+    fn prepared_cenc_key_is_one_shot_and_bound_to_the_selected_url() {
+        let manager = MediaProxyManager::default();
+        assert!(manager.prepare_cenc_key(
+            vec!["https://media.example.invalid/a.mp4?token=one".to_owned()],
+            Zeroizing::new([0x5a; 16]),
+        ));
+        let key = manager
+            .take_pending_cenc_key("https://media.example.invalid/a.mp4?token=one")
+            .unwrap()
+            .unwrap();
+        assert_eq!(*key, [0x5a; 16]);
+        assert!(manager
+            .take_pending_cenc_key("https://media.example.invalid/a.mp4?token=one")
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn cenc_key_mismatch_consumes_the_key_instead_of_falling_back_to_raw_bytes() {
+        let manager = MediaProxyManager::default();
+        assert!(manager.prepare_cenc_key(
+            vec!["https://media.example.invalid/selected.mp4".to_owned()],
+            Zeroizing::new([0x33; 16]),
+        ));
+        assert!(matches!(
+            manager.take_pending_cenc_key("https://media.example.invalid/other.mp4"),
+            Err(MediaProxyError::CencKeyMismatch)
+        ));
+        assert!(manager
+            .take_pending_cenc_key("https://media.example.invalid/selected.mp4")
+            .unwrap()
+            .is_none());
     }
 
     #[test]

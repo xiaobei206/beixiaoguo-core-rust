@@ -10,6 +10,7 @@ description = "C ABI and mobile facade for Beixiaoguo Core."
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+core-media = { path = "../core-media" }
 core-model = { path = "../core-model" }
 core-playback = { path = "../core-playback" }
 core-runtime = { path = "../core-runtime" }

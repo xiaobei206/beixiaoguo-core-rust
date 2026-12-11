@@ -1046,6 +1046,8 @@ impl Client {
     }
 
     fn resolve_playback(&self, args: &Value) -> ApiResult<Value> {
+        // A new resolution invalidates any key prepared for a previous selection.
+        self.media_proxy.clear_pending_cenc_key();
         let episode_id = Self::required_string(args, "episode_id")?;
         let options_source = Self::required_string(args, "options_json")?;
         let raw_options: Value = serde_json::from_str(&options_source).map_err(|_| {
@@ -1202,6 +1204,37 @@ impl Client {
             })?,
             None => Value::Null,
         };
+
+        // Keep the derived key private to the native proxy. It is prepared only
+        // for protected progressive MP4 streams; HLS/DASH stay on their native
+        // playback path. The proxy consumes the key once and binds it to the URL.
+        let cenc_proxy_decryption_armed = if let Some(selection) = resolved.resolution.selection.as_ref() {
+            let stream = &selection.stream;
+            if stream.protected && !stream.hls && !stream.dash {
+                let key = selection
+                    .derive_content_key()
+                    .and_then(|derived| derived.aes128_key())
+                    .map_err(|_| ApiError::new(
+                        "cenc_key_unavailable",
+                        "The selected protected stream did not provide a valid AES-128 content key.",
+                    ))?;
+                let mut source_urls = vec![stream.url.clone()];
+                if !stream.backup_url.is_empty() && stream.backup_url != stream.url {
+                    source_urls.push(stream.backup_url.clone());
+                }
+                if !self.media_proxy.prepare_cenc_key(source_urls, key) {
+                    return Err(ApiError::new(
+                        "cenc_url_unavailable",
+                        "The protected stream does not contain a valid HTTPS media URL.",
+                    ));
+                }
+                true
+            } else {
+                false
+            }
+        } else {
+            false
+        };
         let diagnostics = &resolved.resolution.diagnostics;
         let attempts = diagnostics
             .attempts
@@ -1244,7 +1277,8 @@ impl Client {
             "protection": {
                 "contains_protected_streams": resolved.resolution.playback.as_ref().is_some_and(|p| p.contains_protected_streams()),
                 "all_streams_protected": resolved.resolution.playback.as_ref().is_some_and(|p| p.all_streams_protected()),
-                "selected_stream_protected": resolved.resolution.selection.as_ref().is_some_and(|s| s.stream.protected)
+                "selected_stream_protected": resolved.resolution.selection.as_ref().is_some_and(|s| s.stream.protected),
+                "cenc_proxy_decryption_armed": cenc_proxy_decryption_armed
             },
             "failure": failure
         }))
