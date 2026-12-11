@@ -70,9 +70,7 @@ impl core_playback::V103LegacySigner for FfiV103LegacySigner {
         let mut kept: Vec<&str> = query
             .split('&')
             .filter(|part| {
-                !part.is_empty()
-                    && !part.starts_with("ts=")
-                    && !part.starts_with("_rticket=")
+                !part.is_empty() && !part.starts_with("ts=") && !part.starts_with("_rticket=")
             })
             .collect();
         let ts_pair = format!("ts={}", now_unix_millis / 1000);
@@ -101,7 +99,6 @@ impl core_playback::V103LegacySigner for FfiV103LegacySigner {
         Ok(request)
     }
 }
-
 
 impl Client {
     pub(super) fn dispatch_typed(&self, operation: &str, args: &Value) -> Option<ApiResult<Value>> {
@@ -1701,9 +1698,8 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         }
 
         let recovery_identity = (active.device_id.clone(), active.install_id.clone());
-        let just_recovered = lock_unpoison(&self.recently_recovered_identity)
-            .as_ref()
-            == Some(&recovery_identity);
+        let just_recovered =
+            lock_unpoison(&self.recently_recovered_identity).as_ref() == Some(&recovery_identity);
         let heartbeat_due = was_registered
             && !just_recovered
             && (active.last_device_heartbeat_at == 0
