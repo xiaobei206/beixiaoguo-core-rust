@@ -17,6 +17,27 @@ independent review are required for any future minimum-SDK or ABI changes.
 CI/emulator smoke is not proof of operation on every physical device or Android
 vendor build.
 
+## Built-in V103 and protected-media proxy
+
+Rust provides the built-in V103 signing and registration/heartbeat envelope
+encoding by default; host sign and registration-encoding callbacks are optional
+overrides. The application still supplies the authorized low-level HTTP exchange
+adapter. Missing required exchange capability or callback errors must remain
+explicit failures, not success-shaped catalog/playback output.
+
+The native host may explicitly opt into the loopback-only media proxy for
+supported protected MP4 playback. It uses bounded upstream HTTP Range reads and
+streams through the Rust CENC reader without persisting media to disk. The
+per-URL AES-128 key cache is limited to 32 entries, held in zeroizing buffers,
+and cleared on client shutdown. The supported scope is ISO CENC AES-CTR
+`cenc` on implemented classic/fragmented MP4 layouts; `cbcs/cens`,
+`seig` overrides, constant-IV and unsupported layouts are not claimed and fail
+closed.
+
+Android emulator/CI tests use synthetic cases. They do not prove playback of
+real service-provided protected media, behavior on every vendor decoder, or
+physical-device audiovisual synchronization/performance.
+
 ## Release and redistribution boundary
 
 This document describes the package contract; it does not authorize publication.
