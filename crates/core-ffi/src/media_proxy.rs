@@ -175,6 +175,8 @@ impl MediaProxyManager {
             upstream_url: upstream_url.to_owned(),
             timeout_ms,
             cenc_key,
+            init_lock: Mutex::new(()),
+            cached: Mutex::new(None),
         });
         let worker = thread::Builder::new()
             .name("bxg-media-proxy".to_owned())
@@ -858,7 +860,6 @@ mod tests {
         );
     }
 
-    #[test]
     #[test]
     fn content_range_parser_checks_bounds() {
         assert_eq!(
