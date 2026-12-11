@@ -396,14 +396,24 @@ fn apply_metadata_patches(
         if overlap_start >= overlap_end {
             continue;
         }
-        let output_start = usize::try_from(overlap_start - range_start)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "metadata output offset overflow"))?;
-        let output_end = usize::try_from(overlap_end - range_start)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "metadata output offset overflow"))?;
-        let patch_start = usize::try_from(overlap_start - patch.offset)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "metadata patch offset overflow"))?;
-        let patch_end = usize::try_from(overlap_end - patch.offset)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "metadata patch offset overflow"))?;
+        let output_start = usize::try_from(overlap_start - range_start).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "metadata output offset overflow",
+            )
+        })?;
+        let output_end = usize::try_from(overlap_end - range_start).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "metadata output offset overflow",
+            )
+        })?;
+        let patch_start = usize::try_from(overlap_start - patch.offset).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "metadata patch offset overflow")
+        })?;
+        let patch_end = usize::try_from(overlap_end - patch.offset).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "metadata patch offset overflow")
+        })?;
         output[output_start..output_end].copy_from_slice(&patch.bytes[patch_start..patch_end]);
     }
     Ok(())
@@ -412,15 +422,7 @@ fn apply_metadata_patches(
 fn scan_top_level_metadata<R: Read + Seek>(
     source: &mut R,
     file_length: u64,
-) -> Result<
-    (
-        u64,
-        Vec<u8>,
-        Vec<std::ops::Range<u64>>,
-        Vec<MetadataPatch>,
-    ),
-    MediaError,
-> {
+) -> Result<(u64, Vec<u8>, Vec<std::ops::Range<u64>>, Vec<MetadataPatch>), MediaError> {
     let mut cursor = 0u64;
     let mut moov = None;
     let mut media_ranges = Vec::new();
@@ -445,12 +447,7 @@ fn scan_top_level_metadata<R: Read + Seek>(
                 }
                 moov = Some((
                     cursor,
-                    read_box_bytes(
-                        source,
-                        cursor,
-                        header,
-                        MAX_METADATA_BOX_BYTES,
-                    )?,
+                    read_box_bytes(source, cursor, header, MAX_METADATA_BOX_BYTES)?,
                 ));
             }
             b"pssh" => {
@@ -470,8 +467,7 @@ fn scan_top_level_metadata<R: Read + Seek>(
         cursor = box_end;
     }
 
-    let (moov_offset, moov_bytes) =
-        moov.ok_or(MediaError::InvalidBox("missing moov box"))?;
+    let (moov_offset, moov_bytes) = moov.ok_or(MediaError::InvalidBox("missing moov box"))?;
     if media_ranges.is_empty() {
         return Err(MediaError::InvalidBox("MP4 has no media data box"));
     }
@@ -669,12 +665,7 @@ fn parse_movie_metadata(
         let senc = unique_child(stbl, *b"senc")?.ok_or(MediaError::InvalidBox(
             "protected progressive track is missing senc",
         ))?;
-        push_relative_box_type_patch(
-            &mut metadata_patches,
-            moov_offset,
-            senc.offset,
-            *b"free",
-        )?;
+        push_relative_box_type_patch(&mut metadata_patches, moov_offset, senc.offset, *b"free")?;
         let senc_bytes = bytes
             .get(senc.offset..senc.offset + senc.size)
             .ok_or(MediaError::InvalidBox("senc outside moov"))?;
@@ -1151,12 +1142,7 @@ fn parse_fragment(
         reject_sample_group_overrides(traf)?;
         let senc = unique_child(traf, *b"senc")?
             .ok_or(MediaError::InvalidBox("protected traf is missing senc"))?;
-        push_relative_box_type_patch(
-            metadata_patches,
-            moof_offset,
-            senc.offset,
-            *b"free",
-        )?;
+        push_relative_box_type_patch(metadata_patches, moof_offset, senc.offset, *b"free")?;
         let senc_bytes = bytes
             .get(senc.offset..senc.offset + senc.size)
             .ok_or(MediaError::InvalidBox("fragment senc outside moof"))?;
