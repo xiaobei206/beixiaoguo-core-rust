@@ -74,6 +74,7 @@ dependencies = [
  "core-playback",
  "core-runtime",
  "getrandom",
+ "rpc-http",
  "serde",
  "serde_json",
  "sha2",

@@ -129,7 +129,7 @@ private func bxgSwiftHostSign(
         guard let sign = $0.callbacks.sign else {
             throw BeixiaoguoCoreError(code: "signer_unavailable", message: "No host signing override is configured.")
         }
-        try sign($1)
+        return try sign($1)
     }
 }
 @_cdecl("bxg_swift_host_registration")
