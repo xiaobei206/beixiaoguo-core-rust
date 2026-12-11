@@ -2,14 +2,16 @@
 
 The Android AAR and iOS 15 XCFramework wrap the same versioned C ABI. The plain
 constructor remains available for local profile/config inspection; network-backed
-operations require an injected host adapter. Core never fabricates catalog,
-device, signing, or playback success.
+operations require a host HTTP exchange adapter. Signing and registration/heartbeat
+encoding use built-in Rust V103 implementations unless a host override is supplied.
+Core does not fabricate catalog, device, or playback success.
 
 ## Host adapter contract
 
-BxgHostCallbacks ABI version 1 carries five callback slots: exchange, sign, and
-registration_encode are required for a fully network-capable client; cancel_all and
-close are lifecycle notifications. Each JSON callback receives UTF-8 JSON bytes plus
+BxgHostCallbacks ABI version 1 carries five callback slots: exchange is required;
+sign and registration_encode are optional overrides for the built-in Rust V103
+signing backend and registration/heartbeat encoder. cancel_all and close are
+lifecycle notifications. Each JSON callback receives UTF-8 JSON bytes plus
 bounded input/output lengths and returns a status code: 0 success, 1 unavailable,
 2 timeout, 3 canceled, 4 size limit or 5 redirect rejected; other nonzero values
 indicate transport/signing failure. Callback output is JSON, not a final catalog or
@@ -52,9 +54,9 @@ synchronously waiting for the nested operation to succeed.
 
 ## Kotlin
 
-Implement BeixiaoguoHostCallbacks with the application's authorized HTTP transport,
-signing implementation and registration-envelope encoder, then pass it when creating
-the client:
+Implement BeixiaoguoHostCallbacks with the application's authorized HTTP exchange
+transport. Supply sign and registration-envelope encoding closures only when the app
+needs to override the built-in Rust V103 implementations, then pass the adapter:
 
     val client = BeixiaoguoClient.newClient(
         deviceJSON = deviceJson,

@@ -100,7 +100,7 @@ impl Client {
         self.host.clone().ok_or_else(|| {
             ApiError::new(
                 "capability_unavailable",
-                "Network operations require the host HTTP, signing and registration adapters.",
+                "Network operations require the host HTTP exchange adapter.",
             )
         })
     }

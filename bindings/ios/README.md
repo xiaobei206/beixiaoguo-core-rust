@@ -14,7 +14,8 @@ analytics.
 
 This binding does not claim a physical-device or live-upstream playback test.
 Network-backed operations use the typed Rust catalog, device, danmaku and playback
-protocols, with low-level HTTP exchange, signing and registration-envelope encoding
-provided by the application's `BeixiaoguoHostCallbacks`. Pass those callbacks when
-constructing `BeixiaoguoClient`; without a usable host adapter, the Core reports a
-capability or adapter error rather than fabricating a successful result.
+protocols, with low-level HTTP exchange provided by the application's
+`BeixiaoguoHostCallbacks`. Signing and registration-envelope callbacks are optional
+overrides; when omitted, Rust's built-in V103 implementations are used. Without a
+usable host exchange adapter, the Core reports a capability or adapter error rather
+than fabricating a successful result.

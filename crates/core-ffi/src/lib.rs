@@ -682,6 +682,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
     let _ = client.media_proxy.stop();
+    client.media_proxy.clear_pending_cenc_key();
     client.cancel_active_playback();
     // Signal Core-owned work first; never let foreign lifecycle callbacks delay
     // cancellation of Rust operations or the start of the shared Close deadline.
