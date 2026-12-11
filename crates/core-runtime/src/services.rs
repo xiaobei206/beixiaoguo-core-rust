@@ -113,7 +113,7 @@ pub fn merge_search_suggestions(
     }
 
     // Stable sorting keeps primary-source order as the tie-breaker.
-    merged.sort_by(|left, right| right.score.cmp(&left.score));
+    merged.sort_by_key(|item| std::cmp::Reverse(item.score));
     merged.truncate(limit);
     Ok(merged)
 }
