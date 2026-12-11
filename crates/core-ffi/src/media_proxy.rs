@@ -265,18 +265,22 @@ impl HostMediaSource {
         }
         let cancellation = context.cancellation_token();
         let head = exchange_following_https_redirects(
-            &self.transport, &self.upstream_url, "HEAD", None, cancellation,
-            &self.timeout_ms, MAX_HEAD_BODY_BYTES,
+            &self.transport,
+            &self.upstream_url,
+            "HEAD",
+            None,
+            cancellation,
+            &self.timeout_ms,
+            MAX_HEAD_BODY_BYTES,
         );
         let probed = match head {
-            Ok((response, resolved_url))
-                if response.status == 200 && response.body.is_empty() =>
-            {
+            Ok((response, resolved_url)) if response.status == 200 && response.body.is_empty() => {
                 match single_header(&response.headers, "content-length")?
                     .and_then(|value| value.trim().parse::<u64>().ok())
                 {
-                    Some(length) if length > 0 && length <= MAX_MEDIA_BYTES =>
-                        Some((resolved_url, length, media_content_type(&response.headers)?)),
+                    Some(length) if length > 0 && length <= MAX_MEDIA_BYTES => {
+                        Some((resolved_url, length, media_content_type(&response.headers)?))
+                    }
                     _ => None,
                 }
             }
@@ -288,8 +292,13 @@ impl HostMediaSource {
             None => {
                 // Signed CDNs may reject HEAD or omit Content-Length.
                 let (response, resolved_url) = exchange_following_https_redirects(
-                    &self.transport, &self.upstream_url, "GET", Some((0, 0)), cancellation,
-                    &self.timeout_ms, 1,
+                    &self.transport,
+                    &self.upstream_url,
+                    "GET",
+                    Some((0, 0)),
+                    cancellation,
+                    &self.timeout_ms,
+                    1,
                 )?;
                 let content_type = media_content_type(&response.headers)?;
                 let length = if response.status == 206 {
@@ -316,7 +325,10 @@ impl HostMediaSource {
             return Err(RpcError::InvalidRequest);
         }
         let result = CachedMediaMetadata {
-            resolved_url, length, content_type, cenc_index: None,
+            resolved_url,
+            length,
+            content_type,
+            cenc_index: None,
         };
         *lock_unpoison(&self.cached) = Some(result.clone());
         Ok(result)
@@ -328,7 +340,9 @@ impl HostMediaSource {
             return Ok(metadata);
         }
         let _init = lock_unpoison(&self.init_lock);
-        metadata = lock_unpoison(&self.cached).clone().ok_or(RpcError::InvalidRequest)?;
+        metadata = lock_unpoison(&self.cached)
+            .clone()
+            .ok_or(RpcError::InvalidRequest)?;
         if metadata.cenc_index.is_some() {
             return Ok(metadata);
         }
@@ -340,9 +354,8 @@ impl HostMediaSource {
             length: metadata.length,
             position: 0,
         };
-        let index = Arc::new(
-            CencMp4Index::build(probe_reader).map_err(|_| RpcError::InvalidRequest)?,
-        );
+        let index =
+            Arc::new(CencMp4Index::build(probe_reader).map_err(|_| RpcError::InvalidRequest)?);
         if index.len() != metadata.length {
             return Err(RpcError::InvalidRequest);
         }
@@ -353,12 +366,19 @@ impl HostMediaSource {
 }
 
 impl MediaSource for HostMediaSource {
-    fn metadata(&self, media_id: &str, context: &OperationContext) -> Result<MediaMetadata, RpcError> {
+    fn metadata(
+        &self,
+        media_id: &str,
+        context: &OperationContext,
+    ) -> Result<MediaMetadata, RpcError> {
         if media_id != MEDIA_ID {
             return Err(RpcError::NotFound);
         }
         let metadata = self.probe_metadata(context)?;
-        Ok(MediaMetadata { length: metadata.length, content_type: metadata.content_type })
+        Ok(MediaMetadata {
+            length: metadata.length,
+            content_type: metadata.content_type,
+        })
     }
 
     fn open(&self, media_id: &str, context: &OperationContext) -> Result<MediaHandle, RpcError> {
@@ -423,15 +443,23 @@ fn exchange_following_https_redirects(
 ) -> Result<(HttpResponse, String), RpcError> {
     let mut current_url = initial_url.to_owned();
     for hop in 0..=5 {
-        if cancellation.is_cancelled() { return Err(RpcError::Cancelled); }
+        if cancellation.is_cancelled() {
+            return Err(RpcError::Cancelled);
+        }
         let mut headers = vec![("Accept-Encoding".to_owned(), "identity".to_owned())];
         if let Some((start, end)) = range {
             headers.push(("Range".to_owned(), format!("bytes={start}-{end}")));
         }
         let request = HttpRequest {
-            method: method.to_owned(), url: current_url.clone(), headers, body: None, signed: false,
+            method: method.to_owned(),
+            url: current_url.clone(),
+            headers,
+            body: None,
+            signed: false,
         };
-        let timeout_ms = timeout_ms_atomic.load(Ordering::Acquire).clamp(1, MAX_TIMEOUT_MS);
+        let timeout_ms = timeout_ms_atomic
+            .load(Ordering::Acquire)
+            .clamp(1, MAX_TIMEOUT_MS);
         let limits = TransportLimits {
             request_timeout_ms: timeout_ms,
             max_response_body_bytes: max_body.max(MAX_HEAD_BODY_BYTES),
@@ -440,27 +468,39 @@ fn exchange_following_https_redirects(
             max_redirects: 0,
         };
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-        let response = transport.round_trip(&request, cancellation, deadline, limits)
+        let response = transport
+            .round_trip(&request, cancellation, deadline, limits)
             .map_err(|_| RpcError::Io(io::Error::other("upstream media exchange failed")))?;
-        if cancellation.is_cancelled() { return Err(RpcError::Cancelled); }
-        if response.final_url != request.url { return Err(RpcError::InvalidRequest); }
+        if cancellation.is_cancelled() {
+            return Err(RpcError::Cancelled);
+        }
+        if response.final_url != request.url {
+            return Err(RpcError::InvalidRequest);
+        }
         if matches!(response.status, 301 | 302 | 303 | 307 | 308) {
-            if hop == 5 { return Err(RpcError::InvalidRequest); }
-            let location = single_header(&response.headers, "location")?
-                .ok_or(RpcError::InvalidRequest)?;
-            current_url = resolve_https_redirect(&current_url, location)
-                .ok_or(RpcError::InvalidRequest)?;
+            if hop == 5 {
+                return Err(RpcError::InvalidRequest);
+            }
+            let location =
+                single_header(&response.headers, "location")?.ok_or(RpcError::InvalidRequest)?;
+            current_url =
+                resolve_https_redirect(&current_url, location).ok_or(RpcError::InvalidRequest)?;
             continue;
         }
-        if response.body.len() > max_body { return Err(RpcError::InvalidRequest); }
+        if response.body.len() > max_body {
+            return Err(RpcError::InvalidRequest);
+        }
         return Ok((response, current_url));
     }
     Err(RpcError::InvalidRequest)
 }
 
 fn resolve_https_redirect(current_url: &str, location: &str) -> Option<String> {
-    if location.is_empty() || location.len() > MAX_URL_BYTES
-        || location.bytes().any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\' || byte == b'#')
+    if location.is_empty()
+        || location.len() > MAX_URL_BYTES
+        || location
+            .bytes()
+            .any(|byte| byte <= 0x20 || byte == 0x7f || byte == b'\\' || byte == b'#')
     {
         return None;
     }
@@ -480,7 +520,9 @@ fn resolve_https_redirect(current_url: &str, location: &str) -> Option<String> {
             format!("https://{authority}{path}{location}")
         } else {
             let path = suffix.split('?').next().unwrap_or("");
-            let directory = path.rsplit_once('/').map(|(base, _)| format!("{base}/"))
+            let directory = path
+                .rsplit_once('/')
+                .map(|(base, _)| format!("{base}/"))
                 .unwrap_or_else(|| "/".to_owned());
             format!("https://{authority}{directory}{location}")
         }
@@ -500,19 +542,34 @@ struct HostRangeReader {
 impl HostRangeReader {
     fn fetch(&self, start: u64, end: u64) -> io::Result<Vec<u8>> {
         if self.cancellation.is_cancelled() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "media request cancelled",
+            ));
         }
         if start > end || end >= self.length || end - start + 1 > RANGE_CHUNK_BYTES as u64 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "media range is invalid"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "media range is invalid",
+            ));
         }
         let expected = usize::try_from(end - start + 1)
             .map_err(|_| io::Error::other("media range length is invalid"))?;
         let (response, _resolved_url) = exchange_following_https_redirects(
-            &self.transport, &self.upstream_url, "GET", Some((start, end)),
-            &self.cancellation, &self.timeout_ms, expected,
-        ).map_err(|_| io::Error::other("upstream media range failed"))?;
+            &self.transport,
+            &self.upstream_url,
+            "GET",
+            Some((start, end)),
+            &self.cancellation,
+            &self.timeout_ms,
+            expected,
+        )
+        .map_err(|_| io::Error::other("upstream media range failed"))?;
         if self.cancellation.is_cancelled() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "media request cancelled",
+            ));
         }
         if response.body.len() != expected {
             return Err(io::Error::other("upstream media range length mismatch"));
@@ -522,12 +579,15 @@ impl HostRangeReader {
                 let actual = parse_content_range(
                     single_header(&response.headers, "content-range")
                         .map_err(|_| io::Error::other("invalid upstream Content-Range"))?,
-                ).map_err(|_| io::Error::other("invalid upstream Content-Range"))?;
+                )
+                .map_err(|_| io::Error::other("invalid upstream Content-Range"))?;
                 if actual != (start, end, self.length) {
                     return Err(io::Error::other("upstream Content-Range mismatch"));
                 }
             }
-            200 if start == 0 && end + 1 == self.length && response.body.len() as u64 == self.length => {}
+            200 if start == 0
+                && end + 1 == self.length
+                && response.body.len() as u64 == self.length => {}
             _ => return Err(io::Error::other("upstream did not honor byte range")),
         }
         if let Some(declared) = single_header(&response.headers, "content-length")
@@ -722,12 +782,35 @@ mod tests {
             ],
             Zeroizing::new([0x5a; 16]),
         ));
-        assert_eq!(*manager.resolve_cenc_key("https://media.example.invalid/primary.mp4?token=one").unwrap().unwrap(), [0x5a; 16]);
-        assert_eq!(*manager.resolve_cenc_key("https://media.example.invalid/backup.mp4?token=two").unwrap().unwrap(), [0x5a; 16]);
+        assert_eq!(
+            *manager
+                .resolve_cenc_key("https://media.example.invalid/primary.mp4?token=one")
+                .unwrap()
+                .unwrap(),
+            [0x5a; 16]
+        );
+        assert_eq!(
+            *manager
+                .resolve_cenc_key("https://media.example.invalid/backup.mp4?token=two")
+                .unwrap()
+                .unwrap(),
+            [0x5a; 16]
+        );
         assert!(!manager.stop());
-        assert_eq!(*manager.resolve_cenc_key("https://media.example.invalid/backup.mp4?token=two").unwrap().unwrap(), [0x5a; 16]);
+        assert_eq!(
+            *manager
+                .resolve_cenc_key("https://media.example.invalid/backup.mp4?token=two")
+                .unwrap()
+                .unwrap(),
+            [0x5a; 16]
+        );
         manager.clear_pending_cenc_key();
-        assert!(manager.resolve_cenc_key("https://media.example.invalid/primary.mp4?token=one").unwrap().is_none());
+        assert!(
+            manager
+                .resolve_cenc_key("https://media.example.invalid/primary.mp4?token=one")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]
@@ -741,21 +824,36 @@ mod tests {
             manager.resolve_cenc_key("https://media.example.invalid/other.mp4"),
             Err(MediaProxyError::CencKeyMismatch)
         ));
-        assert_eq!(*manager.resolve_cenc_key("https://media.example.invalid/selected.mp4").unwrap().unwrap(), [0x33; 16]);
+        assert_eq!(
+            *manager
+                .resolve_cenc_key("https://media.example.invalid/selected.mp4")
+                .unwrap()
+                .unwrap(),
+            [0x33; 16]
+        );
     }
 
     #[test]
     fn resolves_only_valid_https_redirect_targets() {
         assert_eq!(
-            super::resolve_https_redirect("https://media.example.invalid/a/video.mp4?token=x", "../backup.mp4"),
+            super::resolve_https_redirect(
+                "https://media.example.invalid/a/video.mp4?token=x",
+                "../backup.mp4"
+            ),
             Some("https://media.example.invalid/a/../backup.mp4".to_owned())
         );
         assert_eq!(
-            super::resolve_https_redirect("https://media.example.invalid/a/video.mp4", "http://other.invalid/file"),
+            super::resolve_https_redirect(
+                "https://media.example.invalid/a/video.mp4",
+                "http://other.invalid/file"
+            ),
             None
         );
         assert_eq!(
-            super::resolve_https_redirect("https://media.example.invalid/a/video.mp4", "https://user@other.invalid/file"),
+            super::resolve_https_redirect(
+                "https://media.example.invalid/a/video.mp4",
+                "https://user@other.invalid/file"
+            ),
             None
         );
     }

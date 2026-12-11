@@ -88,7 +88,9 @@ pub fn parse_sinf(bytes: &[u8], limits: &MediaLimits) -> Result<CencProtectionIn
     let mut scheme_type = [0u8; 4];
     scheme_type.copy_from_slice(&schm_payload[4..8]);
     if scheme_type != *b"cenc" {
-        return Err(MediaError::InvalidBox("only cenc AES-CTR scheme is supported"));
+        return Err(MediaError::InvalidBox(
+            "only cenc AES-CTR scheme is supported",
+        ));
     }
     let scheme_version = read_u32(&schm_payload[8..12])?;
 
@@ -106,14 +108,18 @@ pub fn parse_sinf(bytes: &[u8], limits: &MediaLimits) -> Result<CencProtectionIn
     let pattern = tenc_payload[5];
     let (crypt_byte_block, skip_byte_block) = if version == 0 {
         if pattern != 0 {
-            return Err(MediaError::InvalidBox("non-zero tenc version-0 reserved byte"));
+            return Err(MediaError::InvalidBox(
+                "non-zero tenc version-0 reserved byte",
+            ));
         }
         (0, 0)
     } else {
         (pattern >> 4, pattern & 0x0f)
     };
     if crypt_byte_block != 0 || skip_byte_block != 0 {
-        return Err(MediaError::InvalidBox("cenc must not use a crypt/skip pattern"));
+        return Err(MediaError::InvalidBox(
+            "cenc must not use a crypt/skip pattern",
+        ));
     }
     let is_protected = match tenc_payload[6] {
         0 => false,
@@ -150,8 +156,15 @@ pub fn parse_sinf(bytes: &[u8], limits: &MediaLimits) -> Result<CencProtectionIn
         }
     };
     Ok(CencProtectionInfo {
-        original_format, scheme_type, scheme_version, is_protected, default_iv_size,
-        default_kid, crypt_byte_block, skip_byte_block, constant_iv,
+        original_format,
+        scheme_type,
+        scheme_version,
+        is_protected,
+        default_iv_size,
+        default_kid,
+        crypt_byte_block,
+        skip_byte_block,
+        constant_iv,
     })
 }
 
@@ -235,16 +248,25 @@ pub fn parse_sample_aux_encryption(
 ) -> Result<SampleEncryptionEntry, MediaError> {
     if !protection.is_protected {
         if !record.is_empty() {
-            return Err(MediaError::InvalidBox("unexpected aux bytes for clear track"));
+            return Err(MediaError::InvalidBox(
+                "unexpected aux bytes for clear track",
+            ));
         }
-        return Ok(SampleEncryptionEntry { iv: Vec::new(), subsamples: Vec::new() });
+        return Ok(SampleEncryptionEntry {
+            iv: Vec::new(),
+            subsamples: Vec::new(),
+        });
     }
     let mut cursor = 0usize;
     let iv = if protection.default_iv_size != 0 {
         take(record, &mut cursor, usize::from(protection.default_iv_size))?.to_vec()
     } else {
-        protection.constant_iv.clone()
-            .ok_or(MediaError::InvalidBox("protected aux sample has no IV source"))?
+        protection
+            .constant_iv
+            .clone()
+            .ok_or(MediaError::InvalidBox(
+                "protected aux sample has no IV source",
+            ))?
     };
     let mut subsamples = Vec::new();
     if cursor < record.len() {
@@ -252,7 +274,9 @@ pub fn parse_sample_aux_encryption(
         if count > MAX_CENC_SUBSAMPLES_PER_SAMPLE {
             return Err(MediaError::LimitExceeded("aux subsample count"));
         }
-        let expected = count.checked_mul(6).ok_or(MediaError::LimitExceeded("aux subsample table"))?;
+        let expected = count
+            .checked_mul(6)
+            .ok_or(MediaError::LimitExceeded("aux subsample table"))?;
         if record.len().checked_sub(cursor) != Some(expected) {
             return Err(MediaError::InvalidBox("invalid aux subsample table length"));
         }
@@ -265,7 +289,9 @@ pub fn parse_sample_aux_encryption(
         }
     }
     if cursor != record.len() {
-        return Err(MediaError::InvalidBox("trailing auxiliary encryption bytes"));
+        return Err(MediaError::InvalidBox(
+            "trailing auxiliary encryption bytes",
+        ));
     }
     Ok(SampleEncryptionEntry { iv, subsamples })
 }
@@ -513,7 +539,8 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 mod tests {
     use super::{
         CencProtectionInfo, SampleEncryptionEntry, SubsampleEncryption, decrypt_subsample_sample,
-        parse_saio_offsets, parse_sample_aux_encryption, parse_saiz, parse_senc, parse_sinf, validate_saio_offsets,
+        parse_saio_offsets, parse_saiz, parse_sample_aux_encryption, parse_senc, parse_sinf,
+        validate_saio_offsets,
     };
     use crate::{CencCipher, MediaError, MediaLimits};
 
