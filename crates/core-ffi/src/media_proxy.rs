@@ -506,11 +506,18 @@ fn resolve_https_redirect(current_url: &str, location: &str) -> Option<String> {
     {
         return None;
     }
+
     let resolved = if location.starts_with("https://") {
         location.to_owned()
     } else if let Some(rest) = location.strip_prefix("//") {
         format!("https://{rest}")
     } else {
+        // A colon in the first relative-path segment denotes a URI scheme, not a
+        // relative filename. Never reinterpret http:, ftp:, javascript:, etc.
+        let first_segment = location.split(['/', '?']).next().unwrap_or("");
+        if first_segment.contains(':') {
+            return None;
+        }
         let rest = current_url.strip_prefix("https://")?;
         let authority_end = rest.find(['/', '?']).unwrap_or(rest.len());
         let authority = &rest[..authority_end];
@@ -529,7 +536,47 @@ fn resolve_https_redirect(current_url: &str, location: &str) -> Option<String> {
             format!("https://{authority}{directory}{location}")
         }
     };
-    valid_upstream_https_url(&resolved).then_some(resolved)
+    let normalized = normalize_https_url_path(&resolved)?;
+    valid_upstream_https_url(&normalized).then_some(normalized)
+}
+
+fn normalize_https_url_path(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://")?;
+    let authority_end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    let suffix = &rest[authority_end..];
+    if suffix.is_empty() || suffix.starts_with('?') {
+        return Some(url.to_owned());
+    }
+    let (path, query) = suffix
+        .split_once('?')
+        .map_or((suffix, ""), |(path, query)| (path, query));
+    if !path.starts_with('/') {
+        return None;
+    }
+
+    let trailing_slash = path.ends_with('/')
+        || path.ends_with("/.")
+        || path.ends_with("/..");
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            value => segments.push(value),
+        }
+    }
+    let mut normalized_path = format!("/{}", segments.join("/"));
+    if trailing_slash && !normalized_path.ends_with('/') {
+        normalized_path.push('/');
+    }
+    if !query.is_empty() {
+        Some(format!("https://{authority}{normalized_path}?{query}"))
+    } else {
+        Some(format!("https://{authority}{normalized_path}"))
+    }
 }
 
 struct HostRangeReader {
@@ -842,7 +889,7 @@ mod tests {
                 "https://media.example.invalid/a/video.mp4?token=x",
                 "../backup.mp4"
             ),
-            Some("https://media.example.invalid/a/../backup.mp4".to_owned())
+            Some("https://media.example.invalid/backup.mp4".to_owned())
         );
         assert_eq!(
             super::resolve_https_redirect(
