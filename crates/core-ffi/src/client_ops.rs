@@ -893,7 +893,8 @@ impl Client {
             if !breakers.contains_key(source_id) {
                 breakers.insert(
                     source_id.to_owned(),
-                    core_runtime::services::SourceCircuitBreaker::new(3, 30_000).map_err(map_service_error)?,
+                    core_runtime::services::SourceCircuitBreaker::new(3, 30_000)
+                        .map_err(map_service_error)?,
                 );
             }
             let breaker = breakers.get_mut(source_id).ok_or_else(|| {
@@ -931,7 +932,8 @@ impl Client {
         if !breakers.contains_key(&source_id) {
             breakers.insert(
                 source_id.clone(),
-                core_runtime::services::SourceCircuitBreaker::new(3, 30_000).map_err(map_service_error)?,
+                core_runtime::services::SourceCircuitBreaker::new(3, 30_000)
+                    .map_err(map_service_error)?,
             );
         }
         let breaker = breakers.get_mut(&source_id).ok_or_else(|| {
