@@ -2794,17 +2794,27 @@ mod tests {
                 .ok_or_else(|| std::io::Error::other("Go PlaybackV5 vector name is missing"))?;
             if go_name != case.name {
                 return Err(std::io::Error::other(format!(
-                    "Go PlaybackV5 vector order/name mismatch: expected {}, got {go_name}", case.name
+                    "Go PlaybackV5 vector order/name mismatch: expected {}, got {go_name}",
+                    case.name
                 ))
                 .into());
             }
-            let (query, headers) =
-                sign_playback_v5(&state, case.pairs, 1_800_000_000_123, case.body, Some(entropy))?;
+            let (query, headers) = sign_playback_v5(
+                &state,
+                case.pairs,
+                1_800_000_000_123,
+                case.body,
+                Some(entropy),
+            )?;
             let go_query = vector
                 .get("query")
                 .and_then(serde_json::Value::as_str)
                 .ok_or_else(|| std::io::Error::other("Go PlaybackV5 query is missing"))?;
-            assert_eq!(query, go_query, "{}: query string differs from Go", case.name);
+            assert_eq!(
+                query, go_query,
+                "{}: query string differs from Go",
+                case.name
+            );
             let go_headers = vector
                 .get("headers")
                 .and_then(serde_json::Value::as_object)
@@ -2814,12 +2824,16 @@ mod tests {
                     .get(header)
                     .and_then(serde_json::Value::as_str)
                     .ok_or_else(|| {
-                        std::io::Error::other(format!("Go {} header {header} is missing", case.name))
+                        std::io::Error::other(format!(
+                            "Go {} header {header} is missing",
+                            case.name
+                        ))
                     })?;
                 assert_eq!(
                     headers.get(header).map(String::as_str),
                     Some(expected),
-                    "{}: {header} differs from pinned Go", case.name
+                    "{}: {header} differs from pinned Go",
+                    case.name
                 );
             }
             match go_headers
@@ -2829,11 +2843,13 @@ mod tests {
                 Some(expected) => assert_eq!(
                     headers.get("x-ss-stub").map(String::as_str),
                     Some(expected),
-                    "{}: x-ss-stub differs from pinned Go", case.name
+                    "{}: x-ss-stub differs from pinned Go",
+                    case.name
                 ),
                 None => assert!(
                     !headers.contains_key("x-ss-stub"),
-                    "{}: Rust emitted x-ss-stub for a bodyless request", case.name
+                    "{}: Rust emitted x-ss-stub for a bodyless request",
+                    case.name
                 ),
             }
         }
