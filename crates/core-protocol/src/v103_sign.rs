@@ -2723,14 +2723,20 @@ mod tests {
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| std::io::Error::other("Go oracle source SHA is missing"))?;
         if source_sha != "b4e4685d1f41246b2d418c68322853c4b88a3541" {
-            return Err(std::io::Error::other("Go oracle source SHA does not match pinned reference").into());
+            return Err(std::io::Error::other(
+                "Go oracle source SHA does not match pinned reference",
+            )
+            .into());
         }
         let vectors = oracle
             .get("playback_v5")
             .and_then(serde_json::Value::as_array)
             .ok_or_else(|| std::io::Error::other("Go PlaybackV5 vectors are missing"))?;
         if vectors.len() != 3 {
-            return Err(std::io::Error::other("Go PlaybackV5 oracle must contain exactly three vectors").into());
+            return Err(std::io::Error::other(
+                "Go PlaybackV5 oracle must contain exactly three vectors",
+            )
+            .into());
         }
         let state = PlaybackV5State {
             started: 1_799_999_000_000,
@@ -2772,15 +2778,11 @@ mod tests {
             if go_name != name {
                 return Err(std::io::Error::other(format!(
                     "Go PlaybackV5 vector order/name mismatch: expected {name}, got {go_name}"
-                )).into());
+                ))
+                .into());
             }
-            let (query, headers) = sign_playback_v5(
-                &state,
-                pairs,
-                1_800_000_000_123,
-                body,
-                Some(entropy),
-            )?;
+            let (query, headers) =
+                sign_playback_v5(&state, pairs, 1_800_000_000_123, body, Some(entropy))?;
             let go_query = vector
                 .get("query")
                 .and_then(serde_json::Value::as_str)
@@ -2794,14 +2796,19 @@ mod tests {
                 let expected = go_headers
                     .get(header)
                     .and_then(serde_json::Value::as_str)
-                    .ok_or_else(|| std::io::Error::other(format!("Go {name} header {header} is missing")))?;
+                    .ok_or_else(|| {
+                        std::io::Error::other(format!("Go {name} header {header} is missing"))
+                    })?;
                 assert_eq!(
                     headers.get(header).map(String::as_str),
                     Some(expected),
                     "{name}: {header} differs from pinned Go"
                 );
             }
-            match go_headers.get("x-ss-stub").and_then(serde_json::Value::as_str) {
+            match go_headers
+                .get("x-ss-stub")
+                .and_then(serde_json::Value::as_str)
+            {
                 Some(expected) => assert_eq!(
                     headers.get("x-ss-stub").map(String::as_str),
                     Some(expected),
