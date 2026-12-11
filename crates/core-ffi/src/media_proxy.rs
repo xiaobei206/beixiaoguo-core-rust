@@ -761,7 +761,7 @@ mod tests {
     }
 
     #[test]
-    fn content_range_parser_checks_bounds()    #[test]
+    #[test]
     fn content_range_parser_checks_bounds() {
         assert_eq!(
             parse_content_range(Some("bytes 3-8/9")).ok(),

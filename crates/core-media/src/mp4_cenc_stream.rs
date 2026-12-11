@@ -219,7 +219,6 @@ impl<R: Read + Seek> CencMp4Reader<R> {
     pub fn encrypted_sample_count(&self) -> usize { self.index.samples.len() }
 
     fn decrypt_overlap(
-    fn decrypt_overlap(
         &self,
         sample: &EncryptedSample,
         absolute_start: u64,
