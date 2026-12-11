@@ -2814,4 +2814,135 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn playback_v5_signing_is_deterministic_and_satisfies_wire_invariants()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let state = PlaybackV5State {
+            started: 1_799_999_000_000,
+            nonce: "ABCDEFGHIJKLMNOPQRSTUVWX".to_owned(),
+        };
+        let pairs = vec![
+            ("aid".to_owned(), "8662".to_owned()),
+            ("device_id".to_owned(), "7100000000000011".to_owned()),
+            ("iid".to_owned(), "7100000000000012".to_owned()),
+            ("device_type".to_owned(), "25053RT47C".to_owned()),
+            ("device_brand".to_owned(), "Redmi".to_owned()),
+            ("os_version".to_owned(), "16".to_owned()),
+            ("version_name".to_owned(), "7.4.3.32".to_owned()),
+            ("channel".to_owned(), "update_64".to_owned()),
+            ("_rticket".to_owned(), "1800000000123".to_owned()),
+        ];
+        let entropy = test_v3_entropy();
+        let (query_a, headers_a) =
+            sign_playback_v5(&state, &pairs, 1_800_000_000_123, Some(&[]), Some(entropy))?;
+        let (query_b, headers_b) =
+            sign_playback_v5(&state, &pairs, 1_800_000_000_123, Some(&[]), Some(entropy))?;
+        assert_eq!(query_a, query_b);
+        assert_eq!(headers_a, headers_b);
+        assert!(!query_a.contains("ts="));
+        let query_hash = sm3_sum(query_a.as_bytes());
+        let empty_md5 = md5_raw(&[]);
+        let ts = 1_800_000_000u32;
+        let iv = get_iv(get_iv(get_iv(0x2023_0928, &query_hash), &empty_md5), &ts.to_le_bytes());
+        assert_eq!(iv & 15, 12);
+        assert_eq!(headers_a.get("x-khronos").map(String::as_str), Some("1800000000"));
+        assert_eq!(headers_a.get("x-ss-stub").map(String::as_str), Some("D41D8CD98F00B204E9800998ECF8427E"));
+        let gorgon = headers_a.get("x-gorgon").ok_or("missing x-gorgon")?;
+        assert_eq!(gorgon.len(), 52);
+        assert!(gorgon.starts_with("840434120000"));
+        let argus_raw = decode_base64(headers_a.get("x-argus").ok_or("missing x-argus")?)?;
+        assert!(argus_raw.len() > 2 && (argus_raw.len() - 2) % 16 == 0);
+        assert_eq!(&argus_raw[..2], &[0xf2, 0x81]);
+        let medusa_raw = decode_base64(headers_a.get("x-medusa").ok_or("missing x-medusa")?)?;
+        assert!(medusa_raw.len() > 24);
+        let mut expected_prefix = Vec::with_capacity(20);
+        expected_prefix.extend_from_slice(&5u32.to_le_bytes());
+        expected_prefix.extend_from_slice(&decode_hex(PLAYBACK_V5_MAGIC_HEX)?);
+        for (i, byte) in expected_prefix.iter_mut().enumerate() {
+            *byte ^= (ts >> ((i & 3) * 8)) as u8;
+        }
+        assert_eq!(&medusa_raw[..20], expected_prefix.as_slice());
+        assert_eq!(&medusa_raw[22..24], &[0, 1]);
+
+        let (_, headers_nil) =
+            sign_playback_v5(&state, &pairs, 1_800_000_000_123, None, Some(entropy))?;
+        assert!(!headers_nil.contains_key("x-ss-stub"));
+        let (_, headers_post) = sign_playback_v5(
+            &state, &pairs, 1_800_000_000_123, Some(br#"{"video_id":"123"}"#), Some(entropy),
+        )?;
+        assert_eq!(
+            headers_post.get("x-ss-stub").map(String::as_str),
+            Some(hex_upper(&md5_raw(br#"{"video_id":"123"}"#)).as_str())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn builtin_signature_backend_signs_all_three_families_through_v103_signer()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::signing::V103Signer;
+        use core_model::DeviceProfile;
+        let profile: DeviceProfile = serde_json::from_str(include_str!(
+            "../../../fixtures/m3/registered_device_profile.json"
+        ))?;
+        let signer = V103Signer::new(V103BuiltinSignatureBackend::new());
+        let cancel = CancellationToken::default();
+        let cases = [
+            (
+                SigningFamily::Legacy,
+                "GET",
+                "https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/search/tab/v?aid=8662&device_id=7100000000000011&iid=7200000000000022&query=test&ts=1796292672&_rticket=1796292672345",
+                None,
+            ),
+            (
+                SigningFamily::MobileSignV3,
+                "GET",
+                "https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/search/suggest/v1/?aid=8662&device_id=7100000000000011&iid=7200000000000022&q=test&ts=1796292672&_rticket=1796292672345",
+                None,
+            ),
+            (
+                SigningFamily::PlaybackV5,
+                "GET",
+                "https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/video_tab/video_model/v1/?aid=8662&device_id=7100000000000011&iid=7200000000000022&_rticket=1796292672345",
+                Some(Vec::new()),
+            ),
+            (
+                SigningFamily::PlaybackV5,
+                "POST",
+                "https://api5-normal-sinfonlinea.fqnovel.com/novel/player/video_model/v1/?aid=8662&device_id=7100000000000011&iid=7200000000000022&_rticket=1796292672345",
+                Some(br#"{"video_id":"123"}"#.to_vec()),
+            ),
+            (
+                SigningFamily::PlaybackV5,
+                "GET",
+                "https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/bookmall/cell/change/v1/?aid=8662&device_id=7100000000000011&iid=7200000000000022&cell_id=7470092475068071998&_rticket=1796292672345",
+                None,
+            ),
+        ];
+        for (family, method, url, body) in cases {
+            let signature = signer.sign(
+                &SigningInput {
+                    method: method.to_owned(),
+                    url: url.to_owned(),
+                    body,
+                    profile: profile.clone(),
+                    family,
+                },
+                &cancel,
+            )?;
+            for required in ["x-gorgon", "x-helios", "x-medusa", "x-khronos", "x-ladon", "x-argus"] {
+                assert!(signature.headers.iter().any(|(key, value)|
+                    key.eq_ignore_ascii_case(required) && !value.is_empty()),
+                    "{family:?} missing {required}");
+            }
+            for forbidden in ["accept", "content-type", "x-ss-stub"] {
+                assert!(!signature.headers.iter().any(|(key, _)|
+                    key.eq_ignore_ascii_case(forbidden)),
+                    "{family:?} leaked non-signature header {forbidden}");
+            }
+        }
+        Ok(())
+    }
+
+
 }
