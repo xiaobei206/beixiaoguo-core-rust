@@ -599,3 +599,21 @@ Post-merge main Rust Fast CI [run 48729077524](https://github.com/xiaobei206/bei
 - Source-rights / third-party license and fixture provenance remain `OWNER-ACCEPTED UNVERIFIED`; this is an owner risk disposition, not an independent legal or source-similarity audit. Per-release source SHA, tag, build and actual asset integrity checks remain mandatory.
 - No service-provided protected media sample, live-upstream playback, physical-device audiovisual sync, universal DRM compatibility, or production performance/RSS result is claimed.
 - PR merge does not close `AUD-M0-001` matrix freeze or the remaining rights/provenance gates. Future work must read live GitHub and the latest valid `rotator-state` checkpoint rather than treating old next-task text as authoritative.
+
+---
+
+## M9 — HEVC hvcC / VPS DPB metadata normalization — PR #15
+
+- **Status:** implementation and exact-code-SHA CI passed; Draft PR awaits independent AUDITOR and REVIEWER. Not merged.
+- **Compatibility references:** OpenHongguo v1.0.8 release notes (published 2026-12-07) and Lvguo Core 1.2.3 release notes describe the same HEVC compatibility requirement: determine required DPB frames from VPS and avoid lowering a 1080p stream below the level needed for its declared reference-frame capacity. The Rust implementation is independently authored from public H.265 / ISO BMFF syntax; no Lvguo source or binary was copied or linked.
+- **Code/test SHA:** `2d5bad3d808486e94f37bc25b1724c1257c51f8d`.
+- **PR:** [#15 — feat(media): normalize HEVC hvcC levels using VPS DPB](https://github.com/xiaobei206/beixiaoguo-core-rust/pull/15), branch `rotator/m9-hevc-dpb-normalization-20261211`.
+- **Implementation:** parses VPS DPB demand and hvcC parameter-set arrays for clear `hvc1` / `hev1` and protected CENC `encv` entries whose `frma` identifies HEVC; chooses a conservative level using picture size, 60-fps picture rate, dimension and DPB capacity; synchronizes hvcC / VPS / SPS level bytes with length-preserving Range metadata patches. Missing/malformed VPS uses the documented eight-frame fallback. The existing strict CENC builder remains strict; clear-media indexing is opt-in for identified MP4. Protected media without the selected key is not rewritten. No sample payload, MP4 box size or media offset is changed.
+- **Regression coverage:** 1080p six/eight-DPB selection; 720p seven-DPB selection; VPS parsing and truncated/malformed/missing VPS; RBSP emulation-prevention handling; hvcC/SPS synchronization; clear MP4 metadata Range/Seek; protected CENC Range decryption unchanged; file length and sample payload unchanged.
+- **Exact candidate CI — all completed/success on the code/test SHA above:**
+  - Rust Fast CI [48760641119](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760641119): Format, Clippy, workspace build/tests, pinned V103 Go registration/heartbeat parity, M8 fixture checks, dependency/license/advisory checks.
+  - Release Core SDK [48760640927](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760640927): workspace + M1–M8 verification, C header / ABI, SPDX/SBOM, package/authorization tests, Android AAR, iOS 15 XCFramework and non-publishing release-bundle validation. The public publish job was skipped as expected for a PR.
+  - Mobile Bindings CI [48760641009](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760641009): Android AAR + emulator/minified Release AAR smoke; iOS 15 XCFramework + simulator ABI/client lifecycle smoke.
+- **Independent review:** AUDITOR and REVIEWER reports for the exact M9 code SHA have not yet been recorded. Do not merge or mark M9 DONE until those roles complete their reviews and required findings are closed/accepted.
+- **Limits:** this is metadata normalization, not a new video decoder or a DRM scheme implementation. Supported CENC scheme/layout boundaries are unchanged. CI and synthetic fixtures do not prove real upstream sample playback, Huawei/other TV hardware decoding, audiovisual sync, universal codec compatibility or physical-device performance. No tag, GitHub Release or published SDK asset was created.
+

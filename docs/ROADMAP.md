@@ -32,6 +32,7 @@ PR #13 已按维护者指令合并，main 合并 SHA 为 `3b885066ff9c74e07c7002
 - 范围：`core-media` 与可选 loopback MP4 Range proxy；修正只落在 `hvcC`、VPS、SPS 的等长元数据字节，绝不改动样本载荷、box 大小或偏移。
 - 兼容：严格 CENC `build()` 保持原样；新增 clear-media metadata path 仅供已识别 MP4 使用。无 key 的受保护媒体不得当作 clear media 改写；解析失败则普通媒体回退原始 Range，带 key 的受保护媒体仍按既有 fail-closed 行为处理。
 - 验收：在 M9 精确候选 SHA 上完成 Rust Fast、Release Core SDK、Mobile Bindings CI；AUDITOR / REVIEWER 分别审查该 SHA。CI 与合成 fixtures 不等于真实服务 HEVC 样本或真机硬解验收。
+- **M9 candidate evidence:** Draft PR #15 code/test SHA `2d5bad3d808486e94f37bc25b1724c1257c51f8d`; Rust Fast [48760641119](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760641119), Release Core SDK [48760640927](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760640927), and Mobile Bindings [48760641009](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48760641009) all completed/success. Independent AUDITOR/REVIEWER remains pending; see [PARITY_ACCEPTANCE.md](PARITY_ACCEPTANCE.md).
 
 ## 里程碑内部工作切片规则
 
