@@ -632,7 +632,7 @@ mod tests {
         let mut schm_payload = vec![0, 0, 0, 1];
         schm_payload.extend_from_slice(b"cenc");
         schm_payload.extend_from_slice(&0x0001_0000_u32.to_be_bytes());
-        schm_payload.extend_from_slice(b"https://example.invalid/cenc\\0");
+        schm_payload.extend_from_slice(b"https://example.invalid/cenc\0");
         let schm = box_bytes(b"schm", &schm_payload);
         let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 1, 8];
         tenc_payload.extend_from_slice(&[0x22; 16]);
