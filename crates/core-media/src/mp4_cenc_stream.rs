@@ -1,0 +1,2173 @@
+//! Seekable in-memory CENC decryption for classic MP4 and fragmented MP4.
+//!
+//! The reader builds a bounded sample index, then decrypts only the encrypted
+//! portions of samples as bytes are read. It does not modify or persist the
+//! upstream source. Unsupported protection layouts fail closed.
+
+use crate::mp4_cenc::{
+    AuxiliaryInfoSizes, CencProtectionInfo, SampleEncryptionEntry, parse_saio_offsets, parse_saiz,
+    parse_sample_aux_encryption, parse_senc, parse_sinf,
+};
+use crate::{
+    AES_BLOCK_BYTES, CencCipher, DEFAULT_MAX_CHUNK_BYTES, MediaError, MediaLimits, parse_box_tree,
+};
+use std::collections::HashMap;
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
+use std::sync::Arc;
+use zeroize::Zeroizing;
+
+const MAX_METADATA_BOX_BYTES: usize = 64 * 1024 * 1024;
+const MAX_FRAGMENT_BOX_BYTES: usize = 16 * 1024 * 1024;
+const MAX_AUX_INFO_BYTES: usize = 16 * 1024 * 1024;
+const MAX_FRAGMENTS: usize = 65_536;
+const MAX_TOP_LEVEL_BOXES: usize = 1_000_000;
+const READER_BUFFER_BYTES: usize = 64 * 1024;
+const MAX_SAMPLE_SIZE: u64 = 32 * 1024 * 1024;
+const MAX_SAMPLE_COUNT: usize = crate::mp4_cenc::MAX_CENC_SAMPLES;
+
+#[derive(Clone, Debug)]
+struct EncryptedSample {
+    offset: u64,
+    size: u64,
+    encryption: SampleEncryptionEntry,
+}
+
+/// Four-byte ISO BMFF box type replacement. Size and all following offsets stay unchanged.
+#[derive(Clone, Debug)]
+struct MetadataPatch {
+    offset: u64,
+    bytes: [u8; 4],
+}
+
+struct TopLevelMetadata {
+    moov_offset: u64,
+    moov_bytes: Vec<u8>,
+    media_ranges: Vec<std::ops::Range<u64>>,
+    metadata_patches: Vec<MetadataPatch>,
+}
+
+struct ParsedMovieMetadata {
+    tracks: HashMap<u32, TrackInfo>,
+    samples: Vec<EncryptedSample>,
+    metadata_patches: Vec<MetadataPatch>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct BoxHeader {
+    kind: [u8; 4],
+    size: u64,
+    header_size: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct TrackDefaults {
+    description_index: usize,
+    sample_size: u32,
+}
+
+#[derive(Clone, Debug)]
+struct TrackInfo {
+    track_id: u32,
+    descriptions: Vec<Option<CencProtectionInfo>>,
+    protection: Option<CencProtectionInfo>,
+    defaults: TrackDefaults,
+}
+
+fn same_cenc_key(left: &CencProtectionInfo, right: &CencProtectionInfo) -> bool {
+    left.scheme_type == right.scheme_type
+        && left.scheme_version == right.scheme_version
+        && left.is_protected == right.is_protected
+        && left.default_kid == right.default_kid
+}
+
+fn same_track_encryption_policy(left: &CencProtectionInfo, right: &CencProtectionInfo) -> bool {
+    same_cenc_key(left, right)
+        && left.default_iv_size == right.default_iv_size
+        && left.constant_iv == right.constant_iv
+        && left.crypt_byte_block == right.crypt_byte_block
+        && left.skip_byte_block == right.skip_byte_block
+}
+
+impl TrackInfo {
+    fn protection_for(
+        &self,
+        description_index: usize,
+    ) -> Result<Option<&CencProtectionInfo>, MediaError> {
+        if description_index == 0 {
+            return Err(MediaError::InvalidBox("zero sample description index"));
+        }
+        self.descriptions
+            .get(description_index - 1)
+            .map(Option::as_ref)
+            .ok_or(MediaError::InvalidBox(
+                "sample description index is out of range",
+            ))
+    }
+}
+
+/// Key-free immutable CENC sample index reusable across concurrent Range readers.
+#[derive(Clone, Debug)]
+pub struct CencMp4Index {
+    file_length: u64,
+    samples: Vec<EncryptedSample>,
+    metadata_patches: Vec<MetadataPatch>,
+}
+
+impl CencMp4Index {
+    pub fn build<R: Read + Seek>(source: R) -> Result<Self, MediaError> {
+        let mut buffered = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+        Self::build_from_reader(&mut buffered)
+    }
+
+    fn build_from_reader<R: Read + Seek>(source: &mut R) -> Result<Self, MediaError> {
+        let file_length = source.seek(SeekFrom::End(0))?;
+        if file_length < 8 {
+            return Err(MediaError::InvalidBox("media source is too short for MP4"));
+        }
+        let TopLevelMetadata {
+            moov_offset,
+            moov_bytes,
+            media_ranges: mdat_ranges,
+            mut metadata_patches,
+        } = scan_top_level_metadata(source, file_length)?;
+        let moov_tree = parse_box_tree(
+            &moov_bytes,
+            &MediaLimits {
+                max_source_bytes: MAX_METADATA_BOX_BYTES,
+                ..MediaLimits::default()
+            },
+        )?;
+        if moov_tree.len() != 1 || moov_tree[0].kind != *b"moov" {
+            return Err(MediaError::InvalidBox("expected one moov box"));
+        }
+        let ParsedMovieMetadata {
+            tracks,
+            mut samples,
+            metadata_patches: mut moov_patches,
+        } = parse_movie_metadata(source, &moov_bytes, &moov_tree[0], moov_offset, file_length)?;
+        metadata_patches.append(&mut moov_patches);
+
+        let mut cursor = 0u64;
+        let mut fragment_count = 0usize;
+        let mut top_level_count = 0usize;
+        while cursor < file_length {
+            top_level_count = top_level_count
+                .checked_add(1)
+                .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
+            if top_level_count > MAX_TOP_LEVEL_BOXES {
+                return Err(MediaError::LimitExceeded("top-level box count"));
+            }
+            let header = read_box_header(source, cursor, file_length)?;
+            if header.kind == *b"moof" {
+                fragment_count = fragment_count
+                    .checked_add(1)
+                    .ok_or(MediaError::LimitExceeded("fragment count overflow"))?;
+                if fragment_count > MAX_FRAGMENTS {
+                    return Err(MediaError::LimitExceeded("fragment count"));
+                }
+                let bytes = read_box_bytes(source, cursor, header, MAX_FRAGMENT_BOX_BYTES)?;
+                let mut fragment_patches = Vec::new();
+                parse_fragment(
+                    source,
+                    &bytes,
+                    cursor,
+                    file_length,
+                    &tracks,
+                    &mut samples,
+                    &mut fragment_patches,
+                )?;
+                metadata_patches.append(&mut fragment_patches);
+                if samples.len() > MAX_SAMPLE_COUNT {
+                    return Err(MediaError::LimitExceeded("encrypted sample count"));
+                }
+            }
+            cursor = cursor
+                .checked_add(header.size)
+                .ok_or(MediaError::OutOfBounds)?;
+        }
+        if samples.is_empty() {
+            return Err(MediaError::InvalidBox(
+                "no supported CENC sample encryption entries were found",
+            ));
+        }
+        samples.sort_by_key(|sample| sample.offset);
+        validate_sample_ranges(&samples, &mdat_ranges, file_length)?;
+        validate_metadata_patches(&mut metadata_patches, file_length)?;
+        Ok(Self {
+            file_length,
+            samples,
+            metadata_patches,
+        })
+    }
+
+    pub fn len(&self) -> u64 {
+        self.file_length
+    }
+    pub fn is_empty(&self) -> bool {
+        self.file_length == 0
+    }
+    pub fn encrypted_sample_count(&self) -> usize {
+        self.samples.len()
+    }
+}
+
+/// A length-preserving clear-media MP4 view with CENC payload decryption and DRM-box masking.
+pub struct CencMp4Reader<R> {
+    source: BufReader<R>,
+    index: Arc<CencMp4Index>,
+    key: Zeroizing<[u8; AES_BLOCK_BYTES]>,
+    position: u64,
+    source_position: Option<u64>,
+}
+
+impl<R: Read + Seek> CencMp4Reader<R> {
+    pub fn new(source: R, key: &[u8; AES_BLOCK_BYTES]) -> Result<Self, MediaError> {
+        let mut source = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+        let index = Arc::new(CencMp4Index::build_from_reader(&mut source)?);
+        source.seek(SeekFrom::Start(0))?;
+        Ok(Self {
+            source,
+            index,
+            key: Zeroizing::new(*key),
+            position: 0,
+            source_position: Some(0),
+        })
+    }
+
+    pub fn from_index(source: R, index: Arc<CencMp4Index>, key: &[u8; AES_BLOCK_BYTES]) -> Self {
+        Self {
+            source: BufReader::with_capacity(READER_BUFFER_BYTES, source),
+            index,
+            key: Zeroizing::new(*key),
+            position: 0,
+            source_position: None,
+        }
+    }
+
+    pub fn len(&self) -> u64 {
+        self.index.file_length
+    }
+    pub fn is_empty(&self) -> bool {
+        self.index.file_length == 0
+    }
+    pub fn encrypted_sample_count(&self) -> usize {
+        self.index.samples.len()
+    }
+
+    fn decrypt_overlap(
+        &self,
+        sample: &EncryptedSample,
+        absolute_start: u64,
+        bytes: &mut [u8],
+    ) -> io::Result<()> {
+        let relative_start = absolute_start
+            .checked_sub(sample.offset)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample offset underflow"))?;
+        let relative_end = relative_start
+            .checked_add(bytes.len() as u64)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample range overflow"))?;
+        let cipher = CencCipher::new(&self.key, &sample.encryption.iv)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+
+        if sample.encryption.subsamples.is_empty() {
+            cipher
+                .apply_at_iso23001_7(relative_start, bytes)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            return Ok(());
+        }
+
+        let mut sample_cursor = 0u64;
+        let mut cipher_cursor = 0u64;
+        for subsample in &sample.encryption.subsamples {
+            let clear_end = sample_cursor
+                .checked_add(u64::from(subsample.clear_bytes))
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "subsample offset overflow")
+                })?;
+            let encrypted_end = clear_end
+                .checked_add(u64::from(subsample.encrypted_bytes))
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "subsample end overflow")
+                })?;
+
+            let overlap_start = relative_start.max(clear_end);
+            let overlap_end = relative_end.min(encrypted_end);
+            if overlap_start < overlap_end {
+                let output_start =
+                    usize::try_from(overlap_start - relative_start).map_err(|_| {
+                        io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow")
+                    })?;
+                let output_end = usize::try_from(overlap_end - relative_start).map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow")
+                })?;
+                let cipher_offset = cipher_cursor
+                    .checked_add(overlap_start - clear_end)
+                    .ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidData, "cipher offset overflow")
+                    })?;
+                cipher
+                    .apply_at_iso23001_7(cipher_offset, &mut bytes[output_start..output_end])
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+            }
+
+            sample_cursor = encrypted_end;
+            cipher_cursor = cipher_cursor
+                .checked_add(u64::from(subsample.encrypted_bytes))
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "cipher length overflow")
+                })?;
+        }
+        Ok(())
+    }
+}
+
+impl<R: Read + Seek> Read for CencMp4Reader<R> {
+    fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+        if output.is_empty() || self.position >= self.index.file_length {
+            return Ok(0);
+        }
+        let remaining = self.index.file_length - self.position;
+        let count = output
+            .len()
+            .min(DEFAULT_MAX_CHUNK_BYTES)
+            .min(usize::try_from(remaining).unwrap_or(usize::MAX));
+        let end = self
+            .position
+            .checked_add(count as u64)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "media range overflow"))?;
+        if self.source_position != Some(self.position) {
+            self.source_position = None;
+            self.source.seek(SeekFrom::Start(self.position))?;
+        }
+        self.source_position = None;
+        self.source.read_exact(&mut output[..count])?;
+        self.source_position = Some(end);
+        apply_metadata_patches(
+            &self.index.metadata_patches,
+            self.position,
+            end,
+            &mut output[..count],
+        )?;
+        let first = self
+            .index
+            .samples
+            .partition_point(|sample| sample.offset.saturating_add(sample.size) <= self.position);
+        for sample in &self.index.samples[first..] {
+            if sample.offset >= end {
+                break;
+            }
+            let sample_end = sample
+                .offset
+                .checked_add(sample.size)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "sample end overflow"))?;
+            let overlap_start = sample.offset.max(self.position);
+            let overlap_end = sample_end.min(end);
+            if overlap_start >= overlap_end {
+                continue;
+            }
+            let output_start = usize::try_from(overlap_start - self.position).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "output offset overflow")
+            })?;
+            let output_end = usize::try_from(overlap_end - self.position).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "output offset overflow")
+            })?;
+            self.decrypt_overlap(sample, overlap_start, &mut output[output_start..output_end])?;
+        }
+        self.position = end;
+        Ok(count)
+    }
+}
+
+impl<R: Read + Seek> Seek for CencMp4Reader<R> {
+    fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
+        let target = match from {
+            SeekFrom::Start(value) => i128::from(value),
+            SeekFrom::Current(delta) => i128::from(self.position) + i128::from(delta),
+            SeekFrom::End(delta) => i128::from(self.index.file_length) + i128::from(delta),
+        };
+        if target < 0 || target > i128::from(self.index.file_length) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "media seek out of bounds",
+            ));
+        }
+        self.position = u64::try_from(target)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"))?;
+        Ok(self.position)
+    }
+}
+
+fn push_absolute_box_type_patch(
+    patches: &mut Vec<MetadataPatch>,
+    box_offset: u64,
+    replacement: [u8; 4],
+) -> Result<(), MediaError> {
+    let offset = box_offset.checked_add(4).ok_or(MediaError::OutOfBounds)?;
+    patches.push(MetadataPatch {
+        offset,
+        bytes: replacement,
+    });
+    Ok(())
+}
+
+fn push_relative_box_type_patch(
+    patches: &mut Vec<MetadataPatch>,
+    base_offset: u64,
+    relative_box_offset: usize,
+    replacement: [u8; 4],
+) -> Result<(), MediaError> {
+    let relative = u64::try_from(relative_box_offset).map_err(|_| MediaError::OutOfBounds)?;
+    let absolute = base_offset
+        .checked_add(relative)
+        .ok_or(MediaError::OutOfBounds)?;
+    push_absolute_box_type_patch(patches, absolute, replacement)
+}
+
+fn validate_metadata_patches(
+    patches: &mut [MetadataPatch],
+    file_length: u64,
+) -> Result<(), MediaError> {
+    patches.sort_by_key(|patch| patch.offset);
+    let mut previous_end = 0u64;
+    for patch in patches {
+        let end = patch.offset.checked_add(4).ok_or(MediaError::OutOfBounds)?;
+        if patch.offset < previous_end || end > file_length {
+            return Err(MediaError::InvalidBox(
+                "metadata rewrite ranges overlap or exceed the media source",
+            ));
+        }
+        previous_end = end;
+    }
+    Ok(())
+}
+
+fn apply_metadata_patches(
+    patches: &[MetadataPatch],
+    range_start: u64,
+    range_end: u64,
+    output: &mut [u8],
+) -> io::Result<()> {
+    let first = patches.partition_point(|patch| patch.offset.saturating_add(4) <= range_start);
+    for patch in &patches[first..] {
+        if patch.offset >= range_end {
+            break;
+        }
+        let patch_end = patch.offset + 4;
+        let overlap_start = patch.offset.max(range_start);
+        let overlap_end = patch_end.min(range_end);
+        if overlap_start >= overlap_end {
+            continue;
+        }
+        let output_start = usize::try_from(overlap_start - range_start).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "metadata output offset overflow",
+            )
+        })?;
+        let output_end = usize::try_from(overlap_end - range_start).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "metadata output offset overflow",
+            )
+        })?;
+        let patch_start = usize::try_from(overlap_start - patch.offset).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "metadata patch offset overflow")
+        })?;
+        let patch_end = usize::try_from(overlap_end - patch.offset).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "metadata patch offset overflow")
+        })?;
+        output[output_start..output_end].copy_from_slice(&patch.bytes[patch_start..patch_end]);
+    }
+    Ok(())
+}
+
+fn scan_top_level_metadata<R: Read + Seek>(
+    source: &mut R,
+    file_length: u64,
+) -> Result<TopLevelMetadata, MediaError> {
+    let mut cursor = 0u64;
+    let mut moov = None;
+    let mut media_ranges = Vec::new();
+    let mut metadata_patches = Vec::new();
+    let mut top_level_count = 0usize;
+
+    while cursor < file_length {
+        top_level_count = top_level_count
+            .checked_add(1)
+            .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
+        if top_level_count > MAX_TOP_LEVEL_BOXES {
+            return Err(MediaError::LimitExceeded("top-level box count"));
+        }
+        let header = read_box_header(source, cursor, file_length)?;
+        let box_end = cursor
+            .checked_add(header.size)
+            .ok_or(MediaError::OutOfBounds)?;
+        match &header.kind {
+            b"moov" => {
+                if moov.is_some() {
+                    return Err(MediaError::InvalidBox("multiple moov boxes"));
+                }
+                moov = Some((
+                    cursor,
+                    read_box_bytes(source, cursor, header, MAX_METADATA_BOX_BYTES)?,
+                ));
+            }
+            b"pssh" => {
+                push_absolute_box_type_patch(&mut metadata_patches, cursor, *b"free")?;
+            }
+            b"mdat" => {
+                if media_ranges.len() >= MAX_FRAGMENTS {
+                    return Err(MediaError::LimitExceeded("mdat box count"));
+                }
+                let start = cursor
+                    .checked_add(header.header_size)
+                    .ok_or(MediaError::OutOfBounds)?;
+                media_ranges.push(start..box_end);
+            }
+            _ => {}
+        }
+        cursor = box_end;
+    }
+
+    let (moov_offset, moov_bytes) = moov.ok_or(MediaError::InvalidBox("missing moov box"))?;
+    if media_ranges.is_empty() {
+        return Err(MediaError::InvalidBox("MP4 has no media data box"));
+    }
+    Ok(TopLevelMetadata {
+        moov_offset,
+        moov_bytes,
+        media_ranges,
+        metadata_patches,
+    })
+}
+
+fn read_box_header<R: Read + Seek>(
+    source: &mut R,
+    offset: u64,
+    file_length: u64,
+) -> Result<BoxHeader, MediaError> {
+    if offset > file_length || file_length - offset < 8 {
+        return Err(MediaError::InvalidBox("truncated top-level box header"));
+    }
+    source.seek(SeekFrom::Start(offset))?;
+    let mut fixed = [0u8; 16];
+    source.read_exact(&mut fixed[..8])?;
+    let size32 = read_u32(&fixed[..4])?;
+    let kind: [u8; 4] = fixed[4..8]
+        .try_into()
+        .map_err(|_| MediaError::InvalidBox("invalid top-level box type"))?;
+    let (mut size, mut header_size) = match size32 {
+        0 => (file_length - offset, 8u64),
+        1 => {
+            if file_length - offset < 16 {
+                return Err(MediaError::InvalidBox("truncated extended-size box header"));
+            }
+            source.read_exact(&mut fixed[8..16])?;
+            (read_u64(&fixed[8..16])?, 16u64)
+        }
+        value => (u64::from(value), 8u64),
+    };
+    if kind == *b"uuid" {
+        header_size = header_size.checked_add(16).ok_or(MediaError::OutOfBounds)?;
+    }
+    if size32 == 0 {
+        size = file_length - offset;
+    }
+    if size < header_size || size > file_length - offset {
+        return Err(MediaError::InvalidBox("invalid top-level box size"));
+    }
+    Ok(BoxHeader {
+        kind,
+        size,
+        header_size,
+    })
+}
+
+fn read_box_bytes<R: Read + Seek>(
+    source: &mut R,
+    offset: u64,
+    header: BoxHeader,
+    limit: usize,
+) -> Result<Vec<u8>, MediaError> {
+    let length =
+        usize::try_from(header.size).map_err(|_| MediaError::LimitExceeded("metadata box size"))?;
+    if length > limit {
+        return Err(MediaError::LimitExceeded("metadata box size"));
+    }
+    let mut bytes = vec![0u8; length];
+    source.seek(SeekFrom::Start(offset))?;
+    source.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn parse_movie_metadata<R: Read + Seek>(
+    source: &mut R,
+    bytes: &[u8],
+    moov: &crate::BoxInfo,
+    moov_offset: u64,
+    file_length: u64,
+) -> Result<ParsedMovieMetadata, MediaError> {
+    let mut tracks = HashMap::new();
+    let mut metadata_patches = Vec::new();
+    for child in &moov.children {
+        if child.kind == *b"pssh" {
+            push_relative_box_type_patch(
+                &mut metadata_patches,
+                moov_offset,
+                child.offset,
+                *b"free",
+            )?;
+        }
+    }
+    for trak in moov.children.iter().filter(|node| node.kind == *b"trak") {
+        let track = parse_track(bytes, trak, moov_offset, &mut metadata_patches)?;
+        if tracks.insert(track.track_id, track).is_some() {
+            return Err(MediaError::InvalidBox("duplicate MP4 track ID"));
+        }
+    }
+    if tracks.is_empty() {
+        return Err(MediaError::InvalidBox("moov contains no tracks"));
+    }
+
+    if let Some(mvex) = unique_child(moov, *b"mvex")? {
+        let mut seen = HashMap::new();
+        for trex in mvex.children.iter().filter(|node| node.kind == *b"trex") {
+            let value = box_payload(bytes, trex)?;
+            if value.len() != 24 || value[0] != 0 || read_u24(&value[1..4])? != 0 {
+                return Err(MediaError::InvalidBox("invalid trex full-box payload"));
+            }
+            let track_id = read_u32(&value[4..8])?;
+            let defaults = TrackDefaults {
+                description_index: usize::try_from(read_u32(&value[8..12])?)
+                    .map_err(|_| MediaError::OutOfBounds)?,
+                sample_size: read_u32(&value[16..20])?,
+            };
+            if defaults.description_index == 0 {
+                return Err(MediaError::InvalidBox(
+                    "trex has zero sample description index",
+                ));
+            }
+            if seen.insert(track_id, ()).is_some() {
+                return Err(MediaError::InvalidBox("duplicate trex track defaults"));
+            }
+            let track = tracks
+                .get_mut(&track_id)
+                .ok_or(MediaError::InvalidBox("trex references an unknown track"))?;
+            track.defaults = defaults;
+        }
+    }
+
+    let mut samples = Vec::new();
+    let mut common_protection: Option<CencProtectionInfo> = None;
+    for track in tracks.values() {
+        if let Some(protection) = &track.protection {
+            if common_protection
+                .as_ref()
+                .is_some_and(|value| !same_cenc_key(value, protection))
+            {
+                return Err(MediaError::InvalidBox(
+                    "protected tracks do not share one CENC default key and IV policy",
+                ));
+            }
+            common_protection = Some(protection.clone());
+        }
+    }
+
+    for trak in moov.children.iter().filter(|node| node.kind == *b"trak") {
+        let track_id = parse_track_id(bytes, trak)?;
+        let track = tracks
+            .get(&track_id)
+            .ok_or(MediaError::InvalidBox("track metadata disappeared"))?;
+        let Some(protection) = &track.protection else {
+            continue;
+        };
+        let Some(stbl) = find_track_stbl(trak) else {
+            return Err(MediaError::InvalidBox(
+                "protected track has no sample table",
+            ));
+        };
+
+        let stsz = unique_child(stbl, *b"stsz")?;
+        let stsc = unique_child(stbl, *b"stsc")?;
+        let stco = unique_child(stbl, *b"stco")?;
+        let co64 = unique_child(stbl, *b"co64")?;
+        let chunk_box = match (stco, co64) {
+            (Some(_), Some(_)) => {
+                return Err(MediaError::InvalidBox("stbl contains both stco and co64"));
+            }
+            (Some(value), None) | (None, Some(value)) => Some(value),
+            (None, None) => None,
+        };
+        let table_presence = [stsz.is_some(), stsc.is_some(), chunk_box.is_some()];
+        if table_presence.iter().all(|present| !present) {
+            continue;
+        }
+        if table_presence.iter().any(|present| !present) {
+            return Err(MediaError::InvalidBox(
+                "incomplete progressive sample table",
+            ));
+        }
+        reject_sample_group_overrides(bytes, stbl)?;
+
+        let sample_sizes = parse_stsz(bytes, stsz.ok_or(MediaError::InvalidBox("missing stsz"))?)?;
+        if sample_sizes.is_empty() {
+            continue;
+        }
+        let chunk_offsets = parse_chunk_offsets(
+            bytes,
+            chunk_box.ok_or(MediaError::InvalidBox("missing stco/co64"))?,
+        )?;
+        let chunk_map = parse_stsc(bytes, stsc.ok_or(MediaError::InvalidBox("missing stsc"))?)?;
+        if chunk_map.first().map(|item| item.0) != Some(1) {
+            return Err(MediaError::InvalidBox("stsc must begin at chunk one"));
+        }
+        let mut chunk_sample_counts = Vec::with_capacity(chunk_offsets.len());
+        let mut map_index_for_counts = 0usize;
+        for chunk_number in 1..=chunk_offsets.len() {
+            while map_index_for_counts + 1 < chunk_map.len()
+                && chunk_map[map_index_for_counts + 1].0 <= chunk_number
+            {
+                map_index_for_counts += 1;
+            }
+            let (first_chunk, samples_per_chunk, _) = *chunk_map
+                .get(map_index_for_counts)
+                .ok_or(MediaError::InvalidBox("stsc does not map all chunks"))?;
+            if first_chunk > chunk_number {
+                return Err(MediaError::InvalidBox("invalid stsc first_chunk"));
+            }
+            chunk_sample_counts.push(samples_per_chunk as usize);
+        }
+        let encryption_entries = resolve_cenc_sample_entries(
+            source,
+            bytes,
+            stbl,
+            moov_offset,
+            0,
+            file_length,
+            protection,
+            sample_sizes.len(),
+            Some(&chunk_sample_counts),
+            &mut metadata_patches,
+        )?;
+
+        let mut sample_index = 0usize;
+        let mut map_index = 0usize;
+        if chunk_map.first().map(|item| item.0) != Some(1) {
+            return Err(MediaError::InvalidBox("stsc must begin at chunk one"));
+        }
+        for (chunk_index, chunk_offset) in chunk_offsets.iter().enumerate() {
+            let chunk_number = chunk_index + 1;
+            while map_index + 1 < chunk_map.len() && chunk_map[map_index + 1].0 <= chunk_number {
+                map_index += 1;
+            }
+            let (first_chunk, samples_per_chunk, description_index) = *chunk_map
+                .get(map_index)
+                .ok_or(MediaError::InvalidBox("stsc does not map all chunks"))?;
+            if first_chunk > chunk_number {
+                return Err(MediaError::InvalidBox("invalid stsc first_chunk"));
+            }
+            let description_protection = track.protection_for(description_index)?;
+            if !description_protection
+                .is_some_and(|value| same_track_encryption_policy(value, protection))
+            {
+                return Err(MediaError::InvalidBox(
+                    "progressive sample description does not match tenc protection",
+                ));
+            }
+            let mut sample_offset = *chunk_offset;
+            for _ in 0..samples_per_chunk {
+                let size = *sample_sizes
+                    .get(sample_index)
+                    .ok_or(MediaError::InvalidBox("stsc maps more samples than stsz"))?;
+                let encryption = encryption_entries
+                    .get(sample_index)
+                    .cloned()
+                    .ok_or(MediaError::InvalidBox("senc entry is missing"))?;
+                validate_subsample_layout(u64::from(size), &encryption)?;
+                samples.push(EncryptedSample {
+                    offset: sample_offset,
+                    size: u64::from(size),
+                    encryption,
+                });
+                sample_offset = sample_offset
+                    .checked_add(u64::from(size))
+                    .ok_or(MediaError::OutOfBounds)?;
+                sample_index = sample_index
+                    .checked_add(1)
+                    .ok_or(MediaError::LimitExceeded("sample index overflow"))?;
+                if sample_index > MAX_SAMPLE_COUNT || samples.len() > MAX_SAMPLE_COUNT {
+                    return Err(MediaError::LimitExceeded("sample count"));
+                }
+            }
+            if sample_offset > file_length {
+                return Err(MediaError::OutOfBounds);
+            }
+        }
+        if sample_index != sample_sizes.len() {
+            return Err(MediaError::InvalidBox(
+                "stsc does not cover every stsz sample",
+            ));
+        }
+    }
+
+    Ok(ParsedMovieMetadata {
+        tracks,
+        samples,
+        metadata_patches,
+    })
+}
+
+fn parse_track(
+    bytes: &[u8],
+    trak: &crate::BoxInfo,
+    moov_offset: u64,
+    metadata_patches: &mut Vec<MetadataPatch>,
+) -> Result<TrackInfo, MediaError> {
+    let track_id = parse_track_id(bytes, trak)?;
+    let stbl = find_track_stbl(trak).ok_or(MediaError::InvalidBox("track is missing stbl"))?;
+    let stsd =
+        unique_child(stbl, *b"stsd")?.ok_or(MediaError::InvalidBox("track is missing stsd"))?;
+    let descriptions = parse_sample_descriptions(bytes, stsd, moov_offset, metadata_patches)?;
+    let has_protected = descriptions.iter().any(Option::is_some);
+    if has_protected && descriptions.iter().any(Option::is_none) {
+        return Err(MediaError::InvalidBox(
+            "mixed protected and unprotected sample descriptions are not supported",
+        ));
+    }
+    let protection = descriptions.iter().flatten().next().cloned();
+    if descriptions.iter().flatten().any(|item| {
+        protection
+            .as_ref()
+            .is_some_and(|value| !same_track_encryption_policy(item, value))
+    }) {
+        return Err(MediaError::InvalidBox(
+            "sample descriptions have inconsistent CENC key or IV parameters",
+        ));
+    }
+    Ok(TrackInfo {
+        track_id,
+        descriptions,
+        protection,
+        defaults: TrackDefaults::default(),
+    })
+}
+
+fn parse_track_id(bytes: &[u8], trak: &crate::BoxInfo) -> Result<u32, MediaError> {
+    let tkhd =
+        unique_child(trak, *b"tkhd")?.ok_or(MediaError::InvalidBox("track is missing tkhd"))?;
+    let value = box_payload(bytes, tkhd)?;
+    if value.len() < 16 {
+        return Err(MediaError::InvalidBox("truncated tkhd payload"));
+    }
+    let offset = match value[0] {
+        0 => 12,
+        1 => 20,
+        _ => return Err(MediaError::InvalidBox("unsupported tkhd version")),
+    };
+    read_u32(
+        value
+            .get(offset..offset + 4)
+            .ok_or(MediaError::InvalidBox("missing tkhd track ID"))?,
+    )
+}
+
+fn find_track_stbl(trak: &crate::BoxInfo) -> Option<&crate::BoxInfo> {
+    trak.children
+        .iter()
+        .find(|node| node.kind == *b"mdia")?
+        .children
+        .iter()
+        .find(|node| node.kind == *b"minf")?
+        .children
+        .iter()
+        .find(|node| node.kind == *b"stbl")
+}
+
+fn parse_sample_descriptions(
+    bytes: &[u8],
+    stsd: &crate::BoxInfo,
+    moov_offset: u64,
+    metadata_patches: &mut Vec<MetadataPatch>,
+) -> Result<Vec<Option<CencProtectionInfo>>, MediaError> {
+    let value = box_payload(bytes, stsd)?;
+    if value.len() < 8 || value[0] != 0 || read_u24(&value[1..4])? != 0 {
+        return Err(MediaError::InvalidBox("invalid stsd full-box header"));
+    }
+    let count = usize::try_from(read_u32(&value[4..8])?)
+        .map_err(|_| MediaError::LimitExceeded("sample description count"))?;
+    if count == 0 || count > 256 {
+        return Err(MediaError::LimitExceeded("sample description count"));
+    }
+
+    let mut cursor = stsd
+        .payload_range
+        .start
+        .checked_add(8)
+        .ok_or(MediaError::OutOfBounds)?;
+    let end = stsd.payload_range.end;
+    let mut descriptions = Vec::with_capacity(count);
+    for _ in 0..count {
+        let header = parse_box_header_slice(bytes, cursor, end)?;
+        let entry_size = usize::try_from(header.size).map_err(|_| MediaError::OutOfBounds)?;
+        let header_size =
+            usize::try_from(header.header_size).map_err(|_| MediaError::OutOfBounds)?;
+        let entry_end = cursor
+            .checked_add(entry_size)
+            .ok_or(MediaError::OutOfBounds)?;
+        let body_start = cursor
+            .checked_add(header_size)
+            .ok_or(MediaError::OutOfBounds)?;
+        let body_prefix = match &header.kind {
+            b"encv" => Some(78usize),
+            b"enca" => {
+                let version_bytes = bytes
+                    .get(body_start + 8..body_start + 10)
+                    .ok_or(MediaError::InvalidBox("truncated audio sample entry"))?;
+                let version = u16::from_be_bytes(
+                    version_bytes
+                        .try_into()
+                        .map_err(|_| MediaError::InvalidBox("invalid audio sample entry"))?,
+                );
+                match version {
+                    0 => Some(28),
+                    1 => Some(44),
+                    2 => Some(64),
+                    _ => {
+                        return Err(MediaError::InvalidBox(
+                            "unsupported encrypted audio sample entry version",
+                        ));
+                    }
+                }
+            }
+            _ => None,
+        };
+
+        let mut protection = None;
+        if let Some(prefix) = body_prefix {
+            let child_start = body_start
+                .checked_add(prefix)
+                .ok_or(MediaError::OutOfBounds)?;
+            if child_start > entry_end {
+                return Err(MediaError::InvalidBox(
+                    "sample entry child boxes are truncated",
+                ));
+            }
+            let mut child_cursor = child_start;
+            while child_cursor < entry_end {
+                let child = parse_box_header_slice(bytes, child_cursor, entry_end)?;
+                let child_size =
+                    usize::try_from(child.size).map_err(|_| MediaError::OutOfBounds)?;
+                let child_end = child_cursor
+                    .checked_add(child_size)
+                    .ok_or(MediaError::OutOfBounds)?;
+                if child.kind == *b"sinf" {
+                    if protection.is_some() {
+                        return Err(MediaError::InvalidBox("duplicate sinf in sample entry"));
+                    }
+                    let sinf = bytes
+                        .get(child_cursor..child_end)
+                        .ok_or(MediaError::InvalidBox("sinf outside sample entry"))?;
+                    let parsed = parse_sinf(sinf, &MediaLimits::default())?;
+                    if parsed.is_protected {
+                        // Restore the original codec FourCC from frma and hide the
+                        // nested CENC sinf tree without changing any atom sizes.
+                        push_relative_box_type_patch(
+                            metadata_patches,
+                            moov_offset,
+                            cursor,
+                            parsed.original_format,
+                        )?;
+                        push_relative_box_type_patch(
+                            metadata_patches,
+                            moov_offset,
+                            child_cursor,
+                            *b"free",
+                        )?;
+                        protection = Some(parsed);
+                    }
+                }
+                child_cursor = child_end;
+            }
+        }
+        descriptions.push(protection);
+        cursor = entry_end;
+    }
+    if cursor != end {
+        return Err(MediaError::InvalidBox("stsd contains trailing bytes"));
+    }
+    Ok(descriptions)
+}
+
+fn parse_stsz(bytes: &[u8], info: &crate::BoxInfo) -> Result<Vec<u32>, MediaError> {
+    let value = box_payload(bytes, info)?;
+    if value.len() < 12 || value[0] != 0 || read_u24(&value[1..4])? != 0 {
+        return Err(MediaError::InvalidBox("invalid stsz full-box header"));
+    }
+    let fixed_size = read_u32(&value[4..8])?;
+    let count = usize::try_from(read_u32(&value[8..12])?)
+        .map_err(|_| MediaError::LimitExceeded("stsz sample count"))?;
+    if count > MAX_SAMPLE_COUNT {
+        return Err(MediaError::LimitExceeded("stsz sample count"));
+    }
+    if fixed_size != 0 {
+        if value.len() != 12 {
+            return Err(MediaError::InvalidBox(
+                "stsz fixed-size table has trailing bytes",
+            ));
+        }
+        return Ok(vec![fixed_size; count]);
+    }
+    let table_bytes = count.checked_mul(4).ok_or(MediaError::OutOfBounds)?;
+    if value.len().checked_sub(12) != Some(table_bytes) {
+        return Err(MediaError::InvalidBox("invalid stsz sample-size table"));
+    }
+    (0..count)
+        .map(|index| read_u32(&value[12 + index * 4..16 + index * 4]))
+        .collect()
+}
+
+fn parse_chunk_offsets(bytes: &[u8], info: &crate::BoxInfo) -> Result<Vec<u64>, MediaError> {
+    let value = box_payload(bytes, info)?;
+    if value.len() < 8 || value[0] != 0 || read_u24(&value[1..4])? != 0 {
+        return Err(MediaError::InvalidBox("invalid stco/co64 full-box header"));
+    }
+    let count = usize::try_from(read_u32(&value[4..8])?)
+        .map_err(|_| MediaError::LimitExceeded("chunk offset count"))?;
+    if count > MAX_SAMPLE_COUNT {
+        return Err(MediaError::LimitExceeded("chunk offset count"));
+    }
+    let width = if info.kind == *b"stco" { 4 } else { 8 };
+    let table_bytes = count.checked_mul(width).ok_or(MediaError::OutOfBounds)?;
+    if value.len().checked_sub(8) != Some(table_bytes) {
+        return Err(MediaError::InvalidBox("invalid chunk offset table"));
+    }
+    (0..count)
+        .map(|index| {
+            let start = 8 + index * width;
+            if width == 4 {
+                Ok(u64::from(read_u32(&value[start..start + 4])?))
+            } else {
+                read_u64(&value[start..start + 8])
+            }
+        })
+        .collect()
+}
+
+fn parse_stsc(bytes: &[u8], info: &crate::BoxInfo) -> Result<Vec<(usize, u32, usize)>, MediaError> {
+    let value = box_payload(bytes, info)?;
+    if value.len() < 8 || value[0] != 0 || read_u24(&value[1..4])? != 0 {
+        return Err(MediaError::InvalidBox("invalid stsc full-box header"));
+    }
+    let count = usize::try_from(read_u32(&value[4..8])?)
+        .map_err(|_| MediaError::LimitExceeded("stsc entry count"))?;
+    if count == 0 || count > MAX_SAMPLE_COUNT {
+        return Err(MediaError::LimitExceeded("stsc entry count"));
+    }
+    let table_bytes = count.checked_mul(12).ok_or(MediaError::OutOfBounds)?;
+    if value.len().checked_sub(8) != Some(table_bytes) {
+        return Err(MediaError::InvalidBox("invalid stsc entry table"));
+    }
+    let mut entries = Vec::with_capacity(count);
+    let mut previous_chunk = 0usize;
+    for index in 0..count {
+        let at = 8 + index * 12;
+        let first_chunk =
+            usize::try_from(read_u32(&value[at..at + 4])?).map_err(|_| MediaError::OutOfBounds)?;
+        let samples_per_chunk = read_u32(&value[at + 4..at + 8])?;
+        let description_index = usize::try_from(read_u32(&value[at + 8..at + 12])?)
+            .map_err(|_| MediaError::OutOfBounds)?;
+        if first_chunk == 0
+            || first_chunk <= previous_chunk
+            || samples_per_chunk == 0
+            || description_index == 0
+        {
+            return Err(MediaError::InvalidBox("invalid stsc mapping entry"));
+        }
+        entries.push((first_chunk, samples_per_chunk, description_index));
+        previous_chunk = first_chunk;
+    }
+    Ok(entries)
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Tfhd {
+    track_id: u32,
+    base_data_offset: Option<u64>,
+    description_index: Option<usize>,
+    default_sample_size: Option<u32>,
+    default_base_is_moof: bool,
+}
+
+fn parse_tfhd(bytes: &[u8], info: &crate::BoxInfo) -> Result<Tfhd, MediaError> {
+    let value = box_payload(bytes, info)?;
+    if value.len() < 8 || value[0] != 0 {
+        return Err(MediaError::InvalidBox("invalid tfhd full-box header"));
+    }
+    let flags = read_u24(&value[1..4])?;
+    if flags & !0x03003b != 0 || flags & 0x000001 != 0 && flags & 0x020000 != 0 {
+        return Err(MediaError::InvalidBox("unsupported tfhd flags"));
+    }
+    let track_id = read_u32(&value[4..8])?;
+    if track_id == 0 {
+        return Err(MediaError::InvalidBox("zero tfhd track ID"));
+    }
+    let mut cursor = 8usize;
+    let base_data_offset = if flags & 0x000001 != 0 {
+        Some(read_u64(take(value, &mut cursor, 8)?)?)
+    } else {
+        None
+    };
+    let description_index = if flags & 0x000002 != 0 {
+        Some(
+            usize::try_from(read_u32(take(value, &mut cursor, 4)?)?)
+                .map_err(|_| MediaError::OutOfBounds)?,
+        )
+    } else {
+        None
+    };
+    if flags & 0x000008 != 0 {
+        take(value, &mut cursor, 4)?;
+    }
+    let default_sample_size = if flags & 0x000010 != 0 {
+        Some(read_u32(take(value, &mut cursor, 4)?)?)
+    } else {
+        None
+    };
+    if flags & 0x000020 != 0 {
+        take(value, &mut cursor, 4)?;
+    }
+    if cursor != value.len() {
+        return Err(MediaError::InvalidBox("trailing tfhd bytes"));
+    }
+    Ok(Tfhd {
+        track_id,
+        base_data_offset,
+        description_index,
+        default_sample_size,
+        default_base_is_moof: flags & 0x020000 != 0,
+    })
+}
+
+fn parse_fragment<R: Read + Seek>(
+    source: &mut R,
+    bytes: &[u8],
+    moof_offset: u64,
+    file_length: u64,
+    tracks: &HashMap<u32, TrackInfo>,
+    output: &mut Vec<EncryptedSample>,
+    metadata_patches: &mut Vec<MetadataPatch>,
+) -> Result<(), MediaError> {
+    let tree = parse_box_tree(
+        bytes,
+        &MediaLimits {
+            max_source_bytes: MAX_FRAGMENT_BOX_BYTES,
+            ..MediaLimits::default()
+        },
+    )?;
+    if tree.len() != 1 || tree[0].kind != *b"moof" {
+        return Err(MediaError::InvalidBox("expected one moof box"));
+    }
+    for child in &tree[0].children {
+        if child.kind == *b"pssh" {
+            push_relative_box_type_patch(metadata_patches, moof_offset, child.offset, *b"free")?;
+        }
+    }
+    let moof_end = moof_offset
+        .checked_add(bytes.len() as u64)
+        .ok_or(MediaError::OutOfBounds)?;
+    let mut implicit_base = moof_offset;
+
+    for traf in tree[0].children.iter().filter(|node| node.kind == *b"traf") {
+        let tfhd_box =
+            unique_child(traf, *b"tfhd")?.ok_or(MediaError::InvalidBox("traf is missing tfhd"))?;
+        let tfhd = parse_tfhd(bytes, tfhd_box)?;
+        let track = tracks
+            .get(&tfhd.track_id)
+            .ok_or(MediaError::InvalidBox("tfhd references an unknown track"))?;
+
+        let base = tfhd
+            .base_data_offset
+            .or_else(|| tfhd.default_base_is_moof.then_some(moof_offset))
+            .unwrap_or(implicit_base);
+        let default_size = tfhd
+            .default_sample_size
+            .filter(|size| *size != 0)
+            .unwrap_or(track.defaults.sample_size);
+        let mut sample_ranges = Vec::new();
+        let mut previous_run_end = None;
+        for trun in traf.children.iter().filter(|node| node.kind == *b"trun") {
+            let (mut ranges, run_end) =
+                parse_trun(bytes, trun, base, previous_run_end, default_size)?;
+            sample_ranges.append(&mut ranges);
+            previous_run_end = Some(run_end);
+            if sample_ranges.len() > MAX_SAMPLE_COUNT {
+                return Err(MediaError::LimitExceeded("fragment sample count"));
+            }
+        }
+        implicit_base = previous_run_end.unwrap_or(moof_end);
+        if sample_ranges.is_empty() {
+            continue;
+        }
+
+        let description_index = tfhd
+            .description_index
+            .unwrap_or(track.defaults.description_index);
+        if description_index == 0 {
+            return Err(MediaError::InvalidBox(
+                "fragment has no sample description index",
+            ));
+        }
+        let Some(protection) = track.protection_for(description_index)? else {
+            continue;
+        };
+
+        reject_sample_group_overrides(bytes, traf)?;
+        let entries = resolve_cenc_sample_entries(
+            source,
+            bytes,
+            traf,
+            moof_offset,
+            base,
+            file_length,
+            protection,
+            sample_ranges.len(),
+            None,
+            metadata_patches,
+        )?;
+
+        for ((offset, size), encryption) in sample_ranges.into_iter().zip(entries) {
+            if size == 0 || u64::from(size) > MAX_SAMPLE_SIZE {
+                return Err(MediaError::LimitExceeded("fragment sample size"));
+            }
+            validate_subsample_layout(u64::from(size), &encryption)?;
+            let sample_end = offset
+                .checked_add(u64::from(size))
+                .ok_or(MediaError::OutOfBounds)?;
+            if sample_end > file_length {
+                return Err(MediaError::OutOfBounds);
+            }
+            output.push(EncryptedSample {
+                offset,
+                size: u64::from(size),
+                encryption,
+            });
+            if output.len() > MAX_SAMPLE_COUNT {
+                return Err(MediaError::LimitExceeded("encrypted sample count"));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn parse_trun(
+    bytes: &[u8],
+    info: &crate::BoxInfo,
+    base: u64,
+    previous_run_end: Option<u64>,
+    default_sample_size: u32,
+) -> Result<(Vec<(u64, u32)>, u64), MediaError> {
+    let value = box_payload(bytes, info)?;
+    if value.len() < 8 || value[0] > 1 {
+        return Err(MediaError::InvalidBox("invalid trun full-box header"));
+    }
+    let flags = read_u24(&value[1..4])?;
+    if flags & !0x000f05 != 0 {
+        return Err(MediaError::InvalidBox("unsupported trun flags"));
+    }
+    let count = usize::try_from(read_u32(&value[4..8])?)
+        .map_err(|_| MediaError::LimitExceeded("trun sample count"))?;
+    if count > MAX_SAMPLE_COUNT {
+        return Err(MediaError::LimitExceeded("trun sample count"));
+    }
+    let mut cursor = 8usize;
+    let data_offset = if flags & 0x000001 != 0 {
+        Some(read_i32(take(value, &mut cursor, 4)?)?)
+    } else {
+        None
+    };
+    if flags & 0x000004 != 0 {
+        take(value, &mut cursor, 4)?;
+    }
+    let mut sample_offset = match data_offset {
+        Some(delta) => add_signed(base, delta)?,
+        None => previous_run_end.unwrap_or(base),
+    };
+    let mut ranges = Vec::with_capacity(count);
+    for _ in 0..count {
+        if flags & 0x000100 != 0 {
+            take(value, &mut cursor, 4)?;
+        }
+        let size = if flags & 0x000200 != 0 {
+            read_u32(take(value, &mut cursor, 4)?)?
+        } else {
+            default_sample_size
+        };
+        if flags & 0x000400 != 0 {
+            take(value, &mut cursor, 4)?;
+        }
+        if flags & 0x000800 != 0 {
+            take(value, &mut cursor, 4)?;
+        }
+        if size == 0 || u64::from(size) > MAX_SAMPLE_SIZE {
+            return Err(MediaError::LimitExceeded("fragment sample size"));
+        }
+        ranges.push((sample_offset, size));
+        sample_offset = sample_offset
+            .checked_add(u64::from(size))
+            .ok_or(MediaError::OutOfBounds)?;
+    }
+    if cursor != value.len() {
+        return Err(MediaError::InvalidBox("trailing trun bytes"));
+    }
+    Ok((ranges, sample_offset))
+}
+
+fn validate_sample_ranges(
+    samples: &[EncryptedSample],
+    media_ranges: &[std::ops::Range<u64>],
+    file_length: u64,
+) -> Result<(), MediaError> {
+    let mut previous_end = 0u64;
+    for sample in samples {
+        if sample.size == 0 || sample.size > MAX_SAMPLE_SIZE {
+            return Err(MediaError::LimitExceeded("encrypted sample size"));
+        }
+        let end = sample
+            .offset
+            .checked_add(sample.size)
+            .ok_or(MediaError::OutOfBounds)?;
+        if end > file_length || sample.offset < previous_end {
+            return Err(MediaError::InvalidBox(
+                "encrypted sample ranges overlap or exceed the media source",
+            ));
+        }
+        if !media_ranges
+            .iter()
+            .any(|range| sample.offset >= range.start && end <= range.end)
+        {
+            return Err(MediaError::InvalidBox(
+                "encrypted sample is outside every mdat box",
+            ));
+        }
+        validate_subsample_layout(sample.size, &sample.encryption)?;
+        previous_end = end;
+    }
+    Ok(())
+}
+
+fn validate_subsample_layout(
+    sample_size: u64,
+    encryption: &SampleEncryptionEntry,
+) -> Result<(), MediaError> {
+    if !matches!(encryption.iv.len(), 8 | AES_BLOCK_BYTES) {
+        return Err(MediaError::InvalidBox("invalid sample IV size"));
+    }
+    let mut total = 0u64;
+    let mut encrypted = 0u64;
+    for entry in &encryption.subsamples {
+        total = total
+            .checked_add(u64::from(entry.clear_bytes))
+            .and_then(|value| value.checked_add(u64::from(entry.encrypted_bytes)))
+            .ok_or(MediaError::OutOfBounds)?;
+        encrypted = encrypted
+            .checked_add(u64::from(entry.encrypted_bytes))
+            .ok_or(MediaError::CounterOverflow)?;
+    }
+    if encryption.subsamples.is_empty() {
+        encrypted = sample_size;
+    } else if total != sample_size {
+        return Err(MediaError::InvalidBox(
+            "CENC subsample sizes do not cover the complete sample",
+        ));
+    }
+    let cipher = CencCipher::new(&[0u8; AES_BLOCK_BYTES], &encryption.iv)?;
+    cipher.validate_range(0, encrypted)
+}
+
+fn is_cenc_aux_box(bytes: &[u8], info: &crate::BoxInfo) -> Result<bool, MediaError> {
+    let value = box_payload(bytes, info)?;
+    if value.len() < 4 {
+        return Err(MediaError::InvalidBox("truncated saiz/saio header"));
+    }
+    let flags = read_u24(&value[1..4])?;
+    if flags & !1 != 0 {
+        return Err(MediaError::InvalidBox("unsupported saiz/saio flags"));
+    }
+    if flags & 1 == 0 {
+        return Ok(true);
+    }
+    if value.len() < 12 {
+        return Err(MediaError::InvalidBox("truncated saiz/saio aux_info_type"));
+    }
+    Ok(&value[4..8] == b"cenc" && read_u32(&value[8..12])? == 0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_cenc_sample_entries<R: Read + Seek>(
+    source: &mut R,
+    bytes: &[u8],
+    container: &crate::BoxInfo,
+    container_base_offset: u64,
+    aux_base_offset: u64,
+    file_length: u64,
+    protection: &CencProtectionInfo,
+    expected_samples: usize,
+    chunk_sample_counts: Option<&[usize]>,
+    metadata_patches: &mut Vec<MetadataPatch>,
+) -> Result<Vec<SampleEncryptionEntry>, MediaError> {
+    let mut cenc_saiz = None;
+    let mut cenc_saio = None;
+    for child in &container.children {
+        if child.kind == *b"saiz" && is_cenc_aux_box(bytes, child)? {
+            if cenc_saiz.is_some() {
+                return Err(MediaError::InvalidBox("duplicate cenc saiz box"));
+            }
+            push_relative_box_type_patch(
+                metadata_patches,
+                container_base_offset,
+                child.offset,
+                *b"free",
+            )?;
+            cenc_saiz = Some(child);
+        } else if child.kind == *b"saio" && is_cenc_aux_box(bytes, child)? {
+            if cenc_saio.is_some() {
+                return Err(MediaError::InvalidBox("duplicate cenc saio box"));
+            }
+            push_relative_box_type_patch(
+                metadata_patches,
+                container_base_offset,
+                child.offset,
+                *b"free",
+            )?;
+            cenc_saio = Some(child);
+        }
+    }
+    if cenc_saiz.is_some() != cenc_saio.is_some() {
+        return Err(MediaError::InvalidBox(
+            "cenc saiz/saio must appear together",
+        ));
+    }
+
+    if let Some(senc) = unique_child(container, *b"senc")? {
+        push_relative_box_type_patch(
+            metadata_patches,
+            container_base_offset,
+            senc.offset,
+            *b"free",
+        )?;
+        let senc_end = senc
+            .offset
+            .checked_add(senc.size)
+            .ok_or(MediaError::OutOfBounds)?;
+        let senc_bytes = bytes
+            .get(senc.offset..senc_end)
+            .ok_or(MediaError::InvalidBox("senc outside container"))?;
+        let entries = parse_senc(senc_bytes, protection, MAX_SAMPLE_COUNT)?;
+        if entries.len() != expected_samples {
+            return Err(MediaError::InvalidBox("senc sample count mismatch"));
+        }
+        if let (Some(sz), Some(so)) = (cenc_saiz, cenc_saio) {
+            let sz_end = sz
+                .offset
+                .checked_add(sz.size)
+                .ok_or(MediaError::OutOfBounds)?;
+            let so_end = so
+                .offset
+                .checked_add(so.size)
+                .ok_or(MediaError::OutOfBounds)?;
+            let sizes = parse_saiz(
+                bytes
+                    .get(sz.offset..sz_end)
+                    .ok_or(MediaError::InvalidBox("saiz outside container"))?,
+                MAX_SAMPLE_COUNT,
+            )?;
+            let offsets = parse_saio_offsets(
+                bytes
+                    .get(so.offset..so_end)
+                    .ok_or(MediaError::InvalidBox("saio outside container"))?,
+            )?;
+            if sizes.sample_count as usize != expected_samples {
+                return Err(MediaError::InvalidBox("saiz sample count mismatch"));
+            }
+            for offset in offsets {
+                if aux_base_offset
+                    .checked_add(offset)
+                    .ok_or(MediaError::OutOfBounds)?
+                    > file_length
+                {
+                    return Err(MediaError::OutOfBounds);
+                }
+            }
+        }
+        return Ok(entries);
+    }
+
+    let (Some(sz), Some(so)) = (cenc_saiz, cenc_saio) else {
+        return Err(MediaError::InvalidBox(
+            "protected track is missing senc or cenc saiz/saio",
+        ));
+    };
+    let sz_end = sz
+        .offset
+        .checked_add(sz.size)
+        .ok_or(MediaError::OutOfBounds)?;
+    let so_end = so
+        .offset
+        .checked_add(so.size)
+        .ok_or(MediaError::OutOfBounds)?;
+    let sizes = parse_saiz(
+        bytes
+            .get(sz.offset..sz_end)
+            .ok_or(MediaError::InvalidBox("saiz outside container"))?,
+        MAX_SAMPLE_COUNT,
+    )?;
+    let offsets = parse_saio_offsets(
+        bytes
+            .get(so.offset..so_end)
+            .ok_or(MediaError::InvalidBox("saio outside container"))?,
+    )?;
+    if sizes.sample_count as usize != expected_samples {
+        return Err(MediaError::InvalidBox("saiz sample count mismatch"));
+    }
+    read_entries_from_saiz_saio(
+        source,
+        aux_base_offset,
+        file_length,
+        protection,
+        &sizes,
+        &offsets,
+        chunk_sample_counts,
+    )
+}
+
+fn read_entries_from_saiz_saio<R: Read + Seek>(
+    source: &mut R,
+    aux_base_offset: u64,
+    file_length: u64,
+    protection: &CencProtectionInfo,
+    saiz: &AuxiliaryInfoSizes,
+    offsets: &[u64],
+    chunk_sample_counts: Option<&[usize]>,
+) -> Result<Vec<SampleEncryptionEntry>, MediaError> {
+    let total_samples = saiz.sample_count as usize;
+    let groups: Vec<usize> = if offsets.len() == 1 {
+        vec![total_samples]
+    } else if let Some(counts) = chunk_sample_counts {
+        let covered = counts
+            .iter()
+            .try_fold(0usize, |sum, value| sum.checked_add(*value))
+            .ok_or(MediaError::OutOfBounds)?;
+        if counts.len() != offsets.len() || covered != total_samples {
+            return Err(MediaError::InvalidBox(
+                "saio offset count does not match sample groups",
+            ));
+        }
+        counts.to_vec()
+    } else {
+        return Err(MediaError::InvalidBox(
+            "unsupported multi-offset saio layout",
+        ));
+    };
+    let mut entries = Vec::with_capacity(total_samples);
+    let mut sample_index = 0usize;
+    let mut bytes_total = 0usize;
+    for (offset, group_samples) in offsets.iter().zip(groups) {
+        let mut group_bytes = 0usize;
+        for local in 0..group_samples {
+            let index = sample_index
+                .checked_add(local)
+                .ok_or(MediaError::OutOfBounds)?;
+            group_bytes = group_bytes
+                .checked_add(usize::from(
+                    saiz.size_for_sample(index)
+                        .ok_or(MediaError::InvalidBox("missing saiz sample size"))?,
+                ))
+                .ok_or(MediaError::LimitExceeded("aux info size overflow"))?;
+        }
+        bytes_total = bytes_total
+            .checked_add(group_bytes)
+            .ok_or(MediaError::LimitExceeded("aux info size overflow"))?;
+        if bytes_total > MAX_AUX_INFO_BYTES {
+            return Err(MediaError::LimitExceeded("aux info size limit"));
+        }
+        let start = aux_base_offset
+            .checked_add(*offset)
+            .ok_or(MediaError::OutOfBounds)?;
+        let end = start
+            .checked_add(group_bytes as u64)
+            .ok_or(MediaError::OutOfBounds)?;
+        if end > file_length {
+            return Err(MediaError::OutOfBounds);
+        }
+        let mut buffer = vec![0u8; group_bytes];
+        if !buffer.is_empty() {
+            source.seek(SeekFrom::Start(start))?;
+            source.read_exact(&mut buffer)?;
+        }
+        let mut cursor = 0usize;
+        for local in 0..group_samples {
+            let index = sample_index
+                .checked_add(local)
+                .ok_or(MediaError::OutOfBounds)?;
+            let size = usize::from(
+                saiz.size_for_sample(index)
+                    .ok_or(MediaError::InvalidBox("missing saiz sample size"))?,
+            );
+            let next = cursor.checked_add(size).ok_or(MediaError::OutOfBounds)?;
+            let record = buffer
+                .get(cursor..next)
+                .ok_or(MediaError::InvalidBox("truncated aux info record"))?;
+            entries.push(parse_sample_aux_encryption(record, protection)?);
+            cursor = next;
+        }
+        sample_index = sample_index
+            .checked_add(group_samples)
+            .ok_or(MediaError::OutOfBounds)?;
+    }
+    if sample_index != total_samples {
+        return Err(MediaError::InvalidBox("saiz/saio sample coverage mismatch"));
+    }
+    Ok(entries)
+}
+
+fn reject_sample_group_overrides(bytes: &[u8], parent: &crate::BoxInfo) -> Result<(), MediaError> {
+    for node in &parent.children {
+        if node.kind == *b"sgpd" || node.kind == *b"sbgp" {
+            let value = box_payload(bytes, node)?;
+            if value.len() < 8 {
+                return Err(MediaError::InvalidBox(
+                    "truncated sgpd/sbgp full-box header",
+                ));
+            }
+            if &value[4..8] == b"seig" {
+                return Err(MediaError::InvalidBox(
+                    "seig sample-group encryption overrides are not supported",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn unique_child(
+    parent: &crate::BoxInfo,
+    kind: [u8; 4],
+) -> Result<Option<&crate::BoxInfo>, MediaError> {
+    let mut found = None;
+    for child in &parent.children {
+        if child.kind == kind {
+            if found.is_some() {
+                return Err(MediaError::InvalidBox("duplicate MP4 child box"));
+            }
+            found = Some(child);
+        }
+    }
+    Ok(found)
+}
+
+fn box_payload<'a>(bytes: &'a [u8], info: &crate::BoxInfo) -> Result<&'a [u8], MediaError> {
+    bytes
+        .get(info.payload_range.clone())
+        .ok_or(MediaError::InvalidBox("box payload outside metadata"))
+}
+
+fn parse_box_header_slice(
+    bytes: &[u8],
+    offset: usize,
+    end: usize,
+) -> Result<BoxHeader, MediaError> {
+    if offset > end || end > bytes.len() || end - offset < 8 {
+        return Err(MediaError::InvalidBox("truncated nested box header"));
+    }
+    let size32 = read_u32(&bytes[offset..offset + 4])?;
+    let kind: [u8; 4] = bytes[offset + 4..offset + 8]
+        .try_into()
+        .map_err(|_| MediaError::InvalidBox("invalid nested box type"))?;
+    let (size, mut header_size) = if size32 == 1 {
+        if end - offset < 16 {
+            return Err(MediaError::InvalidBox(
+                "truncated extended nested box header",
+            ));
+        }
+        (read_u64(&bytes[offset + 8..offset + 16])?, 16u64)
+    } else if size32 == 0 {
+        ((end - offset) as u64, 8u64)
+    } else {
+        (u64::from(size32), 8u64)
+    };
+    if kind == *b"uuid" {
+        header_size = header_size.checked_add(16).ok_or(MediaError::OutOfBounds)?;
+    }
+    if size < header_size || size > (end - offset) as u64 {
+        return Err(MediaError::InvalidBox("invalid nested box size"));
+    }
+    Ok(BoxHeader {
+        kind,
+        size,
+        header_size,
+    })
+}
+
+fn take<'a>(value: &'a [u8], cursor: &mut usize, count: usize) -> Result<&'a [u8], MediaError> {
+    let end = cursor.checked_add(count).ok_or(MediaError::OutOfBounds)?;
+    let bytes = value
+        .get(*cursor..end)
+        .ok_or(MediaError::InvalidBox("truncated MP4 field"))?;
+    *cursor = end;
+    Ok(bytes)
+}
+
+fn add_signed(base: u64, delta: i32) -> Result<u64, MediaError> {
+    if delta >= 0 {
+        base.checked_add(delta as u64)
+            .ok_or(MediaError::OutOfBounds)
+    } else {
+        base.checked_sub(u64::from(delta.unsigned_abs()))
+            .ok_or(MediaError::OutOfBounds)
+    }
+}
+
+fn read_u24(bytes: &[u8]) -> Result<u32, MediaError> {
+    if bytes.len() != 3 {
+        return Err(MediaError::InvalidBox("invalid u24 field"));
+    }
+    Ok((u32::from(bytes[0]) << 16) | (u32::from(bytes[1]) << 8) | u32::from(bytes[2]))
+}
+
+fn read_u32(bytes: &[u8]) -> Result<u32, MediaError> {
+    let value: [u8; 4] = bytes
+        .try_into()
+        .map_err(|_| MediaError::InvalidBox("invalid u32 field"))?;
+    Ok(u32::from_be_bytes(value))
+}
+
+fn read_i32(bytes: &[u8]) -> Result<i32, MediaError> {
+    let value: [u8; 4] = bytes
+        .try_into()
+        .map_err(|_| MediaError::InvalidBox("invalid i32 field"))?;
+    Ok(i32::from_be_bytes(value))
+}
+
+fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
+    let value: [u8; 8] = bytes
+        .try_into()
+        .map_err(|_| MediaError::InvalidBox("invalid u64 field"))?;
+    Ok(u64::from_be_bytes(value))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::CencMp4Reader;
+    use crate::mp4_cenc::{SampleEncryptionEntry, SubsampleEncryption};
+    use crate::{AES_BLOCK_BYTES, CencCipher};
+    use std::io::{Cursor, Read, Seek, SeekFrom};
+
+    const KEY: [u8; AES_BLOCK_BYTES] = [0x21; AES_BLOCK_BYTES];
+    const IV: [u8; 8] = [0x31; 8];
+    const PLAIN: &[u8] = b"video-sample-payload-for-cenc-reader";
+    const CLEAR_BYTES: usize = 5;
+
+    fn box_bytes(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut result = Vec::with_capacity(payload.len() + 8);
+        result.extend_from_slice(&u32::try_from(payload.len() + 8).unwrap().to_be_bytes());
+        result.extend_from_slice(kind);
+        result.extend_from_slice(payload);
+        result
+    }
+
+    fn full_box(kind: &[u8; 4], flags: u32, payload: &[u8]) -> Vec<u8> {
+        let mut body = vec![
+            0,
+            ((flags >> 16) & 0xff) as u8,
+            ((flags >> 8) & 0xff) as u8,
+            (flags & 0xff) as u8,
+        ];
+        body.extend_from_slice(payload);
+        box_bytes(kind, &body)
+    }
+
+    fn protection_sinf() -> Vec<u8> {
+        let frma = box_bytes(b"frma", b"avc1");
+        let mut schm_payload = vec![0, 0, 0, 0];
+        schm_payload.extend_from_slice(b"cenc");
+        schm_payload.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+        let schm = box_bytes(b"schm", &schm_payload);
+        let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 1, 8];
+        tenc_payload.extend_from_slice(&[0x44; 16]);
+        let tenc = box_bytes(b"tenc", &tenc_payload);
+        let schi = box_bytes(b"schi", &tenc);
+        let mut payload = frma;
+        payload.extend_from_slice(&schm);
+        payload.extend_from_slice(&schi);
+        box_bytes(b"sinf", &payload)
+    }
+
+    fn encrypted_sample() -> (Vec<u8>, SampleEncryptionEntry) {
+        let encryption = SampleEncryptionEntry {
+            iv: IV.to_vec(),
+            subsamples: vec![SubsampleEncryption {
+                clear_bytes: CLEAR_BYTES as u16,
+                encrypted_bytes: (PLAIN.len() - CLEAR_BYTES) as u32,
+            }],
+        };
+        let mut encrypted = PLAIN.to_vec();
+        let cipher = CencCipher::new(&KEY, &IV).unwrap();
+        cipher
+            .apply_at_iso23001_7(0, &mut encrypted[CLEAR_BYTES..])
+            .unwrap();
+        (encrypted, encryption)
+    }
+
+    fn encrypted_multi_subsample() -> (Vec<u8>, SampleEncryptionEntry) {
+        let first_clear = CLEAR_BYTES;
+        let first_encrypted = 9usize;
+        let second_clear = 4usize;
+        let second_encrypted = PLAIN.len() - first_clear - first_encrypted - second_clear;
+        let encryption = SampleEncryptionEntry {
+            iv: IV.to_vec(),
+            subsamples: vec![
+                SubsampleEncryption {
+                    clear_bytes: first_clear as u16,
+                    encrypted_bytes: first_encrypted as u32,
+                },
+                SubsampleEncryption {
+                    clear_bytes: second_clear as u16,
+                    encrypted_bytes: second_encrypted as u32,
+                },
+            ],
+        };
+        let mut encrypted = PLAIN.to_vec();
+        let cipher = CencCipher::new(&KEY, &IV).unwrap();
+        cipher
+            .apply_at_iso23001_7(
+                0,
+                &mut encrypted[first_clear..first_clear + first_encrypted],
+            )
+            .unwrap();
+        cipher
+            .apply_at_iso23001_7(
+                first_encrypted as u64,
+                &mut encrypted[first_clear + first_encrypted + second_clear..],
+            )
+            .unwrap();
+        (encrypted, encryption)
+    }
+
+    fn protected_visual_entry() -> Vec<u8> {
+        let mut payload = vec![0u8; 78];
+        payload.extend_from_slice(&protection_sinf());
+        box_bytes(b"encv", &payload)
+    }
+
+    fn tkhd() -> Vec<u8> {
+        let mut payload = vec![0u8; 8];
+        payload.extend_from_slice(&1u32.to_be_bytes());
+        payload.extend_from_slice(&[0u8; 4]);
+        full_box(b"tkhd", 0, &payload)
+    }
+
+    fn stsd() -> Vec<u8> {
+        let mut payload = 1u32.to_be_bytes().to_vec();
+        payload.extend_from_slice(&protected_visual_entry());
+        full_box(b"stsd", 0, &payload)
+    }
+
+    fn senc(encryption: &SampleEncryptionEntry) -> Vec<u8> {
+        let mut payload = 1u32.to_be_bytes().to_vec();
+        payload.extend_from_slice(&encryption.iv);
+        payload.extend_from_slice(&(encryption.subsamples.len() as u16).to_be_bytes());
+        for entry in &encryption.subsamples {
+            payload.extend_from_slice(&entry.clear_bytes.to_be_bytes());
+            payload.extend_from_slice(&entry.encrypted_bytes.to_be_bytes());
+        }
+        full_box(b"senc", 0x2, &payload)
+    }
+
+    fn progressive_file(sample: &[u8], encryption: &SampleEncryptionEntry) -> Vec<u8> {
+        let stsz = {
+            let mut payload = 0u32.to_be_bytes().to_vec();
+            payload.extend_from_slice(&1u32.to_be_bytes());
+            payload.extend_from_slice(&(sample.len() as u32).to_be_bytes());
+            full_box(b"stsz", 0, &payload)
+        };
+        let stsc = {
+            let mut payload = 1u32.to_be_bytes().to_vec();
+            payload.extend_from_slice(&1u32.to_be_bytes());
+            payload.extend_from_slice(&1u32.to_be_bytes());
+            payload.extend_from_slice(&1u32.to_be_bytes());
+            full_box(b"stsc", 0, &payload)
+        };
+        let stco = |offset: u32| {
+            let mut payload = 1u32.to_be_bytes().to_vec();
+            payload.extend_from_slice(&offset.to_be_bytes());
+            full_box(b"stco", 0, &payload)
+        };
+        let make_moov = |offset| {
+            let mut stbl_payload = stsd();
+            stbl_payload.extend_from_slice(&stsz);
+            stbl_payload.extend_from_slice(&stsc);
+            stbl_payload.extend_from_slice(&stco(offset));
+            stbl_payload.extend_from_slice(&senc(encryption));
+            let stbl = box_bytes(b"stbl", &stbl_payload);
+            let minf = box_bytes(b"minf", &stbl);
+            let mdia = box_bytes(b"mdia", &minf);
+            let mut trak_payload = tkhd();
+            trak_payload.extend_from_slice(&mdia);
+            let trak = box_bytes(b"trak", &trak_payload);
+            box_bytes(b"moov", &trak)
+        };
+        let prefix = box_bytes(b"pssh", &[0, 0, 0, 0]);
+        let initial = make_moov(0);
+        let data_offset = u32::try_from(prefix.len() + initial.len() + 8).unwrap();
+        let moov = make_moov(data_offset);
+        let mut file = prefix;
+        file.extend_from_slice(&moov);
+        file.extend_from_slice(&box_bytes(b"mdat", sample));
+        file
+    }
+
+    fn fragmented_file(sample: &[u8], encryption: &SampleEncryptionEntry) -> Vec<u8> {
+        let stbl = box_bytes(b"stbl", &stsd());
+        let minf = box_bytes(b"minf", &stbl);
+        let mdia = box_bytes(b"mdia", &minf);
+        let mut trak_payload = tkhd();
+        trak_payload.extend_from_slice(&mdia);
+        let trak = box_bytes(b"trak", &trak_payload);
+
+        let mut trex_payload = 1u32.to_be_bytes().to_vec();
+        trex_payload.extend_from_slice(&1u32.to_be_bytes());
+        trex_payload.extend_from_slice(&0u32.to_be_bytes());
+        trex_payload.extend_from_slice(&0u32.to_be_bytes());
+        trex_payload.extend_from_slice(&0u32.to_be_bytes());
+        let trex = full_box(b"trex", 0, &trex_payload);
+        let mvex = box_bytes(b"mvex", &trex);
+        let mut moov_payload = trak;
+        moov_payload.extend_from_slice(&mvex);
+        let moov = box_bytes(b"moov", &moov_payload);
+
+        let tfhd = {
+            let payload = 1u32.to_be_bytes().to_vec();
+            full_box(b"tfhd", 0x020000, &payload)
+        };
+        let make_moof = |data_offset: i32| {
+            let mut trun_payload = 1u32.to_be_bytes().to_vec();
+            trun_payload.extend_from_slice(&data_offset.to_be_bytes());
+            trun_payload.extend_from_slice(&(sample.len() as u32).to_be_bytes());
+            let trun = full_box(b"trun", 0x000201, &trun_payload);
+            let mut traf_payload = tfhd.clone();
+            traf_payload.extend_from_slice(&trun);
+            traf_payload.extend_from_slice(&senc(encryption));
+            let traf = box_bytes(b"traf", &traf_payload);
+            box_bytes(b"moof", &traf)
+        };
+        let first = make_moof(0);
+        let moof = make_moof(i32::try_from(first.len() + 8).unwrap());
+        let mut file = box_bytes(b"pssh", &[0, 0, 0, 0]);
+        file.extend_from_slice(&moov);
+        file.extend_from_slice(&moof);
+        file.extend_from_slice(&box_bytes(b"mdat", sample));
+        file
+    }
+
+    fn replace_fourcc_once(bytes: &mut [u8], old: &[u8; 4], new: &[u8; 4]) {
+        let positions = bytes
+            .windows(4)
+            .enumerate()
+            .filter_map(|(index, value)| (value == old.as_slice()).then_some(index))
+            .collect::<Vec<_>>();
+        assert_eq!(positions.len(), 1, "expected one {old:?} FourCC");
+        let start = positions[0];
+        bytes[start..start + 4].copy_from_slice(new);
+    }
+
+    fn assert_clear_view(file: Vec<u8>, sample_offset: usize) {
+        let mut expected = file.clone();
+        expected[sample_offset..sample_offset + PLAIN.len()].copy_from_slice(PLAIN);
+        // The output must no longer advertise encrypted entries or CENC aux data.
+        replace_fourcc_once(&mut expected, b"encv", b"avc1");
+        replace_fourcc_once(&mut expected, b"sinf", b"free");
+        replace_fourcc_once(&mut expected, b"senc", b"free");
+        replace_fourcc_once(&mut expected, b"pssh", b"free");
+
+        let mut reader = CencMp4Reader::new(Cursor::new(file), &KEY).unwrap();
+        assert_eq!(reader.encrypted_sample_count(), 1);
+        let mut all = Vec::new();
+        reader.read_to_end(&mut all).unwrap();
+        assert_eq!(all, expected);
+
+        reader
+            .seek(SeekFrom::Start((sample_offset + 3) as u64))
+            .unwrap();
+        let mut partial = [0u8; 11];
+        reader.read_exact(&mut partial).unwrap();
+        assert_eq!(&partial, &PLAIN[3..14]);
+    }
+
+    #[test]
+    fn progressive_mp4_reads_clear_subsamples_and_supports_random_seek() {
+        let (ciphertext, encryption) = encrypted_sample();
+        let file = progressive_file(&ciphertext, &encryption);
+        let sample_offset = file.len() - ciphertext.len();
+        assert_clear_view(file, sample_offset);
+    }
+
+    #[test]
+    fn fragmented_mp4_reads_clear_subsamples_and_supports_random_seek() {
+        let (ciphertext, encryption) = encrypted_sample();
+        let file = fragmented_file(&ciphertext, &encryption);
+        let sample_offset = file.len() - ciphertext.len();
+        assert_clear_view(file, sample_offset);
+    }
+
+    #[test]
+    fn decrypts_multiple_encrypted_subsamples_across_clear_gaps_and_random_seeks() {
+        let (ciphertext, encryption) = encrypted_multi_subsample();
+        let file = progressive_file(&ciphertext, &encryption);
+        let sample_offset = file.len() - ciphertext.len();
+        let mut expected = file.clone();
+        expected[sample_offset..sample_offset + PLAIN.len()].copy_from_slice(PLAIN);
+        replace_fourcc_once(&mut expected, b"encv", b"avc1");
+        replace_fourcc_once(&mut expected, b"sinf", b"free");
+        replace_fourcc_once(&mut expected, b"senc", b"free");
+        replace_fourcc_once(&mut expected, b"pssh", b"free");
+
+        let mut reader = CencMp4Reader::new(Cursor::new(file), &KEY).unwrap();
+        let mut whole = Vec::new();
+        reader.read_to_end(&mut whole).unwrap();
+        assert_eq!(whole, expected);
+
+        // Start in the first encrypted run and cross the clear gap into run two.
+        let first_clear = CLEAR_BYTES;
+        let first_encrypted = 9usize;
+        let boundary = sample_offset + first_clear + first_encrypted;
+        reader.seek(SeekFrom::Start((boundary - 2) as u64)).unwrap();
+        let mut across = [0u8; 12];
+        reader.read_exact(&mut across).unwrap();
+        assert_eq!(
+            &across,
+            &PLAIN[first_clear + first_encrypted - 2
+                ..first_clear + first_encrypted - 2 + across.len()]
+        );
+
+        // Read in tiny chunks so FourCC patches are exercised across read boundaries.
+        reader.seek(SeekFrom::Start(0)).unwrap();
+        let mut chunked = Vec::new();
+        let mut small = [0u8; 3];
+        loop {
+            let count = reader.read(&mut small).unwrap();
+            if count == 0 {
+                break;
+            }
+            chunked.extend_from_slice(&small[..count]);
+        }
+        assert_eq!(chunked, expected);
+    }
+
+    #[test]
+    fn supports_saiz_saio_without_senc_masks_moof_pssh_and_allows_non_seig_groups() {
+        let (ciphertext, encryption) = encrypted_sample();
+        let mut stbl_payload = stsd();
+        stbl_payload.extend_from_slice(&full_box(b"sgpd", 0, b"roll\\0\\0\\0\\0"));
+        let stbl = box_bytes(b"stbl", &stbl_payload);
+        let minf = box_bytes(b"minf", &stbl);
+        let mdia = box_bytes(b"mdia", &minf);
+        let mut trak_payload = tkhd();
+        trak_payload.extend_from_slice(&mdia);
+        let trak = box_bytes(b"trak", &trak_payload);
+        let mut trex_payload = 1u32.to_be_bytes().to_vec();
+        trex_payload.extend_from_slice(&1u32.to_be_bytes());
+        trex_payload.extend_from_slice(&[0u8; 12]);
+        let mvex = box_bytes(b"mvex", &full_box(b"trex", 0, &trex_payload));
+        let mut moov_payload = trak;
+        moov_payload.extend_from_slice(&mvex);
+        let moov = box_bytes(b"moov", &moov_payload);
+        let mut aux_bytes = encryption.iv.clone();
+        aux_bytes.extend_from_slice(&(encryption.subsamples.len() as u16).to_be_bytes());
+        for entry in &encryption.subsamples {
+            aux_bytes.extend_from_slice(&entry.clear_bytes.to_be_bytes());
+            aux_bytes.extend_from_slice(&entry.encrypted_bytes.to_be_bytes());
+        }
+        let saiz = {
+            let mut payload = vec![aux_bytes.len() as u8];
+            payload.extend_from_slice(&1u32.to_be_bytes());
+            full_box(b"saiz", 0, &payload)
+        };
+        let make_saio = |offset: u32| {
+            let mut payload = 1u32.to_be_bytes().to_vec();
+            payload.extend_from_slice(&offset.to_be_bytes());
+            full_box(b"saio", 0, &payload)
+        };
+        let tfhd = full_box(b"tfhd", 0x020000, &1u32.to_be_bytes());
+        let moof_pssh = box_bytes(b"pssh", &[0, 0, 0, 0]);
+        let build_moof = |data_offset: i32, aux_offset: u32| {
+            let mut trun_payload = 1u32.to_be_bytes().to_vec();
+            trun_payload.extend_from_slice(&data_offset.to_be_bytes());
+            trun_payload.extend_from_slice(&(ciphertext.len() as u32).to_be_bytes());
+            let trun = full_box(b"trun", 0x000201, &trun_payload);
+            let mut traf_payload = tfhd.clone();
+            traf_payload.extend_from_slice(&trun);
+            traf_payload.extend_from_slice(&saiz);
+            traf_payload.extend_from_slice(&make_saio(aux_offset));
+            let mut moof_payload = moof_pssh.clone();
+            moof_payload.extend_from_slice(&box_bytes(b"traf", &traf_payload));
+            box_bytes(b"moof", &moof_payload)
+        };
+        let dummy = build_moof(0, 0);
+        let aux_offset = u32::try_from(dummy.len() + 8).unwrap();
+        let data_offset = i32::try_from(dummy.len() + 8 + aux_bytes.len()).unwrap();
+        let moof = build_moof(data_offset, aux_offset);
+        let mut mdat_payload = aux_bytes;
+        mdat_payload.extend_from_slice(&ciphertext);
+        let mut file = moov;
+        file.extend_from_slice(&moof);
+        file.extend_from_slice(&box_bytes(b"mdat", &mdat_payload));
+        let index =
+            std::sync::Arc::new(super::CencMp4Index::build(Cursor::new(file.clone())).unwrap());
+        let mut reader = CencMp4Reader::from_index(Cursor::new(file.clone()), index, &KEY);
+        let mut output = Vec::new();
+        reader.read_to_end(&mut output).unwrap();
+        let sample_offset = file.len() - ciphertext.len();
+        assert_eq!(&output[sample_offset..], PLAIN);
+        assert!(!output.windows(4).any(|value| value == b"pssh"));
+        assert!(!output.windows(4).any(|value| value == b"saiz"));
+        assert!(!output.windows(4).any(|value| value == b"saio"));
+        assert!(output.windows(4).any(|value| value == b"sgpd"));
+        let seig = full_box(b"sgpd", 0, b"seig\\0\\0\\0\\0");
+        let fake = box_bytes(b"stbl", &seig);
+        let tree = crate::parse_box_tree(&fake, &crate::MediaLimits::default()).unwrap();
+        assert!(super::reject_sample_group_overrides(&fake, &tree[0]).is_err());
+    }
+
+    #[test]
+    fn index_is_reused_across_independent_range_readers() {
+        let (ciphertext, encryption) = encrypted_sample();
+        let file = progressive_file(&ciphertext, &encryption);
+        let index =
+            std::sync::Arc::new(super::CencMp4Index::build(Cursor::new(file.clone())).unwrap());
+        let mut first = CencMp4Reader::from_index(
+            Cursor::new(file.clone()),
+            std::sync::Arc::clone(&index),
+            &KEY,
+        );
+        let mut second = CencMp4Reader::from_index(Cursor::new(file.clone()), index, &KEY);
+        let mut first_output = Vec::new();
+        let mut second_output = Vec::new();
+        first.read_to_end(&mut first_output).unwrap();
+        second.read_to_end(&mut second_output).unwrap();
+        assert_eq!(first_output, second_output);
+        assert_eq!(first.encrypted_sample_count(), 1);
+    }
+
+    #[test]
+    fn rejects_invalid_subsample_coverage() {
+        let invalid = SampleEncryptionEntry {
+            iv: IV.to_vec(),
+            subsamples: vec![SubsampleEncryption {
+                clear_bytes: 3,
+                encrypted_bytes: 4,
+            }],
+        };
+        assert!(super::validate_subsample_layout(PLAIN.len() as u64, &invalid).is_err());
+    }
+}

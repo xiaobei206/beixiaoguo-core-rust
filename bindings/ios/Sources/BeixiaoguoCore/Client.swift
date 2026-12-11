@@ -46,15 +46,15 @@ public struct BeixiaoguoCoreError: Error, CustomStringConvertible {
 
 public struct BeixiaoguoHostCallbacks {
     public let exchange: (String) throws -> String
-    public let sign: (String) throws -> String
-    public let registrationEncode: (String) throws -> String
+    public let sign: ((String) throws -> String)?
+    public let registrationEncode: ((String) throws -> String)?
     public let cancelAll: () -> Void
     public let close: () -> Void
 
     public init(
         exchange: @escaping (String) throws -> String,
-        sign: @escaping (String) throws -> String,
-        registrationEncode: @escaping (String) throws -> String,
+        sign: ((String) throws -> String)? = nil,
+        registrationEncode: ((String) throws -> String)? = nil,
         cancelAll: @escaping () -> Void = {},
         close: @escaping () -> Void = {}
     ) {
@@ -126,7 +126,10 @@ private func bxgSwiftHostSign(
     _ outputLength: UnsafeMutablePointer<Int>?
 ) -> Int32 {
     swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) {
-        try $0.callbacks.sign($1)
+        guard let sign = $0.callbacks.sign else {
+            throw BeixiaoguoCoreError(code: "signer_unavailable", message: "No host signing override is configured.")
+        }
+        return try sign($1)
     }
 }
 @_cdecl("bxg_swift_host_registration")
@@ -135,8 +138,10 @@ private func bxgSwiftHostRegistration(
     _ output: UnsafeMutablePointer<UInt8>?, _ outputCapacity: Int,
     _ outputLength: UnsafeMutablePointer<Int>?
 ) -> Int32 {
-    swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) {
-        try $0.callbacks.registrationEncode($1)
+    guard let hostContext = swiftHostContext(context) else { return 6 }
+    guard let registrationEncode = hostContext.callbacks.registrationEncode else { return 1 }
+    return swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) { _, inputJSON in
+        try registrationEncode(inputJSON)
     }
 }
 @_cdecl("bxg_swift_host_cancel")
@@ -174,8 +179,8 @@ public final class BeixiaoguoClient {
                 struct_size: MemoryLayout<BxgHostCallbacks>.size,
                 context: opaque,
                 exchange: bxgSwiftHostExchange,
-                sign: bxgSwiftHostSign,
-                registration_encode: bxgSwiftHostRegistration,
+                sign: hostCallbacks.sign == nil ? nil : bxgSwiftHostSign,
+                registration_encode: hostCallbacks.registrationEncode == nil ? nil : bxgSwiftHostRegistration,
                 cancel_all: bxgSwiftHostCancel,
                 close: bxgSwiftHostClose
             )
@@ -366,6 +371,12 @@ public final class BeixiaoguoClient {
     public func resolvePlayback(episodeID: String, optionsJSON: String) throws -> String {
         try call("ResolvePlayback", ["episodeID": episodeID, "optionsJSON": optionsJSON])
     }
+    /// Starts a loopback-only proxy. Keep its X-BXG-Capability header native-only.
+    public func startMediaProxy(url: String) throws -> String {
+        try call("StartMediaProxy", ["url": url])
+    }
+    public func stopMediaProxy() throws -> String { try call("StopMediaProxy") }
+    public func mediaProxyStatus() throws -> String { try call("GetMediaProxyStatus") }
     public func resetProfile() throws -> String { try call("ResetProfile") }
     public func replaceDeviceProfile() throws -> String { try call("ReplaceDeviceProfile") }
     public func profileJSON() throws -> String { try call("ProfileJSON") }

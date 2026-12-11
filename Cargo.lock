@@ -70,13 +70,16 @@ dependencies = [
 name = "core-ffi"
 version = "0.1.0"
 dependencies = [
+ "core-media",
  "core-model",
  "core-playback",
  "core-runtime",
  "getrandom",
+ "rpc-http",
  "serde",
  "serde_json",
  "sha2",
+ "zeroize",
 ]
 
 [[package]]
@@ -84,6 +87,7 @@ name = "core-media"
 version = "0.1.0"
 dependencies = [
  "aes",
+ "zeroize",
 ]
 
 [[package]]
@@ -119,6 +123,7 @@ dependencies = [
  "cbc",
  "core-model",
  "flate2",
+ "getrandom",
  "md-5",
  "serde",
  "serde_json",

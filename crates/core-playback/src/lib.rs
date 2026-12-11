@@ -26,6 +26,13 @@ pub use v103::{
 };
 pub use v103_transport::{V103PlaybackTransport, V103TransportConfig};
 
+/// Derives the AES-128 content key from an opaque Spade key-material envelope.
+/// The wrapper is validated and redacted before the derivation routine is called.
+pub fn derive_spade_content_key(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
+    let material = PlaybackKeyMaterial::new(encoded)?;
+    derive_spade(&material.encoded())
+}
+
 use std::fmt::{self, Debug, Display, Formatter};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -306,6 +313,32 @@ impl PlaybackDerivedKey {
     pub fn version(&self) -> String {
         self.version.clone()
     }
+
+    /// Returns the derived AES-128 key in zeroizing binary storage.
+    /// Callers must never log, serialize, or persist this value.
+    pub fn aes128_key(&self) -> Result<Zeroizing<[u8; 16]>, PlaybackError> {
+        let encoded = self.hex.as_bytes();
+        if encoded.len() != 32 {
+            return Err(PlaybackError::InvalidKeyMaterial);
+        }
+        let mut key = [0u8; 16];
+        for (index, pair) in encoded.chunks_exact(2).enumerate() {
+            let high = match pair[0] {
+                b'0'..=b'9' => pair[0] - b'0',
+                b'a'..=b'f' => pair[0] - b'a' + 10,
+                b'A'..=b'F' => pair[0] - b'A' + 10,
+                _ => return Err(PlaybackError::InvalidKeyMaterial),
+            };
+            let low = match pair[1] {
+                b'0'..=b'9' => pair[1] - b'0',
+                b'a'..=b'f' => pair[1] - b'a' + 10,
+                b'A'..=b'F' => pair[1] - b'A' + 10,
+                _ => return Err(PlaybackError::InvalidKeyMaterial),
+            };
+            key[index] = (high << 4) | low;
+        }
+        Ok(Zeroizing::new(key))
+    }
 }
 
 impl Display for PlaybackDerivedKey {
@@ -579,6 +612,17 @@ impl Debug for PlaybackStream {
             .field("url", &"[REDACTED]")
             .field("key_material", &self.key_material)
             .finish()
+    }
+}
+
+impl PlaybackStream {
+    /// Derives the AES-128 content key for this specific protected stream.
+    /// The raw key material remains private to the playback implementation.
+    pub fn derive_content_key(&self) -> Result<PlaybackDerivedKey, PlaybackError> {
+        if !self.protected || self.key_material.is_zero() {
+            return Err(PlaybackError::InvalidKeyMaterial);
+        }
+        derive_spade(self.key_material.encoded.as_str())
     }
 }
 
@@ -1004,11 +1048,16 @@ pub fn parse_v103_playback_response(
         .ok_or(PlaybackError::InvalidResponse)?;
     let video_id = string_field(model, "video_id").trim().to_owned();
     let media_type = string_field(model, "media_type").trim().to_owned();
-    let duration_seconds = model
-        .get("video_duration")
-        .and_then(Value::as_f64)
-        .map(|value| value.round() as i32)
-        .unwrap_or(0);
+    let duration_seconds = match model.get("video_duration") {
+        None | Some(Value::Null) => 0,
+        Some(value) => {
+            let number = value.as_f64().ok_or(PlaybackError::InvalidResponse)?;
+            if !number.is_finite() || number < 0.0 || number > f64::from(i32::MAX) {
+                return Err(PlaybackError::InvalidResponse);
+            }
+            number.round() as i32
+        }
+    };
     let expires_at = parse_expiry(model.get("url_expire").or_else(|| model.get("expire_time")))?;
 
     let mut items = parse_representation_list(model.get("video_list"), "")?;
@@ -1205,9 +1254,9 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     let backup_url = ["backup_url", "backup_url_1", "backup_url_2", "m3u8"]
         .iter()
         .map(|key| string_field(object, key))
-        .find(|candidate| !candidate.is_empty() && valid_media_url(candidate) && *candidate != url)
-        .unwrap_or_default()
-        .to_owned();
+        .filter_map(decode_media_url)
+        .find(|candidate| !candidate.is_empty() && candidate != &url)
+        .unwrap_or_default();
     let encrypt_info = object.get("encrypt_info");
     let info_object = encrypt_info.and_then(Value::as_object);
     let encryption = info_object
@@ -1250,8 +1299,10 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         definition,
         quality,
         codec,
-        width: pick_i64("vwidth", "vwidth") as i32,
-        height: pick_i64("vheight", "vheight") as i32,
+        width: i32::try_from(pick_i64("vwidth", "vwidth"))
+            .map_err(|_| PlaybackError::InvalidResponse)?,
+        height: i32::try_from(pick_i64("vheight", "vheight"))
+            .map_err(|_| PlaybackError::InvalidResponse)?,
         bitrate: pick_i64("bitrate", "bitrate"),
         size: pick_i64("size", "size"),
         url,
@@ -1271,9 +1322,33 @@ fn first_valid_url(object: &Value, keys: &[&str]) -> String {
     };
     keys.iter()
         .map(|key| fields.get(*key).and_then(Value::as_str).unwrap_or_default())
-        .find(|candidate| valid_media_url(candidate))
+        .filter_map(decode_media_url)
+        .next()
         .unwrap_or_default()
-        .to_owned()
+}
+
+fn decode_media_url(candidate: &str) -> Option<String> {
+    let candidate = candidate.trim();
+    if valid_media_url(candidate) {
+        return Some(candidate.to_owned());
+    }
+    // Bound both the encoded input and decoded output before accepting the URL.
+    if candidate.is_empty() || candidate.len() > 16_384 || candidate.len() % 4 == 1 {
+        return None;
+    }
+    let mut encoded = candidate.replace('-', "+").replace('_', "/");
+    if encoded.len() > 10_924 {
+        return None;
+    }
+    while encoded.len() % 4 != 0 {
+        encoded.push('=');
+    }
+    let decoded = decode_standard_base64(&encoded).ok()?;
+    if decoded.is_empty() || decoded.len() > 8192 {
+        return None;
+    }
+    let decoded = std::str::from_utf8(&decoded).ok()?.trim();
+    valid_media_url(decoded).then(|| decoded.to_owned())
 }
 
 fn valid_media_url(raw: &str) -> bool {
@@ -2142,5 +2217,65 @@ mod tests {
         assert!(!raw.to_ascii_lowercase().contains("token"));
         assert!(!raw.to_ascii_lowercase().contains("cookie"));
         Ok(())
+    }
+
+    #[test]
+    fn first_valid_url_decodes_bounded_base64_stream_urls() {
+        let encoded = serde_json::json!({
+            "main_url": "aHR0cHM6Ly9tZWRpYS5pbnZhbGlkL21haW4ubXA0",
+            "backup_url_1": "https://media.invalid/backup.mp4"
+        });
+        assert_eq!(
+            super::first_valid_url(&encoded, &["main_url", "backup_url_1"]),
+            "https://media.invalid/main.mp4"
+        );
+        let oversized = serde_json::json!({
+            "main_url": "A".repeat(10_925),
+            "backup_url_1": "javascript:alert(1)"
+        });
+        assert!(super::first_valid_url(&oversized, &["main_url", "backup_url_1"]).is_empty());
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod playback_derived_key_export_tests {
+    use super::{PlaybackDerivedKey, PlaybackError};
+
+    #[test]
+    fn derived_key_is_exported_as_a_zeroizing_aes128_array() {
+        let derived = PlaybackDerivedKey {
+            hex: "00112233445566778899aabbccddeeff".to_owned(),
+            version: "test".to_owned(),
+        };
+        let key = derived.aes128_key().unwrap();
+        assert_eq!(
+            *key,
+            [
+                0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
+                0xee, 0xff,
+            ]
+        );
+    }
+
+    #[test]
+    fn derived_key_rejects_non_aes128_material() {
+        let short = PlaybackDerivedKey {
+            hex: "0011".to_owned(),
+            version: "test".to_owned(),
+        };
+        assert!(matches!(
+            short.aes128_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        ));
+
+        let malformed = PlaybackDerivedKey {
+            hex: "00112233445566778899aabbccddeefg".to_owned(),
+            version: "test".to_owned(),
+        };
+        assert!(matches!(
+            malformed.aes128_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        ));
     }
 }

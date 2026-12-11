@@ -1,6 +1,9 @@
 //! Bounded MP4 metadata parsing and streaming CENC AES-CTR access.
 //! All data sources and sinks are caller-provided; media is never persisted here.
 #![forbid(unsafe_code)]
+
+pub mod mp4_cenc;
+pub mod mp4_cenc_stream;
 use aes::Aes128;
 use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 use std::fmt::{self, Display, Formatter};
@@ -223,15 +226,13 @@ impl CencCipher {
             initial_counter,
         })
     }
-    /// XORs the CTR keystream beginning at any sample-relative byte offset.
-    pub fn apply_at(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
-        if bytes.is_empty() {
+    /// Validates that an offset/length pair cannot exhaust the 128-bit CTR counter.
+    /// Subsample decryptors call this for the whole encrypted byte stream before
+    /// modifying any clear/encrypted region in the caller-owned sample buffer.
+    pub fn validate_range(&self, offset: u64, len: u64) -> Result<(), MediaError> {
+        if len == 0 {
             return Ok(());
         }
-        // Preflight the full half-open byte range and its last counter block before
-        // mutating the caller's buffer. Errors must never leave a partially transformed
-        // buffer, including when the final block would exhaust the 128-bit counter.
-        let len = u64::try_from(bytes.len()).map_err(|_| MediaError::CounterOverflow)?;
         let end = offset.checked_add(len).ok_or(MediaError::CounterOverflow)?;
         let last_offset = end.checked_sub(1).ok_or(MediaError::CounterOverflow)?;
         let initial = u128::from_be_bytes(self.initial_counter);
@@ -239,6 +240,21 @@ impl CencCipher {
         initial
             .checked_add(last_block)
             .ok_or(MediaError::CounterOverflow)?;
+        initial
+            .checked_add(u128::from(offset / AES_BLOCK_BYTES as u64))
+            .ok_or(MediaError::CounterOverflow)?;
+        Ok(())
+    }
+
+    /// XORs the CTR keystream beginning at any sample-relative byte offset.
+    pub fn apply_at(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        // Preflight the full half-open byte range before mutating the caller's buffer.
+        let len = u64::try_from(bytes.len()).map_err(|_| MediaError::CounterOverflow)?;
+        self.validate_range(offset, len)?;
+        let initial = u128::from_be_bytes(self.initial_counter);
         let mut counter = initial
             .checked_add(u128::from(offset / AES_BLOCK_BYTES as u64))
             .ok_or(MediaError::CounterOverflow)?;
@@ -260,6 +276,12 @@ impl CencCipher {
             }
         }
         Ok(())
+    }
+
+    /// Applies ISO/IEC 23001-7 `cenc` whole-sample AES-CTR semantics at a sample-relative offset.
+    /// Pattern-encrypted schemes such as `cens` are deliberately not treated as `cenc`.
+    pub fn apply_at_iso23001_7(&self, offset: u64, bytes: &mut [u8]) -> Result<(), MediaError> {
+        self.apply_at(offset, bytes)
     }
 }
 fn normalize_iv(iv: &[u8]) -> Result<[u8; AES_BLOCK_BYTES], MediaError> {
@@ -334,7 +356,7 @@ pub fn decrypt_range<R: Read + Seek, W: Write>(
     while done < len {
         let n = (len - done).min(buffer.len() as u64) as usize;
         source.read_exact(&mut buffer[..n])?;
-        cipher.apply_at(
+        cipher.apply_at_iso23001_7(
             range
                 .start
                 .checked_add(done)
@@ -354,6 +376,7 @@ pub struct CencReader<R> {
     source_offset: u64,
     sample_len: u64,
     position: u64,
+    source_position: Option<u64>,
     chunk_size: usize,
 }
 impl<R: Read + Seek> CencReader<R> {
@@ -367,12 +390,14 @@ impl<R: Read + Seek> CencReader<R> {
     ) -> Result<Self, MediaError> {
         validate_chunk(chunk_size)?;
         validate_source(&mut source, source_offset, sample_len)?;
+        source.seek(SeekFrom::Start(source_offset))?;
         Ok(Self {
             source,
             cipher: CencCipher::new(key, iv)?,
             source_offset,
             sample_len,
             position: 0,
+            source_position: Some(source_offset),
             chunk_size,
         })
     }
@@ -399,14 +424,19 @@ impl<R: Read + Seek> Read for CencReader<R> {
             .source_offset
             .checked_add(self.position)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "source offset overflow"))?;
-        self.source.seek(SeekFrom::Start(at))?;
+        if self.source_position != Some(at) {
+            self.source_position = None;
+            self.source.seek(SeekFrom::Start(at))?;
+        }
+        self.source_position = None;
         let n = self.source.read(&mut out[..count])?;
         if n == 0 {
             return Ok(0);
         }
         self.cipher
-            .apply_at(self.position, &mut out[..n])
+            .apply_at_iso23001_7(self.position, &mut out[..n])
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        self.source_position = at.checked_add(n as u64);
         self.position = self
             .position
             .checked_add(n as u64)
@@ -439,7 +469,9 @@ mod tests {
         parse_box_tree,
     };
     use std::error::Error;
-    use std::io::{Cursor, Read, Seek, SeekFrom};
+    use std::io::{self, Cursor, Read, Seek, SeekFrom};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     const KEY: [u8; 16] = [
         0x10, 0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xa9, 0xba, 0xcb, 0xdc, 0xed, 0xfe,
         0x0f,
@@ -532,6 +564,42 @@ mod tests {
         assert!(r.seek(SeekFrom::End(1)).is_err());
         Ok(())
     }
+
+    struct CountingCursor {
+        inner: Cursor<Vec<u8>>,
+        seeks: Arc<AtomicUsize>,
+    }
+
+    impl Read for CountingCursor {
+        fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
+            self.inner.read(output)
+        }
+    }
+
+    impl Seek for CountingCursor {
+        fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
+            self.seeks.fetch_add(1, Ordering::SeqCst);
+            self.inner.seek(from)
+        }
+    }
+
+    #[test]
+    fn sequential_cenc_reader_reads_do_not_seek_each_chunk() -> Result<(), Box<dyn Error>> {
+        let ciphertext = unhex(CIPHER_HEX)?;
+        let seeks = Arc::new(AtomicUsize::new(0));
+        let source = CountingCursor {
+            inner: Cursor::new(source(&ciphertext)),
+            seeks: Arc::clone(&seeks),
+        };
+        let mut reader = CencReader::new(source, &KEY, &IV, 11, PLAINTEXT.len() as u64, 19)?;
+        assert_eq!(seeks.load(Ordering::SeqCst), 2);
+        let mut plaintext = Vec::new();
+        reader.read_to_end(&mut plaintext)?;
+        assert_eq!(plaintext, PLAINTEXT);
+        assert_eq!(seeks.load(Ordering::SeqCst), 2);
+        Ok(())
+    }
+
     #[test]
     fn parses_nested_boxes_and_rejects_invalid_sizes() -> Result<(), Box<dyn Error>> {
         let bytes = unhex(BOX_HEX)?;

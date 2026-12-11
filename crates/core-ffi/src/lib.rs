@@ -1,8 +1,8 @@
 //! Narrow C-ABI boundary and mobile lifecycle facade.
 //!
-//! Construction is local and inert. Network operations are composed from the
-//! typed Rust protocols and require host-owned exchange, signing and registration
-//! callbacks; unavailable callbacks fail explicitly rather than returning mock data.
+//! Construction is local and inert. Network operations require host-owned HTTP exchange;
+//! signing and registration/heartbeat encoding use built-in Rust implementations with
+//! optional host overrides. Missing required exchange capability fails explicitly.
 
 #![deny(unsafe_code)]
 
@@ -15,6 +15,7 @@ pub use host::{
 };
 
 mod client_ops;
+mod media_proxy;
 
 pub mod verify;
 
@@ -124,9 +125,12 @@ struct Client {
     profile: Mutex<Option<DeviceProfile>>,
     runtime: CoreRuntime<CallbackRoundTripper>,
     host: Option<Arc<CallbackHost>>,
+    builtin_signer: Arc<core_runtime::protocol::V103BuiltinSignatureBackend>,
+    media_proxy: media_proxy::MediaProxyManager,
     timeout_ms: Arc<AtomicU64>,
     lifecycle_lock: Mutex<()>,
     activated_identity: Mutex<Option<(String, String)>>,
+    recently_recovered_identity: Mutex<Option<(String, String)>>,
     playback_identity_cache: PlaybackIdentityCache,
     active_playback: Mutex<HashMap<u64, PlaybackCancellationToken>>,
     next_playback_operation_id: AtomicU64,
@@ -603,9 +607,12 @@ fn create_client(
         profile: Mutex::new(profile),
         runtime,
         host,
+        builtin_signer: Arc::new(core_runtime::protocol::V103BuiltinSignatureBackend::new()),
+        media_proxy: media_proxy::MediaProxyManager::default(),
         timeout_ms,
         lifecycle_lock: Mutex::new(()),
         activated_identity: Mutex::new(None),
+        recently_recovered_identity: Mutex::new(None),
         playback_identity_cache,
         active_playback: Mutex::new(HashMap::new()),
         next_playback_operation_id: AtomicU64::new(1),
@@ -676,6 +683,8 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     client.call_gate.stop_admission();
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.invalidate();
+    let _ = client.media_proxy.stop();
+    client.media_proxy.clear_all_cenc_keys();
     client.cancel_active_playback();
     // Signal Core-owned work first; never let foreign lifecycle callbacks delay
     // cancellation of Rust operations or the start of the shared Close deadline.
@@ -718,7 +727,6 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
             ));
         }
     }
-    *lock_unpoison(&client.profile) = None;
     Ok(Value::String(String::new()))
 }
 
@@ -1846,7 +1854,7 @@ mod tests {
                 .unwrap_or_default();
             let body_base64 = if url.contains("/reading/bookapi/search/tab/v") {
                 "eyJjb2RlIjoiMCIsInNlYXJjaF90YWJzIjpbXX0="
-            } else if url.contains("/service/2/device_activate/") {
+            } else if url.contains("/service/2/app_alert_check/") {
                 "e30="
             } else {
                 "eyJkZXZpY2VfaWRfc3RyIjoiNzEwMDAwMDAwMDAwMDAxMSIsImluc3RhbGxfaWRfc3RyIjoiNzIwMDAwMDAwMDAwMDAyMiIsImtsaW5rX2VnZGkiOiJzeW50aGV0aWMtZWdkaSJ9"

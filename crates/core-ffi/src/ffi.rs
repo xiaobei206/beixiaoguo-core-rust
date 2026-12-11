@@ -87,7 +87,6 @@ fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
     if callbacks.abi_version == BXG_HOST_CALLBACKS_ABI_VERSION
         && callbacks.struct_size >= std::mem::size_of::<BxgHostCallbacks>()
         && callbacks.exchange.is_some()
-        && callbacks.sign.is_some()
     {
         if let Some(close) = callbacks.close {
             unsafe { close(callbacks.context) };
@@ -103,7 +102,7 @@ fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
 /// callback table must be readable. Each non-null input pointer must be readable
 /// for its corresponding length.
 /// If the callback table has the supported ABI version/size and required `exchange`
-/// and `sign` functions, its context ownership transfers to Core for this create
+/// function, its context ownership transfers to Core for this create
 /// attempt. Core invokes `close` exactly once on rejected input or after client
 /// shutdown. A structurally invalid callback table remains caller-owned.
 #[unsafe(no_mangle)]
@@ -243,6 +242,58 @@ mod tests {
         let envelope = raw_ffi_envelope(response).map_err(std::io::Error::other)?;
         assert_eq!(envelope["ok"].as_bool(), Some(false));
         assert_eq!(envelope["error"]["code"].as_str(), Some("invalid_argument"));
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_utf8_with_optional_sign_still_releases_host_context_once()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::ffi::c_void;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        unsafe extern "C" fn dummy_exchange(
+            _context: *mut c_void,
+            _input: *const u8,
+            _input_len: usize,
+            _output: *mut u8,
+            _output_capacity: usize,
+            _output_len: *mut usize,
+        ) -> i32 {
+            1
+        }
+
+        unsafe extern "C" fn count_close(context: *mut c_void) {
+            if !context.is_null() {
+                let count = unsafe { &*(context as *const AtomicUsize) };
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        let close_count = AtomicUsize::new(0);
+        let callbacks = crate::host::BxgHostCallbacks {
+            abi_version: crate::BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<crate::host::BxgHostCallbacks>(),
+            context: (&close_count as *const AtomicUsize).cast_mut().cast(),
+            exchange: Some(dummy_exchange),
+            sign: None,
+            registration_encode: None,
+            cancel_all: None,
+            close: Some(count_close),
+        };
+        let invalid_utf8 = [0xff_u8];
+        let response = unsafe {
+            bxg_client_create_json_with_host(
+                invalid_utf8.as_ptr(),
+                invalid_utf8.len(),
+                std::ptr::null(),
+                0,
+                &callbacks,
+            )
+        };
+        let envelope = raw_ffi_envelope(response).map_err(std::io::Error::other)?;
+        assert_eq!(envelope["ok"].as_bool(), Some(false));
+        assert_eq!(envelope["error"]["code"].as_str(), Some("invalid_argument"));
+        assert_eq!(close_count.load(Ordering::SeqCst), 1);
         Ok(())
     }
 

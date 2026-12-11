@@ -495,7 +495,7 @@ This entry records **Developer-side implementation and CI evidence** for the P0/
 | Finding | Implementation in this candidate | Regression coverage |
 |---|---|---|
 | P0-1 | Added header-preserving signed-request execution. Original protocol-owned headers survive; signer-controlled output cannot set protected headers and can replace only non-sensitive matching headers. | Capture transport asserts Cookie, User-Agent, Content-Type, x-ss-stub and signer x-ss-req-ticket all reach the exchange. |
-| P0-2 | Added Legacy signing-family classification for `POST /reading/distribution/short_filter/v1/`. | Short-filter route classification test. |
+| P0-2 | Added Legacy signing-family classification for `POST /reading/distribution/category/landpage/v1/`. | Short-filter route classification test. |
 | P0-3 | Added `selections_json` ↔ `selectionsJSON` argument alias. | Mobile camelCase argument mapping test. |
 | P0-4 | Deleted `.github/workflows/rotator-format-m2.yml`, which had write permissions and direct push-to-main behavior. | PR file diff confirms deletion; workflow is absent from the PR tree. |
 | P1-1 | Exported and reused the M8 Go-compatible allowlisted guest-cookie merger; removed the stale FFI duplicate. | FFI test covers case-insensitive Set-Cookie, quoted value, empty value, oversize value, valid store-region and preservation of the previous value. |

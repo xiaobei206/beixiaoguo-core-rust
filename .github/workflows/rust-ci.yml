@@ -61,6 +61,14 @@ jobs:
       - name: Test
         if: steps.workspace.outputs.ready == 'true'
         run: cargo test --workspace --all-targets --locked
+      - uses: actions/setup-go@v5
+        if: steps.workspace.outputs.ready == 'true'
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Verify V103 registration and heartbeat against pinned Go Core
+        if: steps.workspace.outputs.ready == 'true'
+        run: bash tools/verify-v103-registration-parity.sh
       - name: M8 fixture provenance and Android package contract verifier
         if: steps.workspace.outputs.ready == 'true'
         run: cargo run --locked -p parity-cli -- verify-m8

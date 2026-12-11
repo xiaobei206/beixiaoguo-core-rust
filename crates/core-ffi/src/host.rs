@@ -15,6 +15,7 @@ use core_runtime::ManagedRoundTripper;
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RegistrationEnvelopeEncoder, RoundTripper,
     Signature, SignatureBackend, SigningFamily, SigningInput, TransportLimits,
+    V103BuiltinSignatureBackend, V103RegistrationEnvelopeEncoder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -121,7 +122,6 @@ impl CallbackHost {
         if callbacks.abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
             || callbacks.struct_size < std::mem::size_of::<BxgHostCallbacks>()
             || callbacks.exchange.is_none()
-            || callbacks.sign.is_none()
         {
             return Err(CoreError::new(
                 ErrorCode::InvalidArgument,
@@ -229,6 +229,18 @@ impl CallbackHost {
             )
         };
         if code != 0 {
+            if code == 1 && operation == "host.registration_encode" {
+                return Err(CoreError::new(
+                    ErrorCode::ProtocolUnavailable,
+                    "host.registration_encode.unavailable",
+                ));
+            }
+            if code == 1 && operation == "host.sign" {
+                return Err(CoreError::new(
+                    ErrorCode::SignerUnavailable,
+                    "host.sign.unavailable",
+                ));
+            }
             return Err(callback_error(code, operation));
         }
         if output_len > output.len() {
@@ -414,8 +426,10 @@ struct HostRegistrationStubResponse {
     x_ss_stub: String,
 }
 
-/// Injects the registration-envelope and X-SS-STUB implementation. The callback
-/// returns encoded request material only; it must not manufacture final API results.
+/// Uses the host registration encoder when one is configured, otherwise falls back to
+/// Rust's built-in V103 registration/heartbeat encoder. The callback returns encoded
+/// request material only; it must not manufacture final API results. Errors from a
+/// configured callback are never masked by the built-in fallback.
 #[derive(Clone)]
 pub struct CallbackRegistrationEncoder {
     host: Arc<CallbackHost>,
@@ -462,7 +476,16 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         profile: &DeviceProfile,
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
-        self.encode_body("encode_registration", profile, generated_at_unix_ms)
+        if self.host.registration_encode.is_none() {
+            return V103RegistrationEnvelopeEncoder
+                .encode_registration(profile, generated_at_unix_ms);
+        }
+        match self.encode_body("encode_registration", profile, generated_at_unix_ms) {
+            Err(error) if error.op() == "host.registration_encode.unavailable" => {
+                V103RegistrationEnvelopeEncoder.encode_registration(profile, generated_at_unix_ms)
+            }
+            result => result,
+        }
     }
 
     fn encode_heartbeat(
@@ -470,10 +493,21 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         profile: &DeviceProfile,
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
-        self.encode_body("encode_heartbeat", profile, generated_at_unix_ms)
+        if self.host.registration_encode.is_none() {
+            return V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms);
+        }
+        match self.encode_body("encode_heartbeat", profile, generated_at_unix_ms) {
+            Err(error) if error.op() == "host.registration_encode.unavailable" => {
+                V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms)
+            }
+            result => result,
+        }
     }
 
     fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError> {
+        if self.host.registration_encode.is_none() {
+            return V103RegistrationEnvelopeEncoder.x_ss_stub(body);
+        }
         let body_base64 = base64_encode(body);
         let input = HostRegistrationStubRequest {
             operation: "x_ss_stub",
@@ -481,7 +515,12 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         };
         let source = serde_json::to_string(&input)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration_stub.serialize"))?;
-        let response = self.host.encode_registration(&ascii_json(&source))?;
+        let response = match self.host.encode_registration(&ascii_json(&source)) {
+            Err(error) if error.op() == "host.registration_encode.unavailable" => {
+                return V103RegistrationEnvelopeEncoder.x_ss_stub(body);
+            }
+            result => result?,
+        };
         let parsed: HostRegistrationStubResponse =
             serde_json::from_str(&response).map_err(|_| {
                 CoreError::new(
@@ -634,11 +673,22 @@ impl ManagedRoundTripper for CallbackRoundTripper {
 #[derive(Clone)]
 pub struct CallbackSignatureBackend {
     host: Option<Arc<CallbackHost>>,
+    builtin: Arc<V103BuiltinSignatureBackend>,
 }
 
 impl CallbackSignatureBackend {
     pub fn new(host: Option<Arc<CallbackHost>>) -> Self {
-        Self { host }
+        Self {
+            host,
+            builtin: Arc::new(V103BuiltinSignatureBackend::new()),
+        }
+    }
+
+    pub fn with_builtin(
+        host: Option<Arc<CallbackHost>>,
+        builtin: Arc<V103BuiltinSignatureBackend>,
+    ) -> Self {
+        Self { host, builtin }
     }
 }
 
@@ -667,10 +717,12 @@ impl SignatureBackend for CallbackSignatureBackend {
         if cancel.is_cancelled() {
             return Err(CoreError::new(ErrorCode::Canceled, "host.sign"));
         }
-        let host = self
-            .host
-            .as_ref()
-            .ok_or_else(|| CoreError::new(ErrorCode::SignerUnavailable, "host.sign"))?;
+        let Some(host) = self.host.as_ref() else {
+            return self.builtin.sign(input, cancel);
+        };
+        if host.sign.is_none() {
+            return self.builtin.sign(input, cancel);
+        }
         let family = match input.family {
             SigningFamily::Legacy => "legacy",
             SigningFamily::MobileSignV3 => "mobile_sign_v3",
@@ -687,7 +739,13 @@ impl SignatureBackend for CallbackSignatureBackend {
         let serialized = serde_json::to_string(&request)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.sign.serialize"))?;
         let serialized = ascii_json(&serialized);
-        let response_json = host.sign(&serialized)?;
+        let response_json = match host.sign(&serialized) {
+            Ok(response) => response,
+            Err(error) if error.op() == "host.sign.unavailable" => {
+                return self.builtin.sign(input, cancel);
+            }
+            Err(error) => return Err(error),
+        };
         let response: HostSigningResponse = serde_json::from_str(&response_json)
             .map_err(|_| CoreError::new(ErrorCode::SignatureInvalid, "host.sign.response"))?;
         if response.url.is_empty()
@@ -1047,6 +1105,199 @@ mod callback_lifecycle_tests {
         assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
         drop(host);
         assert_eq!(context.close_count.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod registration_encoder_fallback_tests {
+    use super::*;
+    use core_runtime::protocol::V103RegistrationEnvelopeEncoder;
+    use serde_json::{Value, json};
+    use std::ptr;
+
+    const SYNTHETIC_STUB: &str = "0123456789ABCDEF0123456789ABCDEF";
+
+    unsafe extern "C" fn unavailable_json(
+        _context: *mut c_void,
+        _input: *const u8,
+        _input_len: usize,
+        _output: *mut u8,
+        _output_capacity: usize,
+        _output_len: *mut usize,
+    ) -> i32 {
+        1
+    }
+
+    unsafe extern "C" fn failing_registration_json(
+        _context: *mut c_void,
+        _input: *const u8,
+        _input_len: usize,
+        _output: *mut u8,
+        _output_capacity: usize,
+        _output_len: *mut usize,
+    ) -> i32 {
+        6
+    }
+
+    unsafe extern "C" fn registration_encoder_callback(
+        _context: *mut c_void,
+        input: *const u8,
+        input_len: usize,
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+    ) -> i32 {
+        if input.is_null() || output.is_null() || output_len.is_null() {
+            return 4;
+        }
+        // SAFETY: the callback contract supplies an input pointer valid for input_len bytes.
+        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
+        let request: Value = match serde_json::from_slice(input) {
+            Ok(value) => value,
+            Err(_) => return 2,
+        };
+        let operation = match request.get("operation").and_then(Value::as_str) {
+            Some(value) => value,
+            None => return 2,
+        };
+        let response = match operation {
+            "encode_registration" => json!({
+                "body_base64": super::base64_encode(b"host-registration")
+            }),
+            "encode_heartbeat" => json!({
+                "body_base64": super::base64_encode(b"host-heartbeat")
+            }),
+            "x_ss_stub" => json!({ "x_ss_stub": SYNTHETIC_STUB }),
+            _ => return 1,
+        };
+        let encoded = match serde_json::to_vec(&response) {
+            Ok(value) => value,
+            Err(_) => return 2,
+        };
+        if encoded.len() > output_capacity {
+            return 4;
+        }
+        // SAFETY: output is non-null and output_capacity was checked above.
+        unsafe {
+            ptr::copy_nonoverlapping(encoded.as_ptr(), output, encoded.len());
+            *output_len = encoded.len();
+        }
+        0
+    }
+
+    fn test_profile(registered: bool) -> Result<DeviceProfile, serde_json::Error> {
+        let (device_id, install_id) = if registered {
+            ("7100000000000011", "7200000000000022")
+        } else {
+            ("", "")
+        };
+        serde_json::from_str(&format!(
+            r#"{{"schema_version":1,"device":{{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}},"cdid":"synthetic-cdid","openudid":"synthetic-openudid","clientudid":"synthetic-clientudid","oaid":"synthetic-oaid","req_id":"synthetic-request-id","device_id_str":"{device_id}","install_id_str":"{install_id}","created_at":"2026-12-06T06:00:00Z"}}"#
+        ))
+    }
+
+    fn test_host(
+        registration_encode: Option<BxgHostJsonCallback>,
+    ) -> Result<Arc<CallbackHost>, CoreError> {
+        CallbackHost::new(BxgHostCallbacks {
+            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+            context: ptr::null_mut(),
+            exchange: Some(unavailable_json),
+            sign: Some(unavailable_json),
+            registration_encode,
+            cancel_all: None,
+            close: None,
+        })
+    }
+
+    fn finish_host(host: &CallbackHost) {
+        host.close();
+        assert!(host.wait_for_close(Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn missing_registration_callback_uses_the_builtin_v103_encoder()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let host = test_host(None)?;
+        let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
+        let builtin = V103RegistrationEnvelopeEncoder;
+        let timestamp = 1_796_292_672_345;
+        let anonymous = test_profile(false)?;
+        let registered = test_profile(true)?;
+
+        let registration = encoder.encode_registration(&anonymous, timestamp)?;
+        assert_eq!(
+            registration,
+            builtin.encode_registration(&anonymous, timestamp)?
+        );
+        let heartbeat = encoder.encode_heartbeat(&registered, timestamp)?;
+        assert_eq!(heartbeat, builtin.encode_heartbeat(&registered, timestamp)?);
+        assert_eq!(
+            encoder.x_ss_stub(&registration)?,
+            builtin.x_ss_stub(&registration)?
+        );
+        assert!(registration.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
+        assert!(heartbeat.starts_with(&[0x74, 0x63, 0x05, 0x10, 0x00, 0x00]));
+
+        finish_host(&host);
+
+        // Mobile bridges can supply a callback that reports the standard unavailable
+        // status when an optional override is not implemented.
+        let host = test_host(Some(unavailable_json))?;
+        let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
+        assert_eq!(
+            encoder.encode_registration(&anonymous, timestamp)?,
+            builtin.encode_registration(&anonymous, timestamp)?
+        );
+        assert_eq!(
+            encoder.encode_heartbeat(&registered, timestamp)?,
+            builtin.encode_heartbeat(&registered, timestamp)?
+        );
+        assert_eq!(
+            encoder.x_ss_stub(&registration)?,
+            builtin.x_ss_stub(&registration)?
+        );
+        finish_host(&host);
+        Ok(())
+    }
+
+    #[test]
+    fn configured_registration_callback_remains_authoritative()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let host = test_host(Some(registration_encoder_callback))?;
+        let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
+        let anonymous = test_profile(false)?;
+        let registered = test_profile(true)?;
+
+        assert_eq!(
+            encoder.encode_registration(&anonymous, 1_796_292_672_345)?,
+            b"host-registration"
+        );
+        assert_eq!(
+            encoder.encode_heartbeat(&registered, 1_796_292_672_345)?,
+            b"host-heartbeat"
+        );
+        assert_eq!(encoder.x_ss_stub(b"synthetic")?, SYNTHETIC_STUB);
+
+        finish_host(&host);
+        Ok(())
+    }
+
+    #[test]
+    fn configured_registration_callback_errors_are_not_hidden_by_fallback()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let host = test_host(Some(failing_registration_json))?;
+        let encoder = CallbackRegistrationEncoder::new(Arc::clone(&host));
+        let anonymous = test_profile(false)?;
+
+        assert!(
+            encoder
+                .encode_registration(&anonymous, 1_796_292_672_345)
+                .is_err()
+        );
+        finish_host(&host);
         Ok(())
     }
 }

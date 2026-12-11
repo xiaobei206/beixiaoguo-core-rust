@@ -37,9 +37,68 @@ fn bounded_request_nonce(value: u32) -> u32 {
     value & i32::MAX as u32
 }
 
-const SERIES_BATCH_REQUEST_BUDGET: i64 = 10;
 const ACTIVE_CHECK_TTL_MS: u64 = 60_000;
 const HEARTBEAT_INTERVAL_MS: i64 = 24 * 60 * 60 * 1000;
+
+fn get_field_compat<'a>(
+    map: &'a serde_json::Map<String, Value>,
+    candidates: &[&str],
+) -> Option<&'a Value> {
+    for key in candidates {
+        if let Some(value) = map.get(*key) {
+            return Some(value);
+        }
+    }
+    None
+}
+
+struct FfiV103LegacySigner {
+    signer: V103Signer<CallbackSignatureBackend>,
+}
+
+impl core_playback::V103LegacySigner for FfiV103LegacySigner {
+    fn sign_legacy_playback(
+        &self,
+        mut request: core_playback::PlaybackRequest,
+        metadata: &V103DeviceMetadata,
+        now_unix_millis: u64,
+    ) -> Result<core_playback::PlaybackRequest, core_playback::PlaybackError> {
+        let (base, query) = request
+            .url
+            .split_once('?')
+            .ok_or(core_playback::PlaybackError::InvalidArgument)?;
+        let mut kept: Vec<&str> = query
+            .split('&')
+            .filter(|part| {
+                !part.is_empty() && !part.starts_with("ts=") && !part.starts_with("_rticket=")
+            })
+            .collect();
+        let ts_pair = format!("ts={}", now_unix_millis / 1000);
+        let rt_pair = format!("_rticket={now_unix_millis}");
+        kept.push(&ts_pair);
+        kept.push(&rt_pair);
+        let legacy_url = format!("{base}?{}", kept.join("&"));
+
+        let signing_input = core_runtime::protocol::SigningInput {
+            method: request.method.clone(),
+            url: legacy_url,
+            body: Some(request.body.clone()),
+            profile: metadata.core_signing_profile(),
+            family: core_runtime::protocol::SigningFamily::Legacy,
+        };
+        let cancel = core_runtime::protocol::CancellationToken::default();
+        let signature = self
+            .signer
+            .sign(&signing_input, &cancel)
+            .map_err(|_| core_playback::PlaybackError::Signature)?;
+        request.url = signature.url;
+        for (name, value) in signature.headers {
+            request.headers.insert(name, value);
+        }
+        request.signing = core_playback::PlaybackSigningMode::PreSigned;
+        Ok(request)
+    }
+}
 
 impl Client {
     pub(super) fn dispatch_typed(&self, operation: &str, args: &Value) -> Option<ApiResult<Value>> {
@@ -68,15 +127,40 @@ impl Client {
             "CatalogAlbum" => Some(self.catalog_album(args)),
             "EnsureActiveDevice" => Some(self.ensure_active_device_operation()),
             "ResolvePlayback" => Some(self.resolve_playback(args)),
+            "StartMediaProxy" => Some(self.start_media_proxy(args)),
+            "StopMediaProxy" => Some(self.stop_media_proxy()),
+            "GetMediaProxyStatus" => Some(self.media_proxy_status()),
             _ => None,
         }
+    }
+
+    fn start_media_proxy(&self, args: &Value) -> ApiResult<Value> {
+        let upstream_url = Self::required_string(args, "url")?;
+        let host = self.require_host()?;
+        let info = self
+            .media_proxy
+            .start(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
+            .map_err(|error| ApiError::new(error.code(), error.message()))?;
+        Ok(json!({
+            "url": info.url,
+            "headers": { "X-BXG-Capability": info.capability },
+            "active": true
+        }))
+    }
+
+    fn stop_media_proxy(&self) -> ApiResult<Value> {
+        Ok(json!({ "stopped": self.media_proxy.stop(), "active": false }))
+    }
+
+    fn media_proxy_status(&self) -> ApiResult<Value> {
+        Ok(json!({ "active": self.media_proxy.is_active() }))
     }
 
     fn require_host(&self) -> ApiResult<std::sync::Arc<CallbackHost>> {
         self.host.clone().ok_or_else(|| {
             ApiError::new(
                 "capability_unavailable",
-                "Network operations require the host HTTP, signing and registration adapters.",
+                "Network operations require the host HTTP exchange adapter.",
             )
         })
     }
@@ -217,7 +301,10 @@ impl Client {
         .ok_or_else(|| {
             ApiError::new("signature_invalid", "No signing family matches this route.")
         })?;
-        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
+            self.host.clone(),
+            std::sync::Arc::clone(&self.builtin_signer),
+        ));
         self.runtime
             .execute_signed_request(&signer, request, profile, family)
             .map_err(api_error_from_core)
@@ -746,13 +833,17 @@ impl Client {
     }
 
     fn short_filter(&self, args: &Value) -> ApiResult<Value> {
-        let source = Self::required_string(args, "selections_json")?;
-        let parsed: Value = serde_json::from_str(&source).map_err(|_| {
-            ApiError::new(
-                "invalid_argument",
-                "Short-filter selections must be valid JSON.",
-            )
-        })?;
+        let source = Self::optional_string(args, "selections_json");
+        let parsed: Value = if source.trim().is_empty() {
+            Value::Object(serde_json::Map::new())
+        } else {
+            serde_json::from_str(&source).map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "Short-filter selections must be valid JSON.",
+                )
+            })?
+        };
         let selections: BTreeMap<String, Vec<String>> = if parsed.is_null() {
             BTreeMap::new()
         } else {
@@ -1020,24 +1111,29 @@ impl Client {
 
     fn resolve_playback(&self, args: &Value) -> ApiResult<Value> {
         let episode_id = Self::required_string(args, "episode_id")?;
-        let options_source = Self::required_string(args, "options_json")?;
-        let raw_options: Value = serde_json::from_str(&options_source).map_err(|_| {
-            ApiError::new("invalid_argument", "Playback options must be valid JSON.")
-        })?;
-        if !raw_options.is_object() {
+        let options_source = Self::optional_string(args, "options_json");
+        let raw_options: Value = if options_source.trim().is_empty() {
+            Value::Object(serde_json::Map::new())
+        } else {
+            serde_json::from_str(&options_source).map_err(|_| {
+                ApiError::new("invalid_argument", "Playback options must be valid JSON.")
+            })?
+        };
+        let Some(root_map) = raw_options.as_object() else {
             return Err(ApiError::new(
                 "invalid_argument",
                 "Playback options must be a JSON object.",
             ));
-        }
-        let quality = raw_options
-            .get("quality")
+        };
+        let quality = get_field_compat(root_map, &["quality", "Quality"])
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
-        let capabilities = raw_options.get("capabilities").unwrap_or(&raw_options);
-        let decode_codecs = |key: &str| -> ApiResult<Vec<String>> {
-            match capabilities.get(key) {
+        let cap_map = get_field_compat(root_map, &["capabilities", "Capabilities"])
+            .and_then(Value::as_object)
+            .unwrap_or(root_map);
+        let decode_codecs = |candidates: &[&str]| -> ApiResult<Vec<String>> {
+            match get_field_compat(cap_map, candidates) {
                 None | Some(Value::Null) => Ok(Vec::new()),
                 Some(Value::Array(items)) if items.len() <= 32 => items
                     .iter()
@@ -1059,8 +1155,16 @@ impl Client {
         let playback_options = PlaybackOptions {
             quality,
             capabilities: PlaybackCapabilities {
-                supported_codecs: decode_codecs("supported_codecs")?,
-                preferred_codecs: decode_codecs("preferred_codecs")?,
+                supported_codecs: decode_codecs(&[
+                    "supported_codecs",
+                    "supportedCodecs",
+                    "SupportedCodecs",
+                ])?,
+                preferred_codecs: decode_codecs(&[
+                    "preferred_codecs",
+                    "preferredCodecs",
+                    "PreferredCodecs",
+                ])?,
             },
         };
 
@@ -1088,12 +1192,27 @@ impl Client {
             Some(host),
             std::sync::Arc::clone(&self.timeout_ms),
         ));
-        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
+            self.host.clone(),
+            std::sync::Arc::clone(&self.builtin_signer),
+        ));
+        let resolved_config = self.runtime.resolved_config();
+        let max_request_body_bytes = usize::try_from(resolved_config.max_request_body_bytes)
+            .map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "Playback request body limit is invalid.",
+                )
+            })?;
+        let max_concurrent_requests = usize::try_from(resolved_config.max_concurrent_requests)
+            .map_err(|_| {
+                ApiError::new("invalid_argument", "Playback concurrency limit is invalid.")
+            })?;
         let transport = V103PlaybackTransport::new(round_tripper, signer)
             .with_config(V103TransportConfig {
                 request_timeout_ms: self.timeout_ms.load(Ordering::Acquire),
-                max_request_body_bytes: 2 * 1024 * 1024,
-                max_concurrent_requests: 4,
+                max_request_body_bytes,
+                max_concurrent_requests,
             })
             .map_err(|_| {
                 ApiError::new(
@@ -1101,7 +1220,13 @@ impl Client {
                     "The playback transport configuration is invalid.",
                 )
             })?;
-        let protocol = V103PlaybackProtocol::default();
+        let legacy_signer = FfiV103LegacySigner {
+            signer: V103Signer::new(CallbackSignatureBackend::with_builtin(
+                self.host.clone(),
+                std::sync::Arc::clone(&self.builtin_signer),
+            )),
+        };
+        let protocol = V103PlaybackProtocol::default().with_legacy_signer(&legacy_signer);
         let budget_limit = u32::try_from(self.runtime.resolved_config().playback_request_budget)
             .map_err(|_| {
                 ApiError::new(
@@ -1160,6 +1285,39 @@ impl Client {
             })?,
             None => Value::Null,
         };
+
+        // Register every protected progressive MP4 URL so quality changes and backup
+        // retries resolve their own URL-bound keys; one bad stream must not hide metadata.
+        let selected_stream_url = resolved
+            .resolution
+            .selection
+            .as_ref()
+            .map(|selection| selection.stream.url.as_str());
+        let mut cenc_proxy_decryption_armed = false;
+        if let Some(playback) = resolved.resolution.playback.as_ref() {
+            for stream in &playback.streams {
+                if !stream.protected || stream.hls || stream.dash {
+                    continue;
+                }
+                let Ok(key) = stream
+                    .derive_content_key()
+                    .and_then(|derived| derived.aes128_key())
+                else {
+                    continue;
+                };
+                let mut source_urls = vec![stream.url.clone()];
+                if !stream.backup_url.is_empty() && stream.backup_url != stream.url {
+                    source_urls.push(stream.backup_url.clone());
+                }
+                let registered = self.media_proxy.register_cenc_key(source_urls, key);
+                if registered > 0
+                    && selected_stream_url == Some(stream.url.as_str())
+                    && self.media_proxy.has_cenc_key_for_url(&stream.url)
+                {
+                    cenc_proxy_decryption_armed = true;
+                }
+            }
+        }
         let diagnostics = &resolved.resolution.diagnostics;
         let attempts = diagnostics
             .attempts
@@ -1202,7 +1360,8 @@ impl Client {
             "protection": {
                 "contains_protected_streams": resolved.resolution.playback.as_ref().is_some_and(|p| p.contains_protected_streams()),
                 "all_streams_protected": resolved.resolution.playback.as_ref().is_some_and(|p| p.all_streams_protected()),
-                "selected_stream_protected": resolved.resolution.selection.as_ref().is_some_and(|s| s.stream.protected)
+                "selected_stream_protected": resolved.resolution.selection.as_ref().is_some_and(|s| s.stream.protected),
+                "cenc_proxy_decryption_armed": cenc_proxy_decryption_armed
             },
             "failure": failure
         }))
@@ -1366,13 +1525,25 @@ impl Client {
         let profile = self.profile_snapshot()?;
         let timestamp = Self::request_clock()?.0;
         let protocol = V103CatalogProtocol::default();
+        let batch_request_budget = i64::try_from(
+            self.runtime.resolved_config().series_batch_request_budget,
+        )
+        .map_err(|_| {
+            ApiError::new(
+                "invalid_argument",
+                "Series batch request budget is invalid.",
+            )
+        })?;
         let plan = protocol
-            .resolve_series_batch_plan(&series_ids, SERIES_BATCH_REQUEST_BUDGET)
+            .resolve_series_batch_plan(&series_ids, batch_request_budget)
             .map_err(api_error_from_core)?;
         let device_protocol = V103DeviceProtocol::with_default_origins(
             CallbackRegistrationEncoder::new(host.clone()),
         );
-        let signer = V103Signer::new(CallbackSignatureBackend::new(self.host.clone()));
+        let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
+            self.host.clone(),
+            std::sync::Arc::clone(&self.builtin_signer),
+        ));
         let operation = self
             .runtime
             .begin_operation()
@@ -1416,6 +1587,7 @@ impl PlaybackProfile for FfiPlaybackProfile {
         profile.openudid = identity.open_udid().to_owned();
         profile.clientudid = identity.client_udid().to_owned();
         profile.klink_egdi = identity.egdi().to_owned();
+        profile.ttreq.clear();
         let mut metadata = self.metadata.clone();
         metadata.device_id = identity.device_id().to_owned();
         metadata.install_id = identity.install_id().to_owned();
@@ -1423,6 +1595,7 @@ impl PlaybackProfile for FfiPlaybackProfile {
         metadata.open_udid = identity.open_udid().to_owned();
         metadata.client_udid = identity.client_udid().to_owned();
         metadata.egdi = identity.egdi().to_owned();
+        metadata.guest_cookie.clear();
         Self { profile, metadata }
     }
 }
@@ -1448,6 +1621,17 @@ impl V103PlaybackProfile for FfiPlaybackProfile {
 }
 
 fn playback_metadata(profile: &DeviceProfile) -> V103DeviceMetadata {
+    let ttreq = profile.ttreq.trim();
+    let guest_cookie = if ttreq.is_empty() {
+        String::new()
+    } else if ttreq.contains('=') {
+        ttreq.to_owned()
+    } else {
+        format!(
+            "passport_csrf_token=; passport_csrf_token_default=; store-region={}; store-region-src={}; install_id={}; ttreq={ttreq}",
+            profile.store_region, profile.store_region_src, profile.install_id
+        )
+    };
     V103DeviceMetadata {
         device_id: profile.device_id.clone(),
         install_id: profile.install_id.clone(),
@@ -1463,10 +1647,10 @@ fn playback_metadata(profile: &DeviceProfile) -> V103DeviceMetadata {
         os_api: u32::try_from(profile.device.os_api).unwrap_or_default(),
         os_version: profile.device.os_version.clone(),
         build: profile.device.build.clone(),
-        rom_version: profile.device.rom_version.clone(),
+        rom_version: profile.device.playback_rom_version(),
         store_region: profile.store_region.clone(),
         store_region_src: profile.store_region_src.clone(),
-        guest_cookie: profile.ttreq.clone(),
+        guest_cookie,
     }
 }
 
@@ -1513,7 +1697,11 @@ impl SeriesBatchDeviceLifecycleHost for Client {
             *lock_unpoison(&self.activated_identity) = None;
         }
 
+        let recovery_identity = (active.device_id.clone(), active.install_id.clone());
+        let just_recovered =
+            lock_unpoison(&self.recently_recovered_identity).as_ref() == Some(&recovery_identity);
         let heartbeat_due = was_registered
+            && !just_recovered
             && (active.last_device_heartbeat_at == 0
                 || now_ms.saturating_sub(active.last_device_heartbeat_at) >= HEARTBEAT_INTERVAL_MS);
         if heartbeat_due {
@@ -1543,9 +1731,33 @@ impl SeriesBatchDeviceLifecycleHost for Client {
             *lock_unpoison(&self.profile) = Some(active.clone());
             *lock_unpoison(&self.activated_identity) = Some(identity);
         }
+        *lock_unpoison(&self.recently_recovered_identity) = None;
         self.last_active_check_ms
             .store(now_ms as u64, Ordering::Release);
         Ok(active)
+    }
+
+    fn merge_response_headers(
+        &self,
+        request_profile: &DeviceProfile,
+        headers: &[(String, String)],
+    ) -> Result<(), CoreError> {
+        let mut guard = lock_unpoison(&self.profile);
+        let current = guard.as_mut().ok_or_else(|| {
+            CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "ffi.batch_cookie.profile_missing",
+            )
+        })?;
+        if profile_identity_key(current) != profile_identity_key(request_profile) {
+            return Err(CoreError::new(
+                ErrorCode::DeviceRegistration,
+                "ffi.batch_cookie.profile_changed",
+            ));
+        }
+        merge_allowlisted_guest_cookies(current, headers)?;
+        current.validate()?;
+        Ok(())
     }
 
     fn recover_rejected_profile(
@@ -1586,6 +1798,10 @@ impl SeriesBatchDeviceLifecycleHost for Client {
         }
         *lock_unpoison(&self.profile) = Some(replacement.clone());
         *lock_unpoison(&self.activated_identity) = None;
+        *lock_unpoison(&self.recently_recovered_identity) = Some((
+            replacement.device_id.clone(),
+            replacement.install_id.clone(),
+        ));
         self.playback_identity_cache.invalidate();
         self.last_active_check_ms.store(0, Ordering::Release);
         Ok(replacement)

@@ -14,6 +14,7 @@ use crate::{
 use core_model::{DeviceDescriptor, DeviceProfile};
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use md5::{Digest, Md5};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::{self, Debug, Formatter};
@@ -302,8 +303,18 @@ impl<'a> V103PlaybackProtocol<'a> {
         }
         let url = format!("{}{}?{}", origin, path, encode_query(&query));
         let mut request = PlaybackRequest::new(method, &url, PlaybackSigningMode::V5);
+        let stub_bytes: &[u8] = if route == PlaybackRoute::VideoTab {
+            &[]
+        } else {
+            &body
+        };
+        let stub = Md5::digest(stub_bytes)
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect::<String>();
         request.body = body;
         request.headers = v5_headers(metadata, now_unix_millis, method == "POST");
+        request.headers.insert("x-ss-stub".to_owned(), stub);
         request.signing_profile = Some(profile.core_signing_profile());
         if route == PlaybackRoute::VideoTab {
             // V103 signs an explicit empty byte slice while transmitting no body.
@@ -680,6 +691,25 @@ fn query_pairs(
     Ok(query)
 }
 
+fn format_v103_cookie_header(metadata: &V103DeviceMetadata) -> Option<String> {
+    let trimmed = metadata.guest_cookie.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+        return None;
+    }
+    if trimmed.contains('=') {
+        return Some(trimmed.to_owned());
+    }
+    let cookie = format!(
+        "passport_csrf_token=; passport_csrf_token_default=; store-region={}; store-region-src={}; install_id={}; ttreq={trimmed}",
+        metadata.store_region, metadata.store_region_src, metadata.install_id
+    );
+    if cookie.chars().any(char::is_control) {
+        None
+    } else {
+        Some(cookie)
+    }
+}
+
 fn v5_headers(
     metadata: &V103DeviceMetadata,
     now_unix_millis: u64,
@@ -706,8 +736,8 @@ fn v5_headers(
         );
         headers.insert("Content-Encoding".to_owned(), "gzip".to_owned());
     }
-    if !metadata.guest_cookie.is_empty() {
-        headers.insert("Cookie".to_owned(), metadata.guest_cookie.clone());
+    if let Some(cookie) = format_v103_cookie_header(metadata) {
+        headers.insert("Cookie".to_owned(), cookie);
     }
     if !metadata.store_region.is_empty() {
         headers.insert(

@@ -65,6 +65,16 @@ pub trait SeriesBatchDeviceLifecycleHost: Send + Sync {
         fresh_candidate: &DeviceProfile,
         register: &mut dyn FnMut(&DeviceProfile) -> Result<DeviceProfile, CoreError>,
     ) -> Result<DeviceProfile, CoreError>;
+
+    /// Allows hosts to persist allowlisted guest cookies returned by ordinary batch chunks.
+    /// The default keeps external lifecycle adapters source-compatible and stateless.
+    fn merge_response_headers(
+        &self,
+        _request_profile: &DeviceProfile,
+        _headers: &[(String, String)],
+    ) -> Result<(), CoreError> {
+        Ok(())
+    }
 }
 
 const MAX_RUNTIME_CONCURRENCY: usize = 256;
@@ -907,7 +917,14 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
                 let chunk = self.plan.chunks.get(chunk_index).cloned().ok_or_else(|| {
                     CoreError::new(ErrorCode::Protocol, "runtime.series_batch.chunk_missing")
                 })?;
-                match self.execute_chunk(protocol, &active_profile, signer, chunk_index, &chunk)? {
+                match self.execute_chunk(
+                    protocol,
+                    lifecycle_host,
+                    &active_profile,
+                    signer,
+                    chunk_index,
+                    &chunk,
+                )? {
                     SeriesBatchChunkOutcome::Parsed(chunk_rows) => {
                         for (id, detail) in chunk_rows {
                             if rows.insert(id, detail).is_some() {
@@ -1121,6 +1138,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
     fn execute_chunk<B: SignatureBackend>(
         &mut self,
         protocol: &V103CatalogProtocol,
+        lifecycle_host: &dyn SeriesBatchDeviceLifecycleHost,
         profile: &DeviceProfile,
         signer: &V103Signer<B>,
         chunk_index: usize,
@@ -1174,6 +1192,7 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
         if core_protocol::is_v103_device_rejection(response.status, &response.body) {
             return Ok(SeriesBatchChunkOutcome::DeviceRejected);
         }
+        lifecycle_host.merge_response_headers(profile, &response.headers)?;
         let parsed = protocol.parse_series_batch_response(response.status, &response.body)?;
         if parsed.len() > chunk.len() {
             return Err(CoreError::new(
@@ -1255,13 +1274,22 @@ impl<'runtime, T: ManagedRoundTripper> CatalogSeriesBatchOperation<'runtime, T> 
             family,
         };
         let signature = signer.sign(&input, cancellation)?;
-        if signature.url != request.url {
+        let original_target = request
+            .url
+            .split_once('?')
+            .map_or(request.url.as_str(), |(base, _)| base);
+        let signed_target = signature
+            .url
+            .split_once('?')
+            .map_or(signature.url.as_str(), |(base, _)| base);
+        if !original_target.eq_ignore_ascii_case(signed_target) {
             return Err(CoreError::new(
                 ErrorCode::SignatureInvalid,
                 "runtime.series_batch.signing_target_changed",
             ));
         }
         let mut signed_request = request.clone();
+        signed_request.url = signature.url;
         merge_series_batch_signature_headers(&mut signed_request, signature.headers)?;
         self.execute_http_request(&signed_request)
     }

@@ -12,6 +12,7 @@ pub mod danmaku;
 pub mod device;
 pub mod signing;
 pub mod transport;
+pub mod v103_sign;
 pub mod verify;
 
 pub use catalog::{
@@ -45,3 +46,4 @@ pub use transport::{
     CancellationToken, HttpClient, HttpRequest, HttpResponse, RedirectPolicy, RequestBudget,
     RoundTripper, TransportLimits,
 };
+pub use v103_sign::V103BuiltinSignatureBackend;
