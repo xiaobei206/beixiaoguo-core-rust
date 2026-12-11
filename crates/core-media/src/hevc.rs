@@ -381,7 +381,8 @@ mod tests {
         }
         fn write_bits(&mut self, value: u64, count: usize) {
             for shift in (0..count).rev() {
-                self.bits.push(((value >> shift) & 1) != 0);
+                let bit = shift < u64::BITS as usize && ((value >> shift) & 1) != 0;
+                self.bits.push(bit);
             }
         }
         fn write_ue(&mut self, value: u32) {
