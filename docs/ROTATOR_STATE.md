@@ -28805,3 +28805,23 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - Next actions: perform independent whole-PR audit (scope description is broader now and must be reconciled), inspect actual service-provided CENC sample formats against supported layouts, add real media fixture where licensing permits, then test through the native player on target devices. Do not merge/release until audit and authorized gates are satisfied.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+
+## Audit remediation checkpoint — 2026-12-11 (PR #13)
+
+- Current PR #13 HEAD: `7f86d338411cab5ef75c9daa73ba3ea733498f3d`; PR remains open. The PR title/body now reflect CENC proxy + built-in V103 scope. No merge, tag, Release, or public publication.
+- Fixed the audited CENC `tenc` offset error: the base `tenc` payload is parsed with the two post-FullBox reserved/pattern bytes; corrected synthetic fixtures and added scheme_uri + auxiliary-record coverage.
+- Added `parse_sample_aux_encryption`; wired CENC `saiz/saio` into progressive and fragmented indexing (while preferring `senc` when present), masks CENC auxiliary boxes, allows normal `roll`/non-`seig` sample groups, keeps `seig` fail-closed, masks `moof/pssh`, and skips empty fragment `traf` entries.
+- Introduced immutable key-free `CencMp4Index` shared through `Arc` and `CencMp4Reader::from_index`, so repeated Range requests in one proxy source share a single parsed index.
+- Proxy now caches metadata/index per HostMediaSource, separates metadata-only HEAD from stream open, falls back to GET bytes=0-0 on unsuitable HEAD responses, keeps URL-bound keys through primary/backup stop/retry, clears keys on Close/new resolve, and manually follows bounded HTTPS-only redirects with scheme/path validation.
+- HTTP HEAD error responses omit bodies. FFI context cleanup no longer depends on an optional sign callback and has a regression test. JNI method lookups check/clear exceptions immediately; absent optional signing/registration methods are passed as null callbacks. Docs and host-required error text now match the optional override model.
+- PlaybackV5 now has built-in-backend family coverage and a fixed-entropy parity test against the pinned Go Core source; the Go oracle/script emits and compares VideoTab empty-body GET, SingleV5 POST and ShortRank bodyless GET stable signing fields.
+- P2 Gorgon discrepancy was checked against the pinned Go Core Passport implementation; both snapshot input before mutation, so the Rust implementation was left unchanged.
+- Exact-head validation:
+  - [Rust Fast CI 48723308083](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48723308083) passed Format, Clippy, Build, workspace tests, pinned V103 Go parity, M8 fixture checks and dependency/license/advisory checks.
+  - [Release Core SDK 48723308099](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48723308099) passed exact-source checks, parity, headers, SBOM, release gates, Android AAR, iOS 15 XCFramework and final non-publishing bundle validation. Publish remained skipped as expected.
+  - [Mobile Bindings CI 48723308101](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48723308101): Android AAR + emulator/minified Release AAR smoke passed; iOS 15 XCFramework build passed. The iOS simulator ABI/client lifecycle smoke was still running at this checkpoint; do not call this workflow green until it completes.
+- Boundaries remain: only ISO CENC AES-CTR `cenc`; `cbcs/cens`, `seig` overrides and uncommon/unsupported layouts are not claimed. No real service-provided protected sample, physical-device AV playback, or live-service acceptance has been verified.
+- Next: refresh Mobile Bindings CI status; then add final iOS smoke conclusion to this checkpoint. Do not merge/release without explicit authorization.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
