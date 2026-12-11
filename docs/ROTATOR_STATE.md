@@ -28760,3 +28760,27 @@ Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
 - Current stage status: `REGISTRATION_ENCODER_FALLBACK_CI_GREEN_AWAITING_GEMINI_AUDIT`.
 
 Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
+
+
+---
+
+## Live reconciliation — PR #13 red-CI repair after Cargo.lock dependency graph correction (2026-12-11)
+
+- Repository: `xiaobei206/beixiaoguo-core-rust`.
+- PR #13 remains open and unmerged; base `main@6cfb5565b407f86ff5cced82a3acd6b1740476d2`; active branch `rotator/registration-encoder-fallback-20261210`.
+- Previous exact candidate `1f7b7186d30cda15335062003375f1000313ad48`:
+  - Rust Fast CI [48688542579](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48688542579): success.
+  - Mobile Bindings CI [48688542482](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48688542482): success after the Swift missing-return correction.
+  - Release Core SDK [48688542505](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48688542505): failure in Android/iOS release builds because `cargo build --locked` refused an incomplete lock graph.
+- RCA: PR #13 changed `crates/core-ffi/Cargo.toml` to depend on `rpc-http` and `crates/core-protocol/Cargo.toml` to depend on `getrandom`, but the corresponding `Cargo.lock` package dependency lists were both stale. Added both missing edges; retained `--locked` in all build scripts. The Swift callback return defect was corrected separately in parent candidate `1f7b7186...`.
+- Current exact candidate: `9d3913d73907f44cb2c6a9114b6cfa4a53790c56`. Current lock blob `a021480d3b68b71f9b7bcc452e8afd325c27057b`; verified `core-ffi` includes `rpc-http` and `core-protocol` includes `getrandom`.
+- Exact-head CI:
+  - Rust Fast CI [48689853217](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48689853217): completed/success. Format, Clippy, Build, Test, pinned Go registration/heartbeat differential and M8 fixture verifier passed.
+  - Release Core SDK [48689853228](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48689853228): in progress at this checkpoint. Workspace Format/Clippy/Build/Test and M1–M8 verification had passed; remaining dependency/license/package evidence steps were running.
+  - Mobile Bindings CI [48689853219](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48689853219): in progress at this checkpoint; iOS XCFramework build and Android AAR pipeline were still running, no failed step reported yet.
+- Do not claim all three workflows green until Release and Mobile complete successfully on `9d3913d73907f44cb2c6a9114b6cfa4a53790c56`. No merge, tag, Release or public publication is authorized.
+- Scope reconciliation: PR #13's current diff is broader than its original registration-fallback description (it also adds `core-media/src/mp4_cenc.rs`, `core-ffi/src/media_proxy.rs`, and Range HTTP changes). Do not rely on the old boundary text as a claim that those files are untouched; accurately reconcile the PR description before independent review.
+- Confirmed remaining CENC integration gap: `core-media/src/mp4_cenc.rs` has isolated `sinf/senc/saiz/saio` parsing and `decrypt_subsample_sample`, but `core-ffi/src/media_proxy.rs` serves raw upstream bytes via `HostRangeReader` and does not call `CencReader` or the subsample decryptor. `ResolvePlayback` returns protection flags but does not pass a derived per-stream content key to the media proxy. M5 CLI verification currently exercises generic MP4 box structure/AES-CTR range/seek fixtures, not an end-to-end encrypted MP4/fMP4 proxy read. Therefore CENC metadata parsing and raw Range proxy exist, but actual decrypted Range playback is not complete.
+- Next action: re-check exact run IDs 48689853228 and 48689853219. If green, reconcile PR #13 scope and complete required audit/review gates before any merge decision; then work on the missing bounded MP4/fMP4 CENC index → per-stream key derivation → subsample decrypt → proxy Range read chain with synthetic byte-exact fixtures and mobile integration tests. No physical-device acceptance is claimed.
+
+Next-session marker: `CORE_NEXT_SESSION_TRIGGER_8246`.
