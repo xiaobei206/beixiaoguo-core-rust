@@ -2226,7 +2226,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod playback_derived_key_export_tests {
@@ -2239,10 +2238,13 @@ mod playback_derived_key_export_tests {
             version: "test".to_owned(),
         };
         let key = derived.aes128_key().unwrap();
-        assert_eq!(*key, [
-            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-            0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
-        ]);
+        assert_eq!(
+            *key,
+            [
+                0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
+                0xee, 0xff,
+            ]
+        );
     }
 
     #[test]
@@ -2251,16 +2253,21 @@ mod playback_derived_key_export_tests {
             hex: "0011".to_owned(),
             version: "test".to_owned(),
         };
-        assert!(matches!(short.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+        assert!(matches!(
+            short.aes128_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        ));
 
         let malformed = PlaybackDerivedKey {
             hex: "00112233445566778899aabbccddeefg".to_owned(),
             version: "test".to_owned(),
         };
-        assert!(matches!(malformed.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+        assert!(matches!(
+            malformed.aes128_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        ));
     }
 }
-
 
 #[cfg(test)]
 mod playback_derived_key_export_tests {
@@ -2273,10 +2280,13 @@ mod playback_derived_key_export_tests {
             version: "test".to_owned(),
         };
         let key = derived.aes128_key().unwrap();
-        assert_eq!(*key, [
-            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
-            0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
-        ]);
+        assert_eq!(
+            *key,
+            [
+                0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd,
+                0xee, 0xff,
+            ]
+        );
     }
 
     #[test]
@@ -2285,12 +2295,18 @@ mod playback_derived_key_export_tests {
             hex: "0011".to_owned(),
             version: "test".to_owned(),
         };
-        assert!(matches!(short.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+        assert!(matches!(
+            short.aes128_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        ));
 
         let malformed = PlaybackDerivedKey {
             hex: "00112233445566778899aabbccddeefg".to_owned(),
             version: "test".to_owned(),
         };
-        assert!(matches!(malformed.aes128_key(), Err(PlaybackError::InvalidKeyMaterial)));
+        assert!(matches!(
+            malformed.aes128_key(),
+            Err(PlaybackError::InvalidKeyMaterial)
+        ));
     }
 }

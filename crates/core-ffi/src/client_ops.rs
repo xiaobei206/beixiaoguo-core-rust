@@ -1208,7 +1208,9 @@ impl Client {
         // Keep the derived key private to the native proxy. It is prepared only
         // for protected progressive MP4 streams; HLS/DASH stay on their native
         // playback path. The proxy consumes the key once and binds it to the URL.
-        let cenc_proxy_decryption_armed = if let Some(selection) = resolved.resolution.selection.as_ref() {
+        let cenc_proxy_decryption_armed = if let Some(selection) =
+            resolved.resolution.selection.as_ref()
+        {
             let stream = &selection.stream;
             if stream.protected && !stream.hls && !stream.dash {
                 let key = selection

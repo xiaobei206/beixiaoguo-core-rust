@@ -10,12 +10,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use core_media::mp4_cenc_stream::CencMp4Reader;
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RoundTripper, TransportLimits,
 };
 use core_runtime::{OperationContext, Runtime, RuntimeLimits};
 use rpc_http::{MediaHandle, MediaSource, RpcError, RpcServer, RpcServerOptions};
-use core_media::mp4_cenc_stream::CencMp4Reader;
 use zeroize::Zeroizing;
 
 const MEDIA_ID: &str = "stream";
@@ -47,7 +47,9 @@ impl MediaProxyError {
                 "Media proxy requires a valid HTTPS URL without user-info or a fragment."
             }
             Self::AlreadyRunning => "A media proxy is already active for this client.",
-            Self::CencKeyMismatch => "The requested media URL does not match the protected playback selection.",
+            Self::CencKeyMismatch => {
+                "The requested media URL does not match the protected playback selection."
+            }
             Self::Startup => "The media proxy could not be started.",
         }
     }
@@ -327,8 +329,7 @@ impl MediaSource for HostMediaSource {
         };
         let reader = match self.cenc_key.as_ref() {
             Some(key) => ProxyMediaReader::Cenc(Box::new(
-                CencMp4Reader::new(range_reader, &**key)
-                    .map_err(|_| RpcError::InvalidRequest)?,
+                CencMp4Reader::new(range_reader, &**key).map_err(|_| RpcError::InvalidRequest)?,
             )),
             None => ProxyMediaReader::Range(range_reader),
         };
@@ -635,10 +636,12 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(*key, [0x5a; 16]);
-        assert!(manager
-            .take_pending_cenc_key("https://media.example.invalid/a.mp4?token=one")
-            .unwrap()
-            .is_none());
+        assert!(
+            manager
+                .take_pending_cenc_key("https://media.example.invalid/a.mp4?token=one")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]
@@ -652,10 +655,12 @@ mod tests {
             manager.take_pending_cenc_key("https://media.example.invalid/other.mp4"),
             Err(MediaProxyError::CencKeyMismatch)
         ));
-        assert!(manager
-            .take_pending_cenc_key("https://media.example.invalid/selected.mp4")
-            .unwrap()
-            .is_none());
+        assert!(
+            manager
+                .take_pending_cenc_key("https://media.example.invalid/selected.mp4")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

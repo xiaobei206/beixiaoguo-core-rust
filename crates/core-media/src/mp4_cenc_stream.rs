@@ -4,8 +4,10 @@
 //! portions of samples as bytes are read. It does not modify or persist the
 //! upstream source. Unsupported protection layouts fail closed.
 
-use crate::mp4_cenc::{parse_senc, parse_sinf, CencProtectionInfo, SampleEncryptionEntry};
-use crate::{parse_box_tree, CencCipher, MediaError, MediaLimits, AES_BLOCK_BYTES, DEFAULT_MAX_CHUNK_BYTES};
+use crate::mp4_cenc::{CencProtectionInfo, SampleEncryptionEntry, parse_senc, parse_sinf};
+use crate::{
+    AES_BLOCK_BYTES, CencCipher, DEFAULT_MAX_CHUNK_BYTES, MediaError, MediaLimits, parse_box_tree,
+};
 use std::collections::HashMap;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use zeroize::Zeroizing;
@@ -62,14 +64,19 @@ fn same_track_encryption_policy(left: &CencProtectionInfo, right: &CencProtectio
 }
 
 impl TrackInfo {
-    fn protection_for(&self, description_index: usize) -> Result<Option<&CencProtectionInfo>, MediaError> {
+    fn protection_for(
+        &self,
+        description_index: usize,
+    ) -> Result<Option<&CencProtectionInfo>, MediaError> {
         if description_index == 0 {
             return Err(MediaError::InvalidBox("zero sample description index"));
         }
         self.descriptions
             .get(description_index - 1)
             .map(Option::as_ref)
-            .ok_or(MediaError::InvalidBox("sample description index is out of range"))
+            .ok_or(MediaError::InvalidBox(
+                "sample description index is out of range",
+            ))
     }
 }
 
@@ -105,8 +112,7 @@ impl<R: Read + Seek> CencMp4Reader<R> {
             return Err(MediaError::InvalidBox("expected one moov box"));
         }
 
-        let (tracks, mut samples) =
-            parse_movie_metadata(&moov_bytes, &moov_tree[0], file_length)?;
+        let (tracks, mut samples) = parse_movie_metadata(&moov_bytes, &moov_tree[0], file_length)?;
 
         let mut cursor = 0u64;
         let mut fragment_count = 0usize;
@@ -194,21 +200,30 @@ impl<R: Read + Seek> CencMp4Reader<R> {
         for subsample in &sample.encryption.subsamples {
             let clear_end = sample_cursor
                 .checked_add(u64::from(subsample.clear_bytes))
-                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "subsample offset overflow"))?;
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "subsample offset overflow")
+                })?;
             let encrypted_end = clear_end
                 .checked_add(u64::from(subsample.encrypted_bytes))
-                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "subsample end overflow"))?;
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "subsample end overflow")
+                })?;
 
             let overlap_start = relative_start.max(clear_end);
             let overlap_end = relative_end.min(encrypted_end);
             if overlap_start < overlap_end {
-                let output_start = usize::try_from(overlap_start - relative_start)
-                    .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow"))?;
-                let output_end = usize::try_from(overlap_end - relative_start)
-                    .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow"))?;
+                let output_start =
+                    usize::try_from(overlap_start - relative_start).map_err(|_| {
+                        io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow")
+                    })?;
+                let output_end = usize::try_from(overlap_end - relative_start).map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow")
+                })?;
                 let cipher_offset = cipher_cursor
                     .checked_add(overlap_start - clear_end)
-                    .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "cipher offset overflow"))?;
+                    .ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidData, "cipher offset overflow")
+                    })?;
                 cipher
                     .apply_at_iso23001_7(cipher_offset, &mut bytes[output_start..output_end])
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -217,7 +232,9 @@ impl<R: Read + Seek> CencMp4Reader<R> {
             sample_cursor = encrypted_end;
             cipher_cursor = cipher_cursor
                 .checked_add(u64::from(subsample.encrypted_bytes))
-                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "cipher length overflow"))?;
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "cipher length overflow")
+                })?;
         }
         Ok(())
     }
@@ -257,10 +274,12 @@ impl<R: Read + Seek> Read for CencMp4Reader<R> {
             if overlap_start >= overlap_end {
                 continue;
             }
-            let output_start = usize::try_from(overlap_start - self.position)
-                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "output offset overflow"))?;
-            let output_end = usize::try_from(overlap_end - self.position)
-                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "output offset overflow"))?;
+            let output_start = usize::try_from(overlap_start - self.position).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "output offset overflow")
+            })?;
+            let output_end = usize::try_from(overlap_end - self.position).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "output offset overflow")
+            })?;
             self.decrypt_overlap(sample, overlap_start, &mut output[output_start..output_end])?;
         }
 
@@ -277,7 +296,10 @@ impl<R: Read + Seek> Seek for CencMp4Reader<R> {
             SeekFrom::End(delta) => i128::from(self.file_length) + i128::from(delta),
         };
         if target < 0 || target > i128::from(self.file_length) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "media seek out of bounds",
+            ));
         }
         self.position = u64::try_from(target)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "media seek out of bounds"))?;
@@ -302,13 +324,20 @@ fn scan_top_level_metadata<R: Read + Seek>(
             return Err(MediaError::LimitExceeded("top-level box count"));
         }
         let header = read_box_header(source, cursor, file_length)?;
-        let box_end = cursor.checked_add(header.size).ok_or(MediaError::OutOfBounds)?;
+        let box_end = cursor
+            .checked_add(header.size)
+            .ok_or(MediaError::OutOfBounds)?;
         match &header.kind {
             b"moov" => {
                 if moov.is_some() {
                     return Err(MediaError::InvalidBox("multiple moov boxes"));
                 }
-                moov = Some(read_box_bytes(source, cursor, header, MAX_METADATA_BOX_BYTES)?);
+                moov = Some(read_box_bytes(
+                    source,
+                    cursor,
+                    header,
+                    MAX_METADATA_BOX_BYTES,
+                )?);
             }
             b"mdat" => {
                 if media_ranges.len() >= MAX_FRAGMENTS {
@@ -420,7 +449,9 @@ fn parse_movie_metadata(
                 sample_size: read_u32(&value[16..20])?,
             };
             if defaults.description_index == 0 {
-                return Err(MediaError::InvalidBox("trex has zero sample description index"));
+                return Err(MediaError::InvalidBox(
+                    "trex has zero sample description index",
+                ));
             }
             if seen.insert(track_id, ()).is_some() {
                 return Err(MediaError::InvalidBox("duplicate trex track defaults"));
@@ -457,7 +488,9 @@ fn parse_movie_metadata(
             continue;
         };
         let Some(stbl) = find_track_stbl(trak) else {
-            return Err(MediaError::InvalidBox("protected track has no sample table"));
+            return Err(MediaError::InvalidBox(
+                "protected track has no sample table",
+            ));
         };
 
         let stsz = unique_child(stbl, *b"stsz")?;
@@ -476,7 +509,9 @@ fn parse_movie_metadata(
             continue;
         }
         if table_presence.iter().any(|present| !present) {
-            return Err(MediaError::InvalidBox("incomplete progressive sample table"));
+            return Err(MediaError::InvalidBox(
+                "incomplete progressive sample table",
+            ));
         }
         if unique_child(stbl, *b"saiz")?.is_some() || unique_child(stbl, *b"saio")?.is_some() {
             return Err(MediaError::InvalidBox(
@@ -494,14 +529,17 @@ fn parse_movie_metadata(
             chunk_box.ok_or(MediaError::InvalidBox("missing stco/co64"))?,
         )?;
         let chunk_map = parse_stsc(bytes, stsc.ok_or(MediaError::InvalidBox("missing stsc"))?)?;
-        let senc = unique_child(stbl, *b"senc")?
-            .ok_or(MediaError::InvalidBox("protected progressive track is missing senc"))?;
+        let senc = unique_child(stbl, *b"senc")?.ok_or(MediaError::InvalidBox(
+            "protected progressive track is missing senc",
+        ))?;
         let senc_bytes = bytes
             .get(senc.offset..senc.offset + senc.size)
             .ok_or(MediaError::InvalidBox("senc outside moov"))?;
         let encryption_entries = parse_senc(senc_bytes, protection, MAX_SAMPLE_COUNT)?;
         if encryption_entries.len() != sample_sizes.len() {
-            return Err(MediaError::InvalidBox("senc sample count does not match stsz"));
+            return Err(MediaError::InvalidBox(
+                "senc sample count does not match stsz",
+            ));
         }
 
         let mut sample_index = 0usize;
@@ -511,9 +549,7 @@ fn parse_movie_metadata(
         }
         for (chunk_index, chunk_offset) in chunk_offsets.iter().enumerate() {
             let chunk_number = chunk_index + 1;
-            while map_index + 1 < chunk_map.len()
-                && chunk_map[map_index + 1].0 <= chunk_number
-            {
+            while map_index + 1 < chunk_map.len() && chunk_map[map_index + 1].0 <= chunk_number {
                 map_index += 1;
             }
             let (first_chunk, samples_per_chunk, description_index) = *chunk_map
@@ -560,7 +596,9 @@ fn parse_movie_metadata(
             }
         }
         if sample_index != sample_sizes.len() {
-            return Err(MediaError::InvalidBox("stsc does not cover every stsz sample"));
+            return Err(MediaError::InvalidBox(
+                "stsc does not cover every stsz sample",
+            ));
         }
     }
 
@@ -570,8 +608,8 @@ fn parse_movie_metadata(
 fn parse_track(bytes: &[u8], trak: &crate::BoxInfo) -> Result<TrackInfo, MediaError> {
     let track_id = parse_track_id(bytes, trak)?;
     let stbl = find_track_stbl(trak).ok_or(MediaError::InvalidBox("track is missing stbl"))?;
-    let stsd = unique_child(stbl, *b"stsd")?
-        .ok_or(MediaError::InvalidBox("track is missing stsd"))?;
+    let stsd =
+        unique_child(stbl, *b"stsd")?.ok_or(MediaError::InvalidBox("track is missing stsd"))?;
     let descriptions = parse_sample_descriptions(bytes, stsd)?;
     let has_protected = descriptions.iter().any(Option::is_some);
     if has_protected && descriptions.iter().any(Option::is_none) {
@@ -598,8 +636,8 @@ fn parse_track(bytes: &[u8], trak: &crate::BoxInfo) -> Result<TrackInfo, MediaEr
 }
 
 fn parse_track_id(bytes: &[u8], trak: &crate::BoxInfo) -> Result<u32, MediaError> {
-    let tkhd = unique_child(trak, *b"tkhd")?
-        .ok_or(MediaError::InvalidBox("track is missing tkhd"))?;
+    let tkhd =
+        unique_child(trak, *b"tkhd")?.ok_or(MediaError::InvalidBox("track is missing tkhd"))?;
     let value = box_payload(bytes, tkhd)?;
     if value.len() < 16 {
         return Err(MediaError::InvalidBox("truncated tkhd payload"));
@@ -651,12 +689,15 @@ fn parse_sample_descriptions(
     let mut descriptions = Vec::with_capacity(count);
     for _ in 0..count {
         let header = parse_box_header_slice(bytes, cursor, end)?;
-        let entry_size =
-            usize::try_from(header.size).map_err(|_| MediaError::OutOfBounds)?;
+        let entry_size = usize::try_from(header.size).map_err(|_| MediaError::OutOfBounds)?;
         let header_size =
             usize::try_from(header.header_size).map_err(|_| MediaError::OutOfBounds)?;
-        let entry_end = cursor.checked_add(entry_size).ok_or(MediaError::OutOfBounds)?;
-        let body_start = cursor.checked_add(header_size).ok_or(MediaError::OutOfBounds)?;
+        let entry_end = cursor
+            .checked_add(entry_size)
+            .ok_or(MediaError::OutOfBounds)?;
+        let body_start = cursor
+            .checked_add(header_size)
+            .ok_or(MediaError::OutOfBounds)?;
         let body_prefix = match &header.kind {
             b"encv" => Some(78usize),
             b"enca" => {
@@ -684,16 +725,22 @@ fn parse_sample_descriptions(
 
         let mut protection = None;
         if let Some(prefix) = body_prefix {
-            let child_start = body_start.checked_add(prefix).ok_or(MediaError::OutOfBounds)?;
+            let child_start = body_start
+                .checked_add(prefix)
+                .ok_or(MediaError::OutOfBounds)?;
             if child_start > entry_end {
-                return Err(MediaError::InvalidBox("sample entry child boxes are truncated"));
+                return Err(MediaError::InvalidBox(
+                    "sample entry child boxes are truncated",
+                ));
             }
             let mut child_cursor = child_start;
             while child_cursor < entry_end {
                 let child = parse_box_header_slice(bytes, child_cursor, entry_end)?;
                 let child_size =
                     usize::try_from(child.size).map_err(|_| MediaError::OutOfBounds)?;
-                let child_end = child_cursor.checked_add(child_size).ok_or(MediaError::OutOfBounds)?;
+                let child_end = child_cursor
+                    .checked_add(child_size)
+                    .ok_or(MediaError::OutOfBounds)?;
                 if child.kind == *b"sinf" {
                     if protection.is_some() {
                         return Err(MediaError::InvalidBox("duplicate sinf in sample entry"));
@@ -731,7 +778,9 @@ fn parse_stsz(bytes: &[u8], info: &crate::BoxInfo) -> Result<Vec<u32>, MediaErro
     }
     if fixed_size != 0 {
         if value.len() != 12 {
-            return Err(MediaError::InvalidBox("stsz fixed-size table has trailing bytes"));
+            return Err(MediaError::InvalidBox(
+                "stsz fixed-size table has trailing bytes",
+            ));
         }
         return Ok(vec![fixed_size; count]);
     }
@@ -789,8 +838,8 @@ fn parse_stsc(bytes: &[u8], info: &crate::BoxInfo) -> Result<Vec<(usize, u32, us
     let mut previous_chunk = 0usize;
     for index in 0..count {
         let at = 8 + index * 12;
-        let first_chunk = usize::try_from(read_u32(&value[at..at + 4])?)
-            .map_err(|_| MediaError::OutOfBounds)?;
+        let first_chunk =
+            usize::try_from(read_u32(&value[at..at + 4])?).map_err(|_| MediaError::OutOfBounds)?;
         let samples_per_chunk = read_u32(&value[at + 4..at + 8])?;
         let description_index = usize::try_from(read_u32(&value[at + 8..at + 12])?)
             .map_err(|_| MediaError::OutOfBounds)?;
@@ -889,8 +938,8 @@ fn parse_fragment(
     let mut implicit_base = moof_offset;
 
     for traf in tree[0].children.iter().filter(|node| node.kind == *b"traf") {
-        let tfhd_box = unique_child(traf, *b"tfhd")?
-            .ok_or(MediaError::InvalidBox("traf is missing tfhd"))?;
+        let tfhd_box =
+            unique_child(traf, *b"tfhd")?.ok_or(MediaError::InvalidBox("traf is missing tfhd"))?;
         let tfhd = parse_tfhd(bytes, tfhd_box)?;
         let track = tracks
             .get(&tfhd.track_id)
@@ -921,7 +970,9 @@ fn parse_fragment(
             .description_index
             .unwrap_or(track.defaults.description_index);
         if description_index == 0 {
-            return Err(MediaError::InvalidBox("fragment has no sample description index"));
+            return Err(MediaError::InvalidBox(
+                "fragment has no sample description index",
+            ));
         }
         let Some(protection) = track.protection_for(description_index)? else {
             continue;
@@ -940,7 +991,9 @@ fn parse_fragment(
             .ok_or(MediaError::InvalidBox("fragment senc outside moof"))?;
         let entries = parse_senc(senc_bytes, protection, MAX_SAMPLE_COUNT)?;
         if entries.len() != sample_ranges.len() {
-            return Err(MediaError::InvalidBox("fragment senc/trun sample count mismatch"));
+            return Err(MediaError::InvalidBox(
+                "fragment senc/trun sample count mismatch",
+            ));
         }
 
         for ((offset, size), encryption) in sample_ranges.into_iter().zip(entries) {
@@ -1040,7 +1093,10 @@ fn validate_sample_ranges(
         if sample.size == 0 || sample.size > MAX_SAMPLE_SIZE {
             return Err(MediaError::LimitExceeded("encrypted sample size"));
         }
-        let end = sample.offset.checked_add(sample.size).ok_or(MediaError::OutOfBounds)?;
+        let end = sample
+            .offset
+            .checked_add(sample.size)
+            .ok_or(MediaError::OutOfBounds)?;
         if end > file_length || sample.offset < previous_end {
             return Err(MediaError::InvalidBox(
                 "encrypted sample ranges overlap or exceed the media source",
@@ -1050,7 +1106,9 @@ fn validate_sample_ranges(
             .iter()
             .any(|range| sample.offset >= range.start && end <= range.end)
         {
-            return Err(MediaError::InvalidBox("encrypted sample is outside every mdat box"));
+            return Err(MediaError::InvalidBox(
+                "encrypted sample is outside every mdat box",
+            ));
         }
         validate_subsample_layout(sample.size, &sample.encryption)?;
         previous_end = end;
@@ -1136,7 +1194,9 @@ fn parse_box_header_slice(
         .map_err(|_| MediaError::InvalidBox("invalid nested box type"))?;
     let (size, mut header_size) = if size32 == 1 {
         if end - offset < 16 {
-            return Err(MediaError::InvalidBox("truncated extended nested box header"));
+            return Err(MediaError::InvalidBox(
+                "truncated extended nested box header",
+            ));
         }
         (read_u64(&bytes[offset + 8..offset + 16])?, 16u64)
     } else if size32 == 0 {
@@ -1168,7 +1228,8 @@ fn take<'a>(value: &'a [u8], cursor: &mut usize, count: usize) -> Result<&'a [u8
 
 fn add_signed(base: u64, delta: i32) -> Result<u64, MediaError> {
     if delta >= 0 {
-        base.checked_add(delta as u64).ok_or(MediaError::OutOfBounds)
+        base.checked_add(delta as u64)
+            .ok_or(MediaError::OutOfBounds)
     } else {
         base.checked_sub(u64::from(delta.unsigned_abs()))
             .ok_or(MediaError::OutOfBounds)
@@ -1208,7 +1269,7 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 mod tests {
     use super::CencMp4Reader;
     use crate::mp4_cenc::{SampleEncryptionEntry, SubsampleEncryption};
-    use crate::{CencCipher, AES_BLOCK_BYTES};
+    use crate::{AES_BLOCK_BYTES, CencCipher};
     use std::io::{Cursor, Read, Seek, SeekFrom};
 
     const KEY: [u8; AES_BLOCK_BYTES] = [0x21; AES_BLOCK_BYTES];
