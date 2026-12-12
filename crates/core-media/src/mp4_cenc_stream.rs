@@ -1881,13 +1881,6 @@ fn read_u24(bytes: &[u8]) -> Result<u32, MediaError> {
     Ok((u32::from(bytes[0]) << 16) | (u32::from(bytes[1]) << 8) | u32::from(bytes[2]))
 }
 
-fn read_u16(bytes: &[u8]) -> Result<u16, MediaError> {
-    let value: [u8; 2] = bytes
-        .try_into()
-        .map_err(|_| MediaError::InvalidBox("invalid u16 field"))?;
-    Ok(u16::from_be_bytes(value))
-}
-
 fn read_u32(bytes: &[u8]) -> Result<u32, MediaError> {
     let value: [u8; 4] = bytes
         .try_into()

@@ -629,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    fn SPS_coded_dimensions_and_DPB_drive_level_selection_without_VPS() {
+    fn sps_coded_dimensions_and_dpb_drive_level_selection_without_vps() {
         let sps = test_sps_with_fields(186, 1000, 500, 10);
         assert_eq!(
             parse_sps_metadata(&sps),
