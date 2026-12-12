@@ -84,3 +84,13 @@
 - All existing public Go declarations remain KEEP. The inventory is an implementation/acceptance map, not evidence of Rust parity. The Rust workspace CI on an empty M0 anchor cannot prove any of these behaviors.
 - AUD-M0-001 remains open until the independent AUDITOR validates complete signature coverage at the pinned Go checkpoint and verifies this matrix/inventory commit. Do not advance M0 based only on this DEVELOPER draft.
 - AUD-M0-002 remains an explicit pre-Release source-rights gate. No Go source or Go test/fixture is authorized for copying by this inventory; if source rights remain unresolved at Release, use BLOCKED_ON_RIGHTS.
+
+## PR #15 remediation addendum — cross-platform services and HEVC/CENC boundary
+
+- **Code/test SHA:** fe612e985aa250a9ac90e15eff1d20000e6e1ff4; PR #15 remains Draft/open/unmerged. Detailed findings, test boundaries and exact CI evidence are recorded in PARITY_ACCEPTANCE.md under the post-Gemini remediation addendum.
+- **Input contract:** per-operation service JSON has a 2 MiB cap in both C-ABI and Android JNI; device/profile/operation-name inputs retain 64 KiB limits. Regression tests cover a 5,000-ID ForYou window and a 2,000-entry combined danmaku batch through C-ABI.
+- **CENC security boundary:** protected-track presence is independent from encrypted sample count. The keyless clear-media builder and clear reader/proxy reject protected tracks even when the index contains zero encrypted samples.
+- **Clear fMP4 cost boundary:** clear metadata indexing stops after sufficient top-level metadata and avoids seek-triggered 64 KiB read-ahead; complete index construction is covered by a counted-read regression test.
+- **Service hardening:** hostname-only CDN URL policy and non-public IP filtering; bounded prewarm default; circuit-breaker terminal timestamp handling; search input control-character validation; cross-ID/text danmaku deduplication with an explicit truncation counter; declared MSRV 1.85 build/test job.
+- **HEVC:** SPS coded dimensions and SPS DPB requirements now participate in level selection, with bounded/fail-closed parsing. VPS remains part of the DPB decision and absent/malformed VPS still uses the eight-frame fallback.
+- **CI evidence on the exact code/test SHA:** Rust Fast [48907896289](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48907896289), Release Core SDK [48907896369](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48907896369), Mobile Bindings [48907896318](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48907896318) all completed/success. The PR remains unmerged pending independent audit and reviewer disposition.

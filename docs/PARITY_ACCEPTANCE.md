@@ -617,3 +617,33 @@ Post-merge main Rust Fast CI [run 48729077524](https://github.com/xiaobei206/bei
 - **Independent review:** AUDITOR and REVIEWER reports for the exact M9 code SHA have not yet been recorded. Do not merge or mark M9 DONE until those roles complete their reviews and required findings are closed/accepted.
 - **Limits:** this is metadata normalization, not a new video decoder or a DRM scheme implementation. Supported CENC scheme/layout boundaries are unchanged. CI and synthetic fixtures do not prove real upstream sample playback, Huawei/other TV hardware decoding, audiovisual sync, universal codec compatibility or physical-device performance. No tag, GitHub Release or published SDK asset was created.
 
+---
+
+## PR #15 post-Gemini audit remediation — exact code/test SHA fe612e985aa250a9ac90e15eff1d20000e6e1ff4
+
+This append-only addendum records the remediation batch made after the independent static audit. The three required workflows below completed successfully on the exact code/test SHA; the later commit that adds this acceptance entry is documentation-only and triggers a fresh set of checks.
+
+### P1 closure evidence
+
+- **P1-1 — service payload limits:** Rust C-ABI and Android JNI now use a separate 2 MiB bounded argumentsJSON limit for service operations; deviceJSON, profileJSON, and operation names keep their 64 KiB bounds. Android and iOS continue to expose the seven cross-platform services. A C-ABI regression test drives FilterForYouFeed with 5,000 persisted seen IDs and 20 feed items, MergeDanmakuPool with 2,000 combined entries, and Plan1080pPrewarm with a 16 MiB total budget while omitting max_item_bytes.
+- **P1-2 — protected zero-sample MP4:** CencMp4Index records protected-track presence independently of encrypted sample count. The keyless clear-media builder rejects an index when any track is protected, and both CencMp4Reader::from_clear_index and the media proxy defensively check protected-track state. A synthetic zero-sample protected encv track test asserts that the keyless clear-index path rejects it without altering source bytes.
+
+### P2 changes included in this batch
+
+- **P2-1:** clear-media indexing stops the top-level metadata scan once sufficient moov and mdat metadata is available, skips encrypted-fragment indexing, and avoids BufReader's seek-triggered 64 KiB refills on the clear path. A CountingReader test exercises the complete clear-index construction against a fragmented fixture.
+- **P2-2:** the public mobile operation inventory now includes media-proxy and update-validation methods that are actually exposed to Kotlin/Swift consumers; internal GetRuntimeDiagnostics is not misrepresented as a public mobile method.
+- **P2-3:** omitted/null max_item_bytes is derived as min(32 MiB, max_total_bytes); explicit per-item limits above the total remain invalid.
+- **P2-4:** literal-IP HTTPS URL authorities are rejected; resolved candidate addresses are filtered for non-public unicast ranges. The host still owns redirect validation and DNS-rebinding protection at connection time.
+- **P2-5:** search-prefix/suggestion control characters are rejected; circuit-breaker half-open probes handle the u64::MAX edge; danmaku deduplication covers ID and text/time identity and returns dropped_limit_count; a Rust 1.85 MSRV build/test job is present; HEVC target level now derives coded width/height and DPB demand from SPS metadata as well as VPS data.
+
+### Exact candidate CI on code/test SHA fe612e985aa250a9ac90e15eff1d20000e6e1ff4
+
+- Rust Fast CI: [run 48907896289](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48907896289) — completed/success; Format, Clippy, Build, Test, pinned Go registration/heartbeat parity, M8 fixture checks, dependency/license/advisory checks, and the Rust 1.85 MSRV build/test job all passed.
+- Release Core SDK: [run 48907896369](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48907896369) — completed/success; exact-source/parity/header/docs/SBOM checks, Android AAR, iOS 15 XCFramework and the non-publishing candidate bundle all passed. The publish job was skipped as expected for a Draft PR.
+- Mobile Bindings CI: [run 48907896318](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/48907896318) — completed/success; Android AAR plus emulator/minified Release smoke and iOS 15 XCFramework plus simulator ABI/lifecycle smoke passed.
+
+### Review and verification limits
+
+- PR #15 remains Draft/open/unmerged. Independent AUDITOR and REVIEWER decisions on this exact remediation batch are still required; passing CI does not replace them.
+- These are offline/synthetic fixtures and CI device/simulator smoke, not proof of live-upstream API compatibility, real protected-media decryption, physical-device HEVC playback, or audiovisual sync.
+- The repository's source-rights/third-party provenance state remains OWNER-ACCEPTED / UNVERIFIED; this addendum does not claim a legal or cross-repository similarity audit. No tag, public Release, or SDK publication was created.
