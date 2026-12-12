@@ -688,7 +688,10 @@ pub fn merge_danmaku_pool(
 fn danmaku_keys(entry: &DanmakuEntry) -> Vec<String> {
     let mut keys = Vec::with_capacity(2);
     if !entry.id.is_empty() {
-        keys.push(format!("id:{}:{}:{}", entry.series_id, entry.episode_id, entry.id));
+        keys.push(format!(
+            "id:{}:{}:{}",
+            entry.series_id, entry.episode_id, entry.id
+        ));
     }
     keys.push(format!(
         "text:{}:{}:{}:{}",
@@ -720,7 +723,10 @@ mod tests {
     #[test]
     fn merges_suggestions_across_sources_and_deduplicates_case_and_space()
     -> Result<(), Box<dyn Error>> {
-        let invalid_suggestion = vec![SearchSuggestion { text: "a\\u{0001}b".to_owned(), score: 100 }];
+        let invalid_suggestion = vec![SearchSuggestion {
+            text: format!("a{}b", char::from(1)),
+            score: 100,
+        }];
         assert!(merge_search_suggestions(&invalid_suggestion, &[], 10)?.is_empty());
         let primary = vec![
             SearchSuggestion {
@@ -857,7 +863,10 @@ mod tests {
         let ranked = rank_cdn_candidates(&candidates, 1_000)?;
         assert_eq!(ranked[0].url, "https://fast.example.test/v.m3u8");
         assert_eq!(ranked.len(), 2);
-        assert_eq!(ranked[0].resolved_addresses, vec!["93.184.216.34".to_owned()]);
+        assert_eq!(
+            ranked[0].resolved_addresses,
+            vec!["93.184.216.34".to_owned()]
+        );
         Ok(())
     }
 

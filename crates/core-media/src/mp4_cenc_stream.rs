@@ -2495,7 +2495,8 @@ mod tests {
     }
 
     #[test]
-    fn keyless_clear_index_rejects_protected_zero_sample_tracks() -> Result<(), Box<dyn std::error::Error>> {
+    fn keyless_clear_index_rejects_protected_zero_sample_tracks()
+    -> Result<(), Box<dyn std::error::Error>> {
         let file = protected_empty_sample_file();
         let original = file.clone();
 
@@ -2506,13 +2507,19 @@ mod tests {
             metadata_patches: Vec::new(),
             has_protected_tracks: true,
         });
-        assert!(CencMp4Reader::from_clear_index(Cursor::new(file.clone()), defensive_index).is_err());
-        assert_eq!(file, original, "the keyless path must preserve original source bytes");
+        assert!(
+            CencMp4Reader::from_clear_index(Cursor::new(file.clone()), defensive_index).is_err()
+        );
+        assert_eq!(
+            file, original,
+            "the keyless path must preserve original source bytes"
+        );
         Ok(())
     }
 
     #[test]
-    fn clear_fmp4_index_does_not_parse_fragment_payloads() -> Result<(), Box<dyn std::error::Error>> {
+    fn clear_fmp4_index_does_not_parse_fragment_payloads() -> Result<(), Box<dyn std::error::Error>>
+    {
         let file = clear_hevc_file();
         let mdat_payload = file
             .windows(11)
