@@ -131,11 +131,18 @@ impl CencMp4Index {
     }
 
     fn build_internal<R: Read + Seek>(
-        source: R,
+        mut source: R,
         allow_clear_media: bool,
     ) -> Result<Self, MediaError> {
-        let mut buffered = BufReader::with_capacity(READER_BUFFER_BYTES, source);
-        Self::build_from_reader(&mut buffered, allow_clear_media)
+        if allow_clear_media {
+            // The clear-media index reads only a few top-level headers and the moov
+            // metadata before it stops. Avoid BufReader's seek-triggered 64-KiB
+            // refills, which amplify upstream HTTP Range requests for tiny headers.
+            Self::build_from_reader(&mut source, true)
+        } else {
+            let mut buffered = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+            Self::build_from_reader(&mut buffered, false)
+        }
     }
 
     fn build_from_reader<R: Read + Seek>(
@@ -2594,22 +2601,17 @@ mod tests {
 
         let read_bytes = Arc::new(AtomicUsize::new(0));
         let reader = CountingReader {
-            inner: Cursor::new(fragmented.clone()),
+            inner: Cursor::new(fragmented),
             read_bytes: Arc::clone(&read_bytes),
         };
-        let file_length =
-            u64::try_from(fragmented.len()).map_err(|_| "fixture length exceeds u64")?;
-        let metadata = super::scan_top_level_metadata(&mut { reader }, file_length, true)?;
-        assert!(!metadata.media_ranges.is_empty());
-        assert!(
-            read_bytes.load(Ordering::Relaxed) < 128 * 1024,
-            "clear metadata scan read too much data before its first result: {} bytes",
-            read_bytes.load(Ordering::Relaxed)
-        );
-
-        let index = super::CencMp4Index::build_for_media(Cursor::new(fragmented))?;
+        let index = super::CencMp4Index::build_for_media(reader)?;
         assert!(!index.has_protected_tracks());
         assert!(!index.has_encrypted_samples());
+        assert!(
+            read_bytes.load(Ordering::Relaxed) < 128 * 1024,
+            "clear-media indexing read too much data before its first metadata result: {} bytes",
+            read_bytes.load(Ordering::Relaxed)
+        );
         Ok(())
     }
 
