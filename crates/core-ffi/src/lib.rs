@@ -34,6 +34,7 @@ use serde_json::{Value, json};
 
 const ABI_VERSION: u32 = 1;
 const MAX_INPUT_BYTES: usize = 64 * 1024;
+const MAX_OPERATION_INPUT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TIMEOUT_MS: u64 = 300_000;
 const DEFAULT_TIMEOUT_MS: u64 = 15_000;
 const MAX_MANIFEST_ASSETS: usize = 8;
@@ -77,6 +78,12 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "SetOperationTimeoutMillis",
     "Cancel",
     "Close",
+    "StartMediaProxy",
+    "StopMediaProxy",
+    "GetMediaProxyStatus",
+    "ValidateUpdateManifest",
+    "VerifyUpdateAsset",
+    "GetRuntimeDiagnostics",
 ];
 
 #[derive(Clone, Debug)]
@@ -646,7 +653,7 @@ fn call_client(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value
             "Operation name is empty or too long.",
         ));
     }
-    if args_json.len() > MAX_INPUT_BYTES {
+    if args_json.len() > MAX_OPERATION_INPUT_BYTES {
         return Err(ApiError::new(
             "resource_limit",
             "Operation arguments exceed the input limit.",
@@ -1209,6 +1216,10 @@ pub(crate) fn input_limit() -> usize {
     MAX_INPUT_BYTES
 }
 
+pub(crate) fn operation_input_limit() -> usize {
+    MAX_OPERATION_INPUT_BYTES
+}
+
 pub fn abi_version() -> u32 {
     ABI_VERSION
 }
@@ -1394,6 +1405,12 @@ mod tests {
             "SetOperationTimeoutMillis",
             "Cancel",
             "Close",
+            "StartMediaProxy",
+            "StopMediaProxy",
+            "GetMediaProxyStatus",
+            "ValidateUpdateManifest",
+            "VerifyUpdateAsset",
+            "GetRuntimeDiagnostics",
         ];
         assert_eq!(public_mobile_operations(), required);
     }

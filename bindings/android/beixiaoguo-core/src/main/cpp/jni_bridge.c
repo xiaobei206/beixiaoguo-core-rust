@@ -7,6 +7,8 @@
 
 #define MAX_JNI_UTF16_UNITS 65536u
 #define MAX_JNI_UTF8_BYTES 65536u
+#define MAX_JNI_OPERATION_UTF16_UNITS (2u * 1024u * 1024u)
+#define MAX_JNI_OPERATION_UTF8_BYTES (2u * 1024u * 1024u)
 
 static const char *INPUT_ERROR =
     "{\"ok\":false,\"error\":{\"code\":\"invalid_argument\",\"message\":\"JNI input is null, too large, or cannot be encoded as UTF-8.\"}}";
@@ -50,12 +52,13 @@ static size_t utf8_width(uint32_t code) {
     return 4u;
 }
 
-static char *copy_utf8(JNIEnv *env, jstring value) {
+static char *copy_utf8_with_limit(JNIEnv *env, jstring value,
+                                  size_t max_utf16_units, size_t max_utf8_bytes) {
     if (value == NULL) {
         return NULL;
     }
     jsize length = (*env)->GetStringLength(env, value);
-    if (length < 0 || (size_t)length > MAX_JNI_UTF16_UNITS) {
+    if (length < 0 || (size_t)length > max_utf16_units) {
         return NULL;
     }
     const jchar *chars = (*env)->GetStringChars(env, value, NULL);
@@ -63,8 +66,8 @@ static char *copy_utf8(JNIEnv *env, jstring value) {
         return NULL;
     }
 
-    /* Validate the whole UTF-16 input and compute its encoded byte length
-     * before allocating. The Rust C-ABI input cap is also 64 KiB. */
+    /* Validate the entire UTF-16 input and compute its UTF-8 byte length
+     * before allocating, using the caller-specific hard bound. */
     size_t utf8_bytes = 0u;
     for (jsize index = 0; index < length; ++index) {
         uint32_t code = 0u;
@@ -73,7 +76,7 @@ static char *copy_utf8(JNIEnv *env, jstring value) {
             return NULL;
         }
         size_t width = utf8_width(code);
-        if (width > MAX_JNI_UTF8_BYTES - utf8_bytes) {
+        if (width > max_utf8_bytes - utf8_bytes) {
             (*env)->ReleaseStringChars(env, value, chars);
             return NULL;
         }
@@ -116,6 +119,11 @@ static char *copy_utf8(JNIEnv *env, jstring value) {
     (*env)->ReleaseStringChars(env, value, chars);
     return output;
 }
+
+static char *copy_utf8(JNIEnv *env, jstring value) {
+    return copy_utf8_with_limit(env, value, MAX_JNI_UTF16_UNITS, MAX_JNI_UTF8_BYTES);
+}
+
 static jstring response_string(JNIEnv *env, char *response) {
     if (response == NULL) {
         return (*env)->NewStringUTF(env, INPUT_ERROR);
@@ -457,7 +465,8 @@ Java_com_beixiaoguo_core_NativeBridge_nativeCall(JNIEnv *env, jobject self,
                                                  jstring arguments_json) {
     (void)self;
     char *operation_utf8 = copy_utf8(env, operation);
-    char *arguments_utf8 = copy_utf8(env, arguments_json);
+    char *arguments_utf8 = copy_utf8_with_limit(
+        env, arguments_json, MAX_JNI_OPERATION_UTF16_UNITS, MAX_JNI_OPERATION_UTF8_BYTES);
     if (operation_utf8 == NULL || arguments_utf8 == NULL || handle <= 0) {
         free(operation_utf8);
         free(arguments_utf8);

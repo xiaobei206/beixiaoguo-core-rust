@@ -86,7 +86,7 @@ pub fn merge_search_suggestions(
     for (source, suggestions) in [("primary", primary), ("secondary", secondary)] {
         for suggestion in suggestions {
             let text = suggestion.text.trim();
-            if text.is_empty() || text.len() > 512 {
+            if text.is_empty() || text.len() > 512 || text.chars().any(char::is_control) {
                 continue;
             }
             let normalized = normalize_text(text);
@@ -154,7 +154,9 @@ impl SourceCircuitBreaker {
             return false;
         }
         if self.open_until_ms != 0 {
-            if self.half_open_probe_until_ms > now_ms {
+            if self.half_open_probe_until_ms > now_ms
+                || (now_ms == u64::MAX && self.half_open_probe_until_ms == u64::MAX)
+            {
                 return false;
             }
             self.half_open_probe_until_ms = now_ms.saturating_add(probe_timeout_ms.max(1)).max(1);
@@ -308,7 +310,9 @@ pub fn rank_cdn_candidates(
         let resolved_addresses = candidate
             .resolved_addresses
             .iter()
-            .filter_map(|address| address.parse::<IpAddr>().ok().map(|ip| ip.to_string()))
+            .filter_map(|address| address.parse::<IpAddr>().ok())
+            .filter(|ip| is_public_unicast_ip(*ip))
+            .map(|ip| ip.to_string())
             .filter(|ip| seen_ips.insert(ip.clone()))
             .collect::<Vec<_>>();
         if !candidate.resolved_addresses.is_empty() && resolved_addresses.is_empty() {
@@ -358,16 +362,10 @@ pub fn is_valid_https_url(url: &str) -> bool {
         return false;
     }
 
-    if let Some(bracketed) = authority.strip_prefix('[') {
-        let Some(close) = bracketed.find(']') else {
-            return false;
-        };
-        let host = &bracketed[..close];
-        if !matches!(host.parse::<IpAddr>(), Ok(IpAddr::V6(_))) {
-            return false;
-        }
-        let suffix = &bracketed[close + 1..];
-        return suffix.is_empty() || (suffix.starts_with(':') && valid_port(&suffix[1..]));
+    // CDN policy requires a hostname so the trusted host can preserve TLS SNI.
+    // Literal IPv4/IPv6 URLs are intentionally rejected, even when syntactically valid.
+    if authority.starts_with('[') {
+        return false;
     }
 
     let (host, port) = match authority.rsplit_once(':') {
@@ -378,8 +376,8 @@ pub fn is_valid_https_url(url: &str) -> bool {
     if host.is_empty() || port.is_some_and(|value| !valid_port(value)) {
         return false;
     }
-    if let Ok(ip) = host.parse::<IpAddr>() {
-        return matches!(ip, IpAddr::V4(_));
+    if host.parse::<IpAddr>().is_ok() {
+        return false;
     }
     if host.len() > 253 || !host.is_ascii() {
         return false;
@@ -394,6 +392,46 @@ pub fn is_valid_https_url(url: &str) -> bool {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     })
+}
+
+fn is_public_unicast_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(address) => {
+            let octets = address.octets();
+            let first = octets[0];
+            let second = octets[1];
+            let third = octets[2];
+            !(address.is_private()
+                || address.is_loopback()
+                || address.is_link_local()
+                || address.is_broadcast()
+                || address.is_multicast()
+                || address.is_unspecified()
+                || first == 0
+                || first >= 224
+                || (first == 100 && (64..=127).contains(&second))
+                || (first == 192 && second == 0 && (third == 0 || third == 2))
+                || (first == 198 && (second == 18 || second == 19))
+                || (first == 198 && second == 51 && third == 100)
+                || (first == 203 && second == 0 && third == 113))
+        }
+        IpAddr::V6(address) => {
+            let segments = address.segments();
+            if segments[..5].iter().all(|segment| *segment == 0) && segments[5] == 0xffff {
+                let octets = address.octets();
+                return is_public_unicast_ip(IpAddr::V4(std::net::Ipv4Addr::new(
+                    octets[12], octets[13], octets[14], octets[15],
+                )));
+            }
+            (segments[0] & 0xe000) == 0x2000
+                && !address.is_loopback()
+                && !address.is_unspecified()
+                && !address.is_multicast()
+                && !(segments[0] == 0x2001 && segments[1] == 0x0db8)
+                && !(segments[0] == 0x2001 && segments[1] == 0x0000)
+                && segments[0] != 0x2002
+        }
+    }
 }
 
 fn valid_port(value: &str) -> bool {
@@ -541,6 +579,7 @@ pub struct DanmakuMergeResult {
     pub dropped_duplicate_count: usize,
     pub dropped_stale_count: usize,
     pub dropped_invalid_count: usize,
+    pub dropped_limit_count: usize,
 }
 
 /// Merge local and remote pools deterministically. Remote transport remains an optional host adapter.
@@ -611,8 +650,8 @@ pub fn merge_danmaku_pool(
         normalized_entry.text = trimmed_text.to_owned();
         normalized_entry.device_id = trimmed_device.to_owned();
 
-        let key = danmaku_key(&normalized_entry);
-        if let Some(index) = positions.get(&key).copied() {
+        let keys = danmaku_keys(&normalized_entry);
+        if let Some(index) = keys.iter().find_map(|key| positions.get(key).copied()) {
             result.dropped_duplicate_count = result.dropped_duplicate_count.saturating_add(1);
             if let Some(existing) = result.items.get_mut(index) {
                 if (normalized_entry.created_at_ms, normalized_entry.likes)
@@ -621,9 +660,15 @@ pub fn merge_danmaku_pool(
                     *existing = normalized_entry;
                 }
             }
+            for key in keys {
+                positions.entry(key).or_insert(index);
+            }
             continue;
         }
-        positions.insert(key, result.items.len());
+        let index = result.items.len();
+        for key in keys {
+            positions.insert(key, index);
+        }
         result.items.push(normalized_entry);
     }
 
@@ -634,23 +679,25 @@ pub fn merge_danmaku_pool(
             .then_with(|| left.id.cmp(&right.id))
     });
     if result.items.len() > max_items {
+        result.dropped_limit_count = result.items.len().saturating_sub(max_items);
         result.items.truncate(max_items);
     }
     Ok(result)
 }
 
-fn danmaku_key(entry: &DanmakuEntry) -> String {
+fn danmaku_keys(entry: &DanmakuEntry) -> Vec<String> {
+    let mut keys = Vec::with_capacity(2);
     if !entry.id.is_empty() {
-        format!("id:{}:{}:{}", entry.series_id, entry.episode_id, entry.id)
-    } else {
-        format!(
-            "text:{}:{}:{}:{}",
-            entry.series_id,
-            entry.episode_id,
-            entry.offset_ms,
-            normalize_text(&entry.text)
-        )
+        keys.push(format!("id:{}:{}:{}", entry.series_id, entry.episode_id, entry.id));
     }
+    keys.push(format!(
+        "text:{}:{}:{}:{}",
+        entry.series_id,
+        entry.episode_id,
+        entry.offset_ms,
+        normalize_text(&entry.text)
+    ));
+    keys
 }
 
 fn normalize_text(value: &str) -> String {
@@ -673,6 +720,8 @@ mod tests {
     #[test]
     fn merges_suggestions_across_sources_and_deduplicates_case_and_space()
     -> Result<(), Box<dyn Error>> {
+        let invalid_suggestion = vec![SearchSuggestion { text: "a\\u{0001}b".to_owned(), score: 100 }];
+        assert!(merge_search_suggestions(&invalid_suggestion, &[], 10)?.is_empty());
         let primary = vec![
             SearchSuggestion {
                 text: "  Star Light ".to_owned(),
@@ -755,7 +804,9 @@ mod tests {
     fn endpoint_rank_skips_open_expired_and_invalid_tls_candidates() -> Result<(), Box<dyn Error>> {
         assert!(is_valid_https_url("https://cdn.example.test/path.mp4"));
         assert!(is_valid_https_url("https://cdn.example.test:8443/path.mp4"));
-        assert!(is_valid_https_url("https://[2001:db8::1]:8443/path.mp4"));
+        assert!(!is_valid_https_url("https://[2001:db8::1]:8443/path.mp4"));
+        assert!(!is_valid_https_url("https://127.0.0.1/path.mp4"));
+        assert!(!is_valid_https_url("https://192.168.1.1/path.mp4"));
         assert!(!is_valid_https_url("http://cdn.example.test/path.mp4"));
         assert!(!is_valid_https_url(
             "https://user:secret@cdn.example.test/path.mp4"
@@ -780,7 +831,11 @@ mod tests {
                 failure_count: 0,
                 circuit_open_until_ms: 0,
                 expires_at_ms: 0,
-                resolved_addresses: vec!["203.0.113.7".to_owned()],
+                resolved_addresses: vec![
+                    "127.0.0.1".to_owned(),
+                    "169.254.169.254".to_owned(),
+                    "93.184.216.34".to_owned(),
+                ],
             },
             CdnCandidate {
                 url: "https://open.example.test/v.m3u8".to_owned(),
@@ -802,7 +857,7 @@ mod tests {
         let ranked = rank_cdn_candidates(&candidates, 1_000)?;
         assert_eq!(ranked[0].url, "https://fast.example.test/v.m3u8");
         assert_eq!(ranked.len(), 2);
-        assert_eq!(ranked[0].resolved_addresses, vec!["203.0.113.7".to_owned()]);
+        assert_eq!(ranked[0].resolved_addresses, vec!["93.184.216.34".to_owned()]);
         Ok(())
     }
 
@@ -911,6 +966,9 @@ mod tests {
         assert_eq!(merged.items[0].device_id, "tablet");
         assert_eq!(merged.dropped_duplicate_count, 1);
         assert_eq!(merged.dropped_stale_count, 1);
+        let truncated = merge_danmaku_pool(&local, &remote, "s1", "e1", 100_000, 1, 20_000)?;
+        assert_eq!(truncated.items.len(), 1);
+        assert_eq!(truncated.dropped_limit_count, 1);
         Ok(())
     }
 
@@ -931,6 +989,10 @@ mod tests {
         assert!(breaker.allow_request_with_probe_timeout(1_010, 100));
         assert!(!breaker.allow_request_with_probe_timeout(1_050, 100));
         assert!(breaker.allow_request_with_probe_timeout(1_110, 100));
+        let mut terminal_time_breaker = SourceCircuitBreaker::new(1, 100)?;
+        terminal_time_breaker.record_failure(u64::MAX - 1);
+        assert!(terminal_time_breaker.allow_request_with_probe_timeout(u64::MAX, 100));
+        assert!(!terminal_time_breaker.allow_request_with_probe_timeout(u64::MAX, 100));
 
         let filtered = filter_feed_ids(
             &["a".to_owned(), "b".to_owned(), "b".to_owned()],
@@ -951,12 +1013,24 @@ mod tests {
             likes: 1,
             device_id: " phone ".to_owned(),
         };
-        let merged = merge_danmaku_pool(&[row], &[], "s1", "ep1", 100, 10, 1_000)?;
-        assert_eq!(merged.items[0].id, "");
+        let remote_duplicate = DanmakuEntry {
+            id: "server-id".to_owned(),
+            series_id: "s1".to_owned(),
+            episode_id: "ep1".to_owned(),
+            text: "hello world".to_owned(),
+            offset_ms: 9,
+            created_at_ms: 100,
+            likes: 2,
+            device_id: "tablet".to_owned(),
+        };
+        let merged = merge_danmaku_pool(&[row], &[remote_duplicate], "s1", "ep1", 100, 10, 1_000)?;
+        assert_eq!(merged.items.len(), 1);
+        assert_eq!(merged.dropped_duplicate_count, 1);
+        assert_eq!(merged.items[0].id, "server-id");
         assert_eq!(merged.items[0].series_id, "s1");
         assert_eq!(merged.items[0].episode_id, "ep1");
-        assert_eq!(merged.items[0].text, "Hello  world");
-        assert_eq!(merged.items[0].device_id, "phone");
+        assert_eq!(merged.items[0].text, "hello world");
+        assert_eq!(merged.items[0].device_id, "tablet");
 
         let too_many_addresses = CdnCandidate {
             url: "https://cdn.example.test/v.mp4".to_owned(),

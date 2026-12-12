@@ -116,6 +116,7 @@ pub struct CencMp4Index {
     file_length: u64,
     samples: Vec<EncryptedSample>,
     metadata_patches: Vec<MetadataPatch>,
+    has_protected_tracks: bool,
 }
 
 impl CencMp4Index {
@@ -167,6 +168,11 @@ impl CencMp4Index {
             metadata_patches: mut moov_patches,
         } = parse_movie_metadata(source, &moov_bytes, &moov_tree[0], moov_offset, file_length)?;
         let has_protected_tracks = tracks.values().any(|track| track.protection.is_some());
+        if allow_clear_media && has_protected_tracks {
+            return Err(MediaError::InvalidInput(
+                "clear-media indexing refuses protected tracks without a content key",
+            ));
+        }
         let mut metadata_patches = Vec::new();
         if has_protected_tracks {
             for pssh_offset in top_level_pssh_offsets {
@@ -178,7 +184,7 @@ impl CencMp4Index {
         let mut cursor = 0u64;
         let mut fragment_count = 0usize;
         let mut top_level_count = 0usize;
-        while cursor < file_length {
+        while !allow_clear_media && cursor < file_length {
             top_level_count = top_level_count
                 .checked_add(1)
                 .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
@@ -228,6 +234,7 @@ impl CencMp4Index {
             file_length,
             samples,
             metadata_patches,
+            has_protected_tracks,
         })
     }
 
@@ -243,6 +250,10 @@ impl CencMp4Index {
 
     pub fn has_encrypted_samples(&self) -> bool {
         !self.samples.is_empty()
+    }
+
+    pub fn has_protected_tracks(&self) -> bool {
+        self.has_protected_tracks
     }
 }
 
@@ -281,9 +292,9 @@ impl<R: Read + Seek> CencMp4Reader<R> {
 
     /// Creates a metadata-only reader for an index with no protected samples.
     pub fn from_clear_index(source: R, index: Arc<CencMp4Index>) -> Result<Self, MediaError> {
-        if index.has_encrypted_samples() {
+        if index.has_encrypted_samples() || index.has_protected_tracks() {
             return Err(MediaError::InvalidInput(
-                "clear MP4 reader cannot open encrypted samples",
+                "clear MP4 reader cannot open encrypted samples or protected tracks",
             ));
         }
         Ok(Self {
@@ -2109,6 +2120,27 @@ mod tests {
         file
     }
 
+    fn protected_empty_sample_file() -> Vec<u8> {
+        let mut stbl_payload = stsd_with_entry(hevc_visual_entry(true));
+        let empty_stsz = {
+            let mut payload = 0u32.to_be_bytes().to_vec();
+            payload.extend_from_slice(&0u32.to_be_bytes());
+            full_box(b"stsz", 0, &payload)
+        };
+        stbl_payload.extend_from_slice(&empty_stsz);
+        let stbl = box_bytes(b"stbl", &stbl_payload);
+        let minf = box_bytes(b"minf", &stbl);
+        let mdia = box_bytes(b"mdia", &minf);
+        let mut trak_payload = tkhd();
+        trak_payload.extend_from_slice(&mdia);
+        let moov = box_bytes(b"moov", &box_bytes(b"trak", &trak_payload));
+        let mut file = box_bytes(b"ftyp", b"isom0000");
+        file.extend_from_slice(&box_bytes(b"pssh", &[0, 0, 0, 0]));
+        file.extend_from_slice(&moov);
+        file.extend_from_slice(&box_bytes(b"mdat", b"clear-media"));
+        file
+    }
+
     fn senc(encryption: &SampleEncryptionEntry) -> Vec<u8> {
         let mut payload = 1u32.to_be_bytes().to_vec();
         payload.extend_from_slice(&encryption.iv);
@@ -2459,6 +2491,41 @@ mod tests {
         let sps = &normalized[sps_start..sps_start + sps_len];
         let sps_level = test_rbsp_byte_offset(sps, 12).ok_or("SPS level offset missing")?;
         assert_eq!(sps[sps_level], 150);
+        Ok(())
+    }
+
+    #[test]
+    fn keyless_clear_index_rejects_protected_zero_sample_tracks() -> Result<(), Box<dyn std::error::Error>> {
+        let file = protected_empty_sample_file();
+        let original = file.clone();
+
+        assert!(super::CencMp4Index::build_for_media(Cursor::new(file.clone())).is_err());
+        let defensive_index = std::sync::Arc::new(super::CencMp4Index {
+            file_length: file.len() as u64,
+            samples: Vec::new(),
+            metadata_patches: Vec::new(),
+            has_protected_tracks: true,
+        });
+        assert!(CencMp4Reader::from_clear_index(Cursor::new(file.clone()), defensive_index).is_err());
+        assert_eq!(file, original, "the keyless path must preserve original source bytes");
+        Ok(())
+    }
+
+    #[test]
+    fn clear_fmp4_index_does_not_parse_fragment_payloads() -> Result<(), Box<dyn std::error::Error>> {
+        let file = clear_hevc_file();
+        let mdat_payload = file
+            .windows(11)
+            .position(|window| window == b"clear-media")
+            .ok_or("clear media fixture missing")?;
+        let mdat_start = mdat_payload - 8;
+        let mut fragmented = file[..mdat_start].to_vec();
+        fragmented.extend_from_slice(&box_bytes(b"moof", b"bad"));
+        fragmented.extend_from_slice(&file[mdat_start..]);
+
+        let index = super::CencMp4Index::build_for_media(Cursor::new(fragmented))?;
+        assert!(!index.has_protected_tracks());
+        assert!(!index.has_encrypted_samples());
         Ok(())
     }
 

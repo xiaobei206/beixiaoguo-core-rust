@@ -406,7 +406,7 @@ impl HostMediaSource {
             *lock_unpoison(&self.cached) = Some(metadata.clone());
             return Ok(metadata);
         }
-        if !has_cenc_key && index.has_encrypted_samples() {
+        if !has_cenc_key && (index.has_encrypted_samples() || index.has_protected_tracks()) {
             metadata.index_probed = true;
             *lock_unpoison(&self.cached) = Some(metadata.clone());
             return Ok(metadata);

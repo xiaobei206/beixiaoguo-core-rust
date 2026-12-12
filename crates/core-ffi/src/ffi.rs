@@ -14,14 +14,19 @@ use serde_json::Value;
 use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
 use crate::{
     input_limit, invoke_call, invoke_close, invoke_create, invoke_create_with_host,
-    invoke_panic_response, invoke_response,
+    invoke_panic_response, invoke_response, operation_input_limit,
 };
 
-unsafe fn read_input(pointer: *const u8, length: usize, label: &str) -> Result<String, String> {
-    if length > input_limit() {
+unsafe fn read_input(
+    pointer: *const u8,
+    length: usize,
+    label: &str,
+    max_bytes: usize,
+) -> Result<String, String> {
+    if length > max_bytes {
         return Err(format!(
             "{label} exceeds the {limit}-byte limit.",
-            limit = input_limit()
+            limit = max_bytes
         ));
     }
     if length == 0 {
@@ -70,9 +75,9 @@ pub unsafe extern "C" fn bxg_client_create_json(
     profile_json_len: usize,
 ) -> *mut c_char {
     guarded(|| {
-        let device = unsafe { read_input(device_json, device_json_len, "deviceJSON") }
+        let device = unsafe { read_input(device_json, device_json_len, "deviceJSON", input_limit()) }
             .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
-        let profile = unsafe { read_input(profile_json, profile_json_len, "profileJSON") }
+        let profile = unsafe { read_input(profile_json, profile_json_len, "profileJSON", input_limit()) }
             .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
         invoke_create(&device, &profile)
     })
@@ -142,14 +147,14 @@ pub unsafe extern "C" fn bxg_client_create_json_with_host(
         // SAFETY: validated struct_size covers the full current table and alignment
         // was checked above before performing this whole-structure read.
         let callbacks = unsafe { std::ptr::read(callbacks) };
-        let device = match unsafe { read_input(device_json, device_json_len, "deviceJSON") } {
+        let device = match unsafe { read_input(device_json, device_json_len, "deviceJSON", input_limit()) } {
             Ok(value) => value,
             Err(message) => {
                 close_unaccepted_host_context(&callbacks);
                 return Err(crate::ApiError::new("invalid_argument", &message));
             }
         };
-        let profile = match unsafe { read_input(profile_json, profile_json_len, "profileJSON") } {
+        let profile = match unsafe { read_input(profile_json, profile_json_len, "profileJSON", input_limit()) } {
             Ok(value) => value,
             Err(message) => {
                 close_unaccepted_host_context(&callbacks);
@@ -173,9 +178,9 @@ pub unsafe extern "C" fn bxg_client_call_json(
     arguments_json_len: usize,
 ) -> *mut c_char {
     guarded(|| {
-        let operation = unsafe { read_input(operation, operation_len, "operation") }
+        let operation = unsafe { read_input(operation, operation_len, "operation", input_limit()) }
             .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
-        let arguments = unsafe { read_input(arguments_json, arguments_json_len, "argumentsJSON") }
+        let arguments = unsafe { read_input(arguments_json, arguments_json_len, "argumentsJSON", operation_input_limit()) }
             .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
         invoke_call(handle, &operation, &arguments)
     })
@@ -339,6 +344,89 @@ mod tests {
         let closed_json: Value = serde_json::from_str(closed_text)?;
         assert_eq!(closed_json["ok"].as_bool(), Some(true));
         unsafe { bxg_free_string(closed) };
+        Ok(())
+    }
+
+    #[test]
+    fn c_abi_accepts_documented_full_size_service_payloads() -> Result<(), Box<dyn std::error::Error>> {
+        let device = br#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+        let created = raw_ffi_envelope(unsafe {
+            bxg_client_create_json(device.as_ptr(), device.len(), std::ptr::null(), 0)
+        }).map_err(std::io::Error::other)?;
+        assert_eq!(created["ok"].as_bool(), Some(true));
+        let handle = created["result"]["handle"].as_u64().ok_or("missing client handle")?;
+
+        let seen_ids = (0..5_000)
+            .map(|index| format!("persisted-seen-feed-item-id-{index:010}"))
+            .collect::<Vec<_>>();
+        let items = (0..20)
+            .map(|index| serde_json::json!({
+                "id": format!("feed-item-{index}"),
+                "title": format!("episode title {}", "T".repeat(2_500)),
+                "cover": format!("https://image.example.test/{index}.jpg?metadata={}", "C".repeat(2_500))
+            }))
+            .collect::<Vec<_>>();
+        let feed_args = serde_json::json!({
+            "items": items,
+            "seen_ids": seen_ids,
+            "limit": 20,
+            "max_seen_ids": 5_000
+        }).to_string();
+        assert!(feed_args.len() > 64 * 1024 && feed_args.len() < 2 * 1024 * 1024);
+        let feed_operation = b"FilterForYouFeed";
+        let feed_result = raw_ffi_envelope(unsafe {
+            bxg_client_call_json(
+                handle, feed_operation.as_ptr(), feed_operation.len(),
+                feed_args.as_bytes().as_ptr(), feed_args.len(),
+            )
+        }).map_err(std::io::Error::other)?;
+        assert_eq!(feed_result["ok"].as_bool(), Some(true), "{feed_result}");
+        assert_eq!(feed_result["result"]["items"].as_array().map(Vec::len), Some(20));
+
+        let make_entries = |device_id: &str, prefix: &str| {
+            (0..1_000).map(|index| serde_json::json!({
+                "id": format!("{prefix}-{index:04}"),
+                "series_id": "series-1",
+                "episode_id": "episode-1",
+                "text": format!("subtitle message {index} {}", "D".repeat(64)),
+                "offset_ms": index * 1_000,
+                "created_at_ms": 0,
+                "likes": 0,
+                "device_id": device_id
+            })).collect::<Vec<_>>()
+        };
+        let danmaku_args = serde_json::json!({
+            "series_id": "series-1",
+            "episode_id": "episode-1",
+            "local": make_entries("phone", "local"),
+            "remote": make_entries("tablet", "remote"),
+            "now_ms": 1_000_000,
+            "max_items": 2_000
+        }).to_string();
+        assert!(danmaku_args.len() > 64 * 1024 && danmaku_args.len() < 2 * 1024 * 1024);
+        let danmaku_operation = b"MergeDanmakuPool";
+        let danmaku_result = raw_ffi_envelope(unsafe {
+            bxg_client_call_json(
+                handle, danmaku_operation.as_ptr(), danmaku_operation.len(),
+                danmaku_args.as_bytes().as_ptr(), danmaku_args.len(),
+            )
+        }).map_err(std::io::Error::other)?;
+        assert_eq!(danmaku_result["ok"].as_bool(), Some(true), "{danmaku_result}");
+        assert_eq!(danmaku_result["result"]["items"].as_array().map(Vec::len), Some(2_000));
+
+        let prewarm_args = br#"{"enabled":true,"wifi_only":true,"on_wifi":true,"metered":false,"app_foreground":true,"max_total_bytes":16777216,"candidates":[{"episode_id":"episode-2","url_1080p":"https://cdn.example.test/e2.mp4","estimated_bytes":1048576,"cached":false}]}"#;
+        let prewarm_operation = b"Plan1080pPrewarm";
+        let prewarm_result = raw_ffi_envelope(unsafe {
+            bxg_client_call_json(
+                handle, prewarm_operation.as_ptr(), prewarm_operation.len(),
+                prewarm_args.as_ptr(), prewarm_args.len(),
+            )
+        }).map_err(std::io::Error::other)?;
+        assert_eq!(prewarm_result["ok"].as_bool(), Some(true), "{prewarm_result}");
+
+        let closed = raw_ffi_envelope(bxg_client_close(handle, 100))
+            .map_err(std::io::Error::other)?;
+        assert_eq!(closed["ok"].as_bool(), Some(true));
         Ok(())
     }
 

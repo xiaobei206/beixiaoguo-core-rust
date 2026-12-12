@@ -917,7 +917,7 @@ impl Client {
 
     fn plan_dual_source_search(&self, args: &Value) -> ApiResult<Value> {
         let prefix = Self::required_string(args, "prefix")?;
-        if prefix.trim().is_empty() || prefix.len() > 512 {
+        if prefix.trim().is_empty() || prefix.len() > 512 || prefix.chars().any(char::is_control) {
             return Err(ApiError::new(
                 "invalid_argument",
                 "Search prefix must contain 1 to 512 bytes.",
@@ -1144,12 +1144,17 @@ impl Client {
             low_power: service_bool(args, "low_power", false)?,
             app_foreground: service_bool(args, "app_foreground", true)?,
         };
+        let max_total_bytes = service_u64(args, "max_total_bytes", 64 * 1024 * 1024)?;
+        let max_item_bytes = match args.get("max_item_bytes") {
+            None | Some(Value::Null) => (32 * 1024 * 1024u64).min(max_total_bytes),
+            Some(_) => service_u64(args, "max_item_bytes", 32 * 1024 * 1024)?,
+        };
         let policy = PrewarmPolicy {
             enabled: service_bool(args, "enabled", false)?,
             wifi_only: service_bool(args, "wifi_only", true)?,
             max_items: service_usize(args, "max_items", 2)?,
-            max_total_bytes: service_u64(args, "max_total_bytes", 64 * 1024 * 1024)?,
-            max_item_bytes: service_u64(args, "max_item_bytes", 32 * 1024 * 1024)?,
+            max_total_bytes,
+            max_item_bytes,
         };
         let plan = core_runtime::services::plan_1080p_prewarm(&candidates, environment, policy)
             .map_err(map_service_error)?;
@@ -1197,6 +1202,7 @@ impl Client {
             "dropped_duplicate_count": merged.dropped_duplicate_count,
             "dropped_stale_count": merged.dropped_stale_count,
             "dropped_invalid_count": merged.dropped_invalid_count,
+            "dropped_limit_count": merged.dropped_limit_count,
             "remote_sync_required_for_cross_device_sharing": true
         }))
     }

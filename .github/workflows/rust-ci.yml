@@ -80,3 +80,15 @@ jobs:
       - name: Report M0 seed state
         if: steps.workspace.outputs.ready == 'false'
         run: echo "Seed documentation committed. Rust workspace bootstrap is the first M0 work item."
+
+  msrv-1-85:
+    name: Rust 1.85 MSRV build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Build on declared MSRV
+        run: cargo build --workspace --all-targets --locked
+      - name: Test on declared MSRV
+        run: cargo test --workspace --all-targets --locked
