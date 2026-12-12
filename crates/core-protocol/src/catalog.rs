@@ -8640,7 +8640,7 @@ mod rank_tests {
         let realistic_groups = protocol
             .parse_rank_groups_response(
                 200,
-                &serde_json::to_vec(&realistic_large_tree).unwrap_or_default()
+                &serde_json::to_vec(&realistic_large_tree).unwrap_or_default(),
             )
             .unwrap_or_default();
         assert_eq!(realistic_groups.len(), 2);
@@ -8696,7 +8696,7 @@ mod rank_tests {
         let groups_with_tail = protocol
             .parse_rank_groups_response(
                 200,
-                &serde_json::to_vec(&many_with_oversized_tail).unwrap_or_default()
+                &serde_json::to_vec(&many_with_oversized_tail).unwrap_or_default(),
             )
             .unwrap_or_default();
         assert_eq!(groups_with_tail.len(), RANK_GROUP_LIMIT);
