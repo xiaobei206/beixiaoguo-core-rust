@@ -251,6 +251,7 @@ struct CachedMediaMetadata {
     length: u64,
     content_type: String,
     cenc_index: Option<Arc<CencMp4Index>>,
+    index_probed: bool,
 }
 
 struct HostMediaSource {
@@ -260,6 +261,19 @@ struct HostMediaSource {
     cenc_key: Option<Zeroizing<[u8; 16]>>,
     init_lock: Mutex<()>,
     cached: Mutex<Option<CachedMediaMetadata>>,
+}
+
+fn is_mp4_media(metadata: &CachedMediaMetadata) -> bool {
+    let content_type = metadata.content_type.split(';').next().unwrap_or("").trim();
+    content_type.eq_ignore_ascii_case("video/mp4")
+        || content_type.eq_ignore_ascii_case("application/mp4")
+        || metadata
+            .resolved_url
+            .split('?')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .ends_with(".mp4")
 }
 
 impl HostMediaSource {
@@ -337,6 +351,7 @@ impl HostMediaSource {
             length,
             content_type,
             cenc_index: None,
+            index_probed: false,
         };
         *lock_unpoison(&self.cached) = Some(result.clone());
         Ok(result)
@@ -344,16 +359,23 @@ impl HostMediaSource {
 
     fn probe_and_index(&self, context: &OperationContext) -> Result<CachedMediaMetadata, RpcError> {
         let mut metadata = self.probe_metadata(context)?;
-        if self.cenc_key.is_none() || metadata.cenc_index.is_some() {
+        if metadata.cenc_index.is_some() || metadata.index_probed {
             return Ok(metadata);
         }
+        let has_cenc_key = self.cenc_key.is_some();
         let _init = lock_unpoison(&self.init_lock);
         metadata = lock_unpoison(&self.cached)
             .clone()
             .ok_or(RpcError::InvalidRequest)?;
-        if metadata.cenc_index.is_some() {
+        if metadata.cenc_index.is_some() || metadata.index_probed {
             return Ok(metadata);
         }
+        if !has_cenc_key && !is_mp4_media(&metadata) {
+            metadata.index_probed = true;
+            *lock_unpoison(&self.cached) = Some(metadata.clone());
+            return Ok(metadata);
+        }
+
         let probe_reader = HostRangeReader {
             transport: Arc::clone(&self.transport),
             upstream_url: metadata.resolved_url.clone(),
@@ -362,12 +384,35 @@ impl HostMediaSource {
             length: metadata.length,
             position: 0,
         };
-        let index =
-            Arc::new(CencMp4Index::build(probe_reader).map_err(|_| RpcError::InvalidRequest)?);
+        let built = if has_cenc_key {
+            CencMp4Index::build(probe_reader)
+        } else {
+            CencMp4Index::build_for_media(probe_reader)
+        };
+        let index = match built {
+            Ok(index) => Arc::new(index),
+            Err(_) if !has_cenc_key => {
+                metadata.index_probed = true;
+                *lock_unpoison(&self.cached) = Some(metadata.clone());
+                return Ok(metadata);
+            }
+            Err(_) => return Err(RpcError::InvalidRequest),
+        };
         if index.len() != metadata.length {
-            return Err(RpcError::InvalidRequest);
+            if has_cenc_key {
+                return Err(RpcError::InvalidRequest);
+            }
+            metadata.index_probed = true;
+            *lock_unpoison(&self.cached) = Some(metadata.clone());
+            return Ok(metadata);
+        }
+        if !has_cenc_key && (index.has_encrypted_samples() || index.has_protected_tracks()) {
+            metadata.index_probed = true;
+            *lock_unpoison(&self.cached) = Some(metadata.clone());
+            return Ok(metadata);
         }
         metadata.cenc_index = Some(index);
+        metadata.index_probed = true;
         *lock_unpoison(&self.cached) = Some(metadata.clone());
         Ok(metadata)
     }
@@ -417,6 +462,16 @@ impl MediaSource for HostMediaSource {
                     ))),
                     content_type,
                 )
+            }
+            (None, Some(index)) => {
+                let content_type = if metadata.content_type == "application/octet-stream" {
+                    "video/mp4".to_owned()
+                } else {
+                    metadata.content_type.clone()
+                };
+                let reader = CencMp4Reader::from_clear_index(range_reader, index)
+                    .map_err(|_| RpcError::InvalidRequest)?;
+                (ProxyMediaReader::Cenc(Box::new(reader)), content_type)
             }
             (None, None) => (
                 ProxyMediaReader::Range(range_reader),

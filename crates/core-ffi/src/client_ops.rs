@@ -3,7 +3,7 @@
 //! Host callbacks provide only raw HTTP exchange, request signing and registration-envelope
 //! encoding. Parsing, ordering, lifecycle state transitions and response validation remain in Rust.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -32,6 +32,314 @@ use serde_json::{Value, json};
 
 use super::host::{CallbackHost, CallbackRegistrationEncoder, CallbackSignatureBackend};
 use super::{ApiError, ApiResult, Client, api_error_from_core, lock_unpoison};
+
+const MAX_TRACKED_SEARCH_SOURCES: usize = 8;
+
+fn map_service_error(error: core_runtime::services::ServiceError) -> ApiError {
+    ApiError::new(error.code(), error.message())
+}
+
+fn service_array<'a>(args: &'a Value, field: &str) -> ApiResult<&'a [Value]> {
+    args.get(field)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                "A required service field must be an array.",
+            )
+        })
+}
+
+fn optional_service_array<'a>(args: &'a Value, field: &str) -> ApiResult<&'a [Value]> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(&[]),
+        Some(value) => value.as_array().map(Vec::as_slice).ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                "An optional service field must be an array.",
+            )
+        }),
+    }
+}
+
+fn service_usize(args: &Value, field: &str, default: usize) -> ApiResult<usize> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(default),
+        Some(value) => value
+            .as_u64()
+            .and_then(|number| usize::try_from(number).ok())
+            .ok_or_else(|| {
+                ApiError::new(
+                    "invalid_argument",
+                    &format!("Argument {field} must be an unsigned integer."),
+                )
+            }),
+    }
+}
+
+fn service_u64(args: &Value, field: &str, default: u64) -> ApiResult<u64> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(default),
+        Some(value) => value.as_u64().ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                &format!("Argument {field} must be an unsigned integer."),
+            )
+        }),
+    }
+}
+
+fn service_u64_compat(args: &Value, primary: &str, alias: &str, default: u64) -> ApiResult<u64> {
+    match args.get(primary).or_else(|| args.get(alias)) {
+        None | Some(Value::Null) => Ok(default),
+        Some(value) => value.as_u64().ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                &format!("Argument {primary} must be an unsigned integer."),
+            )
+        }),
+    }
+}
+
+fn service_bool(args: &Value, field: &str, default: bool) -> ApiResult<bool> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(default),
+        Some(value) => value.as_bool().ok_or_else(|| {
+            ApiError::new(
+                "invalid_argument",
+                &format!("Argument {field} must be a boolean."),
+            )
+        }),
+    }
+}
+
+fn current_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|duration| u64::try_from(duration.as_millis()).ok())
+        .unwrap_or(0)
+}
+
+fn json_identifier(value: Option<&Value>) -> Option<String> {
+    value.and_then(|value| {
+        value
+            .as_str()
+            .map(ToOwned::to_owned)
+            .or_else(|| value.as_i64().map(|number| number.to_string()))
+            .or_else(|| value.as_u64().map(|number| number.to_string()))
+    })
+}
+
+fn feed_item_id(item: &Value) -> String {
+    if let Some(value) = item.as_str() {
+        return value.to_owned();
+    }
+    for key in [
+        "id",
+        "series_id",
+        "seriesId",
+        "book_id",
+        "bookId",
+        "short_id",
+    ] {
+        if let Some(value) = json_identifier(item.get(key)) {
+            if !value.trim().is_empty() {
+                return value;
+            }
+        }
+    }
+    String::new()
+}
+
+fn parse_search_suggestions(
+    values: &[Value],
+) -> ApiResult<Vec<core_runtime::services::SearchSuggestion>> {
+    use core_runtime::services::SearchSuggestion;
+    if values.len() > 1_000 {
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Each suggestion source is limited to 1000 rows.",
+        ));
+    }
+    let mut output = Vec::with_capacity(values.len());
+    for (index, value) in values.iter().enumerate() {
+        let text = value
+            .as_str()
+            .or_else(|| value.get("text").and_then(Value::as_str))
+            .or_else(|| value.get("title").and_then(Value::as_str));
+        let Some(text) = text else {
+            continue;
+        };
+        let default_score = i32::try_from(values.len().saturating_sub(index)).unwrap_or(0);
+        let score = match value.get("score") {
+            None | Some(Value::Null) => default_score,
+            Some(raw_score) => {
+                let number = raw_score.as_i64().ok_or_else(|| {
+                    ApiError::new("invalid_argument", "Suggestion score must be an integer.")
+                })?;
+                number.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+            }
+        };
+        output.push(SearchSuggestion {
+            text: text.to_owned(),
+            score,
+        });
+    }
+    Ok(output)
+}
+
+fn valid_source_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':'))
+}
+
+fn parse_cdn_candidates(values: &[Value]) -> ApiResult<Vec<core_runtime::services::CdnCandidate>> {
+    use core_runtime::services::CdnCandidate;
+    const MAX_CDN_RESOLVED_ADDRESSES: usize = 32;
+    if values.len() > 128 {
+        return Err(ApiError::new(
+            "invalid_argument",
+            "CDN candidate list exceeds 128 entries.",
+        ));
+    }
+    let mut candidates = Vec::with_capacity(values.len());
+    for value in values {
+        if !value.is_object() {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Each CDN candidate must be a JSON object.",
+            ));
+        }
+        let url = value.get("url").and_then(Value::as_str).ok_or_else(|| {
+            ApiError::new("invalid_argument", "Each CDN candidate must have a URL.")
+        })?;
+        let addresses = match value
+            .get("resolved_addresses")
+            .or_else(|| value.get("resolvedAddresses"))
+        {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => {
+                let items = value.as_array().ok_or_else(|| {
+                    ApiError::new("invalid_argument", "resolved_addresses must be an array.")
+                })?;
+                if items.len() > MAX_CDN_RESOLVED_ADDRESSES {
+                    return Err(ApiError::new(
+                        "invalid_argument",
+                        "resolved_addresses exceeds 32 entries.",
+                    ));
+                }
+                items
+                    .iter()
+                    .map(|value| {
+                        value.as_str().map(ToOwned::to_owned).ok_or_else(|| {
+                            ApiError::new(
+                                "invalid_argument",
+                                "resolved_addresses values must be strings.",
+                            )
+                        })
+                    })
+                    .collect::<ApiResult<Vec<_>>>()?
+            }
+        };
+        let failure_count =
+            u32::try_from(service_u64(value, "failure_count", 0)?).map_err(|_| {
+                ApiError::new(
+                    "invalid_argument",
+                    "failure_count must fit an unsigned 32-bit integer.",
+                )
+            })?;
+        candidates.push(CdnCandidate {
+            url: url.to_owned(),
+            latency_ms: service_u64(value, "latency_ms", 0)?,
+            failure_count,
+            circuit_open_until_ms: service_u64(value, "circuit_open_until_ms", 0)?,
+            expires_at_ms: service_u64(value, "expires_at_ms", 0)?,
+            resolved_addresses: addresses,
+        });
+    }
+    Ok(candidates)
+}
+
+fn cdn_candidate_json(candidate: &core_runtime::services::CdnCandidate) -> Value {
+    json!({
+        "url": candidate.url,
+        "latency_ms": candidate.latency_ms,
+        "failure_count": candidate.failure_count,
+        "circuit_open_until_ms": candidate.circuit_open_until_ms,
+        "expires_at_ms": candidate.expires_at_ms,
+        "resolved_addresses": candidate.resolved_addresses
+    })
+}
+
+fn parse_danmaku_entries(
+    values: &[Value],
+    default_series_id: &str,
+    default_episode_id: &str,
+) -> ApiResult<Vec<core_runtime::services::DanmakuEntry>> {
+    use core_runtime::services::DanmakuEntry;
+    if values.len() > 10_000 {
+        return Err(ApiError::new(
+            "invalid_argument",
+            "Each danmaku merge batch is limited to 10000 rows.",
+        ));
+    }
+    let mut output = Vec::with_capacity(values.len());
+    for value in values {
+        if !value.is_object() {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Danmaku batch entries must be objects.",
+            ));
+        }
+        let series_id = json_identifier(value.get("series_id").or_else(|| value.get("seriesId")))
+            .unwrap_or_else(|| default_series_id.to_owned());
+        let episode_id =
+            json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
+                .unwrap_or_else(|| default_episode_id.to_owned());
+        let offset_ms = match value.get("offset_ms").or_else(|| value.get("offsetMs")) {
+            None | Some(Value::Null) => -1,
+            Some(raw) => raw.as_i64().ok_or_else(|| {
+                ApiError::new("invalid_argument", "Danmaku offset_ms must be an integer.")
+            })?,
+        };
+        let created_at_ms = service_u64_compat(value, "created_at_ms", "createdAtMs", 0)?;
+        let likes = service_u64(value, "likes", 0)?;
+        output.push(DanmakuEntry {
+            id: json_identifier(value.get("id")).unwrap_or_default(),
+            series_id,
+            episode_id,
+            text: value
+                .get("text")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            offset_ms,
+            created_at_ms,
+            likes,
+            device_id: json_identifier(value.get("device_id").or_else(|| value.get("deviceId")))
+                .unwrap_or_default(),
+        });
+    }
+    Ok(output)
+}
+
+fn danmaku_entry_json(entry: &core_runtime::services::DanmakuEntry) -> Value {
+    json!({
+        "id": entry.id,
+        "series_id": entry.series_id,
+        "episode_id": entry.episode_id,
+        "text": entry.text,
+        "offset_ms": entry.offset_ms,
+        "created_at_ms": entry.created_at_ms,
+        "likes": entry.likes,
+        "device_id": entry.device_id
+    })
+}
 
 fn bounded_request_nonce(value: u32) -> u32 {
     value & i32::MAX as u32
@@ -106,6 +414,13 @@ impl Client {
             "SearchCatalog" => Some(self.search_catalog(args)),
             "SearchCatalogWithOptions" => Some(self.search_catalog_with_options(args)),
             "SearchSuggestions" => Some(self.search_suggestions(args)),
+            "PlanDualSourceSearch" => Some(self.plan_dual_source_search(args)),
+            "RecordSearchSourceResult" => Some(self.record_search_source_result(args)),
+            "MergeSearchSuggestions" => Some(self.merge_search_suggestions(args)),
+            "FilterForYouFeed" => Some(self.filter_for_you_feed(args)),
+            "SelectCdnEndpoint" => Some(self.select_cdn_endpoint(args)),
+            "Plan1080pPrewarm" => Some(self.plan_1080p_prewarm(args)),
+            "MergeDanmakuPool" => Some(self.merge_danmaku_pool(args)),
             "SearchCues" => Some(self.search_cues()),
             "HotSearch" => Some(self.hot_search()),
             "SeriesBatch" => Some(self.series_batch(args)),
@@ -598,6 +913,298 @@ impl Client {
             },
             |protocol, status, body| protocol.parse_search_suggestions_response(status, body),
         )
+    }
+
+    fn plan_dual_source_search(&self, args: &Value) -> ApiResult<Value> {
+        let prefix = Self::required_string(args, "prefix")?;
+        if prefix.trim().is_empty() || prefix.len() > 512 || prefix.chars().any(char::is_control) {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Search prefix must contain 1 to 512 bytes.",
+            ));
+        }
+        let sources = service_array(args, "sources")?;
+        if sources.len() != 2 {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Exactly two configured suggestion sources are required.",
+            ));
+        }
+        let now_ms = service_u64(args, "now_ms", current_epoch_ms())?;
+        let mut seen_ids = HashSet::new();
+        let mut validated_sources = Vec::with_capacity(2);
+        for source in sources {
+            if !source.is_object() {
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "Each source entry must be a JSON object.",
+                ));
+            }
+            let source_id = source.get("id").and_then(Value::as_str).ok_or_else(|| {
+                ApiError::new("invalid_argument", "Each source requires a string id.")
+            })?;
+            if !valid_source_id(source_id) || !seen_ids.insert(source_id.to_owned()) {
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "Suggestion source ids must be unique bounded identifiers.",
+                ));
+            }
+            let timeout_ms = service_u64(source, "timeout_ms", 1_500)?;
+            if !(250..=15_000).contains(&timeout_ms) {
+                return Err(ApiError::new(
+                    "invalid_argument",
+                    "Each source timeout must be 250 to 15000 ms.",
+                ));
+            }
+            validated_sources.push((source_id.to_owned(), timeout_ms));
+        }
+
+        let mut breakers = lock_unpoison(&self.source_circuit_breakers);
+        let new_source_count = validated_sources
+            .iter()
+            .filter(|(source_id, _)| !breakers.contains_key(source_id))
+            .count();
+        if breakers.len().saturating_add(new_source_count) > MAX_TRACKED_SEARCH_SOURCES {
+            return Err(ApiError::new(
+                "service_limit_reached",
+                "This client already tracks the maximum number of search sources.",
+            ));
+        }
+
+        let mut eligible_sources = Vec::new();
+        let mut skipped_sources = Vec::new();
+        for (source_id, timeout_ms) in validated_sources {
+            if !breakers.contains_key(&source_id) {
+                breakers.insert(
+                    source_id.clone(),
+                    core_runtime::services::SourceCircuitBreaker::new(3, 30_000)
+                        .map_err(map_service_error)?,
+                );
+            }
+            let breaker = breakers.get_mut(&source_id).ok_or_else(|| {
+                ApiError::new(
+                    "internal_error",
+                    "Suggestion source state could not be initialized.",
+                )
+            })?;
+            if breaker.allow_request_with_probe_timeout(now_ms, timeout_ms) {
+                eligible_sources.push(json!({"id": source_id, "timeout_ms": timeout_ms}));
+            } else {
+                skipped_sources.push(json!({"id": source_id, "reason": "circuit_open"}));
+            }
+        }
+        Ok(json!({
+            "prefix": prefix,
+            "parallel_required": true,
+            "per_source_timeouts": true,
+            "eligible_sources": eligible_sources,
+            "skipped_sources": skipped_sources
+        }))
+    }
+
+    fn record_search_source_result(&self, args: &Value) -> ApiResult<Value> {
+        let source_id = Self::required_string(args, "source_id")?;
+        if !valid_source_id(&source_id) {
+            return Err(ApiError::new("invalid_argument", "source_id is invalid."));
+        }
+        let success = args
+            .get("success")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| ApiError::new("invalid_argument", "success must be a boolean."))?;
+        let now_ms = service_u64(args, "now_ms", current_epoch_ms())?;
+        let mut breakers = lock_unpoison(&self.source_circuit_breakers);
+        if !breakers.contains_key(&source_id) {
+            if breakers.len() >= MAX_TRACKED_SEARCH_SOURCES {
+                return Err(ApiError::new(
+                    "service_limit_reached",
+                    "This client already tracks the maximum number of search sources.",
+                ));
+            }
+            breakers.insert(
+                source_id.clone(),
+                core_runtime::services::SourceCircuitBreaker::new(3, 30_000)
+                    .map_err(map_service_error)?,
+            );
+        }
+        let breaker = breakers.get_mut(&source_id).ok_or_else(|| {
+            ApiError::new(
+                "internal_error",
+                "Suggestion source state could not be initialized.",
+            )
+        })?;
+        if success {
+            breaker.record_success();
+        } else {
+            breaker.record_failure(now_ms);
+        }
+        Ok(json!({
+            "source_id": source_id,
+            "success": success,
+            "consecutive_failures": breaker.consecutive_failures(),
+            "open_until_ms": breaker.open_until_ms()
+        }))
+    }
+
+    fn merge_search_suggestions(&self, args: &Value) -> ApiResult<Value> {
+        let primary = parse_search_suggestions(service_array(args, "primary")?)?;
+        let secondary = parse_search_suggestions(service_array(args, "secondary")?)?;
+        let limit = service_usize(args, "limit", 20)?;
+        let suggestions =
+            core_runtime::services::merge_search_suggestions(&primary, &secondary, limit)
+                .map_err(map_service_error)?;
+        Ok(json!({
+            "suggestions": suggestions.iter().map(|item| json!({
+                "text": item.text,
+                "score": item.score,
+                "sources": item.sources
+            })).collect::<Vec<_>>()
+        }))
+    }
+
+    fn filter_for_you_feed(&self, args: &Value) -> ApiResult<Value> {
+        let items = service_array(args, "items")?;
+        let ids = items.iter().map(feed_item_id).collect::<Vec<_>>();
+        let seen_values = optional_service_array(args, "seen_ids")?;
+        let seen_ids = seen_values
+            .iter()
+            .filter_map(|value| json_identifier(Some(value)))
+            .collect::<Vec<_>>();
+        let filtered = core_runtime::services::filter_feed_ids(
+            &ids,
+            &seen_ids,
+            service_usize(args, "limit", 20)?,
+            service_usize(args, "max_seen_ids", 5_000)?,
+        )
+        .map_err(map_service_error)?;
+        let kept_items = filtered
+            .kept_indices
+            .iter()
+            .filter_map(|index| items.get(*index).cloned())
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "items": kept_items,
+            "next_seen_ids": filtered.next_seen_ids,
+            "kept_ids": filtered.kept_ids,
+            "dropped_duplicate_count": filtered.dropped_duplicate_count,
+            "dropped_invalid_count": filtered.dropped_invalid_count
+        }))
+    }
+
+    fn select_cdn_endpoint(&self, args: &Value) -> ApiResult<Value> {
+        let candidates = parse_cdn_candidates(service_array(args, "candidates")?)?;
+        let ranked = core_runtime::services::rank_cdn_candidates(
+            &candidates,
+            service_u64(args, "now_ms", current_epoch_ms())?,
+        )
+        .map_err(map_service_error)?;
+        let selected = ranked.first().ok_or_else(|| {
+            ApiError::new(
+                "no_eligible_endpoint",
+                "No healthy CDN candidate is available.",
+            )
+        })?;
+        Ok(json!({
+            "selected": cdn_candidate_json(selected),
+            "ordered": ranked.iter().map(cdn_candidate_json).collect::<Vec<_>>(),
+            "host_must_preserve_tls_sni": true
+        }))
+    }
+
+    fn plan_1080p_prewarm(&self, args: &Value) -> ApiResult<Value> {
+        use core_runtime::services::{PrewarmCandidate, PrewarmEnvironment, PrewarmPolicy};
+        let values = service_array(args, "candidates")?;
+        if values.len() > 256 {
+            return Err(ApiError::new(
+                "invalid_argument",
+                "Prewarm candidate list exceeds 256 entries.",
+            ));
+        }
+        let mut candidates = Vec::with_capacity(values.len());
+        for value in values {
+            let episode_id =
+                json_identifier(value.get("episode_id").or_else(|| value.get("episodeId")))
+                    .unwrap_or_default();
+            let url_1080p = value
+                .get("url_1080p")
+                .or_else(|| value.get("url1080p"))
+                .or_else(|| value.get("url"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            candidates.push(PrewarmCandidate {
+                episode_id,
+                url_1080p,
+                estimated_bytes: service_u64_compat(value, "estimated_bytes", "estimatedBytes", 0)?,
+                cached: service_bool(value, "cached", false)?,
+            });
+        }
+        let environment = PrewarmEnvironment {
+            on_wifi: service_bool(args, "on_wifi", false)?,
+            metered: service_bool(args, "metered", true)?,
+            low_power: service_bool(args, "low_power", false)?,
+            app_foreground: service_bool(args, "app_foreground", true)?,
+        };
+        let max_total_bytes = service_u64(args, "max_total_bytes", 64 * 1024 * 1024)?;
+        let max_item_bytes = match args.get("max_item_bytes") {
+            None | Some(Value::Null) => (32 * 1024 * 1024u64).min(max_total_bytes),
+            Some(_) => service_u64(args, "max_item_bytes", 32 * 1024 * 1024)?,
+        };
+        let policy = PrewarmPolicy {
+            enabled: service_bool(args, "enabled", false)?,
+            wifi_only: service_bool(args, "wifi_only", true)?,
+            max_items: service_usize(args, "max_items", 2)?,
+            max_total_bytes,
+            max_item_bytes,
+        };
+        let plan = core_runtime::services::plan_1080p_prewarm(&candidates, environment, policy)
+            .map_err(map_service_error)?;
+        Ok(json!({
+            "items": plan.items.iter().map(|item| json!({
+                "episode_id": item.episode_id,
+                "url": item.url,
+                "estimated_bytes": item.estimated_bytes,
+                "priority": item.priority
+            })).collect::<Vec<_>>(),
+            "reserved_bytes": plan.reserved_bytes,
+            "skipped_cached": plan.skipped_cached,
+            "skipped_invalid": plan.skipped_invalid,
+            "skipped_budget": plan.skipped_budget,
+            "skipped_environment": plan.skipped_environment,
+            "downloads_performed": false
+        }))
+    }
+
+    fn merge_danmaku_pool(&self, args: &Value) -> ApiResult<Value> {
+        let series_id = Self::required_string(args, "series_id")?;
+        let episode_id = Self::required_string(args, "episode_id")?;
+        let local = parse_danmaku_entries(
+            optional_service_array(args, "local")?,
+            &series_id,
+            &episode_id,
+        )?;
+        let remote = parse_danmaku_entries(
+            optional_service_array(args, "remote")?,
+            &series_id,
+            &episode_id,
+        )?;
+        let merged = core_runtime::services::merge_danmaku_pool(
+            &local,
+            &remote,
+            &series_id,
+            &episode_id,
+            service_u64(args, "now_ms", current_epoch_ms())?,
+            service_usize(args, "max_items", 2_000)?,
+            service_u64(args, "max_age_ms", 30 * 24 * 60 * 60 * 1_000)?,
+        )
+        .map_err(map_service_error)?;
+        Ok(json!({
+            "items": merged.items.iter().map(danmaku_entry_json).collect::<Vec<_>>(),
+            "dropped_duplicate_count": merged.dropped_duplicate_count,
+            "dropped_stale_count": merged.dropped_stale_count,
+            "dropped_invalid_count": merged.dropped_invalid_count,
+            "dropped_limit_count": merged.dropped_limit_count,
+            "remote_sync_required_for_cross_device_sharing": true
+        }))
     }
 
     fn search_cues(&self) -> ApiResult<Value> {
@@ -1286,15 +1893,15 @@ impl Client {
             None => Value::Null,
         };
 
-        // Register every protected progressive MP4 URL so quality changes and backup
-        // retries resolve their own URL-bound keys; one bad stream must not hide metadata.
+        // Register non-selected protected streams first and the selected stream last
+        // so the selected stream stays at the newest position in the bounded LRU cache.
         let selected_stream_url = resolved
             .resolution
             .selection
             .as_ref()
             .map(|selection| selection.stream.url.as_str());
-        let mut cenc_proxy_decryption_armed = false;
         if let Some(playback) = resolved.resolution.playback.as_ref() {
+            let mut deferred_selected = None;
             for stream in &playback.streams {
                 if !stream.protected || stream.hls || stream.dash {
                     continue;
@@ -1309,15 +1916,18 @@ impl Client {
                 if !stream.backup_url.is_empty() && stream.backup_url != stream.url {
                     source_urls.push(stream.backup_url.clone());
                 }
-                let registered = self.media_proxy.register_cenc_key(source_urls, key);
-                if registered > 0
-                    && selected_stream_url == Some(stream.url.as_str())
-                    && self.media_proxy.has_cenc_key_for_url(&stream.url)
-                {
-                    cenc_proxy_decryption_armed = true;
+                if selected_stream_url == Some(stream.url.as_str()) {
+                    deferred_selected = Some((source_urls, key));
+                } else {
+                    let _ = self.media_proxy.register_cenc_key(source_urls, key);
                 }
             }
+            if let Some((source_urls, key)) = deferred_selected {
+                let _ = self.media_proxy.register_cenc_key(source_urls, key);
+            }
         }
+        let cenc_proxy_decryption_armed =
+            selected_stream_url.is_some_and(|url| self.media_proxy.has_cenc_key_for_url(url));
         let diagnostics = &resolved.resolution.diagnostics;
         let attempts = diagnostics
             .attempts
@@ -2108,5 +2718,134 @@ mod mobile_argument_tests {
             profile_identity_key(&original),
             profile_identity_key(&original.clone())
         );
+    }
+
+    #[test]
+    fn cross_platform_services_validate_inputs_and_bound_half_open_probe()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let device = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+        let created = crate::invoke_create(device, "")?;
+        let handle = created["handle"].as_u64().ok_or("missing client handle")?;
+
+        assert!(
+            crate::invoke_call(
+                handle,
+                "SelectCdnEndpoint",
+                r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","expires_at_ms":"100"}]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            crate::invoke_call(
+                handle,
+                "SelectCdnEndpoint",
+                r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","circuit_open_until_ms":-1}]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            crate::invoke_call(
+                handle,
+                "Plan1080pPrewarm",
+                r#"{"enabled":true,"low_power":"true","candidates":[]}"#
+            )
+            .is_err()
+        );
+        assert!(
+            crate::invoke_call(
+                handle,
+                "Plan1080pPrewarm",
+                r#"{"enabled":true,"max_items":-5,"candidates":[]}"#
+            )
+            .is_err()
+        );
+
+        let too_many_addresses = (0..33).map(|_| "203.0.113.1").collect::<Vec<_>>();
+        let bad_cdn = json!({"candidates": [{
+            "url": "https://cdn.example.test/v.mp4",
+            "resolved_addresses": too_many_addresses
+        }]})
+        .to_string();
+        assert!(crate::invoke_call(handle, "SelectCdnEndpoint", &bad_cdn).is_err());
+
+        let suggestions = crate::invoke_call(
+            handle,
+            "MergeSearchSuggestions",
+            r#"{"primary":[{"text":" Star Light ","score":4}],"secondary":[{"text":"star light","score":8}],"limit":20}"#,
+        )?;
+        assert_eq!(suggestions["suggestions"].as_array().map(Vec::len), Some(1));
+
+        let filtered = crate::invoke_call(
+            handle,
+            "FilterForYouFeed",
+            r#"{"items":[{"id":"a"},{"id":"b"},{"id":"b"}],"seen_ids":[" a "],"limit":20,"max_seen_ids":20}"#,
+        )?;
+        assert_eq!(filtered["items"].as_array().map(Vec::len), Some(1));
+
+        let selected = crate::invoke_call(
+            handle,
+            "SelectCdnEndpoint",
+            r#"{"candidates":[{"url":"https://cdn.example.test/v.mp4","latency_ms":12}]}"#,
+        )?;
+        assert_eq!(
+            selected["selected"]["url"].as_str(),
+            Some("https://cdn.example.test/v.mp4")
+        );
+
+        let prewarm = crate::invoke_call(
+            handle,
+            "Plan1080pPrewarm",
+            r#"{"enabled":true,"wifi_only":true,"on_wifi":true,"metered":false,"low_power":false,"app_foreground":true,"candidates":[{"episode_id":" ep1 ","url_1080p":"https://cdn.example.test/ep1.mp4","estimated_bytes":1024,"cached":false}]}"#,
+        )?;
+        assert_eq!(prewarm["items"].as_array().map(Vec::len), Some(1));
+
+        let danmaku = crate::invoke_call(
+            handle,
+            "MergeDanmakuPool",
+            r#"{"series_id":"s1","episode_id":"ep1","now_ms":100000,"max_age_ms":1000000,"local":[{"id":" ","series_id":"s1","episode_id":"ep1","text":" Hello ","offset_ms":12,"created_at_ms":95000,"likes":1,"device_id":" phone "}]}"#,
+        )?;
+        assert_eq!(danmaku["items"].as_array().map(Vec::len), Some(1));
+
+        for ts in [1_000_u64, 2_000, 3_000] {
+            let args = json!({"source_id": "source-a", "success": false, "now_ms": ts}).to_string();
+            let _ = crate::invoke_call(handle, "RecordSearchSourceResult", &args)?;
+        }
+        let blocked = crate::invoke_call(
+            handle,
+            "PlanDualSourceSearch",
+            r#"{"prefix":"spring","now_ms":10000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
+        )?;
+        assert_eq!(
+            blocked["eligible_sources"].as_array().map(Vec::len),
+            Some(1)
+        );
+
+        let probe = crate::invoke_call(
+            handle,
+            "PlanDualSourceSearch",
+            r#"{"prefix":"spring","now_ms":33000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
+        )?;
+        assert_eq!(probe["eligible_sources"].as_array().map(Vec::len), Some(2));
+        let during_probe = crate::invoke_call(
+            handle,
+            "PlanDualSourceSearch",
+            r#"{"prefix":"spring","now_ms":33500,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
+        )?;
+        assert_eq!(
+            during_probe["eligible_sources"].as_array().map(Vec::len),
+            Some(1)
+        );
+        let after_lease = crate::invoke_call(
+            handle,
+            "PlanDualSourceSearch",
+            r#"{"prefix":"spring","now_ms":34000,"sources":[{"id":"source-a","timeout_ms":1000},{"id":"source-b","timeout_ms":1000}]}"#,
+        )?;
+        assert_eq!(
+            after_lease["eligible_sources"].as_array().map(Vec::len),
+            Some(2)
+        );
+
+        crate::invoke_close(handle, 1_000)?;
+        Ok(())
     }
 }

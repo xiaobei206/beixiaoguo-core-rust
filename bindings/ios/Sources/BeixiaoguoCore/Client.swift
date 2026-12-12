@@ -325,6 +325,48 @@ public final class BeixiaoguoClient {
         return String(data: result, encoding: .utf8) ?? ""
     }
 
+    private func callRaw(_ operation: String, argumentsJSON: String) throws -> String {
+        guard let argumentsData = argumentsJSON.data(using: .utf8),
+              let parsed = try? JSONSerialization.jsonObject(with: argumentsData),
+              let arguments = parsed as? [String: Any] else {
+            throw BeixiaoguoCoreError(
+                code: "invalid_argument",
+                message: "Operation arguments must be a valid JSON object."
+            )
+        }
+        return try call(operation, arguments)
+    }
+
+    public func planDualSourceSearch(requestJSON: String) throws -> String {
+        try callRaw("PlanDualSourceSearch", argumentsJSON: requestJSON)
+    }
+
+    public func recordSearchSourceResult(sourceID: String, success: Bool, nowMS: UInt64? = nil) throws -> String {
+        var arguments: [String: Any] = ["source_id": sourceID, "success": success]
+        if let nowMS { arguments["now_ms"] = NSNumber(value: nowMS) }
+        return try call("RecordSearchSourceResult", arguments)
+    }
+
+    public func mergeSearchSuggestions(requestJSON: String) throws -> String {
+        try callRaw("MergeSearchSuggestions", argumentsJSON: requestJSON)
+    }
+
+    public func filterForYouFeed(requestJSON: String) throws -> String {
+        try callRaw("FilterForYouFeed", argumentsJSON: requestJSON)
+    }
+
+    public func selectCdnEndpoint(requestJSON: String) throws -> String {
+        try callRaw("SelectCdnEndpoint", argumentsJSON: requestJSON)
+    }
+
+    public func plan1080pPrewarm(requestJSON: String) throws -> String {
+        try callRaw("Plan1080pPrewarm", argumentsJSON: requestJSON)
+    }
+
+    public func mergeDanmakuPool(requestJSON: String) throws -> String {
+        try callRaw("MergeDanmakuPool", argumentsJSON: requestJSON)
+    }
+
     public func searchCatalog(query: String, cursor: String, pageSize: Int32) throws -> String {
         try call("SearchCatalog", ["query": query, "cursor": cursor, "pageSize": pageSize])
     }

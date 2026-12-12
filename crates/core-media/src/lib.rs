@@ -2,6 +2,7 @@
 //! All data sources and sinks are caller-provided; media is never persisted here.
 #![forbid(unsafe_code)]
 
+pub(crate) mod hevc;
 pub mod mp4_cenc;
 pub mod mp4_cenc_stream;
 use aes::Aes128;

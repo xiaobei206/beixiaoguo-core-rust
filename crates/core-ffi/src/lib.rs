@@ -34,6 +34,7 @@ use serde_json::{Value, json};
 
 const ABI_VERSION: u32 = 1;
 const MAX_INPUT_BYTES: usize = 64 * 1024;
+const MAX_OPERATION_INPUT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TIMEOUT_MS: u64 = 300_000;
 const DEFAULT_TIMEOUT_MS: u64 = 15_000;
 const MAX_MANIFEST_ASSETS: usize = 8;
@@ -43,6 +44,13 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "SearchCatalog",
     "SearchCatalogWithOptions",
     "SearchSuggestions",
+    "PlanDualSourceSearch",
+    "RecordSearchSourceResult",
+    "MergeSearchSuggestions",
+    "FilterForYouFeed",
+    "SelectCdnEndpoint",
+    "Plan1080pPrewarm",
+    "MergeDanmakuPool",
     "SearchCues",
     "HotSearch",
     "SeriesBatch",
@@ -70,6 +78,11 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "SetOperationTimeoutMillis",
     "Cancel",
     "Close",
+    "StartMediaProxy",
+    "StopMediaProxy",
+    "GetMediaProxyStatus",
+    "ValidateUpdateManifest",
+    "VerifyUpdateAsset",
 ];
 
 #[derive(Clone, Debug)]
@@ -134,6 +147,7 @@ struct Client {
     playback_identity_cache: PlaybackIdentityCache,
     active_playback: Mutex<HashMap<u64, PlaybackCancellationToken>>,
     next_playback_operation_id: AtomicU64,
+    source_circuit_breakers: Mutex<HashMap<String, core_runtime::services::SourceCircuitBreaker>>,
     last_active_check_ms: AtomicU64,
     closed: AtomicBool,
     call_gate: ClientCallGate,
@@ -616,6 +630,7 @@ fn create_client(
         playback_identity_cache,
         active_playback: Mutex::new(HashMap::new()),
         next_playback_operation_id: AtomicU64::new(1),
+        source_circuit_breakers: Mutex::new(HashMap::new()),
         last_active_check_ms: AtomicU64::new(0),
         closed: AtomicBool::new(false),
         call_gate: ClientCallGate::default(),
@@ -637,7 +652,7 @@ fn call_client(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value
             "Operation name is empty or too long.",
         ));
     }
-    if args_json.len() > MAX_INPUT_BYTES {
+    if args_json.len() > MAX_OPERATION_INPUT_BYTES {
         return Err(ApiError::new(
             "resource_limit",
             "Operation arguments exceed the input limit.",
@@ -682,7 +697,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     // hold a client lease are allowed to finish; no callback is invoked under this lock.
     client.call_gate.stop_admission();
     client.closed.store(true, Ordering::Release);
-    client.playback_identity_cache.invalidate();
+    client.playback_identity_cache.close();
     let _ = client.media_proxy.stop();
     client.media_proxy.clear_all_cenc_keys();
     client.cancel_active_playback();
@@ -1200,6 +1215,10 @@ pub(crate) fn input_limit() -> usize {
     MAX_INPUT_BYTES
 }
 
+pub(crate) fn operation_input_limit() -> usize {
+    MAX_OPERATION_INPUT_BYTES
+}
+
 pub fn abi_version() -> u32 {
     ABI_VERSION
 }
@@ -1351,6 +1370,13 @@ mod tests {
             "SearchCatalog",
             "SearchCatalogWithOptions",
             "SearchSuggestions",
+            "PlanDualSourceSearch",
+            "RecordSearchSourceResult",
+            "MergeSearchSuggestions",
+            "FilterForYouFeed",
+            "SelectCdnEndpoint",
+            "Plan1080pPrewarm",
+            "MergeDanmakuPool",
             "SearchCues",
             "HotSearch",
             "SeriesBatch",
@@ -1378,6 +1404,11 @@ mod tests {
             "SetOperationTimeoutMillis",
             "Cancel",
             "Close",
+            "StartMediaProxy",
+            "StopMediaProxy",
+            "GetMediaProxyStatus",
+            "ValidateUpdateManifest",
+            "VerifyUpdateAsset",
         ];
         assert_eq!(public_mobile_operations(), required);
     }

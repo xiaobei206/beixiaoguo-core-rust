@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod services;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
