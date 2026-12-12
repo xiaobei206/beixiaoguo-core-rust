@@ -216,8 +216,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@af1da67850ed9a4cedd57bfd976089dd991e2582 # v4.0.0
         with:
           gradle-version: '8.9'
-      - name: Build and inspect release AAR
-        run: bash bindings/android/build-aar.sh --ci
+      - name: Build and inspect release AAR (retry transient repository throttling)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Android AAR build attempt ${attempt}/3"
+            if bash bindings/android/build-aar.sh --ci; then
+              exit 0
+            else
+              status=$?
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              exit "$status"
+            fi
+            delay=$((attempt * 15))
+            echo "Android AAR build failed with exit $status; retrying after ${delay}s for transient dependency-repository throttling." >&2
+            sleep "$delay"
+          done
       - name: Record resolved Android build dependencies and tool versions
         shell: bash
         run: |
