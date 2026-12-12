@@ -401,14 +401,10 @@ pub fn is_valid_https_url(url: &str) -> bool {
             .get(..2)
             .is_some_and(|prefix| prefix.eq_ignore_ascii_case("0x"))
         && tld[2..].bytes().all(|byte| byte.is_ascii_hexdigit());
-    if tld.eq_ignore_ascii_case("localhost")
+    !(tld.eq_ignore_ascii_case("localhost")
         || tld.eq_ignore_ascii_case("local")
         || tld.bytes().all(|byte| byte.is_ascii_digit())
-        || hex_tld
-    {
-        return false;
-    }
-    true
+        || hex_tld)
 }
 
 fn is_public_unicast_ip(ip: IpAddr) -> bool {
