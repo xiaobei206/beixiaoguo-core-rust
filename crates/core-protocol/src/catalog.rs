@@ -60,6 +60,10 @@ const CATEGORY_TEXT_LIMIT: usize = 512;
 
 const RANK_GROUP_LIMIT: usize = 100;
 const RANK_ITEM_LIMIT: usize = 100;
+// The rank endpoint has an 8 MiB response cap. Permit realistic catalog metadata
+// trees while keeping the preflight allocation/CPU and recursive walk explicitly bounded.
+const RANK_TREE_NODE_LIMIT: usize = 16_384;
+const RANK_TREE_DEPTH_LIMIT: usize = 32;
 const RANK_OFFSET_LIMIT: i64 = 100_000;
 const RANK_DEFAULT_CELL_ID: &str = "7224069876808155173";
 
@@ -7372,7 +7376,8 @@ impl V103CatalogProtocol {
     }
 
     /// Parses rank_algo_list groups from the nested classic BookMall response.
-    /// The walk is depth- and node-bounded and retains first-seen group IDs.
+    /// The whole bounded JSON tree is preflighted before retaining first-seen group IDs.
+    /// Limits are sized for the endpoint's 8 MiB response bound, not just tiny fixtures.
     pub fn parse_rank_groups_response(
         &self,
         status_code: u16,
@@ -7750,7 +7755,7 @@ fn collect_rank_groups(
     seen: &mut HashSet<String>,
     groups: &mut Vec<CatalogRankGroup>,
 ) -> Result<(), CoreError> {
-    if depth > 12 {
+    if depth > RANK_TREE_DEPTH_LIMIT {
         return Err(protocol("catalog.rank_groups.depth"));
     }
     if groups.len() >= RANK_GROUP_LIMIT {
@@ -7819,13 +7824,13 @@ impl<'de> DeserializeSeed<'de> for RankTreeSeed<'_> {
     where
         D: serde::Deserializer<'de>,
     {
-        if self.depth > 12 {
+        if self.depth > RANK_TREE_DEPTH_LIMIT {
             return Err(<D::Error as serde::de::Error>::custom(
                 "rank-groups response nesting exceeds its limit",
             ));
         }
         self.budget.nodes += 1;
-        if self.budget.nodes > 512 {
+        if self.budget.nodes > RANK_TREE_NODE_LIMIT {
             return Err(<D::Error as serde::de::Error>::custom(
                 "rank-groups response exceeds its node limit",
             ));
@@ -8340,7 +8345,7 @@ mod discover_tests {
 mod rank_tests {
     use super::{
         CatalogRankRowsOptions, RANK_DEFAULT_CELL_ID, RANK_GROUP_LIMIT, RANK_ITEM_LIMIT,
-        RANK_OFFSET_LIMIT, V103CatalogProtocol,
+        RANK_OFFSET_LIMIT, RANK_TREE_DEPTH_LIMIT, RANK_TREE_NODE_LIMIT, V103CatalogProtocol,
     };
     use core_model::DeviceProfile;
     use serde_json::json;
@@ -8601,18 +8606,50 @@ mod rank_tests {
     }
 
     #[test]
-    fn rank_groups_walk_is_bounded_and_caps_unique_groups() {
+    fn rank_groups_walk_accepts_realistic_trees_and_remains_hard_bounded() {
         let protocol = V103CatalogProtocol::default();
-        let deep = serde_json::json!({"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":{"j":{"k":{"l":{"m":{"n":0}}}}}}}}}}}}}});
+
+        let mut deep = json!(0);
+        for _ in 0..=RANK_TREE_DEPTH_LIMIT {
+            deep = json!({"nested": deep});
+        }
+        let too_deep = json!({"code": 0, "data": deep});
         assert!(
             protocol
-                .parse_rank_groups_response(200, &serde_json::to_vec(&deep).unwrap_or_default())
+                .parse_rank_groups_response(200, &serde_json::to_vec(&too_deep).unwrap_or_default())
                 .is_err()
         );
 
-        let over_nodes = serde_json::json!({
+        // A common metadata tail can easily exceed the old 512-node limit.
+        // It must not hide otherwise valid ranking groups.
+        let realistic_large_tree = json!({
             "code": 0,
-            "data": (0..600).map(|_| serde_json::json!(null)).collect::<Vec<_>>()
+            "data": {
+                "rank_with_category_data": {
+                    "rank_algo_list": [
+                        {"rank_algo": "daily_hot", "rank_name": "日榜"},
+                        {"rank_algo": "weekly_hot", "rank_name": "周榜"}
+                    ]
+                },
+                "metadata_padding": (0..600).map(|index| json!({
+                    "slot": index,
+                    "metadata": null
+                })).collect::<Vec<_>>()
+            }
+        });
+        let realistic_groups = protocol
+            .parse_rank_groups_response(
+                200,
+                &serde_json::to_vec(&realistic_large_tree).unwrap_or_default()
+            )
+            .unwrap_or_default();
+        assert_eq!(realistic_groups.len(), 2);
+        assert_eq!(realistic_groups[0].id, "daily_hot");
+        assert_eq!(realistic_groups[1].id, "weekly_hot");
+
+        let over_nodes = json!({
+            "code": 0,
+            "data": (0..=RANK_TREE_NODE_LIMIT).map(|_| json!(null)).collect::<Vec<_>>()
         });
         assert!(
             protocol
@@ -8623,12 +8660,12 @@ mod rank_tests {
                 .is_err()
         );
 
-        let many = serde_json::json!({
+        let many = json!({
             "code": 0,
             "data": {
                 "rank_with_category_data": {
                     "rank_algo_list": (0..=RANK_GROUP_LIMIT)
-                        .map(|index| serde_json::json!({
+                        .map(|index| json!({
                             "rank_algo": format!("algorithm_{index}"),
                             "rank_name": format!("Group {index}")
                         })).collect::<Vec<_>>()
@@ -8640,29 +8677,29 @@ mod rank_tests {
             .unwrap_or_default();
         assert_eq!(groups.len(), RANK_GROUP_LIMIT);
 
-        // The Go contract preflights the entire JSON token tree before
-        // collecting groups, so a large tail still fails after the result cap.
-        let many_with_oversized_tail = serde_json::json!({
+        // The complete tree is still preflighted after the result cap, but the
+        // higher explicit budget allows a realistic unused metadata tail.
+        let many_with_oversized_tail = json!({
             "code": 0,
             "data": {
                 "rank_with_category_data": {
                     "rank_algo_list": (0..RANK_GROUP_LIMIT)
-                        .map(|index| serde_json::json!({
+                        .map(|index| json!({
                             "rank_algo": format!("early_{index}"),
                             "rank_name": format!("Early {index}")
                         }))
                         .collect::<Vec<_>>()
                 },
-                "padding": (0..600).map(|_| serde_json::json!(null)).collect::<Vec<_>>()
+                "padding": (0..600).map(|_| json!(null)).collect::<Vec<_>>()
             }
         });
-        let oversized_tail_bytes =
-            serde_json::to_vec(&many_with_oversized_tail).unwrap_or_default();
-        assert!(
-            protocol
-                .parse_rank_groups_response(200, &oversized_tail_bytes)
-                .is_err()
-        );
+        let groups_with_tail = protocol
+            .parse_rank_groups_response(
+                200,
+                &serde_json::to_vec(&many_with_oversized_tail).unwrap_or_default()
+            )
+            .unwrap_or_default();
+        assert_eq!(groups_with_tail.len(), RANK_GROUP_LIMIT);
 
         let raw_group_id = br#"{"code":0,"data":{"rank_with_category_data":{"rank_algo_list":[{"rank_algo":" raw-id ","rank_name":"  Raw Name  "}]}}}"#;
         let raw_groups = protocol
