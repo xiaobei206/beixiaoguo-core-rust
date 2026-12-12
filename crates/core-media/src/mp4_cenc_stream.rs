@@ -151,7 +151,7 @@ impl CencMp4Index {
             moov_bytes,
             media_ranges: mdat_ranges,
             top_level_pssh_offsets,
-        } = scan_top_level_metadata(source, file_length)?;
+        } = scan_top_level_metadata(source, file_length, allow_clear_media)?;
         let moov_tree = parse_box_tree(
             &moov_bytes,
             &MediaLimits {
@@ -581,6 +581,7 @@ fn apply_metadata_patches(
 fn scan_top_level_metadata<R: Read + Seek>(
     source: &mut R,
     file_length: u64,
+    allow_clear_media: bool,
 ) -> Result<TopLevelMetadata, MediaError> {
     let mut cursor = 0u64;
     let mut moov = None;
@@ -627,6 +628,12 @@ fn scan_top_level_metadata<R: Read + Seek>(
             _ => {}
         }
         cursor = box_end;
+        // A clear-media reader has no sample index to validate. Once both moov and
+        // one mdat are known, later fragmented-media headers cannot affect the
+        // metadata patch plan, so stop issuing serial Range reads for every moof.
+        if allow_clear_media && moov.is_some() && !media_ranges.is_empty() {
+            break;
+        }
     }
 
     let (moov_offset, moov_bytes) = moov.ok_or(MediaError::InvalidBox("missing moov box"))?;
@@ -1909,11 +1916,32 @@ mod tests {
     use crate::mp4_cenc::{SampleEncryptionEntry, SubsampleEncryption};
     use crate::{AES_BLOCK_BYTES, CencCipher};
     use std::io::{Cursor, Read, Seek, SeekFrom};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
 
     const KEY: [u8; AES_BLOCK_BYTES] = [0x21; AES_BLOCK_BYTES];
     const IV: [u8; 8] = [0x31; 8];
     const PLAIN: &[u8] = b"video-sample-payload-for-cenc-reader";
     const CLEAR_BYTES: usize = 5;
+
+    struct CountingReader {
+        inner: Cursor<Vec<u8>>,
+        read_bytes: Arc<AtomicUsize>,
+    }
+
+    impl Read for CountingReader {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let read = self.inner.read(buffer)?;
+            self.read_bytes.fetch_add(read, Ordering::Relaxed);
+            Ok(read)
+        }
+    }
+
+    impl Seek for CountingReader {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.inner.seek(position)
+        }
+    }
 
     fn box_bytes(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut result = Vec::with_capacity(payload.len() + 8);
@@ -2549,8 +2577,8 @@ mod tests {
     }
 
     #[test]
-    fn clear_fmp4_index_does_not_parse_fragment_payloads() -> Result<(), Box<dyn std::error::Error>>
-    {
+    fn clear_fmp4_index_stops_after_first_mdat_without_scanning_every_fragment()
+    -> Result<(), Box<dyn std::error::Error>> {
         let file = clear_hevc_file();
         let mdat_payload = file
             .windows(11)
@@ -2558,12 +2586,25 @@ mod tests {
             .ok_or("clear media fixture missing")?;
         let mdat_start = mdat_payload - 8;
         let mut fragmented = file[..mdat_start].to_vec();
-        fragmented.extend_from_slice(&box_bytes(b"moof", b"bad"));
-        fragmented.extend_from_slice(&file[mdat_start..]);
+        for index in 0..128u8 {
+            fragmented.extend_from_slice(&box_bytes(b"moof", &vec![0xa5; 4096]));
+            fragmented.extend_from_slice(&box_bytes(b"mdat", &[index; 16]));
+        }
+        assert!(fragmented.len() > 512 * 1024);
 
-        let index = super::CencMp4Index::build_for_media(Cursor::new(fragmented))?;
+        let read_bytes = Arc::new(AtomicUsize::new(0));
+        let reader = CountingReader {
+            inner: Cursor::new(fragmented),
+            read_bytes: Arc::clone(&read_bytes),
+        };
+        let index = super::CencMp4Index::build_for_media(reader)?;
         assert!(!index.has_protected_tracks());
         assert!(!index.has_encrypted_samples());
+        assert!(
+            read_bytes.load(Ordering::Relaxed) < 128 * 1024,
+            "clear-media indexing read too much data before first metadata result: {} bytes",
+            read_bytes.load(Ordering::Relaxed)
+        );
         Ok(())
     }
 
