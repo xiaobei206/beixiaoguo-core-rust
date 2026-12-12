@@ -75,6 +75,7 @@ struct TrackInfo {
     track_id: u32,
     descriptions: Vec<Option<CencProtectionInfo>>,
     protection: Option<CencProtectionInfo>,
+    has_encrypted_entry: bool,
     defaults: TrackDefaults,
 }
 
@@ -174,7 +175,9 @@ impl CencMp4Index {
             mut samples,
             metadata_patches: mut moov_patches,
         } = parse_movie_metadata(source, &moov_bytes, &moov_tree[0], moov_offset, file_length)?;
-        let has_protected_tracks = tracks.values().any(|track| track.protection.is_some());
+        let has_protected_tracks = tracks
+            .values()
+            .any(|track| track.protection.is_some() || track.has_encrypted_entry);
         if allow_clear_media && has_protected_tracks {
             return Err(MediaError::InvalidInput(
                 "clear-media indexing refuses protected tracks without a content key",
@@ -943,7 +946,8 @@ fn parse_track(
     let stbl = find_track_stbl(trak).ok_or(MediaError::InvalidBox("track is missing stbl"))?;
     let stsd =
         unique_child(stbl, *b"stsd")?.ok_or(MediaError::InvalidBox("track is missing stsd"))?;
-    let descriptions = parse_sample_descriptions(bytes, stsd, moov_offset, metadata_patches)?;
+    let (descriptions, has_encrypted_entry) =
+        parse_sample_descriptions(bytes, stsd, moov_offset, metadata_patches)?;
     let has_protected = descriptions.iter().any(Option::is_some);
     if has_protected && descriptions.iter().any(Option::is_none) {
         return Err(MediaError::InvalidBox(
@@ -964,6 +968,7 @@ fn parse_track(
         track_id,
         descriptions,
         protection,
+        has_encrypted_entry,
         defaults: TrackDefaults::default(),
     })
 }
@@ -1004,7 +1009,7 @@ fn parse_sample_descriptions(
     stsd: &crate::BoxInfo,
     moov_offset: u64,
     metadata_patches: &mut Vec<MetadataPatch>,
-) -> Result<Vec<Option<CencProtectionInfo>>, MediaError> {
+) -> Result<(Vec<Option<CencProtectionInfo>>, bool), MediaError> {
     let value = box_payload(bytes, stsd)?;
     if value.len() < 8 || value[0] != 0 || read_u24(&value[1..4])? != 0 {
         return Err(MediaError::InvalidBox("invalid stsd full-box header"));
@@ -1022,6 +1027,7 @@ fn parse_sample_descriptions(
         .ok_or(MediaError::OutOfBounds)?;
     let end = stsd.payload_range.end;
     let mut descriptions = Vec::with_capacity(count);
+    let mut has_encrypted_entry = false;
     for _ in 0..count {
         let header = parse_box_header_slice(bytes, cursor, end)?;
         let entry_size = usize::try_from(header.size).map_err(|_| MediaError::OutOfBounds)?;
@@ -1033,6 +1039,8 @@ fn parse_sample_descriptions(
         let body_start = cursor
             .checked_add(header_size)
             .ok_or(MediaError::OutOfBounds)?;
+        let is_encrypted_entry = matches!(&header.kind, b"encv" | b"enca");
+        has_encrypted_entry |= is_encrypted_entry;
         let body_prefix = match &header.kind {
             b"encv" | b"hvc1" | b"hev1" => Some(78usize),
             b"enca" => {
@@ -1061,6 +1069,7 @@ fn parse_sample_descriptions(
         let mut protection = None;
         let mut codec_format = header.kind;
         let mut hvcc_payload_range = None;
+        let mut has_sinf = false;
         if let Some(prefix) = body_prefix {
             let child_start = body_start
                 .checked_add(prefix)
@@ -1079,9 +1088,13 @@ fn parse_sample_descriptions(
                     .checked_add(child_size)
                     .ok_or(MediaError::OutOfBounds)?;
                 if child.kind == *b"sinf" {
-                    if protection.is_some() {
+                    if has_sinf {
                         return Err(MediaError::InvalidBox("duplicate sinf in sample entry"));
                     }
+                    has_sinf = true;
+                    // A sinf box remains evidence of an encrypted sample entry even when
+                    // tenc.default_IsProtected is zero (clear-lead / seig-enabled media).
+                    has_encrypted_entry = true;
                     let sinf = bytes
                         .get(child_cursor..child_end)
                         .ok_or(MediaError::InvalidBox("sinf outside sample entry"))?;
@@ -1119,7 +1132,12 @@ fn parse_sample_descriptions(
                 child_cursor = child_end;
             }
         }
-        if codec_format == *b"hvc1" || codec_format == *b"hev1" {
+        // Do not normalize hvcC inside an encv/enca or sinf-bearing entry unless
+        // tenc explicitly declares it protected and the CENC reader can own it.
+        // A clear-lead entry (is_protected=0) may later be encrypted by seig.
+        if (codec_format == *b"hvc1" || codec_format == *b"hev1")
+            && ((!is_encrypted_entry && !has_sinf) || protection.is_some())
+        {
             if let Some((payload_start, payload_end)) = hvcc_payload_range {
                 let payload = bytes
                     .get(payload_start..payload_end)
@@ -1145,7 +1163,7 @@ fn parse_sample_descriptions(
     if cursor != end {
         return Err(MediaError::InvalidBox("stsd contains trailing bytes"));
     }
-    Ok(descriptions)
+    Ok((descriptions, has_encrypted_entry))
 }
 
 fn parse_stsz(bytes: &[u8], info: &crate::BoxInfo) -> Result<Vec<u32>, MediaError> {
@@ -2186,6 +2204,49 @@ mod tests {
         file
     }
 
+    fn clear_lead_sinf_for_format(format: [u8; 4]) -> Vec<u8> {
+        let frma = box_bytes(b"frma", &format);
+        let mut schm_payload = vec![0, 0, 0, 0];
+        schm_payload.extend_from_slice(b"cenc");
+        schm_payload.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+        let schm = box_bytes(b"schm", &schm_payload);
+        // Version 0 tenc: default_IsProtected=0, default_Per_Sample_IV_Size=0.
+        // Later fragment seig entries may still turn individual samples on.
+        let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 0, 0];
+        tenc_payload.extend_from_slice(&[0u8; 16]);
+        let tenc = box_bytes(b"tenc", &tenc_payload);
+        let schi = box_bytes(b"schi", &tenc);
+        let mut payload = frma;
+        payload.extend_from_slice(&schm);
+        payload.extend_from_slice(&schi);
+        box_bytes(b"sinf", &payload)
+    }
+
+    fn clear_lead_empty_sample_file() -> Vec<u8> {
+        let mut entry_payload = vec![0u8; 78];
+        entry_payload.extend_from_slice(&box_bytes(b"hvcC", &hevc_hvcc_without_vps()));
+        entry_payload.extend_from_slice(&clear_lead_sinf_for_format(*b"hvc1"));
+        let entry = box_bytes(b"encv", &entry_payload);
+
+        let mut stbl_payload = stsd_with_entry(entry);
+        let empty_stsz = {
+            let mut payload = 0u32.to_be_bytes().to_vec();
+            payload.extend_from_slice(&0u32.to_be_bytes());
+            full_box(b"stsz", 0, &payload)
+        };
+        stbl_payload.extend_from_slice(&empty_stsz);
+        let stbl = box_bytes(b"stbl", &stbl_payload);
+        let minf = box_bytes(b"minf", &stbl);
+        let mdia = box_bytes(b"mdia", &minf);
+        let mut trak_payload = tkhd();
+        trak_payload.extend_from_slice(&mdia);
+        let moov = box_bytes(b"moov", &box_bytes(b"trak", &trak_payload));
+        let mut file = box_bytes(b"ftyp", b"isom0000");
+        file.extend_from_slice(&moov);
+        file.extend_from_slice(&box_bytes(b"mdat", b"clear-lead-media"));
+        file
+    }
+
     fn protected_empty_sample_file() -> Vec<u8> {
         let mut stbl_payload = stsd_with_entry(hevc_visual_entry(true));
         let empty_stsz = {
@@ -2557,6 +2618,22 @@ mod tests {
         let sps = &normalized[sps_start..sps_start + sps_len];
         let sps_level = test_rbsp_byte_offset(sps, 12).ok_or("SPS level offset missing")?;
         assert_eq!(sps[sps_level], 150);
+        Ok(())
+    }
+
+    #[test]
+    fn keyless_clear_index_rejects_clear_lead_encv_with_unprotected_tenc()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let file = clear_lead_empty_sample_file();
+
+        // encv+sinf is still a protected sample-entry declaration even though
+        // tenc.default_IsProtected is zero and no samples are encrypted in the init segment.
+        assert!(super::CencMp4Index::build_for_media(Cursor::new(file.clone())).is_err());
+
+        // The clear-media constructor must reject the track before it can expose any
+        // hvcC/VPS/SPS metadata patches from this clear-lead CENC representation.
+        assert!(file.windows(4).any(|window| window == b"encv"));
+        assert!(file.windows(4).any(|window| window == b"sinf"));
         Ok(())
     }
 
