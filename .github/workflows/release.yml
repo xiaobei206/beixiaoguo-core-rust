@@ -687,12 +687,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cd source
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release delete "$RELEASE_TAG" --yes --cleanup-tag
-          elif git -C source ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
-            git -C source push origin ":refs/tags/$RELEASE_TAG"
+          elif git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            git push origin ":refs/tags/$RELEASE_TAG"
           fi
-          gh release create "$RELEASE_TAG" --target "$SOURCE_SHA" --title "Beixiaoguo Core SDK $RELEASE_TAG" --generate-notes release-output/*
+          gh release create "$RELEASE_TAG" --target "$SOURCE_SHA" --title "Beixiaoguo Core SDK $RELEASE_TAG" --generate-notes ../release-output/*
       - name: Download and byte-verify the published release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
