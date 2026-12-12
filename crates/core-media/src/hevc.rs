@@ -95,8 +95,8 @@ fn valid_hevc_nal_header(nal: &[u8], expected_type: u8) -> bool {
         && (nal[1] & 0x07) != 0
 }
 
-pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<Vec<(usize, u8)>> {
-    if payload.len() < 23 || payload[0] != 1 || width == 0 || height == 0 {
+pub(crate) fn level_patches(payload: &[u8]) -> Option<Vec<(usize, u8)>> {
+    if payload.len() < 23 || payload[0] != 1 {
         return None;
     }
 
@@ -112,6 +112,8 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
     let mut vps_count = 0usize;
     let mut malformed_vps = false;
     let mut required_dpb = 1u32;
+    let mut sps_width = 0u32;
+    let mut sps_height = 0u32;
     let mut has_sps = false;
     let mut parameter_set_offsets = Vec::new();
 
@@ -158,9 +160,10 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
                     }
                 }
                 33 => {
-                    if !valid_hevc_nal_header(nal, 33) {
-                        return None;
-                    }
+                    let metadata = parse_sps_metadata(nal)?;
+                    sps_width = sps_width.max(metadata.width);
+                    sps_height = sps_height.max(metadata.height);
+                    required_dpb = required_dpb.max(metadata.max_dpb_frames);
                     has_sps = true;
                     let offset = rbsp_byte_offset(nal, 12)?;
                     parameter_set_offsets.push(nal_start.checked_add(offset)?);
@@ -171,7 +174,7 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
         }
     }
 
-    if cursor != payload.len() || !has_sps {
+    if cursor != payload.len() || !has_sps || sps_width == 0 || sps_height == 0 {
         return None;
     }
     if vps_count == 0 || malformed_vps {
@@ -179,7 +182,12 @@ pub(crate) fn level_patches(payload: &[u8], width: u16, height: u16) -> Option<V
     }
     required_dpb = required_dpb.clamp(1, MAX_DPB_FRAMES);
 
-    let target_level = select_level(u64::from(width), u64::from(height), required_dpb, high_tier)?;
+    let target_level = select_level(
+        u64::from(sps_width),
+        u64::from(sps_height),
+        required_dpb,
+        high_tier,
+    )?;
     if current_level <= target_level {
         return None;
     }
@@ -222,6 +230,102 @@ fn select_level(width: u64, height: u64, required_dpb: u32, high_tier: bool) -> 
         };
         (u64::from(required_dpb) <= max_dpb.min(u64::from(MAX_DPB_FRAMES))).then_some(level.idc)
     })
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct SpsMetadata {
+    width: u32,
+    height: u32,
+    max_dpb_frames: u32,
+}
+
+fn parse_sps_metadata(nal: &[u8]) -> Option<SpsMetadata> {
+    if !valid_hevc_nal_header(nal, 33) {
+        return None;
+    }
+    let rbsp = remove_emulation_prevention(&nal[2..])?;
+    let mut bits = BitReader::new(&rbsp);
+
+    bits.skip(4)?; // sps_video_parameter_set_id
+    let max_sub_layers_minus_one = usize::try_from(bits.read_bits(3)?).ok()?;
+    if max_sub_layers_minus_one > 6 {
+        return None;
+    }
+    bits.skip(1)?; // sps_temporal_id_nesting_flag
+    skip_profile_tier_level(&mut bits, max_sub_layers_minus_one)?;
+
+    if bits.read_ue()? > 15 {
+        return None;
+    }
+    let chroma_format_idc = bits.read_ue()?;
+    if chroma_format_idc > 3 {
+        return None;
+    }
+    if chroma_format_idc == 3 {
+        bits.skip(1)?; // separate_colour_plane_flag
+    }
+    let width = bits.read_ue()?;
+    let height = bits.read_ue()?;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    if bits.read_bit()? {
+        for _ in 0..4 {
+            bits.read_ue()?; // conformance_window offsets
+        }
+    }
+
+    if bits.read_ue()? > 8 || bits.read_ue()? > 8 || bits.read_ue()? > 12 {
+        return None;
+    }
+    let ordering_info_present = bits.read_bit()?;
+    let first_layer = if ordering_info_present {
+        0
+    } else {
+        max_sub_layers_minus_one
+    };
+    let mut max_dpb_frames = 1u32;
+    for _ in first_layer..=max_sub_layers_minus_one {
+        let frames = bits.read_ue()?.checked_add(1)?;
+        if frames > MAX_DPB_FRAMES {
+            return None;
+        }
+        let reorder_frames = bits.read_ue()?;
+        if reorder_frames >= frames {
+            return None;
+        }
+        bits.read_ue()?; // sps_max_latency_increase_plus1
+        max_dpb_frames = max_dpb_frames.max(frames);
+    }
+
+    Some(SpsMetadata {
+        width,
+        height,
+        max_dpb_frames,
+    })
+}
+
+fn skip_profile_tier_level(
+    bits: &mut BitReader<'_>,
+    max_sub_layers_minus_one: usize,
+) -> Option<()> {
+    bits.skip(96)?; // general profile_tier_level including general_level_idc
+    let mut sub_layer_flags = [(false, false); 7];
+    for flag in sub_layer_flags.iter_mut().take(max_sub_layers_minus_one) {
+        *flag = (bits.read_bit()?, bits.read_bit()?);
+    }
+    if max_sub_layers_minus_one > 0 {
+        bits.skip((8 - max_sub_layers_minus_one).checked_mul(2)?)?;
+    }
+    for (profile_present, level_present) in sub_layer_flags.iter().take(max_sub_layers_minus_one) {
+        if *profile_present {
+            bits.skip(88)?;
+        }
+        if *level_present {
+            bits.skip(8)?;
+        }
+    }
+    Some(())
 }
 
 fn parse_vps_max_dpb(nal: &[u8]) -> Option<u32> {
@@ -384,7 +488,7 @@ impl<'a> BitReader<'a> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{level_patches, parse_vps_max_dpb, select_level};
+    use super::{level_patches, parse_sps_metadata, parse_vps_max_dpb, select_level};
 
     struct BitWriter {
         bits: Vec<bool>,
@@ -453,15 +557,46 @@ mod tests {
         nal
     }
 
-    fn test_sps(level: u8) -> Vec<u8> {
-        let mut rbsp = vec![0u8; 13];
-        rbsp[12] = level;
+    fn test_sps_with_fields(level: u8, width: u32, height: u32, dpb_frames: u32) -> Vec<u8> {
+        let mut bits = BitWriter::new();
+        bits.write_bits(0, 4);
+        bits.write_bits(0, 3);
+        bits.bits.push(true);
+        bits.write_bits(0, 88);
+        bits.write_bits(u64::from(level), 8);
+        bits.write_ue(0); // sps_seq_parameter_set_id
+        bits.write_ue(1); // chroma_format_idc
+        bits.write_ue(width);
+        bits.write_ue(height);
+        bits.bits.push(false); // conformance_window_flag
+        bits.write_ue(0); // bit_depth_luma_minus8
+        bits.write_ue(0); // bit_depth_chroma_minus8
+        bits.write_ue(0); // log2_max_pic_order_cnt_lsb_minus4
+        bits.bits.push(true); // sps_sub_layer_ordering_info_present_flag
+        bits.write_ue(dpb_frames - 1);
+        bits.write_ue(0); // sps_max_num_reorder_pics
+        bits.write_ue(0); // sps_max_latency_increase_plus1
+        let rbsp = bits.finish();
         let mut nal = vec![0x42, 0x01];
         nal.extend_from_slice(&to_ebsp(&rbsp));
         nal
     }
 
+    fn test_sps(level: u8) -> Vec<u8> {
+        test_sps_with_fields(level, 1920, 1080, 1)
+    }
+
     fn test_hvcc(dpb: Option<u32>) -> Vec<u8> {
+        test_hvcc_with_sps(dpb, 186, 1920, 1080, 1)
+    }
+
+    fn test_hvcc_with_sps(
+        dpb: Option<u32>,
+        sps_level: u8,
+        width: u32,
+        height: u32,
+        sps_dpb_frames: u32,
+    ) -> Vec<u8> {
         let mut payload = vec![0u8; 23];
         payload[0] = 1;
         payload[12] = 186;
@@ -472,7 +607,7 @@ mod tests {
             payload.extend_from_slice(&(u16::try_from(vps.len()).unwrap()).to_be_bytes());
             payload.extend_from_slice(&vps);
         }
-        let sps = test_sps(186);
+        let sps = test_sps_with_fields(sps_level, width, height, sps_dpb_frames);
         payload.extend_from_slice(&[0xa1, 0, 1]);
         payload.extend_from_slice(&(u16::try_from(sps.len()).unwrap()).to_be_bytes());
         payload.extend_from_slice(&sps);
@@ -494,9 +629,28 @@ mod tests {
     }
 
     #[test]
+    fn SPS_coded_dimensions_and_DPB_drive_level_selection_without_VPS() {
+        let sps = test_sps_with_fields(186, 1000, 500, 10);
+        assert_eq!(
+            parse_sps_metadata(&sps),
+            Some(super::SpsMetadata {
+                width: 1000,
+                height: 500,
+                max_dpb_frames: 10,
+            })
+        );
+        assert_eq!(select_level(1000, 500, 8, false), Some(93));
+        assert_eq!(select_level(1000, 500, 10, false), Some(120));
+
+        let payload = test_hvcc_with_sps(None, 186, 1000, 500, 10);
+        assert!(level_patches(&payload).unwrap().contains(&(12, 120)));
+        assert!(parse_sps_metadata(&test_sps_with_fields(186, 1000, 500, 17)).is_none());
+    }
+
+    #[test]
     fn rewrites_hvcc_and_parameter_set_levels() {
         let mut payload = test_hvcc(Some(8));
-        let patches = level_patches(&payload, 1920, 1080).unwrap();
+        let patches = level_patches(&payload).unwrap();
         assert_eq!(patches.len(), 3);
         for (offset, value) in patches {
             payload[offset] = value;
@@ -507,7 +661,7 @@ mod tests {
     #[test]
     fn absent_or_malformed_vps_uses_eight_frame_requirement() {
         let mut payload = test_hvcc(None);
-        let patches = level_patches(&payload, 1920, 1080).unwrap();
+        let patches = level_patches(&payload).unwrap();
         for (offset, value) in patches {
             payload[offset] = value;
         }
@@ -515,7 +669,7 @@ mod tests {
 
         let mut malformed = test_hvcc(Some(8));
         malformed[28] = 0;
-        let patches = level_patches(&malformed, 1920, 1080).unwrap();
+        let patches = level_patches(&malformed).unwrap();
         for (offset, value) in patches {
             malformed[offset] = value;
         }
@@ -537,7 +691,7 @@ mod tests {
         payload.extend_from_slice(&(sps.len() as u16).to_be_bytes());
         payload.extend_from_slice(&sps);
 
-        let patches = level_patches(&payload, 1920, 1080).unwrap();
+        let patches = level_patches(&payload).unwrap();
         assert_eq!(patches, vec![(12, 150)]);
     }
 
@@ -545,14 +699,14 @@ mod tests {
     fn rejects_invalid_sps_nal_header() {
         let mut payload = test_hvcc(None);
         payload[28] |= 0x80;
-        assert!(level_patches(&payload, 1920, 1080).is_none());
+        assert!(level_patches(&payload).is_none());
     }
 
     #[test]
     fn keeps_existing_lower_level_and_refuses_truncated_records() {
         let mut payload = test_hvcc(Some(8));
         payload[12] = 150;
-        assert!(level_patches(&payload, 1920, 1080).is_none());
-        assert!(level_patches(&payload[..12], 1920, 1080).is_none());
+        assert!(level_patches(&payload).is_none());
+        assert!(level_patches(&payload[..12]).is_none());
     }
 }

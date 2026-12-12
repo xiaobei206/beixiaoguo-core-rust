@@ -1110,17 +1110,7 @@ fn parse_sample_descriptions(
                 let payload = bytes
                     .get(payload_start..payload_end)
                     .ok_or(MediaError::InvalidBox("hvcC payload outside sample entry"))?;
-                let width = read_u16(
-                    bytes
-                        .get(body_start + 24..body_start + 26)
-                        .ok_or(MediaError::InvalidBox("missing HEVC sample-entry width"))?,
-                )?;
-                let height = read_u16(
-                    bytes
-                        .get(body_start + 26..body_start + 28)
-                        .ok_or(MediaError::InvalidBox("missing HEVC sample-entry height"))?,
-                )?;
-                if let Some(patches) = crate::hevc::level_patches(payload, width, height) {
+                if let Some(patches) = crate::hevc::level_patches(payload) {
                     for (relative, value) in patches {
                         let absolute_relative = payload_start
                             .checked_add(relative)
@@ -2079,15 +2069,63 @@ mod tests {
         None
     }
 
+    fn test_write_bits(bits: &mut Vec<bool>, value: u64, count: usize) {
+        for shift in (0..count).rev() {
+            bits.push(shift < u64::BITS as usize && ((value >> shift) & 1) != 0);
+        }
+    }
+
+    fn test_write_ue(bits: &mut Vec<bool>, value: u32) {
+        let code_num = u64::from(value) + 1;
+        let width = usize::try_from(u64::BITS - code_num.leading_zeros()).unwrap();
+        for _ in 1..width {
+            bits.push(false);
+        }
+        test_write_bits(bits, code_num, width);
+    }
+
+    fn test_sps_nal(level: u8, width: u32, height: u32, dpb_frames: u32) -> Vec<u8> {
+        let mut bits = Vec::new();
+        test_write_bits(&mut bits, 0, 4);
+        test_write_bits(&mut bits, 0, 3);
+        bits.push(true);
+        test_write_bits(&mut bits, 0, 88);
+        test_write_bits(&mut bits, u64::from(level), 8);
+        test_write_ue(&mut bits, 0);
+        test_write_ue(&mut bits, 1);
+        test_write_ue(&mut bits, width);
+        test_write_ue(&mut bits, height);
+        bits.push(false);
+        test_write_ue(&mut bits, 0);
+        test_write_ue(&mut bits, 0);
+        test_write_ue(&mut bits, 0);
+        bits.push(true);
+        test_write_ue(&mut bits, dpb_frames - 1);
+        test_write_ue(&mut bits, 0);
+        test_write_ue(&mut bits, 0);
+        bits.push(true);
+        while bits.len() % 8 != 0 {
+            bits.push(false);
+        }
+        let rbsp = bits
+            .chunks(8)
+            .map(|chunk| {
+                chunk
+                    .iter()
+                    .fold(0u8, |value, bit| (value << 1) | u8::from(*bit))
+            })
+            .collect::<Vec<_>>();
+        let mut sps = vec![0x42, 0x01];
+        sps.extend_from_slice(&test_to_ebsp(&rbsp));
+        sps
+    }
+
     fn hevc_hvcc_without_vps() -> Vec<u8> {
         let mut payload = vec![0u8; 23];
         payload[0] = 1;
         payload[12] = 186;
         payload[22] = 1;
-        let mut sps_rbsp = vec![0u8; 13];
-        sps_rbsp[12] = 186;
-        let mut sps = vec![0x42, 0x01];
-        sps.extend_from_slice(&test_to_ebsp(&sps_rbsp));
+        let sps = test_sps_nal(186, 1920, 1080, 1);
         payload.extend_from_slice(&[0xa1, 0, 1]);
         payload.extend_from_slice(&(u16::try_from(sps.len()).unwrap()).to_be_bytes());
         payload.extend_from_slice(&sps);

@@ -83,7 +83,6 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "GetMediaProxyStatus",
     "ValidateUpdateManifest",
     "VerifyUpdateAsset",
-    "GetRuntimeDiagnostics",
 ];
 
 #[derive(Clone, Debug)]
@@ -1410,7 +1409,6 @@ mod tests {
             "GetMediaProxyStatus",
             "ValidateUpdateManifest",
             "VerifyUpdateAsset",
-            "GetRuntimeDiagnostics",
         ];
         assert_eq!(public_mobile_operations(), required);
     }
