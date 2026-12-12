@@ -2594,17 +2594,22 @@ mod tests {
 
         let read_bytes = Arc::new(AtomicUsize::new(0));
         let reader = CountingReader {
-            inner: Cursor::new(fragmented),
+            inner: Cursor::new(fragmented.clone()),
             read_bytes: Arc::clone(&read_bytes),
         };
-        let index = super::CencMp4Index::build_for_media(reader)?;
-        assert!(!index.has_protected_tracks());
-        assert!(!index.has_encrypted_samples());
+        let file_length =
+            u64::try_from(fragmented.len()).map_err(|_| "fixture length exceeds u64")?;
+        let metadata = super::scan_top_level_metadata(&mut { reader }, file_length, true)?;
+        assert!(!metadata.media_ranges.is_empty());
         assert!(
             read_bytes.load(Ordering::Relaxed) < 128 * 1024,
-            "clear-media indexing read too much data before first metadata result: {} bytes",
+            "clear metadata scan read too much data before its first result: {} bytes",
             read_bytes.load(Ordering::Relaxed)
         );
+
+        let index = super::CencMp4Index::build_for_media(Cursor::new(fragmented))?;
+        assert!(!index.has_protected_tracks());
+        assert!(!index.has_encrypted_samples());
         Ok(())
     }
 
