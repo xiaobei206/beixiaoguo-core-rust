@@ -358,40 +358,53 @@ pub fn is_valid_https_url(url: &str) -> bool {
         return false;
     };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    if authority.is_empty() || authority.contains('@') {
-        return false;
-    }
-
-    // CDN policy requires a hostname so the trusted host can preserve TLS SNI.
-    // Literal IPv4/IPv6 URLs are intentionally rejected, even when syntactically valid.
-    if authority.starts_with('[') {
+    if authority.is_empty() || authority.contains('@') || authority.starts_with('[') {
         return false;
     }
 
     let (host, port) = match authority.rsplit_once(':') {
         Some((host, port)) if !host.contains(':') => (host, Some(port)),
-        Some(_) => return false, // IPv6 literals must use brackets in a URL authority.
+        Some(_) => return false,
         None => (authority, None),
     };
-    if host.is_empty() || port.is_some_and(|value| !valid_port(value)) {
-        return false;
-    }
-    if host.parse::<IpAddr>().is_ok() {
-        return false;
-    }
-    if host.len() > 253 || !host.is_ascii() {
+    if host.is_empty()
+        || host.len() > 253
+        || !host.is_ascii()
+        || port.is_some_and(|value| !valid_port(value))
+        || host.parse::<IpAddr>().is_ok()
+    {
         return false;
     }
 
-    host.split('.').all(|label| {
-        !label.is_empty()
-            && label.len() <= 63
-            && !label.starts_with('-')
-            && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-    })
+    let labels = host.split('.').collect::<Vec<_>>();
+    if labels.len() < 2
+        || !labels.iter().all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+    {
+        return false;
+    }
+
+    let Some(tld) = labels.last() else {
+        return false;
+    };
+    // Reject localhost/mDNS names and numeric or hexadecimal TLDs used by
+    // alternative IPv4 parsers (for example 0177.0.0.1 or 0x7f.0x1).
+    let hex_tld = tld.len() > 2
+        && tld
+            .get(..2)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("0x"))
+        && tld[2..].bytes().all(|byte| byte.is_ascii_hexdigit());
+    !(tld.eq_ignore_ascii_case("localhost")
+        || tld.eq_ignore_ascii_case("local")
+        || tld.bytes().all(|byte| byte.is_ascii_digit())
+        || hex_tld)
 }
 
 fn is_public_unicast_ip(ip: IpAddr) -> bool {
@@ -654,11 +667,18 @@ pub fn merge_danmaku_pool(
         if let Some(index) = keys.iter().find_map(|key| positions.get(key).copied()) {
             result.dropped_duplicate_count = result.dropped_duplicate_count.saturating_add(1);
             if let Some(existing) = result.items.get_mut(index) {
-                if (normalized_entry.created_at_ms, normalized_entry.likes)
-                    > (existing.created_at_ms, existing.likes)
+                let existing_has_id = !existing.id.is_empty();
+                let candidate_has_id = !normalized_entry.id.is_empty();
+                let max_likes = existing.likes.max(normalized_entry.likes);
+                if (
+                    candidate_has_id,
+                    normalized_entry.created_at_ms,
+                    normalized_entry.likes,
+                ) > (existing_has_id, existing.created_at_ms, existing.likes)
                 {
                     *existing = normalized_entry;
                 }
+                existing.likes = max_likes;
             }
             for key in keys {
                 positions.entry(key).or_insert(index);
@@ -978,6 +998,54 @@ mod tests {
         let truncated = merge_danmaku_pool(&local, &remote, "s1", "e1", 100_000, 1, 20_000)?;
         assert_eq!(truncated.items.len(), 1);
         assert_eq!(truncated.dropped_limit_count, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_localhost_single_label_and_alternative_ipv4_cdn_urls() {
+        for invalid in [
+            "https://localhost/v.mp4",
+            "https://edge.localhost/v.mp4",
+            "https://media.local/v.mp4",
+            "https://intranet/v.mp4",
+            "https://2130706433/v.mp4",
+            "https://0x7f000001/v.mp4",
+            "https://0177.0.0.1/v.mp4",
+            "https://0x7f.0x0.0x0.0x1/v.mp4",
+        ] {
+            assert!(!is_valid_https_url(invalid), "accepted {invalid}");
+        }
+        assert!(is_valid_https_url("https://cdn.example.test/v.mp4"));
+        assert!(is_valid_https_url("https://cdn.example.test:8443/v.mp4"));
+    }
+
+    #[test]
+    fn danmaku_merge_preserves_remote_id_when_local_clock_is_ahead() -> Result<(), Box<dyn Error>> {
+        let local = vec![DanmakuEntry {
+            id: String::new(),
+            series_id: "s1".to_owned(),
+            episode_id: "ep1".to_owned(),
+            text: "Hello world".to_owned(),
+            offset_ms: 1_000,
+            created_at_ms: 105_000,
+            likes: 2,
+            device_id: "phone".to_owned(),
+        }];
+        let remote = vec![DanmakuEntry {
+            id: "server-id-1".to_owned(),
+            series_id: "s1".to_owned(),
+            episode_id: "ep1".to_owned(),
+            text: "hello  world".to_owned(),
+            offset_ms: 1_000,
+            created_at_ms: 100_000,
+            likes: 1,
+            device_id: "tablet".to_owned(),
+        }];
+        let merged = merge_danmaku_pool(&local, &remote, "s1", "ep1", 110_000, 10, 60_000)?;
+        assert_eq!(merged.items.len(), 1);
+        assert_eq!(merged.dropped_duplicate_count, 1);
+        assert_eq!(merged.items[0].id, "server-id-1");
+        assert_eq!(merged.items[0].likes, 2);
         Ok(())
     }
 
