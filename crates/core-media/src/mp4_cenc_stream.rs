@@ -1923,8 +1923,8 @@ mod tests {
     use crate::mp4_cenc::{SampleEncryptionEntry, SubsampleEncryption};
     use crate::{AES_BLOCK_BYTES, CencCipher};
     use std::io::{Cursor, Read, Seek, SeekFrom};
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     const KEY: [u8; AES_BLOCK_BYTES] = [0x21; AES_BLOCK_BYTES];
     const IV: [u8; 8] = [0x31; 8];
