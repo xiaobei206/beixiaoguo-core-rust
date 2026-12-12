@@ -1024,8 +1024,7 @@ mod tests {
     }
 
     #[test]
-    fn danmaku_merge_preserves_remote_id_when_local_clock_is_ahead()
-    -> Result<(), Box<dyn Error>> {
+    fn danmaku_merge_preserves_remote_id_when_local_clock_is_ahead() -> Result<(), Box<dyn Error>> {
         let local = vec![DanmakuEntry {
             id: String::new(),
             series_id: "s1".to_owned(),
