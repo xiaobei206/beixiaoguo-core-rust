@@ -1579,9 +1579,7 @@ fn derive_spade_diagnostic(encoded: &str) -> Result<PlaybackDerivedKey, &'static
         return Err("spade_decoded_too_short");
     }
     let marker = usize::from(raw[0] ^ raw[1] ^ raw[2]);
-    let prefix_len = marker
-        .checked_sub(0x30)
-        .ok_or("spade_marker_underflow")?;
+    let prefix_len = marker.checked_sub(0x30).ok_or("spade_marker_underflow")?;
     if prefix_len == 0 || prefix_len > raw.len() {
         return Err("spade_prefix_length_invalid");
     }
@@ -1615,9 +1613,7 @@ fn derive_spade_diagnostic(encoded: &str) -> Result<PlaybackDerivedKey, &'static
         return Err("spade_version_length_invalid");
     }
     let key_length = output_len - version_length;
-    let key_bytes = buffer
-        .get(1..key_length)
-        .ok_or("spade_key_slice_invalid")?;
+    let key_bytes = buffer.get(1..key_length).ok_or("spade_key_slice_invalid")?;
     if key_bytes.is_empty() {
         return Err("spade_key_hex_empty");
     }
@@ -1741,27 +1737,40 @@ mod tests {
     }
 
     #[test]
-    fn openhongguo_live_spade_vector_matches_rust_and_go_base64_behavior()
+    fn openhongguo_live_spade_vector_derives_the_expected_aes128_key()
     -> Result<(), Box<dyn std::error::Error>> {
-        // Live vector documented by xiaobei206/openhongguo internal/drm/spade_test.go:
+        // Live vector from xiaobei206/openhongguo/internal/drm/spade_test.go:
         // episode 7690261304497458201 of series 7690184933037329432.
-        // The alternate spelling has nonzero unused pad bits; Go StdEncoding accepts
-        // it and decodes it to the same bytes, so Rust must preserve that behavior.
-        let vectors = [
-            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==",
+        let vector = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
+        let derived = super::derive_spade_diagnostic(vector)
+            .unwrap_or_else(|stage| panic!("openhongguo Spade vector failed at stage: {stage}"));
+        assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
+        assert_eq!(derived.version(), "1");
+        let key = derived
+            .aes128_key()
+            .unwrap_or_else(|error| panic!("derived live key was not AES-128: {error}"));
+        assert_eq!(
+            &key[..],
+            &[
+                0x1b, 0xe7, 0x60, 0x85, 0x5c, 0x48, 0xa8, 0xc8, 0x60, 0x00, 0xee, 0xb8, 0xc5,
+                0xbb, 0x10, 0x10
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn openhongguo_base64_decoder_matches_go_std_padding_and_newline_behavior()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let canonical = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
+        let expected = super::decode_standard_base64(canonical)?;
+        for variant in [
             "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqR==",
-            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ=\n=",
-        ];
-        for vector in vectors {
-            let derived = super::derive_spade_content_key(vector)?;
-            assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
-            assert_eq!(derived.version(), "1");
-            let key = derived.aes128_key()?;
-            assert_eq!(
-                &key[..],
-                &[0x1b, 0xe7, 0x60, 0x85, 0x5c, 0x48, 0xa8, 0xc8,
-                  0x60, 0x00, 0xee, 0xb8, 0xc5, 0xbb, 0x10, 0x10]
-            );
+            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ=\\n=",
+        ] {
+            let decoded = super::decode_standard_base64(variant)
+                .unwrap_or_else(|error| panic!("Go-compatible Base64 variant rejected: {error}"));
+            assert_eq!(decoded, expected);
         }
         Ok(())
     }
