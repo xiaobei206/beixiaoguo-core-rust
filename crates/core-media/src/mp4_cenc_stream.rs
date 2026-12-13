@@ -111,6 +111,22 @@ impl TrackInfo {
     }
 }
 
+/// Bounded, key-free summary for diagnosing a protected MP4 index on a device.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CencMp4IndexSummary {
+    pub file_length: u64,
+    pub sample_count: usize,
+    pub subsample_count: usize,
+    pub clear_bytes: u64,
+    pub encrypted_bytes: u64,
+    pub max_sample_size: u64,
+    pub max_subsamples_per_sample: usize,
+    pub metadata_patch_count: usize,
+    pub has_protected_tracks: bool,
+    pub first_sample_offset: Option<u64>,
+    pub first_sample_size: Option<u64>,
+}
+
 /// Key-free immutable CENC sample index reusable across concurrent Range readers.
 #[derive(Clone, Debug)]
 pub struct CencMp4Index {
@@ -264,6 +280,34 @@ impl CencMp4Index {
 
     pub fn has_protected_tracks(&self) -> bool {
         self.has_protected_tracks
+    }
+
+    pub fn diagnostic_summary(&self) -> CencMp4IndexSummary {
+        let mut summary = CencMp4IndexSummary {
+            file_length: self.file_length,
+            sample_count: self.samples.len(),
+            metadata_patch_count: self.metadata_patches.len(),
+            has_protected_tracks: self.has_protected_tracks,
+            first_sample_offset: self.samples.first().map(|sample| sample.offset),
+            first_sample_size: self.samples.first().map(|sample| sample.size),
+            ..CencMp4IndexSummary::default()
+        };
+        for sample in &self.samples {
+            summary.max_sample_size = summary.max_sample_size.max(sample.size);
+            summary.max_subsamples_per_sample = summary.max_subsamples_per_sample
+                .max(sample.encryption.subsamples.len());
+            if sample.encryption.subsamples.is_empty() {
+                summary.encrypted_bytes = summary.encrypted_bytes.saturating_add(sample.size);
+            } else {
+                for part in &sample.encryption.subsamples {
+                    summary.subsample_count = summary.subsample_count.saturating_add(1);
+                    summary.clear_bytes = summary.clear_bytes.saturating_add(u64::from(part.clear_bytes));
+                    summary.encrypted_bytes = summary.encrypted_bytes
+                        .saturating_add(u64::from(part.encrypted_bytes));
+                }
+            }
+        }
+        summary
     }
 }
 

@@ -77,6 +77,7 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "ProfileJSON",
     "SetOperationTimeoutMillis",
     "Cancel",
+    "CancelPlayback",
     "Close",
     "StartMediaProxy",
     "StopMediaProxy",
@@ -370,6 +371,12 @@ impl Client {
                 if let Some(host) = &self.host {
                     host.cancel_all();
                 }
+                Ok(Value::String(String::new()))
+            }
+            "CancelPlayback" => {
+                // Playback generation changes must not disconnect unrelated catalog
+                // requests (notably video_detail on the same client).
+                self.cancel_active_playback();
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
@@ -1403,6 +1410,7 @@ mod tests {
             "ProfileJSON",
             "SetOperationTimeoutMillis",
             "Cancel",
+            "CancelPlayback",
             "Close",
             "StartMediaProxy",
             "StopMediaProxy",

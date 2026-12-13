@@ -228,6 +228,11 @@ class BeixiaoguoClient internal constructor(
         call("Cancel")
     }
 
+    /** Cancels active playback resolution without aborting independent catalog requests. */
+    fun cancelPlayback() {
+        call("CancelPlayback")
+    }
+
     override fun close() {
         val closeDeadlineNanos =
             System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)

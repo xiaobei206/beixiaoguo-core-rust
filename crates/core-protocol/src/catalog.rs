@@ -76,6 +76,7 @@ const SHORT_RANK_SESSION_LIMIT: usize = 256;
 const SHORT_RANK_CURSOR_LIMIT: usize = 4096;
 const SHORT_RANK_ITEM_LIMIT: usize = 20;
 const SHORT_RANK_SELECTOR_LIMIT: usize = 20;
+const SHORT_RANK_TOTAL_BOARD_LIMIT: usize = 128;
 const SHORT_RANK_TEXT_LIMIT: usize = 256;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -1145,7 +1146,7 @@ impl V103CatalogProtocol {
                 "catalog.short_rank.boards",
             )?;
             nested_count = nested_count.saturating_add(raw_boards.len());
-            if nested_count > SHORT_RANK_SELECTOR_LIMIT {
+            if nested_count > SHORT_RANK_TOTAL_BOARD_LIMIT {
                 return Err(protocol("catalog.short_rank.board_limit"));
             }
             let id = short_rank_wire_string(object.get("selector_item_id"))?;
@@ -7710,6 +7711,7 @@ fn validate_short_rank_response(r: &mut CatalogShortRankResponse) -> Result<(), 
     {
         return Err(protocol("catalog.short_rank.bounds"));
     }
+    let mut total_boards = 0usize;
     for c in &r.contents {
         if !valid_short_rank_selector(&c.id)
             || c.name.len() > SHORT_RANK_TEXT_LIMIT
@@ -7717,6 +7719,10 @@ fn validate_short_rank_response(r: &mut CatalogShortRankResponse) -> Result<(), 
             || c.boards.len() > SHORT_RANK_SELECTOR_LIMIT
         {
             return Err(protocol("catalog.short_rank.content"));
+        }
+        total_boards = total_boards.saturating_add(c.boards.len());
+        if total_boards > SHORT_RANK_TOTAL_BOARD_LIMIT {
+            return Err(protocol("catalog.short_rank.aggregate_board_limit"));
         }
         for b in &c.boards {
             if !valid_short_rank_selector(&b.id)
@@ -8404,6 +8410,47 @@ mod discover_tests {
                 .parse_discover_cell_change_response(200, &serde_json::to_vec(&too_many_books)?)
                 .is_err()
         );
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod short_rank_limit_tests {
+    use super::V103CatalogProtocol;
+    use serde_json::{Value, json};
+
+    #[test]
+    fn accepts_thirty_one_rank_boards_across_six_realistic_categories()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut body: Value = serde_json::from_slice(include_bytes!(
+            "../../../fixtures/m3/short_rank_work_response.json"
+        ))?;
+        let board_counts = [9usize, 2, 5, 7, 7, 1];
+        let groups = board_counts
+            .iter()
+            .enumerate()
+            .map(|(group, count)| {
+                json!({
+                    "selector_item_id": format!("content_{group}"),
+                    "show_name": format!("Category {group}"),
+                    "is_selected": group == 0,
+                    "sub_cell_selector": {
+                        "outer_row": {
+                            "items": (0..*count).map(|board| json!({
+                                "selector_item_id": format!("board_{group}_{board}"),
+                                "show_name": format!("Board {group}/{board}"),
+                                "is_selected": board == 0
+                            })).collect::<Vec<_>>()
+                        }
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
+        body["data"]["cell_view"]["cell_selector"]["outer_row"]["items"] = json!(groups);
+        let response = V103CatalogProtocol::default()
+            .parse_short_rank_response(200, &serde_json::to_vec(&body)?)?;
+        assert_eq!(response.contents.len(), 6);
+        assert_eq!(response.contents.iter().map(|group| group.boards.len()).sum::<usize>(), 31);
         Ok(())
     }
 }
