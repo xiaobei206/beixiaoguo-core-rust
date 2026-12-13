@@ -294,15 +294,19 @@ impl CencMp4Index {
         };
         for sample in &self.samples {
             summary.max_sample_size = summary.max_sample_size.max(sample.size);
-            summary.max_subsamples_per_sample = summary.max_subsamples_per_sample
+            summary.max_subsamples_per_sample = summary
+                .max_subsamples_per_sample
                 .max(sample.encryption.subsamples.len());
             if sample.encryption.subsamples.is_empty() {
                 summary.encrypted_bytes = summary.encrypted_bytes.saturating_add(sample.size);
             } else {
                 for part in &sample.encryption.subsamples {
                     summary.subsample_count = summary.subsample_count.saturating_add(1);
-                    summary.clear_bytes = summary.clear_bytes.saturating_add(u64::from(part.clear_bytes));
-                    summary.encrypted_bytes = summary.encrypted_bytes
+                    summary.clear_bytes = summary
+                        .clear_bytes
+                        .saturating_add(u64::from(part.clear_bytes));
+                    summary.encrypted_bytes = summary
+                        .encrypted_bytes
                         .saturating_add(u64::from(part.encrypted_bytes));
                 }
             }
@@ -2761,7 +2765,8 @@ mod tests {
     }
 
     #[test]
-    fn hevc_nal_length_prefix_remains_clear_across_64k_reads() -> Result<(), Box<dyn std::error::Error>> {
+    fn hevc_nal_length_prefix_remains_clear_across_64k_reads()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut plaintext = vec![0x5a; 128 * 1024 + 97];
         let nal_length = u32::try_from(plaintext.len() - 4)?;
         plaintext[..4].copy_from_slice(&nal_length.to_be_bytes());
@@ -2773,13 +2778,8 @@ mod tests {
             }],
         };
         let mut ciphertext = plaintext.clone();
-        CencCipher::new(&KEY, &IV)?
-            .apply_at_iso23001_7(0, &mut ciphertext[4..])?;
-        let file = progressive_file_with_entry(
-            &ciphertext,
-            &encryption,
-            hevc_visual_entry(true),
-        );
+        CencCipher::new(&KEY, &IV)?.apply_at_iso23001_7(0, &mut ciphertext[4..])?;
+        let file = progressive_file_with_entry(&ciphertext, &encryption, hevc_visual_entry(true));
         let index = Arc::new(CencMp4Index::build(Cursor::new(file.clone()))?);
         let mut reader = CencMp4Reader::from_index(Cursor::new(file.clone()), index, &KEY);
         let mut actual = Vec::with_capacity(file.len());
