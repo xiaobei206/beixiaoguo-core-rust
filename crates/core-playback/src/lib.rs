@@ -1767,7 +1767,7 @@ mod tests {
         let canonical = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
         let expected = super::decode_standard_base64(canonical)?;
         let alternate_padding = format!("{}R==", &canonical[..canonical.len() - 3]);
-        let embedded_newline = format!("{}\\n{}", &canonical[..12], &canonical[12..]);
+        let embedded_newline = format!("{}\n{}", &canonical[..12], &canonical[12..]);
         for (index, variant) in [alternate_padding, embedded_newline].iter().enumerate() {
             let decoded = super::decode_standard_base64(variant).unwrap_or_else(|error| {
                 panic!("Go-compatible Base64 variant {index} rejected: {error}");
