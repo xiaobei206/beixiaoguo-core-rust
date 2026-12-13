@@ -1515,7 +1515,7 @@ fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
         .as_bytes()
         .iter()
         .copied()
-        .filter(|byte| *byte != b'\\r' && *byte != b'\\n')
+        .filter(|byte| *byte != b'\r' && *byte != b'\n')
         .collect::<Vec<_>>();
     let bytes = normalized.as_slice();
     if bytes.is_empty() || bytes.len() % 4 != 0 {
@@ -1750,7 +1750,7 @@ mod tests {
         let vectors = [
             "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==",
             "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqR==",
-            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ=\\n=",
+            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ=\n=",
         ];
         for vector in vectors {
             let derived = super::derive_spade_content_key(vector)?;
