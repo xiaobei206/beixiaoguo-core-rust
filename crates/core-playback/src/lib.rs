@@ -1417,7 +1417,11 @@ fn canonical_codec(codec: &str) -> String {
         .collect();
     if value.contains("h264") || value.starts_with("avc") {
         "h264".to_owned()
-    } else if value.contains("h265") || value.contains("hevc") {
+    } else if value.contains("h265")
+        || value.contains("hevc")
+        || value.contains("hvc1")
+        || value.contains("bytevc1")
+    {
         "hevc".to_owned()
     } else if value.contains("bytevc2") || value.contains("bvc2") {
         "bytevc2".to_owned()
@@ -2202,6 +2206,34 @@ mod tests {
             protected.derive_content_key()?.hex(),
             "0123456789abcdef0123456789abcdef"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn bytevc1_stream_matches_android_hevc_capabilities() -> Result<(), Box<dyn std::error::Error>> {
+        let raw = fixture_text()?;
+        let mut candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
+        let stream = candidate.streams.first_mut().ok_or("fixture has no stream")?;
+        stream.codec = "bytevc1".to_owned();
+        stream.definition = "1080p".to_owned();
+
+        let playback = build_playback(candidate, "episode-m4-001", 1_800_000_000)?;
+        let selected = playback.select(&PlaybackOptions {
+            quality: "1080p".to_owned(),
+            capabilities: PlaybackCapabilities {
+                supported_codecs: vec![
+                    "h264".to_owned(),
+                    "hevc".to_owned(),
+                    "av1".to_owned(),
+                    "vp9".to_owned(),
+                ],
+                preferred_codecs: vec!["hevc".to_owned()],
+            },
+        })?;
+        assert_eq!(selected.stream.codec, "bytevc1");
+        assert_eq!(super::canonical_codec("bytevc1"), "hevc");
+        assert_eq!(super::canonical_codec("hvc1"), "hevc");
+        assert_eq!(super::canonical_codec("h265_hvc1"), "hevc");
         Ok(())
     }
 

@@ -6696,17 +6696,17 @@ fn preflight_discover_cells(
                         _ => return Err(protocol("catalog.discover.video_detail")),
                     };
                     if let Some(detail) = detail {
-                        for nested in ["video_detail_list", "video_list"] {
-                            let entries = discover_array_objects(
-                                detail.get(nested),
-                                "catalog.discover.video_nested",
-                            )?;
-                            discover_add_aggregate(
-                                aggregate,
-                                entries.len(),
-                                "catalog.discover.aggregate_video_nested",
-                            )?;
-                        }
+                        // The episode list can contain thousands of entries. Discover cards
+                        // only need its count/first cover; never walk or budget the full list.
+                        let entries = discover_array_objects(
+                            detail.get("video_detail_list"),
+                            "catalog.discover.video_nested",
+                        )?;
+                        discover_add_aggregate(
+                            aggregate,
+                            entries.len(),
+                            "catalog.discover.aggregate_video_nested",
+                        )?;
                     }
                 }
             }
@@ -6777,10 +6777,11 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
         Some(Value::Object(detail)) => Some(detail),
         _ => return Err(protocol("catalog.discover.video_detail")),
     };
-    let detail_video_list = discover_array_objects(
-        detail.and_then(|detail| detail.get("video_list")),
-        "catalog.discover.video_list",
-    )?;
+    let detail_video_list = match detail.and_then(|detail| detail.get("video_list")) {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(entries)) => Some(entries.as_slice()),
+        _ => return Err(protocol("catalog.discover.video_list")),
+    };
     let detail_cards = discover_array_objects(
         detail.and_then(|detail| detail.get("video_detail_list")),
         "catalog.discover.video_cards",
@@ -6798,6 +6799,17 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
         object.get("cover"),
         "catalog.discover.video_cover",
     )?;
+    let cover = if cover.trim().is_empty() {
+        detail_video_list
+            .and_then(|entries| entries.first())
+            .and_then(Value::as_object)
+            .and_then(|episode| episode.get("cover").or_else(|| episode.get("episode_cover")))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    } else {
+        cover
+    };
     let intro = strict_optional_text(
         detail.and_then(|detail| detail.get("series_intro")),
         "catalog.discover.video_intro",
@@ -6807,7 +6819,7 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
     let detail_count = discover_wire_integer(detail.and_then(|detail| detail.get("episode_cnt")))?;
     let mut episode_count = detail_count;
     if episode_count == 0 {
-        episode_count = i64::try_from(detail_video_list.len())
+        episode_count = i64::try_from(detail_video_list.map(|entries| entries.len()).unwrap_or_default())
             .map_err(|_| protocol("catalog.discover.integer"))?;
     }
     if episode_count == 0 {
@@ -8269,6 +8281,55 @@ mod discover_tests {
                 &channel.name,
             )
             .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn discover_card_skips_a_thousand_episode_video_list() -> Result<(), Box<dyn std::error::Error>> {
+        let protocol = V103CatalogProtocol::default();
+        let channel = protocol.resolve_discover_channel("推荐")?;
+        let episodes = (0..1_000)
+            .map(|index| {
+                serde_json::json!({
+                    "video_id": format!("episode-{index}"),
+                    "cover": format!("https://media.example.invalid/episode-{index}.jpg")
+                })
+            })
+            .collect::<Vec<_>>();
+        let body = serde_json::json!({
+            "code": 0,
+            "data": {
+                "tab_item": [{
+                    "tab_type": 16,
+                    "has_more": false,
+                    "cell_data": [{
+                        "video_data": [{
+                            "series_id_str": "7703596559572667454",
+                            "video_detail": {
+                                "series_title": "灵葫仙缘：凡夫问道",
+                                "series_intro": "bounded discover fixture",
+                                "series_cover": "",
+                                "episode_cnt": 1_000,
+                                "video_list": episodes
+                            }
+                        }]
+                    }]
+                }]
+            }
+        });
+
+        let parsed = protocol.parse_discover_tab_response(
+            200,
+            &serde_json::to_vec(&body)?,
+            &channel,
+        )?;
+        assert_eq!(parsed.items.len(), 1);
+        assert_eq!(parsed.items[0].id, "7703596559572667454");
+        assert_eq!(parsed.items[0].episode_count, 1_000);
+        assert_eq!(
+            parsed.items[0].cover_url,
+            "https://media.example.invalid/episode-0.jpg"
         );
         Ok(())
     }

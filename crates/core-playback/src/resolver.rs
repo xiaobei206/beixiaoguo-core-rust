@@ -377,6 +377,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
         let mut multi_endpoint_unavailable = false;
         let mut identity_refreshed = false;
         let mut last_failure = failure(PlaybackFailureKind::NoCompatibleStream, None, "resolve", 0);
+        let mut selection_failure = None;
 
         for route in PlaybackRoute::ORDER {
             if cancellation.is_cancelled() {
@@ -636,12 +637,16 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
                         return result;
                     }
                     Err(_) => {
-                        last_failure = failure(
+                        let selected_failure = failure(
                             PlaybackFailureKind::NoCompatibleStream,
                             Some(route),
                             "select",
                             0,
                         );
+                        if selection_failure.is_none() {
+                            selection_failure = Some(selected_failure.clone());
+                        }
+                        last_failure = selected_failure;
                         result.resolution.diagnostics.attempts.push(attempt_record(
                             route,
                             0,
@@ -705,7 +710,7 @@ impl<'a, P: PlaybackProfile> PlaybackResolver<'a, P> {
         }
 
         self.finish(&mut result, used_at_start);
-        result.failure = Some(last_failure);
+        result.failure = Some(prefer_selection_failure(last_failure, selection_failure));
         result
     }
 
@@ -1493,6 +1498,21 @@ fn failure(
         route,
         stage: stage.to_owned(),
         http_status,
+    }
+}
+
+fn prefer_selection_failure(
+    last_failure: PlaybackResolveFailure,
+    selection_failure: Option<PlaybackResolveFailure>,
+) -> PlaybackResolveFailure {
+    match selection_failure {
+        Some(selected)
+            if last_failure.kind == PlaybackFailureKind::Signature
+                && selected.kind == PlaybackFailureKind::NoCompatibleStream =>
+        {
+            selected
+        }
+        _ => last_failure,
     }
 }
 
@@ -2324,4 +2344,24 @@ mod tests {
         assert_eq!(result.resolution.diagnostics.requests, 1);
         Ok(())
     }
+    #[test]
+    fn legacy_signature_does_not_hide_modern_route_selection_failure() {
+        let selected = super::PlaybackResolveFailure {
+            kind: crate::PlaybackFailureKind::NoCompatibleStream,
+            route: Some(PlaybackRoute::VideoTab),
+            stage: "select".to_owned(),
+            http_status: 0,
+        };
+        let legacy = super::PlaybackResolveFailure {
+            kind: crate::PlaybackFailureKind::Signature,
+            route: Some(PlaybackRoute::Legacy),
+            stage: "build".to_owned(),
+            http_status: 0,
+        };
+        assert_eq!(
+            super::prefer_selection_failure(legacy, Some(selected.clone())),
+            selected
+        );
+    }
+
 }
