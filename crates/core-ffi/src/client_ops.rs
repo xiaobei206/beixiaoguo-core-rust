@@ -1918,15 +1918,24 @@ impl Client {
                     }));
                     continue;
                 }
-                let key = match stream
-                    .derive_content_key()
-                    .and_then(|derived| derived.aes128_key())
-                {
-                    Ok(key) => key,
-                    Err(error) => {
+                let derived = match stream.derive_content_key_diagnostic() {
+                    Ok(derived) => derived,
+                    Err(reason) => {
                         cenc_key_failures.push(json!({
                             "definition": stream.definition,
-                            "reason": error.to_string()
+                            "reason": reason,
+                            "spade_a_chars": stream.key_material_encoded_len()
+                        }));
+                        continue;
+                    }
+                };
+                let key = match derived.aes128_key() {
+                    Ok(key) => key,
+                    Err(_) => {
+                        cenc_key_failures.push(json!({
+                            "definition": stream.definition,
+                            "reason": "derived_hex_len_not_32",
+                            "derived_hex_chars": derived.hex_len()
                         }));
                         continue;
                     }
