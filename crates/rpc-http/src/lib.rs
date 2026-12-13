@@ -10,8 +10,9 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::sync_channel;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -25,6 +26,8 @@ const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_BODY_BYTES: usize = 256 * 1024;
 const MAX_IO_CHUNK_BYTES: usize = 64 * 1024;
 const MAX_HEADER_COUNT: usize = 64;
+const CONNECTION_WORKER_COUNT: usize = 4;
+const CONNECTION_QUEUE_CAPACITY: usize = 16;
 
 pub trait ReadSeek: Read + Seek {}
 impl<T: Read + Seek> ReadSeek for T {}
@@ -257,12 +260,40 @@ impl RpcServer {
         let listener = self.listener.try_clone()?;
         let bind_address = listener.local_addr()?;
         let capability = self.capability;
-        let mut workers: Vec<(JoinHandle<()>, OperationContext, TcpStream)> = Vec::new();
+        type ConnectionTask = Box<dyn FnOnce() + Send + 'static>;
+        let (task_sender, task_receiver) =
+            sync_channel::<ConnectionTask>(CONNECTION_QUEUE_CAPACITY);
+        let task_receiver = Arc::new(Mutex::new(task_receiver));
+        let mut pool_workers: Vec<JoinHandle<()>> =
+            Vec::with_capacity(CONNECTION_WORKER_COUNT);
+        let active_connections = Arc::new(Mutex::new(
+            std::collections::HashMap::<u64, (OperationContext, TcpStream)>::new(),
+        ));
+        let next_connection_id = AtomicU64::new(1);
         let mut worker_failed = false;
         let mut accept_error: Option<io::Error> = None;
 
+        for index in 0..CONNECTION_WORKER_COUNT {
+            let receiver = Arc::clone(&task_receiver);
+            let handle = thread::Builder::new()
+                .name(format!("bxg-rpc-worker-{index}"))
+                .spawn(move || loop {
+                    let received = {
+                        let guard = match receiver.lock() {
+                            Ok(guard) => guard,
+                            Err(poisoned) => poisoned.into_inner(),
+                        };
+                        guard.recv()
+                    };
+                    match received {
+                        Ok(task) => task(),
+                        Err(_) => break,
+                    }
+                })?;
+            pool_workers.push(handle);
+        }
+
         while !stop.load(Ordering::Acquire) {
-            reap_workers(&mut workers, &mut worker_failed);
             match listener.accept() {
                 Ok((mut stream, _peer)) => {
                     if stream.set_nonblocking(false).is_err() {
@@ -283,30 +314,40 @@ impl RpcServer {
                             let options = self.options.clone();
                             let source = Arc::clone(&media_source);
                             let runtime_worker = runtime.clone();
-                            let result = thread::Builder::new()
-                                .name("bxg-rpc-connection".to_owned())
-                                .spawn(move || {
-                                    let _lease = lease;
-                                    let _ = stream.set_read_timeout(Some(options.read_timeout));
-                                    let _ = stream.set_write_timeout(Some(options.write_timeout));
-                                    let _ = handle_connection(
-                                        stream,
-                                        context,
-                                        source,
-                                        options,
-                                        runtime_worker,
-                                        capability,
-                                        bind_address,
-                                    );
-                                });
-                            match result {
-                                Ok(handle) => {
-                                    workers.push((handle, worker_context, shutdown_stream))
-                                }
-                                Err(_) => {
-                                    // The failed spawn drops the captured lease,
-                                    // returning the operation slot immediately.
-                                }
+                            let connection_id = next_connection_id.fetch_add(1, Ordering::Relaxed);
+                            {
+                                let mut active = match active_connections.lock() {
+                                    Ok(active) => active,
+                                    Err(poisoned) => poisoned.into_inner(),
+                                };
+                                active.insert(connection_id, (worker_context, shutdown_stream));
+                            }
+                            let active_for_task = Arc::clone(&active_connections);
+                            let task: ConnectionTask = Box::new(move || {
+                                let _lease = lease;
+                                let _ = stream.set_read_timeout(Some(options.read_timeout));
+                                let _ = stream.set_write_timeout(Some(options.write_timeout));
+                                let _ = handle_connection(
+                                    stream,
+                                    context,
+                                    source,
+                                    options,
+                                    runtime_worker,
+                                    capability,
+                                    bind_address,
+                                );
+                                let mut active = match active_for_task.lock() {
+                                    Ok(active) => active,
+                                    Err(poisoned) => poisoned.into_inner(),
+                                };
+                                active.remove(&connection_id);
+                            });
+                            if task_sender.send(task).is_err() {
+                                let mut active = match active_connections.lock() {
+                                    Ok(active) => active,
+                                    Err(poisoned) => poisoned.into_inner(),
+                                };
+                                active.remove(&connection_id);
                             }
                         }
                         Err(RuntimeError::Saturated | RuntimeError::Closed) => {
@@ -328,11 +369,18 @@ impl RpcServer {
             }
         }
 
-        for (_, context, socket) in &workers {
-            context.cancel();
-            let _ = socket.shutdown(Shutdown::Both);
+        {
+            let active = match active_connections.lock() {
+                Ok(active) => active,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            for (context, socket) in active.values() {
+                context.cancel();
+                let _ = socket.shutdown(Shutdown::Both);
+            }
         }
-        for (handle, _, _) in workers {
+        drop(task_sender);
+        for handle in pool_workers {
             if handle.join().is_err() {
                 worker_failed = true;
             }
@@ -962,22 +1010,6 @@ fn write_response_head(
     Ok(())
 }
 
-fn reap_workers(
-    workers: &mut Vec<(JoinHandle<()>, OperationContext, TcpStream)>,
-    worker_failed: &mut bool,
-) {
-    let mut index = 0;
-    while index < workers.len() {
-        if workers[index].0.is_finished() {
-            let (handle, _, _) = workers.swap_remove(index);
-            if handle.join().is_err() {
-                *worker_failed = true;
-            }
-        } else {
-            index += 1;
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {
