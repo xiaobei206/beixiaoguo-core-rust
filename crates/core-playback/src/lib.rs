@@ -1772,7 +1772,10 @@ mod tests {
             let decoded = super::decode_standard_base64(variant).unwrap_or_else(|error| {
                 panic!("Go-compatible Base64 variant {index} rejected: {error}");
             });
-            assert_eq!(decoded, expected, "Base64 variant {index} changed decoded bytes");
+            assert_eq!(
+                decoded, expected,
+                "Base64 variant {index} changed decoded bytes"
+            );
         }
         Ok(())
     }
