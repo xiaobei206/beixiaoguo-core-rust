@@ -1981,7 +1981,7 @@ fn read_u64(bytes: &[u8]) -> Result<u64, MediaError> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::CencMp4Reader;
+    use super::{CencMp4Index, CencMp4Reader};
     use crate::mp4_cenc::{SampleEncryptionEntry, SubsampleEncryption};
     use crate::{AES_BLOCK_BYTES, CencCipher};
     use std::io::{Cursor, Read, Seek, SeekFrom};
@@ -2760,3 +2760,45 @@ mod tests {
         Ok(())
     }
 }
+
+    #[test]
+    fn hevc_nal_length_prefix_remains_clear_across_64k_reads()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut plaintext = vec![0x5a; 128 * 1024 + 97];
+        let nal_length = u32::try_from(plaintext.len() - 4)?;
+        plaintext[..4].copy_from_slice(&nal_length.to_be_bytes());
+        let encryption = SampleEncryptionEntry {
+            iv: IV.to_vec(),
+            subsamples: vec![SubsampleEncryption {
+                clear_bytes: 4,
+                encrypted_bytes: u32::try_from(plaintext.len() - 4)?,
+            }],
+        };
+        let mut ciphertext = plaintext.clone();
+        CencCipher::new(&KEY, &IV)?
+            .apply_at_iso23001_7(0, &mut ciphertext[4..])?;
+        let file = progressive_file_with_entry(
+            &ciphertext,
+            &encryption,
+            hevc_visual_entry(true),
+        );
+        let index = Arc::new(CencMp4Index::build(Cursor::new(file.clone()))?);
+        let mut reader = CencMp4Reader::from_index(Cursor::new(file.clone()), index, &KEY);
+        let mut actual = Vec::with_capacity(file.len());
+        let mut chunk = [0u8; 64 * 1024];
+        loop {
+            let count = reader.read(&mut chunk)?;
+            if count == 0 {
+                break;
+            }
+            actual.extend_from_slice(&chunk[..count]);
+        }
+        assert_eq!(actual.len(), file.len());
+        let sample_start = file.len() - plaintext.len();
+        assert_eq!(&actual[sample_start..], plaintext.as_slice());
+        assert_eq!(
+            &actual[sample_start..sample_start + 4],
+            &nal_length.to_be_bytes()
+        );
+        Ok(())
+    }

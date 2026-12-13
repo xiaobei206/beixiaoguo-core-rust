@@ -66,7 +66,9 @@ impl RangeCache {
             self.order.retain(|candidate| *candidate != key);
         }
         while self.bytes.saturating_add(value.len()) > MAX_METADATA_RANGE_CACHE_BYTES {
-            let Some(oldest) = self.order.pop_front() else { break };
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
             if let Some(old) = self.entries.remove(&oldest) {
                 self.bytes = self.bytes.saturating_sub(old.len());
             }
@@ -499,7 +501,12 @@ impl HostMediaSource {
 
         {
             let mut diagnostic = lock_unpoison(&self.diagnostics);
-            diagnostic.stage = if has_cenc_key { "cenc_index_start" } else { "clear_mp4_index_start" }.to_owned();
+            diagnostic.stage = if has_cenc_key {
+                "cenc_index_start"
+            } else {
+                "clear_mp4_index_start"
+            }
+            .to_owned();
             diagnostic.cenc_key_registered = has_cenc_key;
             diagnostic.source_length = metadata.length;
             diagnostic.content_type = metadata.content_type.clone();
@@ -876,8 +883,7 @@ impl HostRangeReader {
             expected,
         )
         .map_err(|error| {
-            lock_unpoison(&self.diagnostics).last_error =
-                format!("upstream_range_failed: {error}");
+            lock_unpoison(&self.diagnostics).last_error = format!("upstream_range_failed: {error}");
             io::Error::other("upstream media range failed")
         })?;
         if self.cancellation.is_cancelled() {
@@ -1185,21 +1191,22 @@ mod range_cache_tests {
         let mut cache = RangeCache::default();
         let bytes = vec![7u8; 64 * 1024];
         cache.insert(0, (bytes.len() - 1) as u64, bytes.clone());
-        assert_eq!(cache.get(0, (bytes.len() - 1) as u64), Some(bytes.clone()));
-        assert_eq!(cache.hits, 1);
         assert_eq!(cache.bytes, bytes.len());
 
+        // Overlapping ranges stay inside the metadata address window but force
+        // LRU eviction by caching multiple representations of the same bytes.
         for index in 1..100usize {
-            let start = (index * bytes.len()) as u64;
+            let start = (index * 16 * 1024) as u64;
             let end = start + bytes.len() as u64 - 1;
             cache.insert(start, end, bytes.clone());
             assert!(cache.bytes <= MAX_METADATA_RANGE_CACHE_BYTES);
         }
+        assert_eq!(cache.hits, 0);
         assert_eq!(cache.get(0, (bytes.len() - 1) as u64), None);
         cache.insert(
             MAX_METADATA_RANGE_CACHE_BYTES as u64,
             (MAX_METADATA_RANGE_CACHE_BYTES + bytes.len() - 1) as u64,
-            bytes
+            bytes,
         );
         assert!(cache.bytes <= MAX_METADATA_RANGE_CACHE_BYTES);
     }

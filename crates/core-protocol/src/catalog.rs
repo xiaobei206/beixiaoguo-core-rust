@@ -8450,7 +8450,14 @@ mod short_rank_limit_tests {
         let response = V103CatalogProtocol::default()
             .parse_short_rank_response(200, &serde_json::to_vec(&body)?)?;
         assert_eq!(response.contents.len(), 6);
-        assert_eq!(response.contents.iter().map(|group| group.boards.len()).sum::<usize>(), 31);
+        assert_eq!(
+            response
+                .contents
+                .iter()
+                .map(|group| group.boards.len())
+                .sum::<usize>(),
+            31
+        );
         Ok(())
     }
 }
