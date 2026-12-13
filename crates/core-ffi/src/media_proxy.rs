@@ -45,7 +45,8 @@ impl RangeCache {
     /// Copies all cached bytes that overlap the requested interval. Missing bytes
     /// are marked false so the caller can fetch only the uncovered gaps.
     fn get_overlapping(&mut self, start: u64, end: u64) -> (Vec<u8>, Vec<bool>) {
-        let length = usize::try_from(end.saturating_sub(start).saturating_add(1)).unwrap_or_default();
+        let length =
+            usize::try_from(end.saturating_sub(start).saturating_add(1)).unwrap_or_default();
         let mut output = vec![0u8; length];
         let mut covered = vec![false; length];
         let keys = self.order.iter().copied().collect::<Vec<_>>();
@@ -599,7 +600,11 @@ impl HostMediaSource {
             }
             let mut diagnostic = lock_unpoison(&self.diagnostics);
             diagnostic.stage = "mp4_index_length_mismatch".to_owned();
-            diagnostic.last_error = format!("index_length={} metadata_length={}", index.len(), metadata.length);
+            diagnostic.last_error = format!(
+                "index_length={} metadata_length={}",
+                index.len(),
+                metadata.length
+            );
             return Err(RpcError::InvalidRequest);
         }
         if !has_cenc_key && (index.has_encrypted_samples() || index.has_protected_tracks()) {
@@ -707,7 +712,8 @@ impl MediaSource for HostMediaSource {
             (None, None) if is_mp4 => {
                 let mut diagnostic = lock_unpoison(&self.diagnostics);
                 diagnostic.stage = "mp4_index_missing".to_owned();
-                diagnostic.last_error = "refusing_raw_mp4_stream_without_a_validated_index".to_owned();
+                diagnostic.last_error =
+                    "refusing_raw_mp4_stream_without_a_validated_index".to_owned();
                 return Err(RpcError::InvalidRequest);
             }
             (None, None) => (
@@ -993,7 +999,8 @@ impl HostRangeReader {
             ));
         }
         if response.body.len() != expected {
-            lock_unpoison(&self.diagnostics).last_error = "upstream media range length mismatch".to_owned();
+            lock_unpoison(&self.diagnostics).last_error =
+                "upstream media range length mismatch".to_owned();
             return Err(io::Error::other("upstream media range length mismatch"));
         }
         match response.status {
@@ -1004,7 +1011,8 @@ impl HostRangeReader {
                 )
                 .map_err(|_| io::Error::other("invalid upstream Content-Range"))?;
                 if actual != (start, end, self.length) {
-                    lock_unpoison(&self.diagnostics).last_error = "upstream Content-Range mismatch".to_owned();
+                    lock_unpoison(&self.diagnostics).last_error =
+                        "upstream Content-Range mismatch".to_owned();
                     return Err(io::Error::other("upstream Content-Range mismatch"));
                 }
             }
@@ -1012,7 +1020,8 @@ impl HostRangeReader {
                 && end + 1 == self.length
                 && response.body.len() as u64 == self.length => {}
             _ => {
-                lock_unpoison(&self.diagnostics).last_error = "upstream did not honor byte range".to_owned();
+                lock_unpoison(&self.diagnostics).last_error =
+                    "upstream did not honor byte range".to_owned();
                 return Err(io::Error::other("upstream did not honor byte range"));
             }
         }
@@ -1020,14 +1029,17 @@ impl HostRangeReader {
             .map_err(|_| io::Error::other("invalid upstream Content-Length"))?
         {
             if declared.trim().parse::<usize>().ok() != Some(expected) {
-                lock_unpoison(&self.diagnostics).last_error = "upstream Content-Length mismatch".to_owned();
+                lock_unpoison(&self.diagnostics).last_error =
+                    "upstream Content-Length mismatch".to_owned();
                 return Err(io::Error::other("upstream Content-Length mismatch"));
             }
         }
         {
             let mut diagnostic = lock_unpoison(&self.diagnostics);
             diagnostic.stage = "range_received".to_owned();
-            diagnostic.clear_bytes = diagnostic.clear_bytes.saturating_add(response.body.len() as u64);
+            diagnostic.clear_bytes = diagnostic
+                .clear_bytes
+                .saturating_add(response.body.len() as u64);
         }
         Ok(response.body)
     }
