@@ -2759,10 +2759,9 @@ mod tests {
         assert!(!output.windows(4).any(|window| window == b"sinf"));
         Ok(())
     }
-}
 
     #[test]
-    fn hevc_nal_length_prefix_remains_clear_across_64k_reads()
+    fn hevc_nal_length_prefix_remains_clear_across_64k_reads() -> Result<(), Box<dyn std::error::Error>> {
     -> Result<(), Box<dyn std::error::Error>> {
         let mut plaintext = vec![0x5a; 128 * 1024 + 97];
         let nal_length = u32::try_from(plaintext.len() - 4)?;
@@ -2802,3 +2801,4 @@ mod tests {
         );
         Ok(())
     }
+}
