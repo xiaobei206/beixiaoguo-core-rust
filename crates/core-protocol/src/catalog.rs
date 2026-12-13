@@ -6803,7 +6803,11 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
         detail_video_list
             .and_then(|entries| entries.first())
             .and_then(Value::as_object)
-            .and_then(|episode| episode.get("cover").or_else(|| episode.get("episode_cover")))
+            .and_then(|episode| {
+                episode
+                    .get("cover")
+                    .or_else(|| episode.get("episode_cover"))
+            })
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
@@ -6819,8 +6823,12 @@ fn append_discover_video(video: &Value, output: &mut Vec<CatalogItem>) -> Result
     let detail_count = discover_wire_integer(detail.and_then(|detail| detail.get("episode_cnt")))?;
     let mut episode_count = detail_count;
     if episode_count == 0 {
-        episode_count = i64::try_from(detail_video_list.map(|entries| entries.len()).unwrap_or_default())
-            .map_err(|_| protocol("catalog.discover.integer"))?;
+        episode_count = i64::try_from(
+            detail_video_list
+                .map(|entries| entries.len())
+                .unwrap_or_default(),
+        )
+        .map_err(|_| protocol("catalog.discover.integer"))?;
     }
     if episode_count == 0 {
         episode_count = discover_wire_integer(object.get("episode_cnt"))?;
@@ -8286,7 +8294,8 @@ mod discover_tests {
     }
 
     #[test]
-    fn discover_card_skips_a_thousand_episode_video_list() -> Result<(), Box<dyn std::error::Error>> {
+    fn discover_card_skips_a_thousand_episode_video_list() -> Result<(), Box<dyn std::error::Error>>
+    {
         let protocol = V103CatalogProtocol::default();
         let channel = protocol.resolve_discover_channel("推荐")?;
         let episodes = (0..1_000)
@@ -8319,11 +8328,8 @@ mod discover_tests {
             }
         });
 
-        let parsed = protocol.parse_discover_tab_response(
-            200,
-            &serde_json::to_vec(&body)?,
-            &channel,
-        )?;
+        let parsed =
+            protocol.parse_discover_tab_response(200, &serde_json::to_vec(&body)?, &channel)?;
         assert_eq!(parsed.items.len(), 1);
         assert_eq!(parsed.items[0].id, "7703596559572667454");
         assert_eq!(parsed.items[0].episode_count, 1_000);

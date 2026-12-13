@@ -2210,10 +2210,14 @@ mod tests {
     }
 
     #[test]
-    fn bytevc1_stream_matches_android_hevc_capabilities() -> Result<(), Box<dyn std::error::Error>> {
+    fn bytevc1_stream_matches_android_hevc_capabilities() -> Result<(), Box<dyn std::error::Error>>
+    {
         let raw = fixture_text()?;
         let mut candidate = parse_v103_playback_response(raw.as_bytes(), "episode-m4-001")?;
-        let stream = candidate.streams.first_mut().ok_or("fixture has no stream")?;
+        let stream = candidate
+            .streams
+            .first_mut()
+            .ok_or("fixture has no stream")?;
         stream.codec = "bytevc1".to_owned();
         stream.definition = "1080p".to_owned();
 
