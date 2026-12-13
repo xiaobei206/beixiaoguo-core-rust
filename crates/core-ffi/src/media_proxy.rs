@@ -3,7 +3,7 @@
 //! The listener is loopback-only, follows no redirects, stores no media on disk,
 //! and returns its bearer capability only to the native caller that starts it.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -17,6 +17,7 @@ use core_runtime::protocol::{
 };
 use core_runtime::{OperationContext, Runtime, RuntimeLimits};
 use rpc_http::{MediaHandle, MediaMetadata, MediaSource, RpcError, RpcServer, RpcServerOptions};
+use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
 const MEDIA_ID: &str = "stream";
@@ -26,6 +27,76 @@ const RANGE_CHUNK_BYTES: usize = 64 * 1024;
 const MAX_HEAD_BODY_BYTES: usize = 4096;
 const MAX_TIMEOUT_MS: u64 = 300_000;
 const MAX_CACHED_CENC_KEYS: usize = 32;
+const MAX_METADATA_RANGE_CACHE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_METADATA_RANGE_CACHE_END: u64 = 2 * 1024 * 1024;
+
+#[derive(Default)]
+struct RangeCache {
+    entries: HashMap<(u64, u64), Vec<u8>>,
+    order: VecDeque<(u64, u64)>,
+    bytes: usize,
+    hits: u64,
+    misses: u64,
+}
+
+impl RangeCache {
+    fn get(&mut self, start: u64, end: u64) -> Option<Vec<u8>> {
+        let key = (start, end);
+        let value = self.entries.get(&key)?.clone();
+        self.order.retain(|candidate| *candidate != key);
+        self.order.push_back(key);
+        self.hits = self.hits.saturating_add(1);
+        Some(value)
+    }
+
+    fn note_miss(&mut self) {
+        self.misses = self.misses.saturating_add(1);
+    }
+
+    fn insert(&mut self, start: u64, end: u64, value: Vec<u8>) {
+        if end >= MAX_METADATA_RANGE_CACHE_END
+            || value.len() > RANGE_CHUNK_BYTES
+            || value.len() > MAX_METADATA_RANGE_CACHE_BYTES
+        {
+            return;
+        }
+        let key = (start, end);
+        if let Some(old) = self.entries.remove(&key) {
+            self.bytes = self.bytes.saturating_sub(old.len());
+            self.order.retain(|candidate| *candidate != key);
+        }
+        while self.bytes.saturating_add(value.len()) > MAX_METADATA_RANGE_CACHE_BYTES {
+            let Some(oldest) = self.order.pop_front() else { break };
+            if let Some(old) = self.entries.remove(&oldest) {
+                self.bytes = self.bytes.saturating_sub(old.len());
+            }
+        }
+        self.bytes = self.bytes.saturating_add(value.len());
+        self.entries.insert(key, value);
+        self.order.push_back(key);
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct ProxyDiagnosticState {
+    stage: String,
+    last_error: String,
+    source_length: u64,
+    content_type: String,
+    cenc_key_registered: bool,
+    cenc_index_ready: bool,
+    sample_count: usize,
+    subsample_count: usize,
+    clear_bytes: u64,
+    encrypted_bytes: u64,
+    max_sample_size: u64,
+    max_subsamples_per_sample: usize,
+    metadata_patch_count: usize,
+    first_sample_offset: Option<u64>,
+    first_sample_size: Option<u64>,
+    last_range_start: Option<u64>,
+    last_range_end: Option<u64>,
+}
 
 #[derive(Debug)]
 pub(crate) enum MediaProxyError {
@@ -61,6 +132,8 @@ pub(crate) struct MediaProxyInfo {
 pub(crate) struct MediaProxyManager {
     session: Mutex<Option<ProxySession>>,
     cenc_keys: Mutex<VecDeque<CencKeyEntry>>,
+    diagnostics: Arc<Mutex<ProxyDiagnosticState>>,
+    range_cache: Arc<Mutex<RangeCache>>,
 }
 
 struct CencKeyEntry {
@@ -156,6 +229,12 @@ impl MediaProxyManager {
         // Keep the key URL-bound to this playback's primary + backup URLs so a stop/restart
         // can retry the backup without silently feeding ciphertext through the raw reader.
         let cenc_key = self.resolve_cenc_key(upstream_url);
+        *lock_unpoison(&self.diagnostics) = ProxyDiagnosticState {
+            stage: "proxy_start".to_owned(),
+            cenc_key_registered: cenc_key.is_some(),
+            ..ProxyDiagnosticState::default()
+        };
+        *lock_unpoison(&self.range_cache) = RangeCache::default();
 
         let address: SocketAddr = "127.0.0.1:0"
             .parse()
@@ -183,6 +262,8 @@ impl MediaProxyManager {
             cenc_key,
             init_lock: Mutex::new(()),
             cached: Mutex::new(None),
+            diagnostics: Arc::clone(&self.diagnostics),
+            range_cache: Arc::clone(&self.range_cache),
         });
         let worker = thread::Builder::new()
             .name("bxg-media-proxy".to_owned())
@@ -215,6 +296,37 @@ impl MediaProxyManager {
             // cannot violate the outer client's close deadline.
         }
         true
+    }
+
+    pub(crate) fn diagnostics_json(&self) -> Value {
+        let diagnostic = lock_unpoison(&self.diagnostics).clone();
+        let cache = lock_unpoison(&self.range_cache);
+        json!({
+            "stage": diagnostic.stage,
+            "last_error": diagnostic.last_error,
+            "source_length_bytes": diagnostic.source_length,
+            "content_type": diagnostic.content_type,
+            "cenc_key_registered": diagnostic.cenc_key_registered,
+            "cenc_index_ready": diagnostic.cenc_index_ready,
+            "sample_count": diagnostic.sample_count,
+            "subsample_count": diagnostic.subsample_count,
+            "clear_bytes": diagnostic.clear_bytes,
+            "encrypted_bytes": diagnostic.encrypted_bytes,
+            "max_sample_size": diagnostic.max_sample_size,
+            "max_subsamples_per_sample": diagnostic.max_subsamples_per_sample,
+            "metadata_patch_count": diagnostic.metadata_patch_count,
+            "first_sample_offset": diagnostic.first_sample_offset,
+            "first_sample_size": diagnostic.first_sample_size,
+            "last_range_start": diagnostic.last_range_start,
+            "last_range_end": diagnostic.last_range_end,
+            "range_cache": {
+                "hits": cache.hits,
+                "misses": cache.misses,
+                "cached_bytes": cache.bytes,
+                "entry_count": cache.entries.len(),
+                "limit_bytes": MAX_METADATA_RANGE_CACHE_BYTES
+            }
+        })
     }
 
     pub(crate) fn is_active(&self) -> bool {
@@ -261,6 +373,8 @@ struct HostMediaSource {
     cenc_key: Option<Zeroizing<[u8; 16]>>,
     init_lock: Mutex<()>,
     cached: Mutex<Option<CachedMediaMetadata>>,
+    diagnostics: Arc<Mutex<ProxyDiagnosticState>>,
+    range_cache: Arc<Mutex<RangeCache>>,
 }
 
 fn is_mp4_media(metadata: &CachedMediaMetadata) -> bool {
@@ -353,6 +467,13 @@ impl HostMediaSource {
             cenc_index: None,
             index_probed: false,
         };
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "metadata_ready".to_owned();
+            diagnostic.source_length = result.length;
+            diagnostic.content_type = result.content_type.clone();
+            diagnostic.last_error.clear();
+        }
         *lock_unpoison(&self.cached) = Some(result.clone());
         Ok(result)
     }
@@ -376,6 +497,14 @@ impl HostMediaSource {
             return Ok(metadata);
         }
 
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = if has_cenc_key { "cenc_index_start" } else { "clear_mp4_index_start" }.to_owned();
+            diagnostic.cenc_key_registered = has_cenc_key;
+            diagnostic.source_length = metadata.length;
+            diagnostic.content_type = metadata.content_type.clone();
+            diagnostic.last_error.clear();
+        }
         let probe_reader = HostRangeReader {
             transport: Arc::clone(&self.transport),
             upstream_url: metadata.resolved_url.clone(),
@@ -383,6 +512,8 @@ impl HostMediaSource {
             cancellation: context.cancellation_token().clone(),
             length: metadata.length,
             position: 0,
+            range_cache: Arc::clone(&self.range_cache),
+            diagnostics: Arc::clone(&self.diagnostics),
         };
         let built = if has_cenc_key {
             CencMp4Index::build(probe_reader)
@@ -391,15 +522,30 @@ impl HostMediaSource {
         };
         let index = match built {
             Ok(index) => Arc::new(index),
-            Err(_) if !has_cenc_key => {
+            Err(error) if !has_cenc_key => {
+                let mut diagnostic = lock_unpoison(&self.diagnostics);
+                diagnostic.stage = "clear_mp4_index_skipped".to_owned();
+                diagnostic.last_error = error.to_string();
                 metadata.index_probed = true;
                 *lock_unpoison(&self.cached) = Some(metadata.clone());
                 return Ok(metadata);
             }
-            Err(_) => return Err(RpcError::InvalidRequest),
+            Err(error) => {
+                let mut diagnostic = lock_unpoison(&self.diagnostics);
+                diagnostic.stage = "cenc_index_failed".to_owned();
+                diagnostic.last_error = error.to_string();
+                return Err(RpcError::InvalidRequest);
+            }
         };
         if index.len() != metadata.length {
             if has_cenc_key {
+                let mut diagnostic = lock_unpoison(&self.diagnostics);
+                diagnostic.stage = "cenc_index_length_mismatch".to_owned();
+                diagnostic.last_error = format!(
+                    "index_length={} metadata_length={}",
+                    index.len(),
+                    metadata.length
+                );
                 return Err(RpcError::InvalidRequest);
             }
             metadata.index_probed = true;
@@ -410,6 +556,21 @@ impl HostMediaSource {
             metadata.index_probed = true;
             *lock_unpoison(&self.cached) = Some(metadata.clone());
             return Ok(metadata);
+        }
+        let summary = index.diagnostic_summary();
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "cenc_index_ready".to_owned();
+            diagnostic.cenc_index_ready = true;
+            diagnostic.sample_count = summary.sample_count;
+            diagnostic.subsample_count = summary.subsample_count;
+            diagnostic.clear_bytes = summary.clear_bytes;
+            diagnostic.encrypted_bytes = summary.encrypted_bytes;
+            diagnostic.max_sample_size = summary.max_sample_size;
+            diagnostic.max_subsamples_per_sample = summary.max_subsamples_per_sample;
+            diagnostic.metadata_patch_count = summary.metadata_patch_count;
+            diagnostic.first_sample_offset = summary.first_sample_offset;
+            diagnostic.first_sample_size = summary.first_sample_size;
         }
         metadata.cenc_index = Some(index);
         metadata.index_probed = true;
@@ -439,6 +600,12 @@ impl MediaSource for HostMediaSource {
             return Err(RpcError::NotFound);
         }
         let metadata = self.probe_and_index(context)?;
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "stream_open".to_owned();
+            diagnostic.source_length = metadata.length;
+            diagnostic.content_type = metadata.content_type.clone();
+        }
         let range_reader = HostRangeReader {
             transport: Arc::clone(&self.transport),
             upstream_url: metadata.resolved_url.clone(),
@@ -446,6 +613,8 @@ impl MediaSource for HostMediaSource {
             cancellation: context.cancellation_token().clone(),
             length: metadata.length,
             position: 0,
+            range_cache: Arc::clone(&self.range_cache),
+            diagnostics: Arc::clone(&self.diagnostics),
         };
         let (reader, content_type) = match (self.cenc_key.as_ref(), metadata.cenc_index) {
             (Some(key), Some(index)) => {
@@ -660,6 +829,8 @@ struct HostRangeReader {
     cancellation: CancellationToken,
     length: u64,
     position: u64,
+    range_cache: Arc<Mutex<RangeCache>>,
+    diagnostics: Arc<Mutex<ProxyDiagnosticState>>,
 }
 
 impl HostRangeReader {
@@ -678,6 +849,23 @@ impl HostRangeReader {
         }
         let expected = usize::try_from(end - start + 1)
             .map_err(|_| io::Error::other("media range length is invalid"))?;
+        let cacheable = end < MAX_METADATA_RANGE_CACHE_END;
+        if cacheable {
+            if let Some(cached) = lock_unpoison(&self.range_cache).get(start, end) {
+                let mut diagnostic = lock_unpoison(&self.diagnostics);
+                diagnostic.stage = "range_cache_hit".to_owned();
+                diagnostic.last_range_start = Some(start);
+                diagnostic.last_range_end = Some(end);
+                return Ok(cached);
+            }
+            lock_unpoison(&self.range_cache).note_miss();
+        }
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "fetch_range".to_owned();
+            diagnostic.last_range_start = Some(start);
+            diagnostic.last_range_end = Some(end);
+        }
         let (response, _resolved_url) = exchange_following_https_redirects(
             &self.transport,
             &self.upstream_url,
@@ -687,7 +875,11 @@ impl HostRangeReader {
             &self.timeout_ms,
             expected,
         )
-        .map_err(|_| io::Error::other("upstream media range failed"))?;
+        .map_err(|error| {
+            lock_unpoison(&self.diagnostics).last_error =
+                format!("upstream_range_failed: {error}");
+            io::Error::other("upstream media range failed")
+        })?;
         if self.cancellation.is_cancelled() {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
@@ -719,6 +911,16 @@ impl HostRangeReader {
             if declared.trim().parse::<usize>().ok() != Some(expected) {
                 return Err(io::Error::other("upstream Content-Length mismatch"));
             }
+        }
+        if cacheable {
+            lock_unpoison(&self.range_cache).insert(start, end, response.body.clone());
+        }
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "range_fetched".to_owned();
+            diagnostic.last_range_start = Some(start);
+            diagnostic.last_range_end = Some(end);
+            diagnostic.last_error.clear();
         }
         Ok(response.body)
     }
@@ -971,5 +1173,34 @@ mod tests {
         );
         assert!(parse_content_range(Some("bytes 9-10/10")).is_err());
         assert!(parse_content_range(Some("bytes 0-1/*")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod range_cache_tests {
+    use super::{MAX_METADATA_RANGE_CACHE_BYTES, RangeCache};
+
+    #[test]
+    fn metadata_ranges_are_reused_and_cache_remains_bounded() {
+        let mut cache = RangeCache::default();
+        let bytes = vec![7u8; 64 * 1024];
+        cache.insert(0, (bytes.len() - 1) as u64, bytes.clone());
+        assert_eq!(cache.get(0, (bytes.len() - 1) as u64), Some(bytes.clone()));
+        assert_eq!(cache.hits, 1);
+        assert_eq!(cache.bytes, bytes.len());
+
+        for index in 1..100usize {
+            let start = (index * bytes.len()) as u64;
+            let end = start + bytes.len() as u64 - 1;
+            cache.insert(start, end, bytes.clone());
+            assert!(cache.bytes <= MAX_METADATA_RANGE_CACHE_BYTES);
+        }
+        assert_eq!(cache.get(0, (bytes.len() - 1) as u64), None);
+        cache.insert(
+            MAX_METADATA_RANGE_CACHE_BYTES as u64,
+            (MAX_METADATA_RANGE_CACHE_BYTES + bytes.len() - 1) as u64,
+            bytes
+        );
+        assert!(cache.bytes <= MAX_METADATA_RANGE_CACHE_BYTES);
     }
 }

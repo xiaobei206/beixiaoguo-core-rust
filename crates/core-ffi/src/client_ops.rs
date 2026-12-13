@@ -468,7 +468,10 @@ impl Client {
     }
 
     fn media_proxy_status(&self) -> ApiResult<Value> {
-        Ok(json!({ "active": self.media_proxy.is_active() }))
+        Ok(json!({
+            "active": self.media_proxy.is_active(),
+            "diagnostics": self.media_proxy.diagnostics_json()
+        }))
     }
 
     fn require_host(&self) -> ApiResult<std::sync::Arc<CallbackHost>> {
