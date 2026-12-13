@@ -1744,13 +1744,12 @@ mod tests {
         // Live vector from xiaobei206/openhongguo/internal/drm/spade_test.go:
         // episode 7690261304497458201 of series 7690184933037329432.
         let vector = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
-        let derived = super::derive_spade_diagnostic(vector)
-            .unwrap_or_else(|stage| panic!("openhongguo Spade vector failed at stage: {stage}"));
+        let derived = super::derive_spade_diagnostic(vector).map_err(|stage| {
+            std::io::Error::other(format!("openhongguo Spade vector failed at stage: {stage}"))
+        })?;
         assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
         assert_eq!(derived.version(), "1");
-        let key = derived
-            .aes128_key()
-            .unwrap_or_else(|error| panic!("derived live key was not AES-128: {error}"));
+        let key = derived.aes128_key()?;
         assert_eq!(
             &key[..],
             &[
@@ -1769,9 +1768,11 @@ mod tests {
         let alternate_padding = format!("{}R==", &canonical[..canonical.len() - 3]);
         let embedded_newline = format!("{}\n{}", &canonical[..12], &canonical[12..]);
         for (index, variant) in [alternate_padding, embedded_newline].iter().enumerate() {
-            let decoded = super::decode_standard_base64(variant).unwrap_or_else(|error| {
-                panic!("Go-compatible Base64 variant {index} rejected: {error}");
-            });
+            let decoded = super::decode_standard_base64(variant).map_err(|error| {
+                std::io::Error::other(format!(
+                    "Go-compatible Base64 variant {index} rejected: {error}"
+                ))
+            })?;
             assert_eq!(
                 decoded, expected,
                 "Base64 variant {index} changed decoded bytes"
