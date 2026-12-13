@@ -1940,7 +1940,8 @@ impl Client {
                 } else {
                     let expected_urls = source_urls.len();
                     let registered = self.media_proxy.register_cenc_key(source_urls, key);
-                    cenc_registered_url_count = cenc_registered_url_count.saturating_add(registered);
+                    cenc_registered_url_count =
+                        cenc_registered_url_count.saturating_add(registered);
                     if registered != expected_urls {
                         cenc_key_failures.push(json!({
                             "definition": stream.definition,
