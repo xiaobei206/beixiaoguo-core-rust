@@ -1583,10 +1583,12 @@ fn derive_spade_diagnostic(encoded: &str) -> Result<PlaybackDerivedKey, &'static
     if prefix_len == 0 || prefix_len > raw.len() {
         return Err("spade_prefix_length_invalid");
     }
+    // Match the Go expression `len(raw) - marker + 0x2f`: adding
+    // before subtracting is required because marker may exceed raw.len().
     let output_len = raw
         .len()
-        .checked_sub(marker)
-        .and_then(|length| length.checked_add(0x2f))
+        .checked_add(0x2f)
+        .and_then(|length| length.checked_sub(marker))
         .ok_or("spade_output_length_overflow")?;
     if output_len < 2 || 1 + output_len > raw.len() {
         return Err("spade_output_length_invalid");
@@ -1764,13 +1766,13 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let canonical = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
         let expected = super::decode_standard_base64(canonical)?;
-        for variant in [
-            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqR==",
-            "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ=\\n=",
-        ] {
-            let decoded = super::decode_standard_base64(variant)
-                .unwrap_or_else(|error| panic!("Go-compatible Base64 variant rejected: {error}"));
-            assert_eq!(decoded, expected);
+        let alternate_padding = format!("{}R==", &canonical[..canonical.len() - 3]);
+        let embedded_newline = format!("{}\\n{}", &canonical[..12], &canonical[12..]);
+        for (index, variant) in [alternate_padding, embedded_newline].iter().enumerate() {
+            let decoded = super::decode_standard_base64(variant).unwrap_or_else(|error| {
+                panic!("Go-compatible Base64 variant {index} rejected: {error}");
+            });
+            assert_eq!(decoded, expected, "Base64 variant {index} changed decoded bytes");
         }
         Ok(())
     }
