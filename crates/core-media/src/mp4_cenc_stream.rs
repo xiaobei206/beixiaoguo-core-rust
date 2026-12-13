@@ -2762,7 +2762,6 @@ mod tests {
 
     #[test]
     fn hevc_nal_length_prefix_remains_clear_across_64k_reads() -> Result<(), Box<dyn std::error::Error>> {
-    -> Result<(), Box<dyn std::error::Error>> {
         let mut plaintext = vec![0x5a; 128 * 1024 + 97];
         let nal_length = u32::try_from(plaintext.len() - 4)?;
         plaintext[..4].copy_from_slice(&nal_length.to_be_bytes());
