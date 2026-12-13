@@ -1896,41 +1896,82 @@ impl Client {
             None => Value::Null,
         };
 
-        // Register non-selected protected streams first and the selected stream last
-        // so the selected stream stays at the newest position in the bounded LRU cache.
+        // Register protected MP4 keys, but retain bounded diagnostics instead of
+        // swallowing key-derivation or URL-registration failures.
         let selected_stream_url = resolved
             .resolution
             .selection
             .as_ref()
             .map(|selection| selection.stream.url.as_str());
+        let mut cenc_key_failures = Vec::new();
+        let mut cenc_registered_url_count = 0usize;
         if let Some(playback) = resolved.resolution.playback.as_ref() {
             let mut deferred_selected = None;
             for stream in &playback.streams {
-                if !stream.protected || stream.hls || stream.dash {
+                if !stream.protected {
                     continue;
                 }
-                let Ok(key) = stream
+                if stream.hls || stream.dash {
+                    cenc_key_failures.push(json!({
+                        "definition": stream.definition,
+                        "reason": "protected_container_not_supported_by_mp4_proxy"
+                    }));
+                    continue;
+                }
+                let key = match stream
                     .derive_content_key()
                     .and_then(|derived| derived.aes128_key())
-                else {
-                    continue;
+                {
+                    Ok(key) => key,
+                    Err(error) => {
+                        cenc_key_failures.push(json!({
+                            "definition": stream.definition,
+                            "reason": error.to_string()
+                        }));
+                        continue;
+                    }
                 };
                 let mut source_urls = vec![stream.url.clone()];
                 if !stream.backup_url.is_empty() && stream.backup_url != stream.url {
                     source_urls.push(stream.backup_url.clone());
                 }
                 if selected_stream_url == Some(stream.url.as_str()) {
-                    deferred_selected = Some((source_urls, key));
+                    deferred_selected = Some((stream.definition.clone(), source_urls, key));
                 } else {
-                    let _ = self.media_proxy.register_cenc_key(source_urls, key);
+                    let expected_urls = source_urls.len();
+                    let registered = self.media_proxy.register_cenc_key(source_urls, key);
+                    cenc_registered_url_count = cenc_registered_url_count.saturating_add(registered);
+                    if registered != expected_urls {
+                        cenc_key_failures.push(json!({
+                            "definition": stream.definition,
+                            "reason": "proxy_key_registration_incomplete",
+                            "expected_urls": expected_urls,
+                            "registered_urls": registered
+                        }));
+                    }
                 }
             }
-            if let Some((source_urls, key)) = deferred_selected {
-                let _ = self.media_proxy.register_cenc_key(source_urls, key);
+            if let Some((definition, source_urls, key)) = deferred_selected {
+                let expected_urls = source_urls.len();
+                let registered = self.media_proxy.register_cenc_key(source_urls, key);
+                cenc_registered_url_count = cenc_registered_url_count.saturating_add(registered);
+                if registered != expected_urls {
+                    cenc_key_failures.push(json!({
+                        "definition": definition,
+                        "reason": "selected_proxy_key_registration_incomplete",
+                        "expected_urls": expected_urls,
+                        "registered_urls": registered
+                    }));
+                }
             }
         }
         let cenc_proxy_decryption_armed =
             selected_stream_url.is_some_and(|url| self.media_proxy.has_cenc_key_for_url(url));
+        let selected_stream_protected = resolved
+            .resolution
+            .selection
+            .as_ref()
+            .is_some_and(|selection| selection.stream.protected);
         let diagnostics = &resolved.resolution.diagnostics;
         let attempts = diagnostics
             .attempts
@@ -1973,8 +2014,10 @@ impl Client {
             "protection": {
                 "contains_protected_streams": resolved.resolution.playback.as_ref().is_some_and(|p| p.contains_protected_streams()),
                 "all_streams_protected": resolved.resolution.playback.as_ref().is_some_and(|p| p.all_streams_protected()),
-                "selected_stream_protected": resolved.resolution.selection.as_ref().is_some_and(|s| s.stream.protected),
-                "cenc_proxy_decryption_armed": cenc_proxy_decryption_armed
+                "selected_stream_protected": selected_stream_protected,
+                "cenc_proxy_decryption_armed": cenc_proxy_decryption_armed,
+                "cenc_registered_url_count": cenc_registered_url_count,
+                "cenc_key_failures": cenc_key_failures
             },
             "failure": failure
         }))
