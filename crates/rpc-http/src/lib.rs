@@ -10,9 +10,9 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::sync_channel;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -264,11 +264,11 @@ impl RpcServer {
         let (task_sender, task_receiver) =
             sync_channel::<ConnectionTask>(CONNECTION_QUEUE_CAPACITY);
         let task_receiver = Arc::new(Mutex::new(task_receiver));
-        let mut pool_workers: Vec<JoinHandle<()>> =
-            Vec::with_capacity(CONNECTION_WORKER_COUNT);
-        let active_connections = Arc::new(Mutex::new(
-            std::collections::HashMap::<u64, (OperationContext, TcpStream)>::new(),
-        ));
+        let mut pool_workers: Vec<JoinHandle<()>> = Vec::with_capacity(CONNECTION_WORKER_COUNT);
+        let active_connections = Arc::new(Mutex::new(std::collections::HashMap::<
+            u64,
+            (OperationContext, TcpStream),
+        >::new()));
         let next_connection_id = AtomicU64::new(1);
         let mut worker_failed = false;
         let mut accept_error: Option<io::Error> = None;
@@ -277,17 +277,19 @@ impl RpcServer {
             let receiver = Arc::clone(&task_receiver);
             let handle = thread::Builder::new()
                 .name(format!("bxg-rpc-worker-{index}"))
-                .spawn(move || loop {
-                    let received = {
-                        let guard = match receiver.lock() {
-                            Ok(guard) => guard,
-                            Err(poisoned) => poisoned.into_inner(),
+                .spawn(move || {
+                    loop {
+                        let received = {
+                            let guard = match receiver.lock() {
+                                Ok(guard) => guard,
+                                Err(poisoned) => poisoned.into_inner(),
+                            };
+                            guard.recv()
                         };
-                        guard.recv()
-                    };
-                    match received {
-                        Ok(task) => task(),
-                        Err(_) => break,
+                        match received {
+                            Ok(task) => task(),
+                            Err(_) => break,
+                        }
                     }
                 })?;
             pool_workers.push(handle);
@@ -1009,7 +1011,6 @@ fn write_response_head(
     stream.write_all(b"\r\n")?;
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests {
