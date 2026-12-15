@@ -647,3 +647,15 @@ This append-only addendum records the remediation batch made after the independe
 - PR #15 remains Draft/open/unmerged. Independent AUDITOR and REVIEWER decisions on this exact remediation batch are still required; passing CI does not replace them.
 - These are offline/synthetic fixtures and CI device/simulator smoke, not proof of live-upstream API compatibility, real protected-media decryption, physical-device HEVC playback, or audiovisual sync.
 - The repository's source-rights/third-party provenance state remains OWNER-ACCEPTED / UNVERIFIED; this addendum does not claim a legal or cross-repository similarity audit. No tag, public Release, or SDK publication was created.
+
+
+---
+
+## OpenHongguo V103 playback compatibility absorption — 2026-12-15
+
+- **Code/test SHA:** `e84f3e88ddf82663c2f46e397596d14ffeadbdf0`; implementation commit `7f3bf628a8cea693584b978286255fcd87838fb8` and formatting-only follow-up `e84f3e88ddf82663c2f46e397596d14ffeadbdf0`.
+- **Behavior covered:** accepts direct playback models and JSON-string-wrapped group/episode/model/list/row structures; normalizes optional string-or-number metadata; accepts alternate width/height fields and bounded URL arrays/object wrappers; parses string-wrapped Dynamic video/audio lists; retains the clear-video DRM rule that legacy `gear_des_key` / `check_info` alone do not imply protected media.
+- **Spade/Base64 coverage carried forward:** OpenHongguo-compatible standard Base64 CR/LF handling and unpadded standard Base64 for wrapped Spade material; malformed padded inputs are not silently repaired. Clear video_tab regression and the reference Spade vector remain covered.
+- **Regression tests:** `v103_upstream_shape_compatibility_tests::accepts_direct_model_encoded_collections_string_rows_and_flexible_metadata`, `accepts_encoded_dynamic_video_audio_collections_and_url_wrappers`, `accepts_string_wrapped_group_and_episode_entries`; plus existing clear-video and unpadded-Spade tests.
+- **Exact-SHA Rust Fast CI:** [run 49565229542](https://github.com/xiaobei206/beixiaoguo-core-rust/actions/runs/49565229542), completed/success on code/test SHA `e84f3e88ddf82663c2f46e397596d14ffeadbdf0`. Rust 1.85 MSRV build/tests and the primary Format/Clippy/Build/Test/dependency/license/parity pipeline passed.
+- **Limitations and follow-up:** the Rust mobile-bindings workflow filters do not include `crates/core-playback/**`; mobile AAR/XCFramework must be run against a commit that triggers `mobile-bindings-ci.yml` before claiming current-artifact validation. These are synthetic parser tests, not live Episode 31 or physical-device playback evidence. No tag, GitHub Release, or SDK publication is claimed by this record.
