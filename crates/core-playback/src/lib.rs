@@ -1530,7 +1530,7 @@ fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
             .as_bytes()
             .iter()
             .copied()
-            .filter(|byte| *byte != b'\\r' && *byte != b'\\n')
+            .filter(|byte| *byte != b'\r' && *byte != b'\n')
             .collect::<Vec<_>>(),
     );
     if normalized.is_empty() {
