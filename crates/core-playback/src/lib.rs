@@ -1258,7 +1258,8 @@ fn parse_representation_list_depth(
             if let Some(meta_value) = normalized.get("video_meta") {
                 if let Ok(parsed_meta) = parse_object_payload(meta_value) {
                     if let Some(meta_object) = parsed_meta.as_object() {
-                        meta_definition_empty = flex_string_field(meta_object, "definition").is_empty();
+                        meta_definition_empty =
+                            flex_string_field(meta_object, "definition").is_empty();
                     }
                 }
             }
@@ -1301,28 +1302,20 @@ fn flex_string_field(object: &serde_json::Map<String, Value>, name: &str) -> Str
 
 fn flex_i64_value(value: Option<&Value>) -> Option<i64> {
     match value? {
-        Value::Number(number) => {
-            number.as_i64().or_else(|| {
-                number.as_f64().and_then(|number| {
-                    if number.is_finite()
-                        && number >= i64::MIN as f64
-                        && number < i64::MAX as f64
-                    {
-                        Some(number as i64)
-                    } else {
-                        None
-                    }
-                })
+        Value::Number(number) => number.as_i64().or_else(|| {
+            number.as_f64().and_then(|number| {
+                if number.is_finite() && number >= i64::MIN as f64 && number < i64::MAX as f64 {
+                    Some(number as i64)
+                } else {
+                    None
+                }
             })
-        }
+        }),
         Value::String(text) => {
             let trimmed = text.trim();
             trimmed.parse::<i64>().ok().or_else(|| {
                 trimmed.parse::<f64>().ok().and_then(|number| {
-                    if number.is_finite()
-                        && number >= i64::MIN as f64
-                        && number < i64::MAX as f64
-                    {
+                    if number.is_finite() && number >= i64::MIN as f64 && number < i64::MAX as f64 {
                         Some(number as i64)
                     } else {
                         None
@@ -1369,7 +1362,9 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         .unwrap_or(0)
     };
     let vtype = {
-        let from_meta = meta.map(|entry| flex_string_field(entry, "vtype")).unwrap_or_default();
+        let from_meta = meta
+            .map(|entry| flex_string_field(entry, "vtype"))
+            .unwrap_or_default();
         if !from_meta.is_empty() {
             from_meta
         } else {
@@ -2680,7 +2675,10 @@ mod v103_upstream_shape_compatibility_tests {
         assert_eq!(candidate.streams.len(), 1);
         let stream = &candidate.streams[0];
         assert_eq!(stream.url, "https://media.invalid/flexible-main.mp4");
-        assert_eq!(stream.backup_url, "https://media.invalid/flexible-backup.mp4");
+        assert_eq!(
+            stream.backup_url,
+            "https://media.invalid/flexible-backup.mp4"
+        );
         assert_eq!(stream.definition, "720");
         assert_eq!(stream.quality, "720P");
         assert_eq!(stream.codec, "h264");
@@ -2721,15 +2719,21 @@ mod v103_upstream_shape_compatibility_tests {
         let body = json!({"code": 0, "data": direct_model}).to_string();
         let candidate = parse_v103_playback_response(body.as_bytes(), "episode-dynamic")?;
         assert_eq!(candidate.streams.len(), 1);
-        assert_eq!(candidate.streams[0].url, "https://media.invalid/encoded-dash.mpd");
+        assert_eq!(
+            candidate.streams[0].url,
+            "https://media.invalid/encoded-dash.mpd"
+        );
         assert!(candidate.streams[0].dash);
-        assert_eq!(candidate.audio_url, "https://media.invalid/encoded-audio.m4a");
+        assert_eq!(
+            candidate.audio_url,
+            "https://media.invalid/encoded-audio.m4a"
+        );
         Ok(())
     }
 
     #[test]
-    fn accepts_string_wrapped_group_and_episode_entries()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn accepts_string_wrapped_group_and_episode_entries() -> Result<(), Box<dyn std::error::Error>>
+    {
         let model = json!({
             "video_id": "grouped-flex",
             "video_duration": 10,
@@ -2740,7 +2744,10 @@ mod v103_upstream_shape_compatibility_tests {
         let body = json!({"code": 0, "data": {"1": group.to_string()}}).to_string();
         let candidate = parse_v103_playback_response(body.as_bytes(), "episode-grouped")?;
         assert_eq!(candidate.streams.len(), 1);
-        assert_eq!(candidate.streams[0].url, "https://media.invalid/grouped.mp4");
+        assert_eq!(
+            candidate.streams[0].url,
+            "https://media.invalid/grouped.mp4"
+        );
         Ok(())
     }
 }
