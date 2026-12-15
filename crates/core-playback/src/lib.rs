@@ -1058,15 +1058,18 @@ pub fn parse_v103_playback_response(
         .get("fallback_api")
         .map(|value| fallback_api_value(value, 0))
         .unwrap_or_default();
-    let model_value = entry
-        .get("video_model")
-        .ok_or(PlaybackError::InvalidResponse)?;
-    let parsed_model = parse_object_payload(model_value)?;
+    let parsed_model = if let Some(model_value) = entry.get("video_model") {
+        parse_object_payload(model_value)?
+    } else if entry.contains_key("video_list") || entry.contains_key("dynamic_video") {
+        Value::Object(entry.clone())
+    } else {
+        return Err(PlaybackError::InvalidResponse);
+    };
     let model = parsed_model
         .as_object()
         .ok_or(PlaybackError::InvalidResponse)?;
-    let video_id = string_field(model, "video_id").trim().to_owned();
-    let media_type = string_field(model, "media_type").trim().to_owned();
+    let video_id = flex_string_field(model, "video_id");
+    let media_type = flex_string_field(model, "media_type");
     let duration_seconds = match model.get("video_duration") {
         None | Some(Value::Null) => 0,
         Some(value) => {
@@ -1088,12 +1091,21 @@ pub fn parse_v103_playback_response(
                 .as_object()
                 .ok_or(PlaybackError::InvalidResponse)?;
             items = parse_representation_list(dynamic.get("dynamic_video_list"), "dash")?;
-            if let Some(audio) = dynamic
-                .get("dynamic_audio_list")
-                .and_then(Value::as_array)
-                .and_then(|v| v.first())
-            {
-                audio_url = first_valid_url(audio, &["main_url", "backup_url", "m3u8"]);
+            let audio_items = parse_representation_list(dynamic.get("dynamic_audio_list"), "")?;
+            if let Some(audio) = audio_items.first() {
+                audio_url = first_valid_url(
+                    audio,
+                    &[
+                        "main_url",
+                        "backup_url",
+                        "backup_url_1",
+                        "backup_url_2",
+                        "backup_url_3",
+                        "BackupPlayUrl",
+                        "backup_url_list",
+                        "m3u8",
+                    ],
+                );
             }
         }
     }
@@ -1131,34 +1143,55 @@ pub fn parse_v103_playback_response(
     })
 }
 
-fn select_episode_entry<'a>(
-    data: &'a serde_json::Map<String, Value>,
+fn select_episode_entry(
+    data: &serde_json::Map<String, Value>,
     episode_id: &str,
-) -> Result<&'a serde_json::Map<String, Value>, PlaybackError> {
+) -> Result<serde_json::Map<String, Value>, PlaybackError> {
+    if data.contains_key("video_model") {
+        return Ok(data.clone());
+    }
+    if data.contains_key("video_list") || data.contains_key("dynamic_video") {
+        return Ok(data.clone());
+    }
     for key in ["1", "1004", "video_model_data"] {
-        if let Some(group) = data.get(key).and_then(Value::as_object) {
-            if group.contains_key("video_model") {
-                return Ok(group);
-            }
-            if let Some(row) = group.get(episode_id).and_then(Value::as_object) {
-                return Ok(row);
+        let Some(group_value) = data.get(key) else {
+            continue;
+        };
+        let Ok(parsed_group) = parse_object_payload(group_value) else {
+            continue;
+        };
+        let Some(group) = parsed_group.as_object() else {
+            continue;
+        };
+        if let Some(row) = group.get(episode_id) {
+            if let Ok(parsed_row) = parse_object_payload(row) {
+                if let Some(row_object) = parsed_row.as_object() {
+                    return Ok(row_object.clone());
+                }
             }
         }
+        if group.contains_key("video_model") {
+            return Ok(group.clone());
+        }
     }
-    if data.contains_key("video_model") {
-        return Ok(data);
+    if let Some(row) = data.get(episode_id) {
+        let parsed = parse_object_payload(row)?;
+        return parsed
+            .as_object()
+            .cloned()
+            .ok_or(PlaybackError::InvalidResponse);
     }
-    data.get(episode_id)
-        .and_then(Value::as_object)
-        .ok_or(PlaybackError::InvalidResponse)
+    Err(PlaybackError::InvalidResponse)
 }
 
 fn parse_object_payload(value: &Value) -> Result<Value, PlaybackError> {
-    let parsed = if let Some(encoded) = value.as_str() {
-        serde_json::from_str(encoded).map_err(|_| PlaybackError::InvalidResponse)?
-    } else {
-        value.clone()
-    };
+    let mut parsed = value.clone();
+    for _ in 0..4 {
+        let Some(encoded) = parsed.as_str() else {
+            break;
+        };
+        parsed = serde_json::from_str(encoded).map_err(|_| PlaybackError::InvalidResponse)?;
+    }
     if parsed.is_object() {
         Ok(parsed)
     } else {
@@ -1166,25 +1199,49 @@ fn parse_object_payload(value: &Value) -> Result<Value, PlaybackError> {
     }
 }
 
-fn parse_representation_list<'a>(
-    value: Option<&'a Value>,
-    forced_vtype: &'a str,
+fn parse_representation_list(
+    value: Option<&Value>,
+    forced_vtype: &str,
 ) -> Result<Vec<Value>, PlaybackError> {
+    parse_representation_list_depth(value, forced_vtype, 0)
+}
+
+fn parse_representation_list_depth(
+    value: Option<&Value>,
+    forced_vtype: &str,
+    depth: u8,
+) -> Result<Vec<Value>, PlaybackError> {
+    if depth > 4 {
+        return Err(PlaybackError::InvalidResponse);
+    }
     let Some(value) = value else {
         return Ok(Vec::new());
     };
     if value.is_null() {
         return Ok(Vec::new());
     }
+    if let Some(encoded) = value.as_str() {
+        if encoded.trim().is_empty() {
+            return Ok(Vec::new());
+        }
+        let parsed: Value =
+            serde_json::from_str(encoded).map_err(|_| PlaybackError::InvalidResponse)?;
+        return parse_representation_list_depth(Some(&parsed), forced_vtype, depth + 1);
+    }
     if let Some(items) = value.as_array() {
         if items.len() > MAX_STREAMS {
             return Err(PlaybackError::InvalidResponse);
         }
-        return items
-            .iter()
-            .cloned()
-            .map(|item| apply_forced_vtype(item, forced_vtype))
-            .collect();
+        let mut result = Vec::with_capacity(items.len());
+        for item in items {
+            let parsed = parse_object_payload(item)?;
+            let normalized = parsed
+                .as_object()
+                .cloned()
+                .ok_or(PlaybackError::InvalidResponse)?;
+            result.push(apply_forced_vtype(Value::Object(normalized), forced_vtype)?);
+        }
+        return Ok(result);
     }
     if let Some(map) = value.as_object() {
         if map.len() > MAX_STREAMS {
@@ -1192,17 +1249,20 @@ fn parse_representation_list<'a>(
         }
         let mut result = Vec::with_capacity(map.len());
         for (key, item) in map {
-            let mut normalized = item
+            let parsed = parse_object_payload(item)?;
+            let mut normalized = parsed
                 .as_object()
                 .cloned()
                 .ok_or(PlaybackError::InvalidResponse)?;
-            if string_field(&normalized, "definition").is_empty()
-                && normalized
-                    .get("video_meta")
-                    .and_then(Value::as_object)
-                    .map(|meta| string_field(meta, "definition").is_empty())
-                    .unwrap_or(true)
-            {
+            let mut meta_definition_empty = true;
+            if let Some(meta_value) = normalized.get("video_meta") {
+                if let Ok(parsed_meta) = parse_object_payload(meta_value) {
+                    if let Some(meta_object) = parsed_meta.as_object() {
+                        meta_definition_empty = flex_string_field(meta_object, "definition").is_empty();
+                    }
+                }
+            }
+            if flex_string_field(&normalized, "definition").is_empty() && meta_definition_empty {
                 normalized.insert("definition".to_owned(), Value::String(key.clone()));
             }
             result.push(apply_forced_vtype(Value::Object(normalized), forced_vtype)?);
@@ -1217,11 +1277,12 @@ fn apply_forced_vtype(mut item: Value, forced_vtype: &str) -> Result<Value, Play
         return Ok(item);
     }
     let object = item.as_object_mut().ok_or(PlaybackError::InvalidResponse)?;
-    let direct_vtype = string_field(object, "vtype");
+    let direct_vtype = flex_string_field(object, "vtype");
     let nested_vtype = object
         .get("video_meta")
-        .and_then(Value::as_object)
-        .map(|meta| string_field(meta, "vtype"))
+        .and_then(|value| parse_object_payload(value).ok())
+        .and_then(|value| value.as_object().cloned())
+        .map(|meta| flex_string_field(&meta, "vtype"))
         .unwrap_or_default();
     if direct_vtype.is_empty() && nested_vtype.is_empty() {
         object.insert("vtype".to_owned(), Value::String(forced_vtype.to_owned()));
@@ -1229,53 +1290,116 @@ fn apply_forced_vtype(mut item: Value, forced_vtype: &str) -> Result<Value, Play
     Ok(item)
 }
 
+fn flex_string_field(object: &serde_json::Map<String, Value>, name: &str) -> String {
+    match object.get(name) {
+        Some(Value::String(value)) => value.trim().to_owned(),
+        Some(Value::Number(value)) => value.to_string(),
+        Some(Value::Bool(value)) => value.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn flex_i64_value(value: Option<&Value>) -> Option<i64> {
+    match value? {
+        Value::Number(number) => {
+            number.as_i64().or_else(|| {
+                number.as_f64().and_then(|number| {
+                    if number.is_finite()
+                        && number >= i64::MIN as f64
+                        && number < i64::MAX as f64
+                    {
+                        Some(number as i64)
+                    } else {
+                        None
+                    }
+                })
+            })
+        }
+        Value::String(text) => {
+            let trimmed = text.trim();
+            trimmed.parse::<i64>().ok().or_else(|| {
+                trimmed.parse::<f64>().ok().and_then(|number| {
+                    if number.is_finite()
+                        && number >= i64::MIN as f64
+                        && number < i64::MAX as f64
+                    {
+                        Some(number as i64)
+                    } else {
+                        None
+                    }
+                })
+            })
+        }
+        _ => None,
+    }
+}
+
+fn flex_i64_field(object: &serde_json::Map<String, Value>, name: &str) -> Option<i64> {
+    if name.is_empty() {
+        None
+    } else {
+        flex_i64_value(object.get(name))
+    }
+}
+
 fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     let object = item.as_object().ok_or(PlaybackError::InvalidResponse)?;
-    let meta = object.get("video_meta").and_then(Value::as_object);
+    let meta_value = object
+        .get("video_meta")
+        .and_then(|value| parse_object_payload(value).ok());
+    let meta = meta_value.as_ref().and_then(Value::as_object);
     let pick_string = |name: &str, meta_name: &str, alternate: &str| -> String {
-        meta.map(|entry| string_field(entry, meta_name).to_owned())
+        meta.map(|entry| flex_string_field(entry, meta_name))
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| {
-                let direct = string_field(object, name);
+                let direct = flex_string_field(object, name);
                 if !direct.is_empty() {
-                    direct.to_owned()
+                    direct
                 } else {
-                    string_field(object, alternate).to_owned()
+                    flex_string_field(object, alternate)
                 }
             })
     };
-    let pick_i64 = |name: &str, meta_name: &str| -> i64 {
-        meta.and_then(|entry| entry.get(meta_name))
-            .and_then(Value::as_i64)
-            .or_else(|| object.get(name).and_then(Value::as_i64))
-            .unwrap_or(0)
+    let pick_i64 = |name: &str, meta_name: &str, alternate: &str| -> i64 {
+        meta.and_then(|entry| {
+            flex_i64_field(entry, meta_name).or_else(|| flex_i64_field(entry, alternate))
+        })
+        .or_else(|| flex_i64_field(object, name))
+        .or_else(|| flex_i64_field(object, alternate))
+        .unwrap_or(0)
     };
     let vtype = {
-        let from_meta = meta
-            .map(|entry| string_field(entry, "vtype"))
-            .unwrap_or_default();
+        let from_meta = meta.map(|entry| flex_string_field(entry, "vtype")).unwrap_or_default();
         if !from_meta.is_empty() {
             from_meta
         } else {
-            string_field(object, "vtype")
+            flex_string_field(object, "vtype")
         }
     };
-    let url = first_valid_url(
+    let url_candidates = playback_url_candidates(
         &item,
         &[
             "main_url",
             "backup_url",
             "backup_url_1",
             "backup_url_2",
+            "backup_url_3",
+            "BackupPlayUrl",
+            "backup_url_list",
             "m3u8",
         ],
     );
-    let backup_url = ["backup_url", "backup_url_1", "backup_url_2", "m3u8"]
-        .iter()
-        .map(|key| string_field(object, key))
-        .filter_map(decode_media_url)
-        .find(|candidate| !candidate.is_empty() && candidate != &url)
-        .unwrap_or_default();
+    let mut decoded_urls = Vec::with_capacity(url_candidates.len());
+    for candidate in url_candidates {
+        if let Some(decoded) = decode_media_url(&candidate) {
+            if !decoded_urls.contains(&decoded) {
+                decoded_urls.push(decoded);
+            }
+        }
+    }
+    let url = decoded_urls.first().cloned().unwrap_or_default();
+    let backup_url = decoded_urls.get(1).cloned().unwrap_or_default();
+
     let encrypt_info = object.get("encrypt_info");
     let info_object = encrypt_info.and_then(Value::as_object);
     let encryption = info_object
@@ -1290,8 +1414,6 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         .to_owned();
     let encrypt_info_marker = match encrypt_info {
         None | Some(Value::Null) => false,
-        // A non-object value such as "protected" is an explicit legacy marker;
-        // an empty string is not. JSON objects must carry an actual DRM field.
         Some(Value::String(value)) => !value.is_empty(),
         Some(Value::Array(values)) => !values.is_empty(),
         Some(Value::Object(_)) => false,
@@ -1300,8 +1422,6 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     let nested_kid = info_object
         .map(|info| !string_field(info, "kid").is_empty())
         .unwrap_or(false);
-    // gear_des_key/check_info are legacy rendition metadata and may be present
-    // on clear video_tab MP4s. Do not infer DRM from either field alone.
     let protected = info_object
         .map(|info| truthy(info.get("encrypt")))
         .unwrap_or(false)
@@ -1319,11 +1439,9 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
     } else {
         PlaybackKeyMaterial::default()
     };
-    let direct_vtype = string_field(object, "vtype");
+    let direct_vtype = flex_string_field(object, "vtype");
     let dash = vtype.eq_ignore_ascii_case("dash") || direct_vtype.eq_ignore_ascii_case("dash");
-    let hls = truthy(object.get("hls"))
-        || !string_field(object, "m3u8").is_empty()
-        || direct_vtype.eq_ignore_ascii_case("m3u8");
+    let hls = truthy(object.get("hls")) || !playback_url_candidates(&item, &["m3u8"]).is_empty();
     let codec = pick_string("codec_type", "codec_type", "");
     let definition = pick_string("definition", "definition", "");
     let quality = pick_string("quality", "quality", "quality_desc");
@@ -1331,12 +1449,12 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         definition,
         quality,
         codec,
-        width: i32::try_from(pick_i64("vwidth", "vwidth"))
+        width: i32::try_from(pick_i64("vwidth", "vwidth", "width"))
             .map_err(|_| PlaybackError::InvalidResponse)?,
-        height: i32::try_from(pick_i64("vheight", "vheight"))
+        height: i32::try_from(pick_i64("vheight", "vheight", "height"))
             .map_err(|_| PlaybackError::InvalidResponse)?,
-        bitrate: pick_i64("bitrate", "bitrate"),
-        size: pick_i64("size", "size"),
+        bitrate: pick_i64("bitrate", "bitrate", ""),
+        size: pick_i64("size", "size", ""),
         url,
         backup_url,
         hls,
@@ -1349,14 +1467,73 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
 }
 
 fn first_valid_url(object: &Value, keys: &[&str]) -> String {
-    let Some(fields) = object.as_object() else {
-        return String::new();
-    };
-    keys.iter()
-        .map(|key| fields.get(*key).and_then(Value::as_str).unwrap_or_default())
-        .filter_map(decode_media_url)
+    playback_url_candidates(object, keys)
+        .into_iter()
+        .filter_map(|candidate| decode_media_url(&candidate))
         .next()
         .unwrap_or_default()
+}
+
+fn playback_url_candidates(object: &Value, keys: &[&str]) -> Vec<String> {
+    let Some(fields) = object.as_object() else {
+        return Vec::new();
+    };
+    let mut output = Vec::new();
+    for key in keys {
+        let mut values = Vec::new();
+        collect_url_candidates(fields.get(*key), 0, &mut values);
+        for value in values {
+            if !output.contains(&value) {
+                output.push(value);
+                if output.len() >= 32 {
+                    return output;
+                }
+            }
+        }
+    }
+    output
+}
+
+fn collect_url_candidates(value: Option<&Value>, depth: u8, output: &mut Vec<String>) {
+    if output.len() >= 32 || depth > 4 {
+        return;
+    }
+    let Some(value) = value else {
+        return;
+    };
+    match value {
+        Value::String(text) => {
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                return;
+            }
+            if trimmed.starts_with('[') || trimmed.starts_with('{') || trimmed.starts_with('"') {
+                if let Ok(parsed) = serde_json::from_str::<Value>(trimmed) {
+                    collect_url_candidates(Some(&parsed), depth + 1, output);
+                    return;
+                }
+            }
+            output.push(trimmed.to_owned());
+        }
+        Value::Array(items) => {
+            for item in items.iter().take(32) {
+                collect_url_candidates(Some(item), depth + 1, output);
+                if output.len() >= 32 {
+                    break;
+                }
+            }
+        }
+        Value::Object(fields) => {
+            for name in ["url", "main_url", "url_list"] {
+                let before = output.len();
+                collect_url_candidates(fields.get(name), depth + 1, output);
+                if output.len() > before {
+                    break;
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 fn decode_media_url(candidate: &str) -> Option<String> {
@@ -2463,5 +2640,107 @@ mod playback_derived_key_export_tests {
             malformed.aes128_key(),
             Err(PlaybackError::InvalidKeyMaterial)
         ));
+    }
+}
+
+#[cfg(test)]
+mod v103_upstream_shape_compatibility_tests {
+    use super::parse_v103_playback_response;
+    use serde_json::json;
+
+    #[test]
+    fn accepts_direct_model_encoded_collections_string_rows_and_flexible_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let meta = json!({
+            "definition": 720,
+            "quality": "720P",
+            "codec_type": "h264",
+            "width": "1280",
+            "height": 720,
+            "bitrate": "1800000",
+            "size": "12345"
+        });
+        let rendition = json!({
+            "main_url": [
+                "https://media.invalid/flexible-main.mp4",
+                {"url": "https://media.invalid/flexible-backup.mp4"}
+            ],
+            "video_meta": meta.to_string()
+        });
+        let direct_model = json!({
+            "video_id": 987654,
+            "media_type": "video",
+            "video_duration": 33.4,
+            "video_list": json!([rendition.to_string()]).to_string()
+        });
+        let body = json!({"code": 0, "data": direct_model}).to_string();
+        let candidate = parse_v103_playback_response(body.as_bytes(), "episode-flexible")?;
+        assert_eq!(candidate.video_id, "987654");
+        assert_eq!(candidate.duration_seconds, 33);
+        assert_eq!(candidate.streams.len(), 1);
+        let stream = &candidate.streams[0];
+        assert_eq!(stream.url, "https://media.invalid/flexible-main.mp4");
+        assert_eq!(stream.backup_url, "https://media.invalid/flexible-backup.mp4");
+        assert_eq!(stream.definition, "720");
+        assert_eq!(stream.quality, "720P");
+        assert_eq!(stream.codec, "h264");
+        assert_eq!(stream.width, 1280);
+        assert_eq!(stream.height, 720);
+        assert_eq!(stream.bitrate, 1800000);
+        assert_eq!(stream.size, 12345);
+        assert!(!stream.protected);
+        Ok(())
+    }
+
+    #[test]
+    fn accepts_encoded_dynamic_video_audio_collections_and_url_wrappers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let meta = json!({
+            "definition": "1080p",
+            "codec_type": "h264",
+            "vwidth": "1920",
+            "vheight": "1080"
+        });
+        let video_row = json!({
+            "main_url": {"url_list": ["https://media.invalid/encoded-dash.mpd"]},
+            "video_meta": meta.to_string()
+        });
+        let audio_row = json!({
+            "main_url": {"url": "https://media.invalid/encoded-audio.m4a"}
+        });
+        let dynamic = json!({
+            "dynamic_video_list": json!([video_row.to_string()]).to_string(),
+            "dynamic_audio_list": json!([audio_row.to_string()]).to_string()
+        });
+        let direct_model = json!({
+            "video_id": "encoded-dynamic",
+            "video_duration": 12,
+            "video_list": "[]",
+            "dynamic_video": dynamic.to_string()
+        });
+        let body = json!({"code": 0, "data": direct_model}).to_string();
+        let candidate = parse_v103_playback_response(body.as_bytes(), "episode-dynamic")?;
+        assert_eq!(candidate.streams.len(), 1);
+        assert_eq!(candidate.streams[0].url, "https://media.invalid/encoded-dash.mpd");
+        assert!(candidate.streams[0].dash);
+        assert_eq!(candidate.audio_url, "https://media.invalid/encoded-audio.m4a");
+        Ok(())
+    }
+
+    #[test]
+    fn accepts_string_wrapped_group_and_episode_entries()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let model = json!({
+            "video_id": "grouped-flex",
+            "video_duration": 10,
+            "video_list": [{"main_url": "https://media.invalid/grouped.mp4", "codec_type": "h264"}]
+        });
+        let episode = json!({"video_model": model.to_string()});
+        let group = json!({"episode-grouped": episode.to_string()});
+        let body = json!({"code": 0, "data": {"1": group.to_string()}}).to_string();
+        let candidate = parse_v103_playback_response(body.as_bytes(), "episode-grouped")?;
+        assert_eq!(candidate.streams.len(), 1);
+        assert_eq!(candidate.streams[0].url, "https://media.invalid/grouped.mp4");
+        Ok(())
     }
 }
