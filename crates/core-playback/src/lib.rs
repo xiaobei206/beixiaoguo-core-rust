@@ -1288,16 +1288,29 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| string_field(object, "spade_a"))
         .to_owned();
+    let encrypt_info_marker = match encrypt_info {
+        None | Some(Value::Null) => false,
+        // A non-object value such as "protected" is an explicit legacy marker;
+        // an empty string is not. JSON objects must carry an actual DRM field.
+        Some(Value::String(value)) => !value.is_empty(),
+        Some(Value::Array(values)) => !values.is_empty(),
+        Some(Value::Object(_)) => false,
+        Some(_) => true,
+    };
+    let nested_kid = info_object
+        .map(|info| !string_field(info, "kid").is_empty())
+        .unwrap_or(false);
+    // gear_des_key/check_info are legacy rendition metadata and may be present
+    // on clear video_tab MP4s. Do not infer DRM from either field alone.
     let protected = info_object
         .map(|info| truthy(info.get("encrypt")))
         .unwrap_or(false)
         || !wrapped.is_empty()
         || !encryption.is_empty()
-        || truthy(encrypt_info)
+        || nested_kid
+        || encrypt_info_marker
         || truthy(object.get("encrypt"))
-        || !string_field(object, "gear_des_key").is_empty()
-        || !string_field(object, "kid").is_empty()
-        || truthy(object.get("check_info"));
+        || !string_field(object, "kid").is_empty();
     let key_material = if protected {
         if encryption.is_empty() || wrapped.is_empty() {
             return Err(PlaybackError::InvalidResponse);
@@ -1510,17 +1523,33 @@ fn is_zero_i64(value: &i64) -> bool {
 
 fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
     // Match Go's encoding/base64.StdEncoding decoder used by openhongguo:
-    // CR/LF are ignored, and unused trailing pad bits are not required to be zero.
-    let normalized = input
-        .as_bytes()
-        .iter()
-        .copied()
-        .filter(|byte| *byte != b'\r' && *byte != b'\n')
-        .collect::<Vec<_>>();
-    let bytes = normalized.as_slice();
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    // CR/LF are ignored and unused trailing pad bits are tolerated. The
+    // upstream Spade parser also accepts standard Base64 without "=" padding.
+    let mut normalized = Zeroizing::new(
+        input
+            .as_bytes()
+            .iter()
+            .copied()
+            .filter(|byte| *byte != b'\\r' && *byte != b'\\n')
+            .collect::<Vec<_>>(),
+    );
+    if normalized.is_empty() {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
+    if normalized.contains(&b'=') {
+        // Never repair malformed padded input.
+        if normalized.len() % 4 != 0 {
+            return Err(PlaybackError::InvalidKeyMaterial);
+        }
+    } else {
+        match normalized.len() % 4 {
+            0 => {}
+            2 => normalized.extend_from_slice(b"=="),
+            3 => normalized.push(b'='),
+            _ => return Err(PlaybackError::InvalidKeyMaterial),
+        }
+    }
+    let bytes = normalized.as_slice();
     let mut output = Vec::with_capacity((bytes.len() / 4) * 3);
     let chunks = bytes.chunks_exact(4);
     let chunk_count = bytes.len() / 4;
@@ -2327,6 +2356,55 @@ mod tests {
         );
         assert!(!raw.to_ascii_lowercase().contains("token"));
         assert!(!raw.to_ascii_lowercase().contains("cookie"));
+        Ok(())
+    }
+
+    #[test]
+    fn clear_video_tab_legacy_metadata_does_not_imply_drm()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let model = serde_json::json!({
+            "video_id": "clear-video-tab-episode31",
+            "media_type": "video",
+            "video_duration": 64.12,
+            "video_list": [{
+                "main_url": "https://media.invalid/clear-episode31.mp4",
+                "gear_des_key": "legacy-metadata-not-a-content-key",
+                "check_info": {"check_info": "segment metadata"},
+                "video_meta": {
+                    "definition": "720p",
+                    "codec_type": "bytevc1",
+                    "vwidth": 1280,
+                    "vheight": 720,
+                    "bitrate": 1800000
+                }
+            }]
+        });
+        let raw = serde_json::json!({
+            "code": 0,
+            "data": { "video_model": model.to_string() }
+        });
+        let candidate = parse_v103_playback_response(
+            raw.to_string().as_bytes(),
+            "episode31",
+        )?;
+        assert_eq!(candidate.streams.len(), 1);
+        let stream = &candidate.streams[0];
+        assert!(!stream.protected);
+        assert!(stream.key_material().is_none());
+        assert_eq!(stream.url, "https://media.invalid/clear-episode31.mp4");
+        assert_eq!(stream.codec, "bytevc1");
+        let playback = build_playback(candidate, "episode31", 1)?;
+        assert!(!playback.contains_protected_streams());
+        Ok(())
+    }
+
+    #[test]
+    fn spade_derivation_accepts_unpadded_standard_base64()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let encoded = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ";
+        let derived = super::derive_spade(encoded)?;
+        assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
+        assert_eq!(derived.version(), "1");
         Ok(())
     }
 
