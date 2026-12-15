@@ -2360,8 +2360,8 @@ mod tests {
     }
 
     #[test]
-    fn clear_video_tab_legacy_metadata_does_not_imply_drm()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn clear_video_tab_legacy_metadata_does_not_imply_drm() -> Result<(), Box<dyn std::error::Error>>
+    {
         let model = serde_json::json!({
             "video_id": "clear-video-tab-episode31",
             "media_type": "video",
@@ -2383,10 +2383,7 @@ mod tests {
             "code": 0,
             "data": { "video_model": model.to_string() }
         });
-        let candidate = parse_v103_playback_response(
-            raw.to_string().as_bytes(),
-            "episode31",
-        )?;
+        let candidate = parse_v103_playback_response(raw.to_string().as_bytes(), "episode31")?;
         assert_eq!(candidate.streams.len(), 1);
         let stream = &candidate.streams[0];
         assert!(!stream.protected);
@@ -2399,8 +2396,8 @@ mod tests {
     }
 
     #[test]
-    fn spade_derivation_accepts_unpadded_standard_base64()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn spade_derivation_accepts_unpadded_standard_base64() -> Result<(), Box<dyn std::error::Error>>
+    {
         let encoded = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ";
         let derived = super::derive_spade(encoded)?;
         assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
