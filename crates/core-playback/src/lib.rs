@@ -314,6 +314,11 @@ impl PlaybackDerivedKey {
         self.version.clone()
     }
 
+    /// Length of the derived hexadecimal key without cloning secret key material.
+    pub fn hex_len(&self) -> usize {
+        self.hex.len()
+    }
+
     /// Returns the derived AES-128 key in zeroizing binary storage.
     /// Callers must never log, serialize, or persist this value.
     pub fn aes128_key(&self) -> Result<Zeroizing<[u8; 16]>, PlaybackError> {
@@ -616,13 +621,27 @@ impl Debug for PlaybackStream {
 }
 
 impl PlaybackStream {
-    /// Derives the AES-128 content key for this specific protected stream.
-    /// The raw key material remains private to the playback implementation.
-    pub fn derive_content_key(&self) -> Result<PlaybackDerivedKey, PlaybackError> {
-        if !self.protected || self.key_material.is_zero() {
-            return Err(PlaybackError::InvalidKeyMaterial);
+    /// Length of the wrapped spade_a field, for non-secret diagnostics only.
+    pub fn key_material_encoded_len(&self) -> usize {
+        self.key_material.encoded.len()
+    }
+
+    /// Derives the key and returns a non-secret diagnostic code for the first
+    /// failed stage. Never returns key text or wrapped material in the error.
+    pub fn derive_content_key_diagnostic(&self) -> Result<PlaybackDerivedKey, &'static str> {
+        if !self.protected {
+            return Err("stream_not_protected");
         }
-        derive_spade(self.key_material.encoded.as_str())
+        if self.key_material.is_zero() {
+            return Err("empty_spade_a");
+        }
+        derive_spade_diagnostic(self.key_material.encoded.as_str())
+    }
+
+    /// Compatibility API: callers that do not need diagnostics get a stable error enum.
+    pub fn derive_content_key(&self) -> Result<PlaybackDerivedKey, PlaybackError> {
+        self.derive_content_key_diagnostic()
+            .map_err(|_| PlaybackError::InvalidKeyMaterial)
     }
 }
 
@@ -1269,16 +1288,29 @@ fn parse_stream(item: Value) -> Result<PlaybackStreamCandidate, PlaybackError> {
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| string_field(object, "spade_a"))
         .to_owned();
+    let encrypt_info_marker = match encrypt_info {
+        None | Some(Value::Null) => false,
+        // A non-object value such as "protected" is an explicit legacy marker;
+        // an empty string is not. JSON objects must carry an actual DRM field.
+        Some(Value::String(value)) => !value.is_empty(),
+        Some(Value::Array(values)) => !values.is_empty(),
+        Some(Value::Object(_)) => false,
+        Some(_) => true,
+    };
+    let nested_kid = info_object
+        .map(|info| !string_field(info, "kid").is_empty())
+        .unwrap_or(false);
+    // gear_des_key/check_info are legacy rendition metadata and may be present
+    // on clear video_tab MP4s. Do not infer DRM from either field alone.
     let protected = info_object
         .map(|info| truthy(info.get("encrypt")))
         .unwrap_or(false)
         || !wrapped.is_empty()
         || !encryption.is_empty()
-        || truthy(encrypt_info)
+        || nested_kid
+        || encrypt_info_marker
         || truthy(object.get("encrypt"))
-        || !string_field(object, "gear_des_key").is_empty()
-        || !string_field(object, "kid").is_empty()
-        || truthy(object.get("check_info"));
+        || !string_field(object, "kid").is_empty();
     let key_material = if protected {
         if encryption.is_empty() || wrapped.is_empty() {
             return Err(PlaybackError::InvalidResponse);
@@ -1490,10 +1522,34 @@ fn is_zero_i64(value: &i64) -> bool {
 }
 
 fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
-    let bytes = input.as_bytes();
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    // Match Go's encoding/base64.StdEncoding decoder used by openhongguo:
+    // CR/LF are ignored and unused trailing pad bits are tolerated. The
+    // upstream Spade parser also accepts standard Base64 without "=" padding.
+    let mut normalized = Zeroizing::new(
+        input
+            .as_bytes()
+            .iter()
+            .copied()
+            .filter(|byte| *byte != b'\r' && *byte != b'\n')
+            .collect::<Vec<_>>(),
+    );
+    if normalized.is_empty() {
         return Err(PlaybackError::InvalidKeyMaterial);
     }
+    if normalized.contains(&b'=') {
+        // Never repair malformed padded input.
+        if normalized.len() % 4 != 0 {
+            return Err(PlaybackError::InvalidKeyMaterial);
+        }
+    } else {
+        match normalized.len() % 4 {
+            0 => {}
+            2 => normalized.extend_from_slice(b"=="),
+            3 => normalized.push(b'='),
+            _ => return Err(PlaybackError::InvalidKeyMaterial),
+        }
+    }
+    let bytes = normalized.as_slice();
     let mut output = Vec::with_capacity((bytes.len() / 4) * 3);
     let chunks = bytes.chunks_exact(4);
     let chunk_count = bytes.len() / 4;
@@ -1516,9 +1572,6 @@ fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
         } else {
             base64_digit(chunk[3]).ok_or(PlaybackError::InvalidKeyMaterial)?
         };
-        if (c_pad && b & 0x0f != 0) || (d_pad && !c_pad && c & 0x03 != 0) {
-            return Err(PlaybackError::InvalidKeyMaterial);
-        }
         output.push((a << 2) | (b >> 4));
         if !c_pad {
             output.push((b << 4) | (c >> 2));
@@ -1542,63 +1595,71 @@ fn base64_digit(value: u8) -> Option<u8> {
 }
 
 fn derive_spade(encoded: &str) -> Result<PlaybackDerivedKey, PlaybackError> {
-    let raw = Zeroizing::new(decode_standard_base64(encoded.trim())?);
+    derive_spade_diagnostic(encoded).map_err(|_| PlaybackError::InvalidKeyMaterial)
+}
+
+/// Behavior-compatible Spade derivation with bounded, non-secret failure labels.
+/// The labels intentionally describe only the failing transformation stage.
+fn derive_spade_diagnostic(encoded: &str) -> Result<PlaybackDerivedKey, &'static str> {
+    let raw = Zeroizing::new(
+        decode_standard_base64(encoded.trim()).map_err(|_| "spade_base64_decode_error")?,
+    );
     if raw.len() < 4 {
-        return Err(PlaybackError::InvalidKeyMaterial);
+        return Err("spade_decoded_too_short");
     }
     let marker = usize::from(raw[0] ^ raw[1] ^ raw[2]);
-    let prefix_len = marker
-        .checked_sub(0x30)
-        .ok_or(PlaybackError::InvalidKeyMaterial)?;
+    let prefix_len = marker.checked_sub(0x30).ok_or("spade_marker_underflow")?;
     if prefix_len == 0 || prefix_len > raw.len() {
-        return Err(PlaybackError::InvalidKeyMaterial);
+        return Err("spade_prefix_length_invalid");
     }
+    // Match the Go expression `len(raw) - marker + 0x2f`: adding
+    // before subtracting is required because marker may exceed raw.len().
     let output_len = raw
         .len()
-        .checked_sub(marker)
-        .and_then(|length| length.checked_add(0x2f))
-        .ok_or(PlaybackError::InvalidKeyMaterial)?;
+        .checked_add(0x2f)
+        .and_then(|length| length.checked_sub(marker))
+        .ok_or("spade_output_length_overflow")?;
     if output_len < 2 || 1 + output_len > raw.len() {
-        return Err(PlaybackError::InvalidKeyMaterial);
+        return Err("spade_output_length_invalid");
     }
     let tail = raw.len() - prefix_len;
     if tail < 2 || tail > raw.len() {
-        return Err(PlaybackError::InvalidKeyMaterial);
+        return Err("spade_tail_window_invalid");
     }
     let marker_a = raw[tail - 2];
     let marker_b = raw[tail - 1];
     let mut tag = Zeroizing::new(Vec::with_capacity(prefix_len));
     for index in 0..prefix_len {
         let position = tail + index;
-        let value = raw.get(position).ok_or(PlaybackError::InvalidKeyMaterial)?;
+        let value = raw.get(position).ok_or("spade_tag_window_out_of_bounds")?;
         tag.push(marker_b ^ marker_a ^ value);
     }
     let mut buffer = Zeroizing::new(raw[1..1 + output_len].to_vec());
     let v2 = tag.starts_with(b"app_v2") || tag.starts_with(b"web_v2");
     scramble_key(&mut buffer[..], v2);
 
-    let version_length = hex_nibble(*buffer.first().ok_or(PlaybackError::InvalidKeyMaterial)?)
-        .ok_or(PlaybackError::InvalidKeyMaterial)? as usize;
+    let version_length = hex_nibble(*buffer.first().ok_or("spade_output_empty")?)
+        .ok_or("spade_version_prefix_not_hex")? as usize;
     if version_length == 0 || version_length >= output_len {
-        return Err(PlaybackError::InvalidKeyMaterial);
+        return Err("spade_version_length_invalid");
     }
     let key_length = output_len - version_length;
-    let key_bytes = buffer
-        .get(1..key_length)
-        .ok_or(PlaybackError::InvalidKeyMaterial)?;
-    if key_bytes.is_empty()
-        || key_bytes.len() % 2 != 0
-        || key_bytes.iter().any(|b| hex_nibble(*b).is_none())
-    {
-        return Err(PlaybackError::InvalidKeyMaterial);
+    let key_bytes = buffer.get(1..key_length).ok_or("spade_key_slice_invalid")?;
+    if key_bytes.is_empty() {
+        return Err("spade_key_hex_empty");
+    }
+    if key_bytes.len() % 2 != 0 {
+        return Err("spade_key_hex_odd_length");
+    }
+    if key_bytes.iter().any(|byte| hex_nibble(*byte).is_none()) {
+        return Err("spade_key_hex_non_hex");
     }
     let version_bytes = buffer
         .get(key_length..)
-        .ok_or(PlaybackError::InvalidKeyMaterial)?;
-    let key =
-        String::from_utf8(key_bytes.to_vec()).map_err(|_| PlaybackError::InvalidKeyMaterial)?;
+        .ok_or("spade_version_slice_invalid")?;
+    let key = String::from_utf8(key_bytes.to_vec()).map_err(|_| "spade_key_hex_not_utf8")?;
     let version =
-        String::from_utf8(version_bytes.to_vec()).map_err(|_| PlaybackError::InvalidKeyMaterial)?;
+        String::from_utf8(version_bytes.to_vec()).map_err(|_| "spade_version_not_utf8")?;
     Ok(PlaybackDerivedKey {
         hex: key.to_ascii_lowercase(),
         version,
@@ -1703,6 +1764,49 @@ mod tests {
         assert!(!json.contains("mb0T+lqz"));
         assert!(!debug.contains("0123456789abcdef0123456789abcdef"));
         assert!(!json.contains("0123456789abcdef0123456789abcdef"));
+        Ok(())
+    }
+
+    #[test]
+    fn openhongguo_live_spade_vector_derives_the_expected_aes128_key()
+    -> Result<(), Box<dyn std::error::Error>> {
+        // Live vector from xiaobei206/openhongguo/internal/drm/spade_test.go:
+        // episode 7690261304497458201 of series 7690184933037329432.
+        let vector = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
+        let derived = super::derive_spade_diagnostic(vector).map_err(|stage| {
+            std::io::Error::other(format!("openhongguo Spade vector failed at stage: {stage}"))
+        })?;
+        assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
+        assert_eq!(derived.version(), "1");
+        let key = derived.aes128_key()?;
+        assert_eq!(
+            &key[..],
+            &[
+                0x1b, 0xe7, 0x60, 0x85, 0x5c, 0x48, 0xa8, 0xc8, 0x60, 0x00, 0xee, 0xb8, 0xc5, 0xbb,
+                0x10, 0x10
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn openhongguo_base64_decoder_matches_go_std_padding_and_newline_behavior()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let canonical = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ==";
+        let expected = super::decode_standard_base64(canonical)?;
+        let alternate_padding = format!("{}R==", &canonical[..canonical.len() - 3]);
+        let embedded_newline = format!("{}\n{}", &canonical[..12], &canonical[12..]);
+        for (index, variant) in [alternate_padding, embedded_newline].iter().enumerate() {
+            let decoded = super::decode_standard_base64(variant).map_err(|error| {
+                std::io::Error::other(format!(
+                    "Go-compatible Base64 variant {index} rejected: {error}"
+                ))
+            })?;
+            assert_eq!(
+                decoded, expected,
+                "Base64 variant {index} changed decoded bytes"
+            );
+        }
         Ok(())
     }
 
@@ -2252,6 +2356,52 @@ mod tests {
         );
         assert!(!raw.to_ascii_lowercase().contains("token"));
         assert!(!raw.to_ascii_lowercase().contains("cookie"));
+        Ok(())
+    }
+
+    #[test]
+    fn clear_video_tab_legacy_metadata_does_not_imply_drm() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let model = serde_json::json!({
+            "video_id": "clear-video-tab-episode31",
+            "media_type": "video",
+            "video_duration": 64.12,
+            "video_list": [{
+                "main_url": "https://media.invalid/clear-episode31.mp4",
+                "gear_des_key": "legacy-metadata-not-a-content-key",
+                "check_info": {"check_info": "segment metadata"},
+                "video_meta": {
+                    "definition": "720p",
+                    "codec_type": "bytevc1",
+                    "vwidth": 1280,
+                    "vheight": 720,
+                    "bitrate": 1800000
+                }
+            }]
+        });
+        let raw = serde_json::json!({
+            "code": 0,
+            "data": { "video_model": model.to_string() }
+        });
+        let candidate = parse_v103_playback_response(raw.to_string().as_bytes(), "episode31")?;
+        assert_eq!(candidate.streams.len(), 1);
+        let stream = &candidate.streams[0];
+        assert!(!stream.protected);
+        assert!(stream.key_material().is_none());
+        assert_eq!(stream.url, "https://media.invalid/clear-episode31.mp4");
+        assert_eq!(stream.codec, "bytevc1");
+        let playback = build_playback(candidate, "episode31", 1)?;
+        assert!(!playback.contains_protected_streams());
+        Ok(())
+    }
+
+    #[test]
+    fn spade_derivation_accepts_unpadded_standard_base64() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let encoded = "nLwSxG6JI85zhT//c7AK4HauO+lzrg7TdZwO0XWrP+J0pDypqQ";
+        let derived = super::derive_spade(encoded)?;
+        assert_eq!(derived.hex(), "1be760855c48a8c86000eeb8c5bb1010");
+        assert_eq!(derived.version(), "1");
         Ok(())
     }
 

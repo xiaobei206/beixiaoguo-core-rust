@@ -36,25 +36,68 @@ struct RangeCache {
     order: VecDeque<(u64, u64)>,
     bytes: usize,
     hits: u64,
+    partial_hits: u64,
     misses: u64,
+    covered_bytes: u64,
 }
 
 impl RangeCache {
-    fn get(&mut self, start: u64, end: u64) -> Option<Vec<u8>> {
-        let key = (start, end);
-        let value = self.entries.get(&key)?.clone();
-        self.order.retain(|candidate| *candidate != key);
-        self.order.push_back(key);
-        self.hits = self.hits.saturating_add(1);
-        Some(value)
-    }
+    /// Copies all cached bytes that overlap the requested interval. Missing bytes
+    /// are marked false so the caller can fetch only the uncovered gaps.
+    fn get_overlapping(&mut self, start: u64, end: u64) -> (Vec<u8>, Vec<bool>) {
+        let length =
+            usize::try_from(end.saturating_sub(start).saturating_add(1)).unwrap_or_default();
+        let mut output = vec![0u8; length];
+        let mut covered = vec![false; length];
+        let keys = self.order.iter().copied().collect::<Vec<_>>();
+        let mut touched = Vec::new();
 
-    fn note_miss(&mut self) {
-        self.misses = self.misses.saturating_add(1);
+        for key in keys {
+            if key.0 > end || key.1 < start {
+                continue;
+            }
+            let Some(value) = self.entries.get(&key) else {
+                continue;
+            };
+            let overlap_start = key.0.max(start);
+            let overlap_end = key.1.min(end);
+            for absolute in overlap_start..=overlap_end {
+                let Some(target) = usize::try_from(absolute - start).ok() else {
+                    continue;
+                };
+                let Some(source) = usize::try_from(absolute - key.0).ok() else {
+                    continue;
+                };
+                if target < covered.len() && source < value.len() && !covered[target] {
+                    output[target] = value[source];
+                    covered[target] = true;
+                }
+            }
+            touched.push(key);
+        }
+
+        for key in touched {
+            self.order.retain(|candidate| *candidate != key);
+            self.order.push_back(key);
+        }
+
+        let covered_count = covered.iter().filter(|item| **item).count();
+        self.covered_bytes = self.covered_bytes.saturating_add(covered_count as u64);
+        if covered_count == length {
+            self.hits = self.hits.saturating_add(1);
+        } else if covered_count > 0 {
+            self.partial_hits = self.partial_hits.saturating_add(1);
+        } else {
+            self.misses = self.misses.saturating_add(1);
+        }
+        (output, covered)
     }
 
     fn insert(&mut self, start: u64, end: u64, value: Vec<u8>) {
-        if end >= MAX_METADATA_RANGE_CACHE_END
+        let expected = end.saturating_sub(start).saturating_add(1);
+        if start > end
+            || end >= MAX_METADATA_RANGE_CACHE_END
+            || expected != value.len() as u64
             || value.len() > RANGE_CHUNK_BYTES
             || value.len() > MAX_METADATA_RANGE_CACHE_BYTES
         {
@@ -323,7 +366,9 @@ impl MediaProxyManager {
             "last_range_end": diagnostic.last_range_end,
             "range_cache": {
                 "hits": cache.hits,
+                "partial_hits": cache.partial_hits,
                 "misses": cache.misses,
+                "covered_bytes": cache.covered_bytes,
                 "cached_bytes": cache.bytes,
                 "entry_count": cache.entries.len(),
                 "limit_bytes": MAX_METADATA_RANGE_CACHE_BYTES
@@ -531,11 +576,9 @@ impl HostMediaSource {
             Ok(index) => Arc::new(index),
             Err(error) if !has_cenc_key => {
                 let mut diagnostic = lock_unpoison(&self.diagnostics);
-                diagnostic.stage = "clear_mp4_index_skipped".to_owned();
-                diagnostic.last_error = error.to_string();
-                metadata.index_probed = true;
-                *lock_unpoison(&self.cached) = Some(metadata.clone());
-                return Ok(metadata);
+                diagnostic.stage = "mp4_index_failed_without_key".to_owned();
+                diagnostic.last_error = format!("mp4_index_failed_without_key: {error}");
+                return Err(RpcError::InvalidRequest);
             }
             Err(error) => {
                 let mut diagnostic = lock_unpoison(&self.diagnostics);
@@ -555,14 +598,30 @@ impl HostMediaSource {
                 );
                 return Err(RpcError::InvalidRequest);
             }
-            metadata.index_probed = true;
-            *lock_unpoison(&self.cached) = Some(metadata.clone());
-            return Ok(metadata);
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "mp4_index_length_mismatch".to_owned();
+            diagnostic.last_error = format!(
+                "index_length={} metadata_length={}",
+                index.len(),
+                metadata.length
+            );
+            return Err(RpcError::InvalidRequest);
         }
         if !has_cenc_key && (index.has_encrypted_samples() || index.has_protected_tracks()) {
-            metadata.index_probed = true;
-            *lock_unpoison(&self.cached) = Some(metadata.clone());
-            return Ok(metadata);
+            let summary = index.diagnostic_summary();
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "protected_media_missing_key".to_owned();
+            diagnostic.last_error = "protected_mp4_detected_without_registered_cenc_key".to_owned();
+            diagnostic.sample_count = summary.sample_count;
+            diagnostic.subsample_count = summary.subsample_count;
+            diagnostic.clear_bytes = summary.clear_bytes;
+            diagnostic.encrypted_bytes = summary.encrypted_bytes;
+            diagnostic.max_sample_size = summary.max_sample_size;
+            diagnostic.max_subsamples_per_sample = summary.max_subsamples_per_sample;
+            diagnostic.metadata_patch_count = summary.metadata_patch_count;
+            diagnostic.first_sample_offset = summary.first_sample_offset;
+            diagnostic.first_sample_size = summary.first_sample_size;
+            return Err(RpcError::InvalidRequest);
         }
         let summary = index.diagnostic_summary();
         {
@@ -623,6 +682,7 @@ impl MediaSource for HostMediaSource {
             range_cache: Arc::clone(&self.range_cache),
             diagnostics: Arc::clone(&self.diagnostics),
         };
+        let is_mp4 = is_mp4_media(&metadata);
         let (reader, content_type) = match (self.cenc_key.as_ref(), metadata.cenc_index) {
             (Some(key), Some(index)) => {
                 let content_type = if metadata.content_type == "application/octet-stream" {
@@ -648,6 +708,13 @@ impl MediaSource for HostMediaSource {
                 let reader = CencMp4Reader::from_clear_index(range_reader, index)
                     .map_err(|_| RpcError::InvalidRequest)?;
                 (ProxyMediaReader::Cenc(Box::new(reader)), content_type)
+            }
+            (None, None) if is_mp4 => {
+                let mut diagnostic = lock_unpoison(&self.diagnostics);
+                diagnostic.stage = "mp4_index_missing".to_owned();
+                diagnostic.last_error =
+                    "refusing_raw_mp4_stream_without_a_validated_index".to_owned();
+                return Err(RpcError::InvalidRequest);
             }
             (None, None) => (
                 ProxyMediaReader::Range(range_reader),
@@ -842,6 +909,54 @@ struct HostRangeReader {
 
 impl HostRangeReader {
     fn fetch(&self, start: u64, end: u64) -> io::Result<Vec<u8>> {
+        if start > end || end >= self.length || end - start + 1 > RANGE_CHUNK_BYTES as u64 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "media range is invalid",
+            ));
+        }
+        if self.cancellation.is_cancelled() {
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                "media request cancelled",
+            ));
+        }
+
+        if end >= MAX_METADATA_RANGE_CACHE_END {
+            return self.fetch_uncached(start, end);
+        }
+
+        let (mut output, covered) = lock_unpoison(&self.range_cache).get_overlapping(start, end);
+        if covered.iter().all(|value| *value) {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "range_cache_hit".to_owned();
+            diagnostic.last_range_start = Some(start);
+            diagnostic.last_range_end = Some(end);
+            return Ok(output);
+        }
+
+        let mut offset = 0usize;
+        while offset < covered.len() {
+            if covered[offset] {
+                offset += 1;
+                continue;
+            }
+            let gap_start_offset = offset;
+            while offset < covered.len() && !covered[offset] {
+                offset += 1;
+            }
+            let gap_end_offset = offset - 1;
+            let gap_start = start + gap_start_offset as u64;
+            let gap_end = start + gap_end_offset as u64;
+            let gap = self.fetch_uncached(gap_start, gap_end)?;
+            let destination = &mut output[gap_start_offset..=gap_end_offset];
+            destination.copy_from_slice(&gap);
+            lock_unpoison(&self.range_cache).insert(gap_start, gap_end, gap);
+        }
+        Ok(output)
+    }
+
+    fn fetch_uncached(&self, start: u64, end: u64) -> io::Result<Vec<u8>> {
         if self.cancellation.is_cancelled() {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
@@ -856,17 +971,6 @@ impl HostRangeReader {
         }
         let expected = usize::try_from(end - start + 1)
             .map_err(|_| io::Error::other("media range length is invalid"))?;
-        let cacheable = end < MAX_METADATA_RANGE_CACHE_END;
-        if cacheable {
-            if let Some(cached) = lock_unpoison(&self.range_cache).get(start, end) {
-                let mut diagnostic = lock_unpoison(&self.diagnostics);
-                diagnostic.stage = "range_cache_hit".to_owned();
-                diagnostic.last_range_start = Some(start);
-                diagnostic.last_range_end = Some(end);
-                return Ok(cached);
-            }
-            lock_unpoison(&self.range_cache).note_miss();
-        }
         {
             let mut diagnostic = lock_unpoison(&self.diagnostics);
             diagnostic.stage = "fetch_range".to_owned();
@@ -883,7 +987,9 @@ impl HostRangeReader {
             expected,
         )
         .map_err(|error| {
-            lock_unpoison(&self.diagnostics).last_error = format!("upstream_range_failed: {error}");
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "upstream_range_failed".to_owned();
+            diagnostic.last_error = format!("upstream_range_failed: {error}");
             io::Error::other("upstream media range failed")
         })?;
         if self.cancellation.is_cancelled() {
@@ -893,6 +999,8 @@ impl HostRangeReader {
             ));
         }
         if response.body.len() != expected {
+            lock_unpoison(&self.diagnostics).last_error =
+                "upstream media range length mismatch".to_owned();
             return Err(io::Error::other("upstream media range length mismatch"));
         }
         match response.status {
@@ -903,30 +1011,35 @@ impl HostRangeReader {
                 )
                 .map_err(|_| io::Error::other("invalid upstream Content-Range"))?;
                 if actual != (start, end, self.length) {
+                    lock_unpoison(&self.diagnostics).last_error =
+                        "upstream Content-Range mismatch".to_owned();
                     return Err(io::Error::other("upstream Content-Range mismatch"));
                 }
             }
             200 if start == 0
                 && end + 1 == self.length
                 && response.body.len() as u64 == self.length => {}
-            _ => return Err(io::Error::other("upstream did not honor byte range")),
+            _ => {
+                lock_unpoison(&self.diagnostics).last_error =
+                    "upstream did not honor byte range".to_owned();
+                return Err(io::Error::other("upstream did not honor byte range"));
+            }
         }
         if let Some(declared) = single_header(&response.headers, "content-length")
             .map_err(|_| io::Error::other("invalid upstream Content-Length"))?
         {
             if declared.trim().parse::<usize>().ok() != Some(expected) {
+                lock_unpoison(&self.diagnostics).last_error =
+                    "upstream Content-Length mismatch".to_owned();
                 return Err(io::Error::other("upstream Content-Length mismatch"));
             }
         }
-        if cacheable {
-            lock_unpoison(&self.range_cache).insert(start, end, response.body.clone());
-        }
         {
             let mut diagnostic = lock_unpoison(&self.diagnostics);
-            diagnostic.stage = "range_fetched".to_owned();
-            diagnostic.last_range_start = Some(start);
-            diagnostic.last_range_end = Some(end);
-            diagnostic.last_error.clear();
+            diagnostic.stage = "range_received".to_owned();
+            diagnostic.clear_bytes = diagnostic
+                .clear_bytes
+                .saturating_add(response.body.len() as u64);
         }
         Ok(response.body)
     }
@@ -1187,22 +1300,31 @@ mod range_cache_tests {
     use super::{MAX_METADATA_RANGE_CACHE_BYTES, RangeCache};
 
     #[test]
-    fn metadata_ranges_are_reused_and_cache_remains_bounded() {
+    fn overlapping_metadata_ranges_reuse_coverage_and_cache_remains_bounded() {
         let mut cache = RangeCache::default();
-        let bytes = vec![7u8; 64 * 1024];
-        cache.insert(0, (bytes.len() - 1) as u64, bytes.clone());
+        let bytes = (0..64 * 1024).map(|n| (n % 251) as u8).collect::<Vec<_>>();
+        cache.insert(28, 65_563, bytes.clone());
         assert_eq!(cache.bytes, bytes.len());
 
-        // Overlapping ranges stay inside the metadata address window but force
-        // LRU eviction by caching multiple representations of the same bytes.
+        let (partial, coverage) = cache.get_overlapping(0, 65_535);
+        assert_eq!(partial.len(), 65_536);
+        assert_eq!(coverage.iter().filter(|covered| **covered).count(), 65_508);
+        assert!(coverage[..28].iter().all(|covered| !covered));
+        assert!(coverage[28..].iter().all(|covered| *covered));
+        assert_eq!(&partial[28..], &bytes[..65_508]);
+        assert_eq!(cache.partial_hits, 1);
+
+        cache.insert(0, 27, vec![0xA5; 28]);
+        let (_, coverage) = cache.get_overlapping(0, 65_535);
+        assert!(coverage.iter().all(|covered| *covered));
+        assert_eq!(cache.hits, 1);
+
         for index in 1..100usize {
             let start = (index * 16 * 1024) as u64;
             let end = start + bytes.len() as u64 - 1;
             cache.insert(start, end, bytes.clone());
             assert!(cache.bytes <= MAX_METADATA_RANGE_CACHE_BYTES);
         }
-        assert_eq!(cache.hits, 0);
-        assert_eq!(cache.get(0, (bytes.len() - 1) as u64), None);
         cache.insert(
             MAX_METADATA_RANGE_CACHE_BYTES as u64,
             (MAX_METADATA_RANGE_CACHE_BYTES + bytes.len() - 1) as u64,
