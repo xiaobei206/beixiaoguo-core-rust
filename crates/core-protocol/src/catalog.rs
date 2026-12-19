@@ -1596,11 +1596,19 @@ impl V103CatalogProtocol {
             }
             let rows = array(object.get("data"), "catalog.search.rows")?;
             for row in rows {
-                let row_object = row
-                    .as_object()
-                    .ok_or_else(|| protocol("catalog.search.row"))?;
-                for video in object_list(row_object.get("video_data"), "catalog.search.video_data")?
-                {
+                let Some(row_object) = row.as_object() else {
+                    continue;
+                };
+                // The search endpoint can emit non-standard cards inside video_data.
+                // Preserve valid neighbouring series and skip malformed rows rather than
+                // failing the entire catalog.search response.
+                let Some(videos) = row_object.get("video_data").and_then(Value::as_array) else {
+                    continue;
+                };
+                for video in videos {
+                    if !video.is_object() {
+                        continue;
+                    }
                     self.append_search_video(&mut page, video)?;
                 }
             }
@@ -5332,12 +5340,12 @@ fn validate_category_landing_page(
 #[cfg(test)]
 mod tests {
     use super::{CatalogAlbum, V103CatalogProtocol};
-    use serde_json::json;
     use crate::transport::{
         CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper,
         TransportLimits, parse_absolute_url,
     };
     use core_model::{CatalogSearchOptions, CoreError, DeviceProfile, ErrorCode};
+    use serde_json::json;
 
     fn fixture_device_profile() -> Result<DeviceProfile, serde_json::Error> {
         serde_json::from_str(include_str!(
