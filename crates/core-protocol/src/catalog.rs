@@ -5332,6 +5332,7 @@ fn validate_category_landing_page(
 #[cfg(test)]
 mod tests {
     use super::{CatalogAlbum, V103CatalogProtocol};
+    use serde_json::json;
     use crate::transport::{
         CancellationToken, HttpClient, HttpResponse, RedirectPolicy, RequestBudget, RoundTripper,
         TransportLimits, parse_absolute_url,
@@ -6153,7 +6154,9 @@ mod tests {
         });
         let parsed = V103CatalogProtocol::default()
             .parse_search_response(200, &serde_json::to_vec(&body)?)?;
-        let items = parsed.items.ok_or("expected an allocated search result list")?;
+        let items = parsed
+            .items
+            .ok_or("expected an allocated search result list")?;
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].id, "1002");
         assert_eq!(items[0].title, "字符串化短剧");
@@ -6195,7 +6198,9 @@ mod tests {
         });
         let parsed = V103CatalogProtocol::default()
             .parse_search_response(200, &serde_json::to_vec(&body)?)?;
-        let items = parsed.items.ok_or("expected an allocated search result list")?;
+        let items = parsed
+            .items
+            .ok_or("expected an allocated search result list")?;
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].id, "2003");
         assert_eq!(items[0].title, "嵌套短剧");
