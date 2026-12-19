@@ -1602,7 +1602,8 @@ impl V103CatalogProtocol {
                 // video_data is a single object in some server variants and an array in
                 // others. object_list preserves that compatibility while filtering malformed
                 // array elements instead of poisoning the full search response.
-                for video in object_list(row_object.get("video_data"), "catalog.search.video_data")? {
+                for video in object_list(row_object.get("video_data"), "catalog.search.video_data")?
+                {
                     self.append_search_video(&mut page, video)?;
                 }
             }
