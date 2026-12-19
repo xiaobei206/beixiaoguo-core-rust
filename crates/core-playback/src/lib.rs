@@ -1983,6 +1983,39 @@ mod tests {
     }
 
     #[test]
+    fn legacy_clear_metadata_does_not_mark_video_tab_rendition_protected()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let raw = fixture_text()?;
+        let mut response: Value = serde_json::from_str(&raw)?;
+        let representation = response
+            .get_mut("data")
+            .and_then(|data| data.get_mut("1"))
+            .and_then(|episode| episode.get_mut("video_model"))
+            .and_then(|model| model.get_mut("dynamic_video"))
+            .and_then(|dynamic| dynamic.get_mut("dynamic_video_list"))
+            .and_then(Value::as_array_mut)
+            .and_then(|items| items.first_mut())
+            .and_then(Value::as_object_mut)
+            .ok_or("missing dynamic rendition fixture")?;
+        representation.remove("encrypt_info");
+        representation.insert(
+            "gear_des_key".to_owned(),
+            Value::String("legacy-clear-metadata".to_owned()),
+        );
+        representation.insert(
+            "check_info".to_owned(),
+            serde_json::json!({"available": true}),
+        );
+
+        let body = serde_json::to_vec(&response)?;
+        let candidate = parse_v103_playback_response(&body, "episode-m4-001")?;
+        assert_eq!(candidate.streams.len(), 1);
+        assert!(!candidate.streams[0].protected);
+        assert!(candidate.streams[0].key_material().is_none());
+        Ok(())
+    }
+
+    #[test]
     fn per_stream_material_does_not_cross_between_clear_and_protected_streams()
     -> Result<(), Box<dyn std::error::Error>> {
         let raw = fixture_text()?;
