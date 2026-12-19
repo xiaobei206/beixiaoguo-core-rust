@@ -2773,11 +2773,28 @@ impl V103CatalogProtocol {
     }
 
     fn append_search_video(&self, page: &mut CatalogPage, video: &Value) -> Result<(), CoreError> {
-        let object = video
-            .as_object()
-            .ok_or_else(|| protocol("catalog.search.video"))?;
-        let detail = object.get("video_detail").and_then(Value::as_object);
-        let id = preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
+        // Search results can mix short dramas with ads/topics/novels. A malformed
+        // individual card is not a page-level protocol failure; only collection-wide
+        // invariants (such as the configured item limit) still abort the page.
+        let Some(object) = video.as_object() else {
+            return Ok(());
+        };
+
+        // Some server variants stringify video_detail instead of returning an object.
+        // Accept valid object JSON; null, empty and malformed strings are skipped safely.
+        let detail_value: Option<Value> = match object.get("video_detail") {
+            Some(value @ Value::Object(_)) => Some(value.clone()),
+            Some(Value::String(raw)) if !raw.trim().is_empty() => {
+                serde_json::from_str::<Value>(raw).ok()
+            }
+            _ => None,
+        };
+        let detail = detail_value.as_ref().and_then(Value::as_object);
+        let id = match preferred_wire_string(object.get("series_id_str"), object.get("series_id")) {
+            Ok(value) => value,
+            Err(_) => return Ok(()),
+        };
+
         let mut title = detail
             .and_then(|value| value.get("series_title"))
             .and_then(Value::as_str)
@@ -2792,14 +2809,23 @@ impl V103CatalogProtocol {
                 .trim()
                 .to_owned();
         }
+
         if !id.is_empty() && !title.is_empty() {
-            let detail = detail.ok_or_else(|| protocol("catalog.search.video_detail"))?;
-            let mut episode_count = integer(detail.get("episode_cnt"))?.unwrap_or(0);
+            // An ID/title without structured series detail is commonly an ad or a
+            // non-drama result. Skip that row rather than failing the whole search.
+            let Some(detail) = detail else {
+                return Ok(());
+            };
+            let mut episode_count = integer(detail.get("episode_cnt"))
+                .ok()
+                .flatten()
+                .unwrap_or(0);
             if episode_count == 0 {
-                episode_count = i64::try_from(
-                    array(detail.get("video_list"), "catalog.search.video_list")?.len(),
-                )
-                .map_err(|_| protocol("catalog.search.episode_count"))?;
+                episode_count = detail
+                    .get("video_list")
+                    .and_then(Value::as_array)
+                    .and_then(|episodes| i64::try_from(episodes.len()).ok())
+                    .unwrap_or(0);
             }
             let cover = detail
                 .get("series_cover")
@@ -2826,13 +2852,23 @@ impl V103CatalogProtocol {
             return Ok(());
         }
 
-        let cards = detail.and_then(|value| value.get("video_detail_list"));
-        for card in array(cards, "catalog.search.nested_cards")? {
-            let object = card
-                .as_object()
-                .ok_or_else(|| protocol("catalog.search.nested_card"))?;
+        // Some collection cards contain nested short-drama cards rather than a
+        // directly playable series. Parse only valid nested entries and skip noise.
+        let Some(cards) = detail
+            .and_then(|value| value.get("video_detail_list"))
+            .and_then(Value::as_array)
+        else {
+            return Ok(());
+        };
+        for card in cards {
+            let Some(object) = card.as_object() else {
+                continue;
+            };
             let card_id =
-                preferred_wire_string(object.get("series_id_str"), object.get("series_id"))?;
+                match preferred_wire_string(object.get("series_id_str"), object.get("series_id")) {
+                    Ok(value) => value,
+                    Err(_) => continue,
+                };
             let card_title = object
                 .get("series_title")
                 .and_then(Value::as_str)
@@ -2857,7 +2893,10 @@ impl V103CatalogProtocol {
                     .to_owned(),
                 cover_expires_at: cover_expiry(&cover).unwrap_or_default(),
                 cover_url: cover,
-                episode_count: integer(object.get("episode_cnt"))?.unwrap_or(0),
+                episode_count: integer(object.get("episode_cnt"))
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0),
             });
             if page.items.as_ref().map_or(0, |items| items.len()) > COLLECTION_LIMIT {
                 return Err(protocol("catalog.search.items_limit"));
@@ -6068,6 +6107,98 @@ mod tests {
                 .parse_hot_search_response(200, &serde_json::to_vec(&body)?)
                 .is_err()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn search_skips_malformed_mixed_cards_and_keeps_valid_results()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let body = json!({
+            "code": "0",
+            "search_tabs": [{
+                "tab_type": 11,
+                "has_more": false,
+                "data": [{
+                    "video_data": [
+                        {
+                            "series_id_str": "1001",
+                            "title": "广告卡",
+                            "video_detail": null
+                        },
+                        {
+                            "series_id_str": "1002",
+                            "title": "字符串化短剧",
+                            "video_detail": r#"{"series_title":"字符串化短剧","episode_cnt":12,"series_cover":"https://cover.invalid/string.heic"}"#
+                        },
+                        {
+                            "series_id_str": "1003",
+                            "title": "损坏的详情",
+                            "video_detail": "{not-json"
+                        },
+                        {
+                            "series_id_str": "1004",
+                            "video_detail": {
+                                "series_title": "有效短剧",
+                                "episode_cnt": 8,
+                                "series_cover": "https://cover.invalid/valid.heic"
+                            }
+                        },
+                        {
+                            "series_id_str": "1005",
+                            "title": "缺少详情字段"
+                        }
+                    ]
+                }]
+            }]
+        });
+        let parsed = V103CatalogProtocol::default()
+            .parse_search_response(200, &serde_json::to_vec(&body)?)?;
+        let items = parsed.items.ok_or("expected an allocated search result list")?;
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].id, "1002");
+        assert_eq!(items[0].title, "字符串化短剧");
+        assert_eq!(items[0].episode_count, 12);
+        assert_eq!(items[1].id, "1004");
+        assert_eq!(items[1].title, "有效短剧");
+        assert_eq!(items[1].episode_count, 8);
+        Ok(())
+    }
+
+    #[test]
+    fn search_skips_non_object_cards_and_non_object_nested_details()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let body = json!({
+            "code": "0",
+            "search_tabs": [{
+                "tab_type": 11,
+                "has_more": false,
+                "data": [{
+                    "video_data": [
+                        "not-an-object",
+                        {
+                            "series_id_str": "2001",
+                            "title": "专题",
+                            "video_detail": {
+                                "video_detail_list": "not-an-array"
+                            }
+                        },
+                        {
+                            "series_id_str": "2002",
+                            "title": "缺少短剧卡",
+                            "video_detail": {
+                                "video_detail_list": [null, {}, {"series_id_str":"2003","series_title":"嵌套短剧","episode_cnt":3}]
+                            }
+                        }
+                    ]
+                }]
+            }]
+        });
+        let parsed = V103CatalogProtocol::default()
+            .parse_search_response(200, &serde_json::to_vec(&body)?)?;
+        let items = parsed.items.ok_or("expected an allocated search result list")?;
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "2003");
+        assert_eq!(items[0].title, "嵌套短剧");
         Ok(())
     }
 
