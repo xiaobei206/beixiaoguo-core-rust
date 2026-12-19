@@ -2813,9 +2813,30 @@ impl V103CatalogProtocol {
                 .to_owned();
         }
 
-        if !id.is_empty() && !title.is_empty() {
-            // An ID/title without structured series detail is commonly an ad or a
-            // non-drama result. Skip that row rather than failing the whole search.
+        let has_series_signature = detail.is_some_and(|detail| {
+            detail
+                .get("series_title")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.trim().is_empty())
+                || detail
+                    .get("series_cover")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.trim().is_empty())
+                || detail
+                    .get("series_intro")
+                    .and_then(Value::as_str)
+                    .is_some_and(|value| !value.trim().is_empty())
+                || integer(detail.get("episode_cnt"))
+                    .ok()
+                    .flatten()
+                    .is_some_and(|count| count > 0)
+                || detail.get("video_list").and_then(Value::as_array).is_some()
+        });
+
+        if !id.is_empty() && !title.is_empty() && has_series_signature {
+            // Require at least one recognizable series field. Collection cards with only
+            // series-list metadata, ads, and topic cards fall through to nested parsing
+            // or are skipped instead of being mislabeled as directly playable series.
             let Some(detail) = detail else {
                 return Ok(());
             };
@@ -6183,11 +6204,15 @@ mod tests {
                     "video_data": [
                         "not-an-object",
                         {
+                            "series_id_str": "2001",
+                            "title": "专题",
                             "video_detail": {
                                 "video_detail_list": "not-an-array"
                             }
                         },
                         {
+                            "series_id_str": "2002",
+                            "title": "合集",
                             "video_detail": {
                                 "video_detail_list": [null, {}, {"series_id_str":"2003","series_title":"嵌套短剧","episode_cnt":3}]
                             }
