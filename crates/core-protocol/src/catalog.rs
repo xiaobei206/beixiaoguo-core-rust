@@ -1599,16 +1599,10 @@ impl V103CatalogProtocol {
                 let Some(row_object) = row.as_object() else {
                     continue;
                 };
-                // The search endpoint can emit non-standard cards inside video_data.
-                // Preserve valid neighbouring series and skip malformed rows rather than
-                // failing the entire catalog.search response.
-                let Some(videos) = row_object.get("video_data").and_then(Value::as_array) else {
-                    continue;
-                };
-                for video in videos {
-                    if !video.is_object() {
-                        continue;
-                    }
+                // video_data is a single object in some server variants and an array in
+                // others. object_list preserves that compatibility while filtering malformed
+                // array elements instead of poisoning the full search response.
+                for video in object_list(row_object.get("video_data"), "catalog.search.video_data")? {
                     self.append_search_video(&mut page, video)?;
                 }
             }
@@ -4675,13 +4669,14 @@ fn object_list<'a>(value: Option<&'a Value>, op: &str) -> Result<Vec<&'a Value>,
         None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Object(_)) => Ok(vec![value.ok_or_else(|| protocol(op))?]),
         Some(Value::Array(rows)) if rows.len() <= COLLECTION_LIMIT => {
-            if rows.iter().any(|row| !row.is_object()) {
-                return Err(protocol(op));
-            }
-            Ok(rows.iter().collect())
+            // Ignore malformed individual cards but retain every valid neighbour.
+            Ok(rows.iter().filter(|row| row.is_object()).collect())
         }
         Some(Value::Array(_)) => Err(protocol(op)),
-        _ => Err(protocol(op)),
+        // An unexpected container is treated as an empty set of search cards.
+        // The endpoint is mixed-content; it must not take down valid items from
+        // other cells merely because one cell changes shape.
+        _ => Ok(Vec::new()),
     }
 }
 
@@ -6187,15 +6182,11 @@ mod tests {
                     "video_data": [
                         "not-an-object",
                         {
-                            "series_id_str": "2001",
-                            "title": "专题",
                             "video_detail": {
                                 "video_detail_list": "not-an-array"
                             }
                         },
                         {
-                            "series_id_str": "2002",
-                            "title": "缺少短剧卡",
                             "video_detail": {
                                 "video_detail_list": [null, {}, {"series_id_str":"2003","series_title":"嵌套短剧","episode_cnt":3}]
                             }
