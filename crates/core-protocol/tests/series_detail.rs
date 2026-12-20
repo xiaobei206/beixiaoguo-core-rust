@@ -118,10 +118,8 @@ fn parses_short_drama_series_with_more_than_one_hundred_episodes_with_a_hard_lim
     Ok(())
 }
 
-
 #[test]
-fn tolerates_flexible_optional_followed_count_values()
--> Result<(), Box<dyn std::error::Error>> {
+fn tolerates_flexible_optional_followed_count_values() -> Result<(), Box<dyn std::error::Error>> {
     let protocol = V103CatalogProtocol::default();
     let template: serde_json::Value = serde_json::from_slice(include_bytes!(
         "../../../fixtures/m3/series_detail_response.json"
@@ -129,7 +127,11 @@ fn tolerates_flexible_optional_followed_count_values()
     let cases = [
         ("integer", Some(serde_json::json!(43210)), 43_210),
         ("numeric string", Some(serde_json::json!("43210")), 43_210),
-        ("padded numeric string", Some(serde_json::json!(" 43210 ")), 43_210),
+        (
+            "padded numeric string",
+            Some(serde_json::json!(" 43210 ")),
+            43_210,
+        ),
         ("integral float", Some(serde_json::json!(43210.0)), 43_210),
         ("negative", Some(serde_json::json!(-1)), 0),
         ("invalid string", Some(serde_json::json!("many")), 0),

@@ -2186,8 +2186,7 @@ impl V103CatalogProtocol {
             video.get("series_play_cnt"),
             "catalog.series_detail.play_count",
         )?;
-        let follow_count =
-            series_detail_flexible_nonnegative_wire_int(video.get("followed_cnt"));
+        let follow_count = series_detail_flexible_nonnegative_wire_int(video.get("followed_cnt"));
         let digg_count = series_detail_nonnegative_wire_int(
             video.get("digg_cnt"),
             "catalog.series_detail.digg_count",
