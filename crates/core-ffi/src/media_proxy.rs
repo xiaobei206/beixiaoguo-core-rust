@@ -1688,7 +1688,7 @@ mod tests {
 
 #[cfg(test)]
 mod range_cache_tests {
-    use super::{MediaProxyManager, MAX_METADATA_RANGE_CACHE_BYTES, RangeCache};
+    use super::{MAX_METADATA_RANGE_CACHE_BYTES, MediaProxyManager, RangeCache};
     use zeroize::Zeroizing;
 
     #[test]
