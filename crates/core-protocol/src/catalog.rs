@@ -2186,10 +2186,8 @@ impl V103CatalogProtocol {
             video.get("series_play_cnt"),
             "catalog.series_detail.play_count",
         )?;
-        let follow_count = series_detail_nonnegative_wire_int(
-            video.get("followed_cnt"),
-            "catalog.series_detail.follow_count",
-        )?;
+        let follow_count =
+            series_detail_flexible_nonnegative_wire_int(video.get("followed_cnt"));
         let digg_count = series_detail_nonnegative_wire_int(
             video.get("digg_cnt"),
             "catalog.series_detail.digg_count",
@@ -3151,6 +3149,29 @@ fn series_detail_nonnegative_wire_int(value: Option<&Value>, op: &str) -> Result
         return Err(protocol(op));
     }
     Ok(parsed)
+}
+
+/// Optional engagement metadata is less stable than identity/playability fields.
+/// Invalid, missing, null, and negative followed counts are normalized to zero
+/// without weakening validation of the other counters.
+fn series_detail_flexible_nonnegative_wire_int(value: Option<&Value>) -> i64 {
+    let parsed = match value {
+        None | Some(Value::Null) => return 0,
+        Some(Value::Number(number)) => number
+            .as_i64()
+            .or_else(|| number.as_u64().and_then(|n| i64::try_from(n).ok()))
+            .or_else(|| {
+                number.as_f64().and_then(|n| {
+                    (n.is_finite()
+                        && n.fract() == 0.0
+                        && (0.0..9_223_372_036_854_775_808.0).contains(&n))
+                    .then_some(n as i64)
+                })
+            }),
+        Some(Value::String(text)) => text.trim().parse::<i64>().ok(),
+        Some(_) => None,
+    };
+    parsed.filter(|n| *n >= 0).unwrap_or(0)
 }
 fn parse_series_detail_subtitles(value: Option<&Value>) -> Result<Vec<String>, CoreError> {
     let rows = array(value, "catalog.series_detail.subtitles")?;

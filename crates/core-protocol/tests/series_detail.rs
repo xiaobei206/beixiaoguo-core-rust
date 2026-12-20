@@ -8,6 +8,7 @@ fn parses_series_detail_golden_and_preserves_future_secondary_kinds()
     let detail = protocol.parse_series_detail_response(200, response)?;
 
     assert_eq!(detail.item.id, "7100000000000101");
+    assert_eq!(detail.follow_count, 43_210);
     assert_eq!(detail.episodes.len(), 2);
     assert!(detail.episodes[0].playable);
     assert!(detail.episodes[0].playability_known);
@@ -114,5 +115,44 @@ fn parses_short_drama_series_with_more_than_one_hundred_episodes_with_a_hard_lim
             .parse_series_detail_response(200, &over_limit)
             .is_err()
     );
+    Ok(())
+}
+
+
+#[test]
+fn tolerates_flexible_optional_followed_count_values()
+-> Result<(), Box<dyn std::error::Error>> {
+    let protocol = V103CatalogProtocol::default();
+    let template: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../fixtures/m3/series_detail_response.json"
+    ))?;
+    let cases = [
+        ("integer", Some(serde_json::json!(43210)), 43_210),
+        ("numeric string", Some(serde_json::json!("43210")), 43_210),
+        ("padded numeric string", Some(serde_json::json!(" 43210 ")), 43_210),
+        ("integral float", Some(serde_json::json!(43210.0)), 43_210),
+        ("negative", Some(serde_json::json!(-1)), 0),
+        ("invalid string", Some(serde_json::json!("many")), 0),
+        ("object", Some(serde_json::json!({"count": 43210})), 0),
+        ("boolean", Some(serde_json::json!(true)), 0),
+        ("null", Some(serde_json::Value::Null), 0),
+        ("missing", None, 0),
+    ];
+
+    for (name, value, expected) in cases {
+        let mut response = template.clone();
+        let video = response
+            .pointer_mut("/data/video_data")
+            .and_then(serde_json::Value::as_object_mut)
+            .ok_or("series detail fixture is missing data.video_data")?;
+        if let Some(value) = value {
+            video.insert("followed_cnt".to_owned(), value);
+        } else {
+            video.remove("followed_cnt");
+        }
+        let body = serde_json::to_vec(&response)?;
+        let detail = protocol.parse_series_detail_response(200, &body)?;
+        assert_eq!(detail.follow_count, expected, "{name}");
+    }
     Ok(())
 }
