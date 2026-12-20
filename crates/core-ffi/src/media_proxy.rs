@@ -402,10 +402,10 @@ impl MediaProxyManager {
         if !valid_upstream_https_url(upstream_url) {
             return Err(MediaProxyError::InvalidUrl);
         }
-        let (local_address, capability) = {
-            let mut state = lock_unpoison(&self.session);
-            self.ensure_server_locked(&mut state)?
-        };
+        // Keep session before registry locked through insertion so Stop cannot race
+        // between server creation and stream registration.
+        let mut session_state = lock_unpoison(&self.session);
+        let (local_address, capability) = self.ensure_server_locked(&mut session_state)?;
         let cenc_key = self.resolve_cenc_key(upstream_url);
         let mut registry = lock_unpoison(&self.registry);
         if let Some(existing_id) = registry.by_url.get(upstream_url).cloned() {
@@ -583,6 +583,8 @@ impl MediaProxyManager {
     }
 
     pub(crate) fn stop(&self) -> bool {
+        // Use the same lock order as start/register: session, then registry.
+        let mut session_state = lock_unpoison(&self.session);
         let had_streams = {
             let mut registry = lock_unpoison(&self.registry);
             let had = !registry.streams.is_empty();
@@ -594,7 +596,7 @@ impl MediaProxyManager {
             registry.last_stream_id = None;
             had
         };
-        let session = lock_unpoison(&self.session).take();
+        let session = session_state.take();
         let Some(session) = session else {
             return had_streams;
         };
@@ -1141,6 +1143,7 @@ impl<R: Read + Seek> Seek for ProxyMediaReader<R> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn exchange_following_https_redirects(
     transport: &super::host::CallbackRoundTripper,
     initial_url: &str,
@@ -1738,6 +1741,9 @@ mod range_cache_tests {
         let retained = "https://media.example.invalid/key-1.bin";
         assert!(!manager.has_cenc_key_for_url(evicted));
         assert!(manager.has_cenc_key_for_url(retained));
-        assert_eq!(*manager.resolve_cenc_key(retained).unwrap(), [1; 16]);
+        assert_eq!(
+            manager.resolve_cenc_key(retained).as_deref(),
+            Some(&[1; 16])
+        );
     }
 }
