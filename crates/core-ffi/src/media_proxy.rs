@@ -312,7 +312,11 @@ impl MediaProxyManager {
         state: &mut Option<ProxySession>,
     ) -> Result<(SocketAddr, String), MediaProxyError> {
         if let Some(session) = state.as_ref() {
-            if session.worker.as_ref().is_none_or(|worker| !worker.is_finished()) {
+            if session
+                .worker
+                .as_ref()
+                .is_none_or(|worker| !worker.is_finished())
+            {
                 return Ok((session.local_address, session.capability.clone()));
             }
         }
@@ -323,13 +327,16 @@ impl MediaProxyManager {
                 let _ = worker.join();
             }
         }
-        let address: SocketAddr = "127.0.0.1:0".parse().map_err(|_| MediaProxyError::Startup)?;
+        let address: SocketAddr = "127.0.0.1:0"
+            .parse()
+            .map_err(|_| MediaProxyError::Startup)?;
         let options = RpcServerOptions {
             io_chunk_bytes: PROXY_IO_CHUNK_BYTES,
             worker_count: PROXY_WORKER_COUNT,
             ..RpcServerOptions::default()
         };
-        let server = Arc::new(RpcServer::bind(address, options).map_err(|_| MediaProxyError::Startup)?);
+        let server =
+            Arc::new(RpcServer::bind(address, options).map_err(|_| MediaProxyError::Startup)?);
         let local_address = server.local_addr().map_err(|_| MediaProxyError::Startup)?;
         let capability = server.capability_for_native_host();
         let runtime_limits = RuntimeLimits {
@@ -402,7 +409,9 @@ impl MediaProxyManager {
         let cenc_key = self.resolve_cenc_key(upstream_url);
         let mut registry = lock_unpoison(&self.registry);
         if let Some(existing_id) = registry.by_url.get(upstream_url).cloned() {
-            let needs_key_upgrade = registry.streams.get(&existing_id)
+            let needs_key_upgrade = registry
+                .streams
+                .get(&existing_id)
                 .is_some_and(|entry| entry.source.cenc_key.is_none() && cenc_key.is_some());
             if !needs_key_upgrade && registry.streams.contains_key(&existing_id) {
                 registry.lru_order.retain(|id| id != &existing_id);
@@ -416,27 +425,51 @@ impl MediaProxyManager {
                     active_streams: registry.streams.len(),
                 });
             }
-            if let Some(old) = registry.streams.remove(&existing_id) { old.cancel.cancel(); }
+            if let Some(old) = registry.streams.remove(&existing_id) {
+                old.cancel.cancel();
+            }
             registry.by_url.remove(upstream_url);
             registry.lru_order.retain(|id| id != &existing_id);
         }
         while registry.streams.len() >= MAX_ACTIVE_PROXY_STREAMS {
-            let Some(oldest_id) = registry.lru_order.pop_front() else { break; };
+            let Some(oldest_id) = registry.lru_order.pop_front() else {
+                break;
+            };
             if let Some(evicted) = registry.streams.remove(&oldest_id) {
-                if registry.by_url.get(&evicted.upstream_url).is_some_and(|mapped| mapped == &oldest_id) {
+                if registry
+                    .by_url
+                    .get(&evicted.upstream_url)
+                    .is_some_and(|mapped| mapped == &oldest_id)
+                {
                     registry.by_url.remove(&evicted.upstream_url);
                 }
                 evicted.cancel.cancel();
             }
         }
-        registry.next_id = registry.next_id.checked_add(1).ok_or(MediaProxyError::Startup)?;
+        registry.next_id = registry
+            .next_id
+            .checked_add(1)
+            .ok_or(MediaProxyError::Startup)?;
         let stream_id = format!("s{}", registry.next_id);
         let stream_cancel = CancellationToken::default();
-        let source = Self::build_host_source(upstream_url, host, timeout_ms, cenc_key, stream_cancel.clone());
-        registry.streams.insert(stream_id.clone(), RegisteredStream {
-            upstream_url: upstream_url.to_owned(), source, cancel: stream_cancel,
-        });
-        registry.by_url.insert(upstream_url.to_owned(), stream_id.clone());
+        let source = Self::build_host_source(
+            upstream_url,
+            host,
+            timeout_ms,
+            cenc_key,
+            stream_cancel.clone(),
+        );
+        registry.streams.insert(
+            stream_id.clone(),
+            RegisteredStream {
+                upstream_url: upstream_url.to_owned(),
+                source,
+                cancel: stream_cancel,
+            },
+        );
+        registry
+            .by_url
+            .insert(upstream_url.to_owned(), stream_id.clone());
         registry.lru_order.push_back(stream_id.clone());
         registry.last_stream_id = Some(stream_id.clone());
         Ok(MediaProxyStreamInfo {
@@ -454,7 +487,11 @@ impl MediaProxyManager {
             return (false, registry.streams.len());
         };
         registry.lru_order.retain(|id| id != stream_id);
-        if registry.by_url.get(&removed.upstream_url).is_some_and(|mapped| mapped == stream_id) {
+        if registry
+            .by_url
+            .get(&removed.upstream_url)
+            .is_some_and(|mapped| mapped == stream_id)
+        {
             registry.by_url.remove(&removed.upstream_url);
         }
         if registry.last_stream_id.as_deref() == Some(stream_id) {
@@ -483,57 +520,90 @@ impl MediaProxyManager {
             return Err(MediaProxyError::AlreadyRunning);
         }
         if let Some(existing_id) = registry.by_url.get(upstream_url).cloned() {
-            let needs_key_upgrade = registry.streams.get(&existing_id)
+            let needs_key_upgrade = registry
+                .streams
+                .get(&existing_id)
                 .is_some_and(|entry| entry.source.cenc_key.is_none() && cenc_key.is_some());
             if !needs_key_upgrade && registry.streams.contains_key(&existing_id) {
                 registry.lru_order.retain(|id| id != &existing_id);
                 registry.lru_order.push_back(existing_id.clone());
                 registry.last_stream_id = Some(existing_id.clone());
                 return Ok(MediaProxyInfo {
-                    url: format!("http://{local_address}/v1/media/{existing_id}"), capability,
+                    url: format!("http://{local_address}/v1/media/{existing_id}"),
+                    capability,
                 });
             }
-            if let Some(old) = registry.streams.remove(&existing_id) { old.cancel.cancel(); }
+            if let Some(old) = registry.streams.remove(&existing_id) {
+                old.cancel.cancel();
+            }
             registry.by_url.remove(upstream_url);
             registry.lru_order.retain(|id| id != &existing_id);
         }
         while registry.streams.len() >= MAX_ACTIVE_PROXY_STREAMS {
-            let Some(oldest_id) = registry.lru_order.pop_front() else { break; };
+            let Some(oldest_id) = registry.lru_order.pop_front() else {
+                break;
+            };
             if let Some(evicted) = registry.streams.remove(&oldest_id) {
-                if registry.by_url.get(&evicted.upstream_url).is_some_and(|mapped| mapped == &oldest_id) {
+                if registry
+                    .by_url
+                    .get(&evicted.upstream_url)
+                    .is_some_and(|mapped| mapped == &oldest_id)
+                {
                     registry.by_url.remove(&evicted.upstream_url);
                 }
                 evicted.cancel.cancel();
             }
         }
         let stream_cancel = CancellationToken::default();
-        let source = Self::build_host_source(upstream_url, host, timeout_ms, cenc_key, stream_cancel.clone());
-        registry.streams.insert(MEDIA_ID.to_owned(), RegisteredStream {
-            upstream_url: upstream_url.to_owned(), source, cancel: stream_cancel,
-        });
-        registry.by_url.insert(upstream_url.to_owned(), MEDIA_ID.to_owned());
+        let source = Self::build_host_source(
+            upstream_url,
+            host,
+            timeout_ms,
+            cenc_key,
+            stream_cancel.clone(),
+        );
+        registry.streams.insert(
+            MEDIA_ID.to_owned(),
+            RegisteredStream {
+                upstream_url: upstream_url.to_owned(),
+                source,
+                cancel: stream_cancel,
+            },
+        );
+        registry
+            .by_url
+            .insert(upstream_url.to_owned(), MEDIA_ID.to_owned());
         registry.lru_order.retain(|id| id != MEDIA_ID);
         registry.lru_order.push_back(MEDIA_ID.to_owned());
         registry.last_stream_id = Some(MEDIA_ID.to_owned());
-        Ok(MediaProxyInfo { url: format!("http://{local_address}/v1/media/{MEDIA_ID}"), capability })
+        Ok(MediaProxyInfo {
+            url: format!("http://{local_address}/v1/media/{MEDIA_ID}"),
+            capability,
+        })
     }
 
     pub(crate) fn stop(&self) -> bool {
         let had_streams = {
             let mut registry = lock_unpoison(&self.registry);
             let had = !registry.streams.is_empty();
-            for (_, entry) in registry.streams.drain() { entry.cancel.cancel(); }
+            for (_, entry) in registry.streams.drain() {
+                entry.cancel.cancel();
+            }
             registry.by_url.clear();
             registry.lru_order.clear();
             registry.last_stream_id = None;
             had
         };
         let session = lock_unpoison(&self.session).take();
-        let Some(session) = session else { return had_streams; };
+        let Some(session) = session else {
+            return had_streams;
+        };
         session.stop.store(true, Ordering::Release);
         session.runtime.cancel_all();
         if let Some(worker) = session.worker {
-            if worker.is_finished() { let _ = worker.join(); }
+            if worker.is_finished() {
+                let _ = worker.join();
+            }
         }
         true
     }
@@ -541,7 +611,10 @@ impl MediaProxyManager {
     pub(crate) fn diagnostics_json(&self) -> Value {
         let source = {
             let registry = lock_unpoison(&self.registry);
-            registry.last_stream_id.as_ref().and_then(|id| registry.streams.get(id))
+            registry
+                .last_stream_id
+                .as_ref()
+                .and_then(|id| registry.streams.get(id))
                 .or_else(|| registry.streams.get(MEDIA_ID))
                 .map(|entry| Arc::clone(&entry.source))
         };
@@ -558,7 +631,11 @@ impl MediaProxyManager {
     pub(crate) fn streams_json(&self) -> Value {
         let entries = {
             let registry = lock_unpoison(&self.registry);
-            registry.streams.iter().map(|(id, entry)| (id.clone(), Arc::clone(&entry.source))).collect::<Vec<_>>()
+            registry
+                .streams
+                .iter()
+                .map(|(id, entry)| (id.clone(), Arc::clone(&entry.source)))
+                .collect::<Vec<_>>()
         };
         let mut rows = Vec::with_capacity(entries.len());
         for (stream_id, source) in entries {
@@ -577,17 +654,23 @@ impl MediaProxyManager {
 
     pub(crate) fn is_active(&self) -> bool {
         let mut state = lock_unpoison(&self.session);
-        let finished = state.as_ref().and_then(|session| session.worker.as_ref()).is_some_and(JoinHandle::is_finished);
+        let finished = state
+            .as_ref()
+            .and_then(|session| session.worker.as_ref())
+            .is_some_and(JoinHandle::is_finished);
         if finished {
             if let Some(session) = state.take() {
                 session.stop.store(true, Ordering::Release);
                 session.runtime.cancel_all();
-                if let Some(worker) = session.worker { let _ = worker.join(); }
+                if let Some(worker) = session.worker {
+                    let _ = worker.join();
+                }
             }
             false
-        } else { state.is_some() }
+        } else {
+            state.is_some()
+        }
     }
-
 }
 
 fn format_diagnostics(diagnostic: &ProxyDiagnosticState, cache: &RangeCache) -> Value {
@@ -653,40 +736,80 @@ impl HostMediaSource {
         &self,
         context: &OperationContext,
     ) -> Result<CachedMediaMetadata, RpcError> {
-        if let Some(existing) = lock_unpoison(&self.cached).clone() { return Ok(existing); }
+        if let Some(existing) = lock_unpoison(&self.cached).clone() {
+            return Ok(existing);
+        }
         {
             let _init = lock_unpoison(&self.init_lock);
-            if let Some(existing) = lock_unpoison(&self.cached).clone() { return Ok(existing); }
+            if let Some(existing) = lock_unpoison(&self.cached).clone() {
+                return Ok(existing);
+            }
             let cancellation = context.cancellation_token();
             let prefetch_end = (RANGE_CHUNK_BYTES as u64).saturating_sub(1);
             match exchange_following_https_redirects(
-                &self.transport, &self.upstream_url, "GET", Some((0, prefetch_end)),
-                cancellation, &self.stream_cancel, &self.timeout_ms, RANGE_CHUNK_BYTES,
+                &self.transport,
+                &self.upstream_url,
+                "GET",
+                Some((0, prefetch_end)),
+                cancellation,
+                &self.stream_cancel,
+                &self.timeout_ms,
+                RANGE_CHUNK_BYTES,
             ) {
                 Ok((response, resolved_url)) => {
                     let resolved = if response.status == 206 {
-                        single_header(&response.headers, "content-range").ok().flatten()
+                        single_header(&response.headers, "content-range")
+                            .ok()
+                            .flatten()
                             .and_then(|header| parse_content_range(Some(header)).ok())
                             .and_then(|(start, end, total)| {
                                 let expected_len = end.saturating_sub(start).saturating_add(1);
                                 let content_type = media_content_type(&response.headers).ok()?;
-                                (start == 0 && total > 0 && total <= MAX_MEDIA_BYTES
+                                (start == 0
+                                    && total > 0
+                                    && total <= MAX_MEDIA_BYTES
                                     && expected_len == response.body.len() as u64)
-                                    .then_some((resolved_url, total, content_type, end, response.body))
+                                    .then_some((
+                                        resolved_url,
+                                        total,
+                                        content_type,
+                                        end,
+                                        response.body,
+                                    ))
                             })
                     } else if response.status == 200 && !response.body.is_empty() {
                         let body_len = response.body.len() as u64;
-                        let declared = single_header(&response.headers, "content-length").ok().flatten()
+                        let declared = single_header(&response.headers, "content-length")
+                            .ok()
+                            .flatten()
                             .and_then(|value| value.trim().parse::<u64>().ok());
-                        media_content_type(&response.headers).ok().filter(|_| {
-                            declared.is_none_or(|len| len == body_len) && body_len <= MAX_MEDIA_BYTES
-                        }).map(|content_type| (
-                            resolved_url, body_len, content_type, body_len.saturating_sub(1), response.body
-                        ))
-                    } else { None };
+                        media_content_type(&response.headers)
+                            .ok()
+                            .filter(|_| {
+                                declared.is_none_or(|len| len == body_len)
+                                    && body_len <= MAX_MEDIA_BYTES
+                            })
+                            .map(|content_type| {
+                                (
+                                    resolved_url,
+                                    body_len,
+                                    content_type,
+                                    body_len.saturating_sub(1),
+                                    response.body,
+                                )
+                            })
+                    } else {
+                        None
+                    };
                     if let Some((resolved_url, length, content_type, end, body)) = resolved {
                         lock_unpoison(&self.range_cache).insert(0, end, body);
-                        let result = CachedMediaMetadata { resolved_url, length, content_type, cenc_index: None, index_probed: false };
+                        let result = CachedMediaMetadata {
+                            resolved_url,
+                            length,
+                            content_type,
+                            cenc_index: None,
+                            index_probed: false,
+                        };
                         {
                             let mut diagnostic = lock_unpoison(&self.diagnostics);
                             diagnostic.stage = "metadata_ready".to_owned();
@@ -1565,7 +1688,8 @@ mod tests {
 
 #[cfg(test)]
 mod range_cache_tests {
-    use super::{MAX_METADATA_RANGE_CACHE_BYTES, RangeCache};
+    use super::{MediaProxyManager, MAX_METADATA_RANGE_CACHE_BYTES, RangeCache};
+    use zeroize::Zeroizing;
 
     #[test]
     fn overlapping_metadata_ranges_reuse_coverage_and_cache_remains_bounded() {
@@ -1616,5 +1740,4 @@ mod range_cache_tests {
         assert!(manager.has_cenc_key_for_url(retained));
         assert_eq!(*manager.resolve_cenc_key(retained).unwrap(), [1; 16]);
     }
-
 }

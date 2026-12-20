@@ -1417,8 +1417,8 @@ mod tests {
             "StartMediaProxy",
             "StopMediaProxy",
             "GetMediaProxyStatus",
-    "RegisterMediaProxyStream",
-    "UnregisterMediaProxyStream",
+            "RegisterMediaProxyStream",
+            "UnregisterMediaProxyStream",
             "ValidateUpdateManifest",
             "VerifyUpdateAsset",
         ];

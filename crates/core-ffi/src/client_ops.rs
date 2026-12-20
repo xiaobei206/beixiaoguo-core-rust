@@ -482,7 +482,9 @@ impl Client {
     fn register_media_proxy_stream(&self, args: &Value) -> ApiResult<Value> {
         let upstream_url = Self::required_string(args, "url")?;
         let host = self.require_host()?;
-        let info = self.media_proxy.register_stream(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
+        let info = self
+            .media_proxy
+            .register_stream(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
             .map_err(|error| ApiError::new(error.code(), error.message()))?;
         Ok(json!({ "stream_id": info.stream_id, "url": info.url,
             "headers": { "X-BXG-Capability": info.capability }, "active": true,
@@ -492,8 +494,10 @@ impl Client {
     fn unregister_media_proxy_stream(&self, args: &Value) -> ApiResult<Value> {
         let stream_id = Self::required_string(args, "stream_id")?;
         let (removed, active_streams) = self.media_proxy.unregister_stream(&stream_id);
-        Ok(json!({ "removed": removed, "active_streams": active_streams,
-            "active": self.media_proxy.is_active() }))
+        Ok(
+            json!({ "removed": removed, "active_streams": active_streams,
+            "active": self.media_proxy.is_active() }),
+        )
     }
 
     fn require_host(&self) -> ApiResult<std::sync::Arc<CallbackHost>> {

@@ -937,7 +937,6 @@ mod catalog_device_recovery_integration_tests {
     }
 }
 
-
 #[cfg(test)]
 mod multi_stream_media_proxy_tests {
     use std::ffi::c_void;
@@ -1042,12 +1041,14 @@ mod multi_stream_media_proxy_tests {
         let range_header = request
             .get("headers")
             .and_then(Value::as_array)
-            .and_then(|rows| rows.iter().find_map(|pair| {
-                let arr = pair.as_array()?;
-                let key = arr.first()?.as_str()?;
-                let value = arr.get(1)?.as_str()?;
-                key.eq_ignore_ascii_case("range").then_some(value)
-            }));
+            .and_then(|rows| {
+                rows.iter().find_map(|pair| {
+                    let arr = pair.as_array()?;
+                    let key = arr.first()?.as_str()?;
+                    let value = arr.get(1)?.as_str()?;
+                    key.eq_ignore_ascii_case("range").then_some(value)
+                })
+            });
         let total = payload.len();
         let (status, headers, body_slice) = if method == "HEAD" {
             (
@@ -1117,7 +1118,9 @@ mod multi_stream_media_proxy_tests {
         capability: &str,
         range: Option<&str>,
     ) -> Result<(u16, Vec<u8>), Box<dyn std::error::Error>> {
-        let rest = local_url.strip_prefix("http://").ok_or("expected http://")?;
+        let rest = local_url
+            .strip_prefix("http://")
+            .ok_or("expected http://")?;
         let (address, path) = rest.split_once('/').ok_or("missing path")?;
         let mut stream = TcpStream::connect(address)?;
         let mut request = format!(
@@ -1130,10 +1133,14 @@ mod multi_stream_media_proxy_tests {
         stream.write_all(request.as_bytes())?;
         let mut raw = Vec::new();
         stream.read_to_end(&mut raw)?;
-        let separator = raw.windows(4).position(|window| window == b"\r\n\r\n")
+        let separator = raw
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
             .ok_or("missing HTTP header separator")?;
         let headers = std::str::from_utf8(&raw[..separator])?;
-        let status = headers.split_whitespace().nth(1)
+        let status = headers
+            .split_whitespace()
+            .nth(1)
             .and_then(|value| value.parse::<u16>().ok())
             .ok_or("missing HTTP status")?;
         Ok((status, raw[separator + 4..].to_vec()))
@@ -1142,8 +1149,12 @@ mod multi_stream_media_proxy_tests {
     #[test]
     fn resident_proxy_reuses_urls_serves_independent_streams_and_prefetches_in_one_rtt()
     -> Result<(), Box<dyn std::error::Error>> {
-        let payload_a: Vec<u8> = (0..128 * 1024).map(|index| ((index * 7) % 251) as u8).collect();
-        let payload_b: Vec<u8> = (0..96 * 1024).map(|index| ((index * 13 + 5) % 251) as u8).collect();
+        let payload_a: Vec<u8> = (0..128 * 1024)
+            .map(|index| ((index * 7) % 251) as u8)
+            .collect();
+        let payload_b: Vec<u8> = (0..96 * 1024)
+            .map(|index| ((index * 13 + 5) % 251) as u8)
+            .collect();
         let expected_a = payload_a.clone();
         let expected_b = payload_b.clone();
         let context = Box::into_raw(Box::new(ProxyHostContext {
@@ -1167,28 +1178,60 @@ mod multi_stream_media_proxy_tests {
         let handle = created["handle"].as_u64().ok_or("missing handle")?;
         let client = ProxyTestClient { handle, context };
 
-        let reg_a = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": URL_A}).to_string())?;
-        let reg_b = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": URL_B}).to_string())?;
+        let reg_a = invoke_call(
+            client.handle,
+            "RegisterMediaProxyStream",
+            &json!({"url": URL_A}).to_string(),
+        )?;
+        let reg_b = invoke_call(
+            client.handle,
+            "RegisterMediaProxyStream",
+            &json!({"url": URL_B}).to_string(),
+        )?;
         assert_eq!(reg_a["reused"].as_bool(), Some(false));
         assert_eq!(reg_b["reused"].as_bool(), Some(false));
         assert_eq!(reg_b["active_streams"].as_u64(), Some(2));
-        let cap_a = reg_a["headers"]["X-BXG-Capability"].as_str().ok_or("missing capability A")?;
-        let cap_b = reg_b["headers"]["X-BXG-Capability"].as_str().ok_or("missing capability B")?;
+        let cap_a = reg_a["headers"]["X-BXG-Capability"]
+            .as_str()
+            .ok_or("missing capability A")?;
+        let cap_b = reg_b["headers"]["X-BXG-Capability"]
+            .as_str()
+            .ok_or("missing capability B")?;
         assert_eq!(cap_a, cap_b);
 
-        let reg_a_again = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": URL_A}).to_string())?;
+        let reg_a_again = invoke_call(
+            client.handle,
+            "RegisterMediaProxyStream",
+            &json!({"url": URL_A}).to_string(),
+        )?;
         assert_eq!(reg_a_again["reused"].as_bool(), Some(true));
         assert_eq!(reg_a_again["stream_id"], reg_a["stream_id"]);
 
-        let url_a = reg_a["url"].as_str().ok_or("missing local url A")?.to_owned();
-        let url_b = reg_b["url"].as_str().ok_or("missing local url B")?.to_owned();
+        let url_a = reg_a["url"]
+            .as_str()
+            .ok_or("missing local url A")?
+            .to_owned();
+        let url_b = reg_b["url"]
+            .as_str()
+            .ok_or("missing local url B")?
+            .to_owned();
         let capability = Arc::new(cap_a.to_owned());
         let cap_a = Arc::clone(&capability);
         let cap_b = Arc::clone(&capability);
-        let thread_a = std::thread::spawn(move || fetch_http(&url_a, &cap_a, None).map_err(|error| error.to_string()));
-        let thread_b = std::thread::spawn(move || fetch_http(&url_b, &cap_b, Some("bytes=1024-4095")).map_err(|error| error.to_string()));
-        let (status_a, body_a) = thread_a.join().map_err(|_| "stream A thread panicked")?.map_err(std::io::Error::other)?;
-        let (status_b, body_b) = thread_b.join().map_err(|_| "stream B thread panicked")?.map_err(std::io::Error::other)?;
+        let thread_a = std::thread::spawn(move || {
+            fetch_http(&url_a, &cap_a, None).map_err(|error| error.to_string())
+        });
+        let thread_b = std::thread::spawn(move || {
+            fetch_http(&url_b, &cap_b, Some("bytes=1024-4095")).map_err(|error| error.to_string())
+        });
+        let (status_a, body_a) = thread_a
+            .join()
+            .map_err(|_| "stream A thread panicked")?
+            .map_err(std::io::Error::other)?;
+        let (status_b, body_b) = thread_b
+            .join()
+            .map_err(|_| "stream B thread panicked")?
+            .map_err(std::io::Error::other)?;
         assert_eq!(status_a, 200);
         assert_eq!(body_a, expected_a);
         assert_eq!(status_b, 206);
@@ -1196,29 +1239,57 @@ mod multi_stream_media_proxy_tests {
 
         // SAFETY: the callback context remains owned by client until Drop.
         let state = unsafe { &*client.context };
-        assert_eq!(state.head_calls.load(Ordering::SeqCst), 0, "initial prefetch should not issue HEAD");
-        assert_eq!(state.get_calls_a.load(Ordering::SeqCst), 1, "metadata prefetch should satisfy the initial stream");
+        assert_eq!(
+            state.head_calls.load(Ordering::SeqCst),
+            0,
+            "initial prefetch should not issue HEAD"
+        );
+        assert_eq!(
+            state.get_calls_a.load(Ordering::SeqCst),
+            1,
+            "metadata prefetch should satisfy the initial stream"
+        );
 
         let stream_id_a = reg_a["stream_id"].as_str().ok_or("missing stream id A")?;
-        let unregistered = invoke_call(client.handle, "UnregisterMediaProxyStream", &json!({"stream_id": stream_id_a}).to_string())?;
+        let unregistered = invoke_call(
+            client.handle,
+            "UnregisterMediaProxyStream",
+            &json!({"stream_id": stream_id_a}).to_string(),
+        )?;
         assert_eq!(unregistered["removed"].as_bool(), Some(true));
         assert_eq!(unregistered["active_streams"].as_u64(), Some(1));
-        let (gone_status, _) = fetch_http(reg_a["url"].as_str().ok_or("missing url A")?, &capability, None)?;
+        let (gone_status, _) = fetch_http(
+            reg_a["url"].as_str().ok_or("missing url A")?,
+            &capability,
+            None,
+        )?;
         assert_eq!(gone_status, 404);
-        let (still_ok, full_b) = fetch_http(reg_b["url"].as_str().ok_or("missing url B")?, &capability, None)?;
+        let (still_ok, full_b) = fetch_http(
+            reg_b["url"].as_str().ok_or("missing url B")?,
+            &capability,
+            None,
+        )?;
         assert_eq!(still_ok, 200);
         assert_eq!(full_b, expected_b);
 
         for index in 0..17 {
             let url = format!("https://media.example.invalid/lru-{index}.bin");
-            let _ = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": url}).to_string())?;
+            let _ = invoke_call(
+                client.handle,
+                "RegisterMediaProxyStream",
+                &json!({"url": url}).to_string(),
+            )?;
         }
         let status = invoke_call(client.handle, "GetMediaProxyStatus", "{}")?;
         assert_eq!(status["active_streams"].as_u64(), Some(16));
         let stream_rows = status["streams"].as_array().ok_or("missing stream rows")?;
         let b_id = reg_b["stream_id"].as_str().ok_or("missing stream id B")?;
-        assert!(!stream_rows.iter().any(|row| row["stream_id"].as_str() == Some(b_id)),
-            "LRU should evict the least-recently-used registered stream");
+        assert!(
+            !stream_rows
+                .iter()
+                .any(|row| row["stream_id"].as_str() == Some(b_id)),
+            "LRU should evict the least-recently-used registered stream"
+        );
         Ok(())
     }
 }

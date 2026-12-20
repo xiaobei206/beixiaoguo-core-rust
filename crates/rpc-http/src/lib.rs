@@ -266,8 +266,13 @@ impl RpcServer {
         let bind_address = listener.local_addr()?;
         let capability = self.capability;
         type ConnectionTask = Box<dyn FnOnce() + Send + 'static>;
-        let worker_count = self.options.worker_count.clamp(1, MAX_CONNECTION_WORKER_COUNT);
-        let queue_capacity = worker_count.saturating_mul(4).clamp(CONNECTION_QUEUE_CAPACITY, 128);
+        let worker_count = self
+            .options
+            .worker_count
+            .clamp(1, MAX_CONNECTION_WORKER_COUNT);
+        let queue_capacity = worker_count
+            .saturating_mul(4)
+            .clamp(CONNECTION_QUEUE_CAPACITY, 128);
         let (task_sender, task_receiver) = sync_channel::<ConnectionTask>(queue_capacity);
         let task_receiver = Arc::new(Mutex::new(task_receiver));
         let mut pool_workers: Vec<JoinHandle<()>> = Vec::with_capacity(worker_count);
