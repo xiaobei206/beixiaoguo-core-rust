@@ -82,6 +82,8 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "StartMediaProxy",
     "StopMediaProxy",
     "GetMediaProxyStatus",
+    "RegisterMediaProxyStream",
+    "UnregisterMediaProxyStream",
     "ValidateUpdateManifest",
     "VerifyUpdateAsset",
 ];
@@ -1415,6 +1417,8 @@ mod tests {
             "StartMediaProxy",
             "StopMediaProxy",
             "GetMediaProxyStatus",
+    "RegisterMediaProxyStream",
+    "UnregisterMediaProxyStream",
             "ValidateUpdateManifest",
             "VerifyUpdateAsset",
         ];

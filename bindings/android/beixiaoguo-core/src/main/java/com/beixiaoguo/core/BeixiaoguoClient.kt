@@ -196,6 +196,9 @@ class BeixiaoguoClient internal constructor(
     fun startMediaProxy(url: String): String = call("StartMediaProxy", "url" to url)
     fun stopMediaProxy(): String = call("StopMediaProxy")
     fun mediaProxyStatus(): String = call("GetMediaProxyStatus")
+    /** Registers a concurrent stream on the resident loopback proxy. Keep X-BXG-Capability native-only. */
+    fun registerMediaProxyStream(url: String): String = call("RegisterMediaProxyStream", "url" to url)
+    fun unregisterMediaProxyStream(streamID: String): String = call("UnregisterMediaProxyStream", "stream_id" to streamID)
     fun resetProfile(): String = call("ResetProfile")
     fun replaceDeviceProfile(): String = call("ReplaceDeviceProfile")
     fun profileJSON(): String = call("ProfileJSON")

@@ -936,3 +936,289 @@ mod catalog_device_recovery_integration_tests {
         Ok(())
     }
 }
+
+
+#[cfg(test)]
+mod multi_stream_media_proxy_tests {
+    use std::ffi::c_void;
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::slice;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use serde_json::{Value, json};
+
+    use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+    use crate::{invoke_call, invoke_close, invoke_create_with_host};
+
+    const DEVICE_JSON: &str = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
+    const URL_A: &str = "https://media.example.invalid/stream-a.bin";
+    const URL_B: &str = "https://media.example.invalid/stream-b.bin";
+
+    struct ProxyHostContext {
+        payload_a: Vec<u8>,
+        payload_b: Vec<u8>,
+        head_calls: AtomicUsize,
+        get_calls_a: AtomicUsize,
+        get_calls_b: AtomicUsize,
+    }
+
+    struct ProxyTestClient {
+        handle: u64,
+        context: *mut ProxyHostContext,
+    }
+
+    impl Drop for ProxyTestClient {
+        fn drop(&mut self) {
+            let _ = invoke_close(self.handle, 5_000);
+            // SAFETY: invoke_close drains media-proxy and host callbacks before returning.
+            unsafe { drop(Box::from_raw(self.context)) };
+        }
+    }
+
+    fn encode_base64(input: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut output = String::with_capacity(input.len().saturating_add(2) / 3 * 4);
+        for chunk in input.chunks(3) {
+            let a = usize::from(chunk[0]);
+            let b = chunk.get(1).copied().map(usize::from).unwrap_or_default();
+            let c = chunk.get(2).copied().map(usize::from).unwrap_or_default();
+            output.push(char::from(TABLE[a >> 2]));
+            output.push(char::from(TABLE[((a & 0x03) << 4) | (b >> 4)]));
+            output.push(if chunk.len() > 1 {
+                char::from(TABLE[((b & 0x0f) << 2) | (c >> 6)])
+            } else {
+                '='
+            });
+            output.push(if chunk.len() > 2 {
+                char::from(TABLE[c & 0x3f])
+            } else {
+                '='
+            });
+        }
+        output
+    }
+
+    unsafe extern "C" fn media_exchange(
+        context: *mut c_void,
+        input: *const u8,
+        input_len: usize,
+        output: *mut u8,
+        output_capacity: usize,
+        output_len: *mut usize,
+    ) -> i32 {
+        if context.is_null() || input.is_null() || output.is_null() || output_len.is_null() {
+            return 1;
+        }
+        // SAFETY: context is owned by ProxyTestClient until after invoke_close returns.
+        let state = unsafe { &*context.cast::<ProxyHostContext>() };
+        // SAFETY: the host callback contract supplies a readable input buffer.
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
+        let Ok(request) = serde_json::from_slice::<Value>(bytes) else {
+            return 1;
+        };
+        let method = request.get("method").and_then(Value::as_str).unwrap_or("");
+        let url = request.get("url").and_then(Value::as_str).unwrap_or("");
+        let payload = if url == URL_A {
+            if method == "HEAD" {
+                state.head_calls.fetch_add(1, Ordering::SeqCst);
+            } else {
+                state.get_calls_a.fetch_add(1, Ordering::SeqCst);
+            }
+            &state.payload_a
+        } else if url == URL_B {
+            if method == "HEAD" {
+                state.head_calls.fetch_add(1, Ordering::SeqCst);
+            } else {
+                state.get_calls_b.fetch_add(1, Ordering::SeqCst);
+            }
+            &state.payload_b
+        } else {
+            return 6;
+        };
+
+        let range_header = request
+            .get("headers")
+            .and_then(Value::as_array)
+            .and_then(|rows| rows.iter().find_map(|pair| {
+                let arr = pair.as_array()?;
+                let key = arr.first()?.as_str()?;
+                let value = arr.get(1)?.as_str()?;
+                key.eq_ignore_ascii_case("range").then_some(value)
+            }));
+        let total = payload.len();
+        let (status, headers, body_slice) = if method == "HEAD" {
+            (
+                200,
+                vec![
+                    ("Content-Type", "application/octet-stream".to_owned()),
+                    ("Content-Length", total.to_string()),
+                ],
+                &[][..],
+            )
+        } else if let Some(bounds) = range_header.and_then(|value| value.strip_prefix("bytes=")) {
+            let Some((start_text, end_text)) = bounds.split_once('-') else {
+                return 1;
+            };
+            let Ok(start) = start_text.parse::<usize>() else {
+                return 1;
+            };
+            let end = end_text
+                .parse::<usize>()
+                .unwrap_or_else(|_| total.saturating_sub(1))
+                .min(total.saturating_sub(1));
+            if start > end || end >= total {
+                return 1;
+            }
+            let body = &payload[start..=end];
+            (
+                206,
+                vec![
+                    ("Content-Type", "application/octet-stream".to_owned()),
+                    ("Content-Length", body.len().to_string()),
+                    ("Content-Range", format!("bytes {start}-{end}/{total}")),
+                ],
+                body,
+            )
+        } else {
+            (
+                200,
+                vec![
+                    ("Content-Type", "application/octet-stream".to_owned()),
+                    ("Content-Length", total.to_string()),
+                ],
+                payload.as_slice(),
+            )
+        };
+        let response = json!({
+            "status": status,
+            "final_url": url,
+            "headers": headers,
+            "body_base64": encode_base64(body_slice)
+        });
+        let Ok(encoded) = serde_json::to_vec(&response) else {
+            return 1;
+        };
+        if encoded.len() > output_capacity {
+            return 4;
+        }
+        // SAFETY: output capacity is checked above.
+        unsafe {
+            std::ptr::copy_nonoverlapping(encoded.as_ptr(), output, encoded.len());
+            output_len.write(encoded.len());
+        }
+        0
+    }
+
+    fn fetch_http(
+        local_url: &str,
+        capability: &str,
+        range: Option<&str>,
+    ) -> Result<(u16, Vec<u8>), Box<dyn std::error::Error>> {
+        let rest = local_url.strip_prefix("http://").ok_or("expected http://")?;
+        let (address, path) = rest.split_once('/').ok_or("missing path")?;
+        let mut stream = TcpStream::connect(address)?;
+        let mut request = format!(
+            "GET /{path} HTTP/1.1\r\nHost: {address}\r\nX-BXG-Capability: {capability}\r\n"
+        );
+        if let Some(range) = range {
+            request.push_str(&format!("Range: {range}\r\n"));
+        }
+        request.push_str("\r\n");
+        stream.write_all(request.as_bytes())?;
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw)?;
+        let separator = raw.windows(4).position(|window| window == b"\r\n\r\n")
+            .ok_or("missing HTTP header separator")?;
+        let headers = std::str::from_utf8(&raw[..separator])?;
+        let status = headers.split_whitespace().nth(1)
+            .and_then(|value| value.parse::<u16>().ok())
+            .ok_or("missing HTTP status")?;
+        Ok((status, raw[separator + 4..].to_vec()))
+    }
+
+    #[test]
+    fn resident_proxy_reuses_urls_serves_independent_streams_and_prefetches_in_one_rtt()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let payload_a: Vec<u8> = (0..128 * 1024).map(|index| ((index * 7) % 251) as u8).collect();
+        let payload_b: Vec<u8> = (0..96 * 1024).map(|index| ((index * 13 + 5) % 251) as u8).collect();
+        let expected_a = payload_a.clone();
+        let expected_b = payload_b.clone();
+        let context = Box::into_raw(Box::new(ProxyHostContext {
+            payload_a,
+            payload_b,
+            head_calls: AtomicUsize::new(0),
+            get_calls_a: AtomicUsize::new(0),
+            get_calls_b: AtomicUsize::new(0),
+        }));
+        let callbacks = BxgHostCallbacks {
+            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            struct_size: std::mem::size_of::<BxgHostCallbacks>(),
+            context: context.cast(),
+            exchange: Some(media_exchange),
+            sign: None,
+            registration_encode: None,
+            cancel_all: None,
+            close: None,
+        };
+        let created = invoke_create_with_host(DEVICE_JSON, "", callbacks)?;
+        let handle = created["handle"].as_u64().ok_or("missing handle")?;
+        let client = ProxyTestClient { handle, context };
+
+        let reg_a = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": URL_A}).to_string())?;
+        let reg_b = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": URL_B}).to_string())?;
+        assert_eq!(reg_a["reused"].as_bool(), Some(false));
+        assert_eq!(reg_b["reused"].as_bool(), Some(false));
+        assert_eq!(reg_b["active_streams"].as_u64(), Some(2));
+        let cap_a = reg_a["headers"]["X-BXG-Capability"].as_str().ok_or("missing capability A")?;
+        let cap_b = reg_b["headers"]["X-BXG-Capability"].as_str().ok_or("missing capability B")?;
+        assert_eq!(cap_a, cap_b);
+
+        let reg_a_again = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": URL_A}).to_string())?;
+        assert_eq!(reg_a_again["reused"].as_bool(), Some(true));
+        assert_eq!(reg_a_again["stream_id"], reg_a["stream_id"]);
+
+        let url_a = reg_a["url"].as_str().ok_or("missing local url A")?.to_owned();
+        let url_b = reg_b["url"].as_str().ok_or("missing local url B")?.to_owned();
+        let capability = Arc::new(cap_a.to_owned());
+        let cap_a = Arc::clone(&capability);
+        let cap_b = Arc::clone(&capability);
+        let thread_a = std::thread::spawn(move || fetch_http(&url_a, &cap_a, None).map_err(|error| error.to_string()));
+        let thread_b = std::thread::spawn(move || fetch_http(&url_b, &cap_b, Some("bytes=1024-4095")).map_err(|error| error.to_string()));
+        let (status_a, body_a) = thread_a.join().map_err(|_| "stream A thread panicked")?.map_err(std::io::Error::other)?;
+        let (status_b, body_b) = thread_b.join().map_err(|_| "stream B thread panicked")?.map_err(std::io::Error::other)?;
+        assert_eq!(status_a, 200);
+        assert_eq!(body_a, expected_a);
+        assert_eq!(status_b, 206);
+        assert_eq!(body_b, expected_b[1024..=4095]);
+
+        // SAFETY: the callback context remains owned by client until Drop.
+        let state = unsafe { &*client.context };
+        assert_eq!(state.head_calls.load(Ordering::SeqCst), 0, "initial prefetch should not issue HEAD");
+        assert_eq!(state.get_calls_a.load(Ordering::SeqCst), 1, "metadata prefetch should satisfy the initial stream");
+
+        let stream_id_a = reg_a["stream_id"].as_str().ok_or("missing stream id A")?;
+        let unregistered = invoke_call(client.handle, "UnregisterMediaProxyStream", &json!({"stream_id": stream_id_a}).to_string())?;
+        assert_eq!(unregistered["removed"].as_bool(), Some(true));
+        assert_eq!(unregistered["active_streams"].as_u64(), Some(1));
+        let (gone_status, _) = fetch_http(reg_a["url"].as_str().ok_or("missing url A")?, &capability, None)?;
+        assert_eq!(gone_status, 404);
+        let (still_ok, full_b) = fetch_http(reg_b["url"].as_str().ok_or("missing url B")?, &capability, None)?;
+        assert_eq!(still_ok, 200);
+        assert_eq!(full_b, expected_b);
+
+        for index in 0..17 {
+            let url = format!("https://media.example.invalid/lru-{index}.bin");
+            let _ = invoke_call(client.handle, "RegisterMediaProxyStream", &json!({"url": url}).to_string())?;
+        }
+        let status = invoke_call(client.handle, "GetMediaProxyStatus", "{}")?;
+        assert_eq!(status["active_streams"].as_u64(), Some(16));
+        let stream_rows = status["streams"].as_array().ok_or("missing stream rows")?;
+        let b_id = reg_b["stream_id"].as_str().ok_or("missing stream id B")?;
+        assert!(!stream_rows.iter().any(|row| row["stream_id"].as_str() == Some(b_id)),
+            "LRU should evict the least-recently-used registered stream");
+        Ok(())
+    }
+}

@@ -419,6 +419,13 @@ public final class BeixiaoguoClient {
     }
     public func stopMediaProxy() throws -> String { try call("StopMediaProxy") }
     public func mediaProxyStatus() throws -> String { try call("GetMediaProxyStatus") }
+    /// Registers a concurrent stream on the resident loopback proxy. Keep X-BXG-Capability native-only.
+    public func registerMediaProxyStream(url: String) throws -> String {
+        try call("RegisterMediaProxyStream", ["url": url])
+    }
+    public func unregisterMediaProxyStream(streamID: String) throws -> String {
+        try call("UnregisterMediaProxyStream", ["stream_id": streamID])
+    }
     public func resetProfile() throws -> String { try call("ResetProfile") }
     public func replaceDeviceProfile() throws -> String { try call("ReplaceDeviceProfile") }
     public func profileJSON() throws -> String { try call("ProfileJSON") }

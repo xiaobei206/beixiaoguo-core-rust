@@ -445,6 +445,8 @@ impl Client {
             "StartMediaProxy" => Some(self.start_media_proxy(args)),
             "StopMediaProxy" => Some(self.stop_media_proxy()),
             "GetMediaProxyStatus" => Some(self.media_proxy_status()),
+            "RegisterMediaProxyStream" => Some(self.register_media_proxy_stream(args)),
+            "UnregisterMediaProxyStream" => Some(self.unregister_media_proxy_stream(args)),
             _ => None,
         }
     }
@@ -470,8 +472,28 @@ impl Client {
     fn media_proxy_status(&self) -> ApiResult<Value> {
         Ok(json!({
             "active": self.media_proxy.is_active(),
-            "diagnostics": self.media_proxy.diagnostics_json()
+            "active_streams": self.media_proxy.active_stream_count(),
+            "max_active_streams": self.media_proxy.max_active_streams(),
+            "diagnostics": self.media_proxy.diagnostics_json(),
+            "streams": self.media_proxy.streams_json()
         }))
+    }
+
+    fn register_media_proxy_stream(&self, args: &Value) -> ApiResult<Value> {
+        let upstream_url = Self::required_string(args, "url")?;
+        let host = self.require_host()?;
+        let info = self.media_proxy.register_stream(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
+            .map_err(|error| ApiError::new(error.code(), error.message()))?;
+        Ok(json!({ "stream_id": info.stream_id, "url": info.url,
+            "headers": { "X-BXG-Capability": info.capability }, "active": true,
+            "reused": info.reused, "active_streams": info.active_streams }))
+    }
+
+    fn unregister_media_proxy_stream(&self, args: &Value) -> ApiResult<Value> {
+        let stream_id = Self::required_string(args, "stream_id")?;
+        let (removed, active_streams) = self.media_proxy.unregister_stream(&stream_id);
+        Ok(json!({ "removed": removed, "active_streams": active_streams,
+            "active": self.media_proxy.is_active() }))
     }
 
     fn require_host(&self) -> ApiResult<std::sync::Arc<CallbackHost>> {
@@ -566,6 +588,7 @@ impl Client {
             "selections_json" => "selectionsJSON",
             "cell_id" => "cellID",
             "start_ms" => "startMS",
+            "stream_id" => "streamId",
             "page_size" => "pageSize",
             _ => name,
         };

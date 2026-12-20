@@ -24,9 +24,10 @@ const DEFAULT_MAX_BODY_BYTES: usize = 64 * 1024;
 const DEFAULT_IO_CHUNK_BYTES: usize = 64 * 1024;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const MAX_BODY_BYTES: usize = 256 * 1024;
-const MAX_IO_CHUNK_BYTES: usize = 64 * 1024;
+const MAX_IO_CHUNK_BYTES: usize = 256 * 1024;
 const MAX_HEADER_COUNT: usize = 64;
 const CONNECTION_WORKER_COUNT: usize = 4;
+const MAX_CONNECTION_WORKER_COUNT: usize = 32;
 const CONNECTION_QUEUE_CAPACITY: usize = 16;
 
 pub trait ReadSeek: Read + Seek {}
@@ -72,6 +73,7 @@ pub struct RpcServerOptions {
     pub max_header_bytes: usize,
     pub max_body_bytes: usize,
     pub io_chunk_bytes: usize,
+    pub worker_count: usize,
     pub read_timeout: Duration,
     pub write_timeout: Duration,
 }
@@ -82,6 +84,7 @@ impl Default for RpcServerOptions {
             max_header_bytes: DEFAULT_MAX_HEADER_BYTES,
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             io_chunk_bytes: DEFAULT_IO_CHUNK_BYTES,
+            worker_count: CONNECTION_WORKER_COUNT,
             read_timeout: Duration::from_secs(5),
             write_timeout: Duration::from_secs(15),
         }
@@ -95,6 +98,8 @@ impl RpcServerOptions {
             || self.max_body_bytes > MAX_BODY_BYTES
             || self.io_chunk_bytes == 0
             || self.io_chunk_bytes > MAX_IO_CHUNK_BYTES
+            || self.worker_count == 0
+            || self.worker_count > MAX_CONNECTION_WORKER_COUNT
             || self.read_timeout.is_zero()
             || self.write_timeout.is_zero()
         {
@@ -261,10 +266,11 @@ impl RpcServer {
         let bind_address = listener.local_addr()?;
         let capability = self.capability;
         type ConnectionTask = Box<dyn FnOnce() + Send + 'static>;
-        let (task_sender, task_receiver) =
-            sync_channel::<ConnectionTask>(CONNECTION_QUEUE_CAPACITY);
+        let worker_count = self.options.worker_count.clamp(1, MAX_CONNECTION_WORKER_COUNT);
+        let queue_capacity = worker_count.saturating_mul(4).clamp(CONNECTION_QUEUE_CAPACITY, 128);
+        let (task_sender, task_receiver) = sync_channel::<ConnectionTask>(queue_capacity);
         let task_receiver = Arc::new(Mutex::new(task_receiver));
-        let mut pool_workers: Vec<JoinHandle<()>> = Vec::with_capacity(CONNECTION_WORKER_COUNT);
+        let mut pool_workers: Vec<JoinHandle<()>> = Vec::with_capacity(worker_count);
         let active_connections = Arc::new(Mutex::new(std::collections::HashMap::<
             u64,
             (OperationContext, TcpStream),
@@ -273,7 +279,7 @@ impl RpcServer {
         let mut worker_failed = false;
         let mut accept_error: Option<io::Error> = None;
 
-        for index in 0..CONNECTION_WORKER_COUNT {
+        for index in 0..worker_count {
             let receiver = Arc::clone(&task_receiver);
             let handle = thread::Builder::new()
                 .name(format!("bxg-rpc-worker-{index}"))
@@ -361,7 +367,7 @@ impl RpcServer {
                     }
                 }
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                    thread::sleep(Duration::from_millis(5));
+                    thread::sleep(Duration::from_millis(2));
                 }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => {
@@ -860,7 +866,7 @@ fn serve_media(
     }
     let mut reader = reader.ok_or(RpcError::InvalidRequest)?;
     let mut remaining = content_length;
-    let mut buffer = vec![0u8; options.io_chunk_bytes.min(DEFAULT_IO_CHUNK_BYTES)];
+    let mut buffer = vec![0u8; options.io_chunk_bytes.min(MAX_IO_CHUNK_BYTES)];
     while remaining > 0 {
         if context.is_cancelled() {
             return Ok(());

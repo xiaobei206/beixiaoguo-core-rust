@@ -21,7 +21,8 @@ const MAX_FRAGMENT_BOX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_AUX_INFO_BYTES: usize = 16 * 1024 * 1024;
 const MAX_FRAGMENTS: usize = 65_536;
 const MAX_TOP_LEVEL_BOXES: usize = 1_000_000;
-const READER_BUFFER_BYTES: usize = 64 * 1024;
+const INDEX_BUFFER_BYTES: usize = 64 * 1024;
+const STREAM_BUFFER_BYTES: usize = 512 * 1024;
 const MAX_SAMPLE_SIZE: u64 = 32 * 1024 * 1024;
 const MAX_SAMPLE_COUNT: usize = crate::mp4_cenc::MAX_CENC_SAMPLES;
 
@@ -44,6 +45,7 @@ struct TopLevelMetadata {
     moov_bytes: Vec<u8>,
     media_ranges: Vec<std::ops::Range<u64>>,
     top_level_pssh_offsets: Vec<u64>,
+    moof_boxes: Vec<(u64, BoxHeader)>,
 }
 
 struct FragmentTrackContext<'a> {
@@ -157,7 +159,7 @@ impl CencMp4Index {
             // refills, which amplify upstream HTTP Range requests for tiny headers.
             Self::build_from_reader(&mut source, true)
         } else {
-            let mut buffered = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+            let mut buffered = BufReader::with_capacity(INDEX_BUFFER_BYTES, source);
             Self::build_from_reader(&mut buffered, false)
         }
     }
@@ -175,6 +177,7 @@ impl CencMp4Index {
             moov_bytes,
             media_ranges: mdat_ranges,
             top_level_pssh_offsets,
+            moof_boxes,
         } = scan_top_level_metadata(source, file_length, allow_clear_media)?;
         let moov_tree = parse_box_tree(
             &moov_bytes,
@@ -207,46 +210,25 @@ impl CencMp4Index {
         }
         metadata_patches.append(&mut moov_patches);
 
-        let mut cursor = 0u64;
-        let mut fragment_count = 0usize;
-        let mut top_level_count = 0usize;
-        while !allow_clear_media && cursor < file_length {
-            top_level_count = top_level_count
-                .checked_add(1)
-                .ok_or(MediaError::LimitExceeded("top-level box count overflow"))?;
-            if top_level_count > MAX_TOP_LEVEL_BOXES {
-                return Err(MediaError::LimitExceeded("top-level box count"));
+        for (moof_offset, header) in moof_boxes {
+            let bytes = read_box_bytes(source, moof_offset, header, MAX_FRAGMENT_BOX_BYTES)?;
+            let mut fragment_patches = Vec::new();
+            parse_fragment(
+                source,
+                &bytes,
+                moof_offset,
+                file_length,
+                FragmentTrackContext {
+                    tracks: &tracks,
+                    has_protected_tracks,
+                },
+                &mut samples,
+                &mut fragment_patches,
+            )?;
+            metadata_patches.append(&mut fragment_patches);
+            if samples.len() > MAX_SAMPLE_COUNT {
+                return Err(MediaError::LimitExceeded("encrypted sample count"));
             }
-            let header = read_box_header(source, cursor, file_length)?;
-            if header.kind == *b"moof" {
-                fragment_count = fragment_count
-                    .checked_add(1)
-                    .ok_or(MediaError::LimitExceeded("fragment count overflow"))?;
-                if fragment_count > MAX_FRAGMENTS {
-                    return Err(MediaError::LimitExceeded("fragment count"));
-                }
-                let bytes = read_box_bytes(source, cursor, header, MAX_FRAGMENT_BOX_BYTES)?;
-                let mut fragment_patches = Vec::new();
-                parse_fragment(
-                    source,
-                    &bytes,
-                    cursor,
-                    file_length,
-                    FragmentTrackContext {
-                        tracks: &tracks,
-                        has_protected_tracks,
-                    },
-                    &mut samples,
-                    &mut fragment_patches,
-                )?;
-                metadata_patches.append(&mut fragment_patches);
-                if samples.len() > MAX_SAMPLE_COUNT {
-                    return Err(MediaError::LimitExceeded("encrypted sample count"));
-                }
-            }
-            cursor = cursor
-                .checked_add(header.size)
-                .ok_or(MediaError::OutOfBounds)?;
         }
         if samples.is_empty() && !allow_clear_media {
             return Err(MediaError::InvalidBox(
@@ -326,7 +308,7 @@ pub struct CencMp4Reader<R> {
 
 impl<R: Read + Seek> CencMp4Reader<R> {
     pub fn new(source: R, key: &[u8; AES_BLOCK_BYTES]) -> Result<Self, MediaError> {
-        let mut source = BufReader::with_capacity(READER_BUFFER_BYTES, source);
+        let mut source = BufReader::with_capacity(STREAM_BUFFER_BYTES, source);
         let index = Arc::new(CencMp4Index::build_from_reader(&mut source, false)?);
         source.seek(SeekFrom::Start(0))?;
         Ok(Self {
@@ -340,7 +322,7 @@ impl<R: Read + Seek> CencMp4Reader<R> {
 
     pub fn from_index(source: R, index: Arc<CencMp4Index>, key: &[u8; AES_BLOCK_BYTES]) -> Self {
         Self {
-            source: BufReader::with_capacity(READER_BUFFER_BYTES, source),
+            source: BufReader::with_capacity(STREAM_BUFFER_BYTES, source),
             index,
             key: Some(Zeroizing::new(*key)),
             position: 0,
@@ -356,7 +338,7 @@ impl<R: Read + Seek> CencMp4Reader<R> {
             ));
         }
         Ok(Self {
-            source: BufReader::with_capacity(READER_BUFFER_BYTES, source),
+            source: BufReader::with_capacity(STREAM_BUFFER_BYTES, source),
             index,
             key: None,
             position: 0,
@@ -645,6 +627,7 @@ fn scan_top_level_metadata<R: Read + Seek>(
     let mut moov = None;
     let mut media_ranges = Vec::new();
     let mut top_level_pssh_offsets = Vec::new();
+    let mut moof_boxes = Vec::new();
     let mut top_level_count = 0usize;
 
     while cursor < file_length {
@@ -667,6 +650,12 @@ fn scan_top_level_metadata<R: Read + Seek>(
                     cursor,
                     read_box_bytes(source, cursor, header, MAX_METADATA_BOX_BYTES)?,
                 ));
+            }
+            b"moof" if !allow_clear_media => {
+                if moof_boxes.len() >= MAX_FRAGMENTS {
+                    return Err(MediaError::LimitExceeded("fragment count"));
+                }
+                moof_boxes.push((cursor, header));
             }
             b"pssh" => {
                 if top_level_pssh_offsets.len() >= MAX_FRAGMENTS {
@@ -703,6 +692,7 @@ fn scan_top_level_metadata<R: Read + Seek>(
         moov_bytes,
         media_ranges,
         top_level_pssh_offsets,
+        moof_boxes,
     })
 }
 
