@@ -1082,8 +1082,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 mod tests {
     use super::{
         MAX_NESTED_JSON_SCAN_DEPTH, fixture_has_obvious_secret_marker, fixture_urls_are_reserved,
-        verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7,
-        verify_m8,
+        verify_m1, verify_m2, verify_m3, verify_m4, verify_m5, verify_m6, verify_m7, verify_m8,
     };
     use std::path::PathBuf;
 
