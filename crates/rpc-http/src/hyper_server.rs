@@ -45,7 +45,6 @@ impl RpcServer {
         let standard_listener = self.listener.try_clone()?;
         standard_listener.set_nonblocking(true)?;
         let bind_address = standard_listener.local_addr()?;
-        let listener = tokio::net::TcpListener::from_std(standard_listener)?;
         let worker_count = self.options.worker_count.clamp(2, 4);
         let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(worker_count)
@@ -57,6 +56,8 @@ impl RpcServer {
         let capability = self.capability;
 
         tokio_runtime.block_on(async move {
+            let listener = tokio::net::TcpListener::from_std(standard_listener)
+                .map_err(RpcError::Io)?;
             let mut connections = JoinSet::new();
             let mut stop_tick = tokio::time::interval(Duration::from_millis(20));
             let mut accept_error = None;
