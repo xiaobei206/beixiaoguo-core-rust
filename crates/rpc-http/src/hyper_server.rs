@@ -855,4 +855,30 @@ mod tests {
         assert_eq!(runtime_for_assert.active_operations(), 0);
         Ok(())
     }
+    #[test]
+    fn dropping_media_body_cancels_operation_and_releases_runtime_lease() {
+        let runtime = Runtime::new(
+            core_runtime::RuntimeLimits {
+                max_concurrent_operations: 1,
+                ..Default::default()
+            },
+            8,
+        )
+        .unwrap();
+        let lease = runtime.begin_operation().unwrap();
+        let context = lease.context();
+        let stream: MediaByteStream = Box::pin(futures_util::stream::pending());
+        let body = CancelOnDropStream {
+            inner: stream,
+            context: context.clone(),
+            _lease: lease,
+        };
+
+        assert_eq!(runtime.active_operations(), 1);
+        drop(body);
+        assert!(context.is_cancelled());
+        assert_eq!(runtime.active_operations(), 0);
+        assert!(runtime.begin_operation().is_ok());
+    }
+
 }

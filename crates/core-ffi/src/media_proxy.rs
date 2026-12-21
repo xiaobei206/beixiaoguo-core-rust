@@ -2143,3 +2143,284 @@ mod range_cache_tests {
         );
     }
 }
+
+
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod native_stream_integration_tests {
+    use super::{
+        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, NativeMediaStreamState, ProxyDiagnosticState,
+        RANGE_CHUNK_BYTES, RangeCache, STREAM_CHUNK_IDLE_TIMEOUT_MS, UpstreamByteStream,
+    };
+    use core_runtime::ManagedRoundTripper;
+    use core_runtime::native_http::{NativeHttpConfig, NativeHttpTransport};
+    use core_runtime::protocol::CancellationToken;
+    use core_runtime::{OperationContext, Runtime, RuntimeLimits};
+    use futures_util::StreamExt;
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    fn read_request_head(stream: &mut TcpStream) -> String {
+        let mut head = Vec::new();
+        let mut buffer = [0_u8; 1024];
+        loop {
+            let read = stream.read(&mut buffer).unwrap();
+            assert!(read > 0, "upstream closed before request headers completed");
+            head.extend_from_slice(&buffer[..read]);
+            if head.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+            assert!(head.len() < 16 * 1024, "request headers exceeded test limit");
+        }
+        String::from_utf8(head).unwrap()
+    }
+
+    fn parse_range(head: &str) -> (u64, u64) {
+        let range = head
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("range").then_some(value.trim())
+            })
+            .unwrap()
+            .strip_prefix("bytes=")
+            .unwrap();
+        let (start, end) = range.split_once('-').unwrap();
+        (start.parse().unwrap(), end.parse().unwrap())
+    }
+
+    fn send_range_response(
+        stream: &mut TcpStream,
+        media: &[u8],
+        start: u64,
+        end: u64,
+        include_body: bool,
+    ) {
+        let total = media.len() as u64;
+        assert!(start <= end && end < total);
+        let length = end - start + 1;
+        let head = format!(
+            "HTTP/1.1 206 Partial Content\r\nContent-Length: {length}\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        if include_body {
+            let start = usize::try_from(start).unwrap();
+            let end = usize::try_from(end).unwrap();
+            for chunk in media[start..=end].chunks(64 * 1024) {
+                stream.write_all(chunk).unwrap();
+            }
+        }
+        stream.flush().unwrap();
+    }
+
+    fn make_source(url: String) -> (Arc<HostMediaSource>, Runtime, core_runtime::OperationLease) {
+        let timeout_ms = Arc::new(AtomicU64::new(15_000));
+        let transport = Arc::new(
+            super::super::host::CallbackRoundTripper::new_native(
+                Arc::clone(&timeout_ms),
+                NativeHttpConfig::default(),
+            )
+            .unwrap(),
+        );
+        let runtime = Runtime::new(RuntimeLimits::default(), 8).unwrap();
+        let lease = runtime.begin_operation().unwrap();
+        let source = Arc::new(HostMediaSource {
+            transport,
+            upstream_url: url,
+            timeout_ms: Arc::new(AtomicU64::new(MAX_TIMEOUT_MS.min(15_000))),
+            cenc_key: None,
+            stream_cancel: CancellationToken::default(),
+            init_lock: Mutex::new(()),
+            cached: Mutex::new(None),
+            diagnostics: Arc::new(Mutex::new(ProxyDiagnosticState::default())),
+            range_cache: Arc::new(Mutex::new(RangeCache::default())),
+        });
+        (source, runtime, lease)
+    }
+
+    fn accept_until(
+        listener: &TcpListener,
+        deadline: Instant,
+    ) -> Option<(TcpStream, std::net::SocketAddr)> {
+        loop {
+            match listener.accept() {
+                Ok(value) => return Some(value),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    if Instant::now() >= deadline {
+                        return None;
+                    }
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("test listener failed: {error}"),
+            }
+        }
+    }
+
+    #[test]
+    fn native_media_source_streams_large_range_through_one_body_get() {
+        let total_length = 2 * 1024 * 1024 + 137;
+        let media = (0..total_length)
+            .map(|offset| (offset % 251) as u8)
+            .collect::<Vec<_>>();
+        let expected = media.clone();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let address = listener.local_addr().unwrap();
+        let server_media = media.clone();
+        let server = thread::spawn(move || {
+            let mut ranges = Vec::new();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while ranges.len() < 2 {
+                let Some((mut socket, _)) = accept_until(&listener, deadline) else {
+                    break;
+                };
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let head = read_request_head(&mut socket);
+                let (start, end) = parse_range(&head);
+                ranges.push(format!("bytes={start}-{end}"));
+                send_range_response(&mut socket, &server_media, start, end, true);
+            }
+            // A split 512 KiB body reader would issue more Range GETs. Watch briefly
+            // after consuming the full stream so such requests are visible to the test.
+            let extra_deadline = Instant::now() + Duration::from_millis(200);
+            while let Some((mut socket, _)) = accept_until(&listener, extra_deadline) {
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let head = read_request_head(&mut socket);
+                let (start, end) = parse_range(&head);
+                ranges.push(format!("bytes={start}-{end}"));
+                send_range_response(&mut socket, &server_media, start, end, true);
+            }
+            ranges
+        });
+
+        let url = format!("http://{address}/synthetic-segment.ts");
+        let (source, runtime, lease) = make_source(url);
+        let context: OperationContext = lease.context();
+        let metadata = source.metadata("stream", &context).unwrap();
+        assert_eq!(metadata.length, total_length as u64);
+        assert_eq!(metadata.content_type, "video/mp2t");
+
+        let runtime_current_thread = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let streamed = runtime_current_thread.block_on(async {
+            let handle = Arc::clone(&source)
+                .open_stream(
+                    "stream",
+                    ByteRange {
+                        start: 0,
+                        end_inclusive: total_length as u64 - 1,
+                    },
+                    &context,
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            let mut stream = handle.stream;
+            let mut output = Vec::with_capacity(total_length);
+            while let Some(chunk) = stream.next().await {
+                output.extend_from_slice(&chunk.unwrap());
+            }
+            output
+        });
+        assert_eq!(streamed, expected);
+        drop(lease);
+        let ranges = server.join().unwrap();
+        assert_eq!(
+            ranges,
+            vec![
+                format!("bytes=0-{}", RANGE_CHUNK_BYTES - 1),
+                format!("bytes={}-{}", RANGE_CHUNK_BYTES, total_length - 1),
+            ],
+            "metadata should be fetched once, followed by one continuous body Range GET"
+        );
+        let _ = runtime.close(Duration::from_secs(1));
+    }
+
+    #[test]
+    fn cancellation_interrupts_an_inflight_native_media_body() {
+        let total_length = 2 * 1024 * 1024 + 137;
+        let media = (0..total_length)
+            .map(|offset| (offset % 251) as u8)
+            .collect::<Vec<_>>();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let address = listener.local_addr().unwrap();
+        let server_media = media.clone();
+        let server = thread::spawn(move || {
+            let mut ranges = Vec::new();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let (mut metadata_socket, _) = accept_until(&listener, deadline).unwrap();
+            metadata_socket
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let metadata_head = read_request_head(&mut metadata_socket);
+            let (start, end) = parse_range(&metadata_head);
+            ranges.push(format!("bytes={start}-{end}"));
+            send_range_response(&mut metadata_socket, &server_media, start, end, true);
+            drop(metadata_socket);
+
+            let (mut media_socket, _) = accept_until(&listener, deadline).unwrap();
+            media_socket
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let media_head = read_request_head(&mut media_socket);
+            let (start, end) = parse_range(&media_head);
+            ranges.push(format!("bytes={start}-{end}"));
+            send_range_response(&mut media_socket, &server_media, start, end, false);
+            let mut probe = [0_u8; 1];
+            let client_closed = matches!(media_socket.read(&mut probe), Ok(0));
+            (ranges, client_closed)
+        });
+
+        let url = format!("http://{address}/synthetic-segment.ts");
+        let (source, runtime, lease) = make_source(url);
+        let context = lease.context();
+        source.metadata("stream", &context).unwrap();
+        let runtime_current_thread = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let cancellation = context.cancellation_token().clone();
+        let stream_cancel = source.stream_cancel.clone();
+        let response_stream = runtime_current_thread.block_on(async {
+            Arc::clone(&source)
+                .open_stream(
+                    "stream",
+                    ByteRange {
+                        start: 0,
+                        end_inclusive: total_length as u64 - 1,
+                    },
+                    &context,
+                )
+                .await
+                .unwrap()
+                .unwrap()
+                .stream
+        });
+        cancellation.cancel();
+        let mut response_stream = response_stream;
+        let chunk_error = runtime_current_thread
+            .block_on(response_stream.next())
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(chunk_error.kind(), std::io::ErrorKind::Interrupted);
+        drop(response_stream);
+        drop(lease);
+        let (ranges, client_closed) = server.join().unwrap();
+        assert_eq!(ranges.len(), 2);
+        assert!(client_closed, "cancel must close the in-flight upstream body");
+        let _ = runtime.close(Duration::from_secs(1));
+        stream_cancel.cancel();
+    }
+}
