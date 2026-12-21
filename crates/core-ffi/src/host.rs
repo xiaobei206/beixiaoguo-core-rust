@@ -502,7 +502,11 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         profile: &DeviceProfile,
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
-        if self.host.as_ref().is_none_or(|host| host.registration_encode.is_none()) {
+        if self
+            .host
+            .as_ref()
+            .is_none_or(|host| host.registration_encode.is_none())
+        {
             return V103RegistrationEnvelopeEncoder
                 .encode_registration(profile, generated_at_unix_ms);
         }
@@ -519,7 +523,11 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         profile: &DeviceProfile,
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
-        if self.host.as_ref().is_none_or(|host| host.registration_encode.is_none()) {
+        if self
+            .host
+            .as_ref()
+            .is_none_or(|host| host.registration_encode.is_none())
+        {
             return V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms);
         }
         match self.encode_body("encode_heartbeat", profile, generated_at_unix_ms) {
@@ -531,7 +539,11 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
     }
 
     fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError> {
-        if self.host.as_ref().is_none_or(|host| host.registration_encode.is_none()) {
+        if self
+            .host
+            .as_ref()
+            .is_none_or(|host| host.registration_encode.is_none())
+        {
             return V103RegistrationEnvelopeEncoder.x_ss_stub(body);
         }
         let body_base64 = base64_encode(body);
