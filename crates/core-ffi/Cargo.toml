@@ -22,7 +22,6 @@ sha2.workspace = true
 zeroize = "=1.9.2"
 bytes.workspace = true
 futures-util.workspace = true
-http.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
 
