@@ -2,7 +2,7 @@ name: Mobile Bindings CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, v2-native-streaming]
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'

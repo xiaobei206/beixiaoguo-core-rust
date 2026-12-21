@@ -36,6 +36,14 @@ flate2 = { version = "=1.1.5", default-features = false, features = ["rust_backe
 md-5 = "=0.10.6"
 sha2 = "=0.10.9"
 getrandom = "=0.2.17"
+bytes = "1.10"
+futures-util = "0.3"
+http = "1.3"
+http-body-util = "0.1"
+hyper = { version = "1.6", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "http2", "gzip", "brotli", "stream", "charset"] }
+tokio = { version = "1.44", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
@@ -54,4 +62,4 @@ workspace = true
 panic = "unwind"
 lto = "thin"
 codegen-units = 1
-strip = true
+strip = "symbols"

@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod native_http;
 pub mod services;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
