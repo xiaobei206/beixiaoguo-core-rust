@@ -1343,11 +1343,12 @@ async fn next_upstream_chunk(state: &mut NativeMediaStreamState) -> Option<io::R
     let Some(upstream) = state.upstream.as_mut() else {
         return None;
     };
+    let next_chunk = upstream.as_mut().next();
     tokio::select! {
         _ = cancellation.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"))),
         _ = stream_cancel.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "media stream unregistered"))),
         _ = close_token.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "native transport closed"))),
-        result = tokio::time::timeout(timeout, upstream.as_mut().next()) => match result {
+        result = tokio::time::timeout(timeout, next_chunk) => match result {
             Err(_) => Some(Err(io::Error::new(io::ErrorKind::TimedOut, "upstream media chunk idle timeout"))),
             Ok(None) => None,
             Ok(Some(Ok(bytes))) => Some(Ok(bytes)),
@@ -1407,19 +1408,25 @@ async fn open_upstream_range_stream(
         }
         match response.status().as_u16() {
             206 => {
-                let raw = response.headers().get(reqwest::header::CONTENT_RANGE)
+                let raw = response
+                    .headers()
+                    .get(reqwest::header::CONTENT_RANGE)
                     .and_then(|value| value.to_str().ok());
                 let actual = parse_content_range(raw)?;
                 if actual != (tail_start, range.end_inclusive, media_length) {
                     return Err(RpcError::InvalidRequest);
                 }
             }
-            200 if tail_start == 0 && range.start == 0
+            200 if tail_start == 0
+                && range.start == 0
                 && range.end_inclusive.saturating_add(1) == media_length => {}
             _ => return Err(RpcError::InvalidRequest),
         }
         if let Some(value) = response.headers().get(reqwest::header::CONTENT_LENGTH) {
-            let declared = value.to_str().ok().and_then(|value| value.trim().parse::<u64>().ok())
+            let declared = value
+                .to_str()
+                .ok()
+                .and_then(|value| value.trim().parse::<u64>().ok())
                 .ok_or(RpcError::InvalidRequest)?;
             if declared != expected_length {
                 return Err(RpcError::InvalidRequest);

@@ -186,7 +186,10 @@ impl<T: RoundTripper> HttpClient<T> {
 
     pub fn set_request_timeout_ms(&self, timeout_ms: u64) -> Result<(), CoreError> {
         if timeout_ms == 0 {
-            return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.timeout"));
+            return Err(CoreError::new(
+                ErrorCode::InvalidArgument,
+                "transport.timeout",
+            ));
         }
         self.request_timeout_ms.store(timeout_ms, Ordering::Release);
         Ok(())

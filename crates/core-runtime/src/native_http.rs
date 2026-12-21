@@ -124,7 +124,9 @@ impl NativeHttpTransport {
     {
         match tokio::runtime::Handle::try_current() {
             Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
-                Ok(tokio::task::block_in_place(|| self.runtime.block_on(future)))
+                Ok(tokio::task::block_in_place(|| {
+                    self.runtime.block_on(future)
+                }))
             }
             Ok(_) => {
                 // A CurrentThread host cannot call block_in_place. Drive the future on
@@ -133,9 +135,9 @@ impl NativeHttpTransport {
                 self.runtime.spawn(async move {
                     let _ = sender.send(future.await);
                 });
-                receiver.recv().map_err(|_| {
-                    CoreError::new(ErrorCode::Canceled, "native_http.runtime_stopped")
-                })
+                receiver
+                    .recv()
+                    .map_err(|_| CoreError::new(ErrorCode::Canceled, "native_http.runtime_stopped"))
             }
             Err(_) => Ok(self.runtime.block_on(future)),
         }

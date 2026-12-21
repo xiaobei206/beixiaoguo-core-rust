@@ -425,7 +425,10 @@ async fn serve_media(
     }
 
     // Prefer native async streaming; it never parks a blocking worker for body I/O.
-    match Arc::clone(&source).open_stream(&media_id, selected, &context).await {
+    match Arc::clone(&source)
+        .open_stream(&media_id, selected, &context)
+        .await
+    {
         Ok(Some(async_handle)) => {
             let final_content_type = safe_content_type(&async_handle.content_type);
             let guarded = CancelOnDropStream {
@@ -502,7 +505,10 @@ async fn serve_media(
                     return;
                 }
             };
-            if sender.blocking_send(Ok(Bytes::copy_from_slice(&buffer[..read]))).is_err() {
+            if sender
+                .blocking_send(Ok(Bytes::copy_from_slice(&buffer[..read])))
+                .is_err()
+            {
                 return;
             }
             remaining = remaining.saturating_sub(read as u64);
