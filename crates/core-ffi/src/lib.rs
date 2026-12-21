@@ -1508,7 +1508,7 @@ mod tests {
 
     #[test]
     fn update_manifest_validates_https_uri_authority_and_components() {
-        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"ios","architecture":"arm64-device","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":2,"maximum_abi_version":2,"assets":[{"platform":"ios","architecture":"arm64-device","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
 
         for url in [
             "https://updates.example.invalid/a.aar",
@@ -1552,7 +1552,7 @@ mod tests {
 
     #[test]
     fn update_manifest_rejects_unsupported_platform_architecture_pairs() {
-        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        let base = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":2,"maximum_abi_version":2,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
         for (platform, architecture) in [
             ("ios", "x86_64"),
             ("ios", "arm64"),
@@ -1578,7 +1578,7 @@ mod tests {
 
     #[test]
     fn update_asset_verification_compares_hash_size_target_version_and_abi() {
-        let manifest = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        let manifest = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":2,"maximum_abi_version":2,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
         let hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         let valid = verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 2);
         assert!(
@@ -1622,7 +1622,7 @@ mod tests {
 
     #[test]
     fn update_manifest_rejects_incompatible_abi_and_bad_digests() {
-        let valid = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
+        let valid = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":2,"maximum_abi_version":2,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
         assert!(validate_update_manifest(valid).is_ok());
         let bad = valid.replace("\"minimum_abi_version\":2", "\"minimum_abi_version\":3");
         assert!(validate_update_manifest(&bad).is_err());
