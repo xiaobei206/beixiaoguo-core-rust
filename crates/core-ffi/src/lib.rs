@@ -1257,6 +1257,7 @@ fn api_error_from_core(error: CoreError) -> ApiError {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn invoke_create(device_json: &str, profile_json: &str) -> ApiResult<Value> {
     create_client(device_json, profile_json, "", None)
 }

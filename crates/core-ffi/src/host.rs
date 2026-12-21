@@ -733,13 +733,6 @@ pub struct CallbackSignatureBackend {
 }
 
 impl CallbackSignatureBackend {
-    pub fn new(host: Option<Arc<CallbackHost>>) -> Self {
-        Self {
-            host,
-            builtin: Arc::new(V103BuiltinSignatureBackend::new()),
-        }
-    }
-
     pub fn with_builtin(
         host: Option<Arc<CallbackHost>>,
         builtin: Arc<V103BuiltinSignatureBackend>,

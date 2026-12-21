@@ -28,8 +28,7 @@ unsafe fn read_input(
 ) -> Result<String, String> {
     if length > max_bytes {
         return Err(format!(
-            "{label} exceeds the {limit}-byte limit.",
-            limit = max_bytes
+            "{label} exceeds the {max_bytes}-byte limit."
         ));
     }
     if length == 0 {

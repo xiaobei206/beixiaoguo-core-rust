@@ -1123,8 +1123,7 @@ mod tests {
         let mut client = TcpStream::connect(address)?;
         write!(
             client,
-            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: {}\r\n\r\n",
-            capability, range
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\nRange: {range}\r\n\r\n"
         )?;
         let mut response = Vec::new();
         client.read_to_end(&mut response)?;
@@ -1216,8 +1215,7 @@ mod tests {
 
         let mut client = TcpStream::connect(address)?;
         let media_request = format!(
-            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=2-5\r\n\r\n",
-            capability
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\nRange: bytes=2-5\r\n\r\n"
         );
         client.write_all(media_request.as_bytes())?;
         let mut response = Vec::new();
@@ -1231,8 +1229,7 @@ mod tests {
         let mut head_client = TcpStream::connect(address)?;
         write!(
             head_client,
-            "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=2-5\r\n\r\n",
-            capability
+            "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\nRange: bytes=2-5\r\n\r\n"
         )?;
         let mut head_response = Vec::new();
         head_client.read_to_end(&mut head_response)?;
@@ -1410,8 +1407,7 @@ mod tests {
 
         let mut client = TcpStream::connect(address)?;
         let media_request = format!(
-            "GET /v1/media/large HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\n\r\n",
-            capability
+            "GET /v1/media/large HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\n\r\n"
         );
         client.write_all(media_request.as_bytes())?;
         for _ in 0..100 {
@@ -1455,8 +1451,7 @@ mod tests {
 
         let mut client = TcpStream::connect(address)?;
         let media_request = format!(
-            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=0-1,4-5\r\n\r\n",
-            capability
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\nRange: bytes=0-1,4-5\r\n\r\n"
         );
         client.write_all(media_request.as_bytes())?;
         let mut response = Vec::new();
@@ -1488,8 +1483,7 @@ mod tests {
 
         let mut client = TcpStream::connect(address)?;
         let media_request = format!(
-            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=20-30\r\n\r\n",
-            capability
+            "GET /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\nRange: bytes=20-30\r\n\r\n"
         );
         client.write_all(media_request.as_bytes())?;
         let mut response = Vec::new();
@@ -1518,13 +1512,13 @@ mod tests {
             body.len()
         );
         if let Some(capability) = capability {
-            request.push_str(&format!("X-BXG-Capability: {}\r\n", capability));
+            request.push_str(&format!("X-BXG-Capability: {capability}\r\n"));
         }
         if let Some(origin) = origin {
-            request.push_str(&format!("Origin: {}\r\n", origin));
+            request.push_str(&format!("Origin: {origin}\r\n"));
         }
         if let Some(fetch_site) = fetch_site {
-            request.push_str(&format!("Sec-Fetch-Site: {}\r\n", fetch_site));
+            request.push_str(&format!("Sec-Fetch-Site: {fetch_site}\r\n"));
         }
         request.push_str("\r\n");
         let mut client = TcpStream::connect(address)?;
@@ -1553,8 +1547,7 @@ mod tests {
             thread::spawn(move || server.serve_until(runtime_server, source, &stop_server));
         let mut client = TcpStream::connect(address)?;
         client.write_all(format!(
-            "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {}\r\nRange: bytes=20-30\r\n\r\n",
-            capability
+            "HEAD /v1/media/sample HTTP/1.1\r\nHost: localhost\r\nX-BXG-Capability: {capability}\r\nRange: bytes=20-30\r\n\r\n"
         ).as_bytes())?;
         let mut response = Vec::new();
         client.read_to_end(&mut response)?;
