@@ -66,23 +66,6 @@ impl RpcServer {
                         Ok((socket, _peer)) => {
                             let lease = match runtime.begin_operation() {
                                 Ok(lease) => lease,
-                                Err(RuntimeError::Saturated) | Err(RuntimeError::Closed) => {
-                                    connections.spawn(async move {
-                                        let service = service_fn(|_request: Request<Incoming>| async {
-                                            Ok::<_, Infallible>(error_response(
-                                                StatusCode::SERVICE_UNAVAILABLE,
-                                                "runtime_unavailable",
-                                                false,
-                                                &[],
-                                            ))
-                                        });
-                                        let _ = http1::Builder::new()
-                                            .keep_alive(false)
-                                            .serve_connection(TokioIo::new(socket), service)
-                                            .await;
-                                    });
-                                    continue;
-                                }
                                 Err(_) => {
                                     connections.spawn(async move {
                                         let service = service_fn(|_request: Request<Incoming>| async {
@@ -171,7 +154,6 @@ async fn handle_request(
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
     if request.uri().query().is_some()
-        || request.uri().fragment().is_some()
         || path.contains("..")
         || path.contains('\\')
         || !(method == Method::GET || method == Method::HEAD || method == Method::POST)
