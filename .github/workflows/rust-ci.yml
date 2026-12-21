@@ -1,4 +1,5 @@
 name: Rust Fast CI
+# V2 migration rerun: verify formatted sources and the regenerated dependency lock.
 
 on:
   push:
