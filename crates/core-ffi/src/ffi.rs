@@ -12,7 +12,7 @@ use std::slice;
 use serde_json::Value;
 
 #[cfg(test)]
-use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+use crate::host::{BxgHostCallbacks, HOST_CALLBACKS_ABI_VERSION};
 #[cfg(test)]
 use crate::invoke_create_with_host;
 use crate::{
@@ -100,7 +100,7 @@ pub unsafe extern "C" fn bxg_client_create_json(
 /// until the client's close callback returns.
 #[cfg(test)]
 fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
-    if callbacks.abi_version == BXG_HOST_CALLBACKS_ABI_VERSION
+    if callbacks.abi_version == HOST_CALLBACKS_ABI_VERSION
         && callbacks.struct_size >= std::mem::size_of::<BxgHostCallbacks>()
         && callbacks.exchange.is_some()
     {
@@ -148,7 +148,7 @@ pub unsafe extern "C" fn bxg_client_create_json_with_host(
         let abi_version = unsafe { std::ptr::read(std::ptr::addr_of!((*callbacks).abi_version)) };
         // SAFETY: struct_size belongs to the same readable ABI prefix.
         let struct_size = unsafe { std::ptr::read(std::ptr::addr_of!((*callbacks).struct_size)) };
-        if abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
+        if abi_version != HOST_CALLBACKS_ABI_VERSION
             || struct_size < std::mem::size_of::<BxgHostCallbacks>()
         {
             return Err(crate::ApiError::new(
@@ -255,7 +255,7 @@ mod tests {
     fn truncated_host_callback_table_is_rejected_before_full_table_read()
     -> Result<(), Box<dyn std::error::Error>> {
         let callbacks = TruncatedCallbacksHeader {
-            abi_version: crate::BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: crate::HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<TruncatedCallbacksHeader>(),
         };
         let response = unsafe {
@@ -299,7 +299,7 @@ mod tests {
 
         let close_count = AtomicUsize::new(0);
         let callbacks = crate::host::BxgHostCallbacks {
-            abi_version: crate::BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: crate::HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<crate::host::BxgHostCallbacks>(),
             context: (&close_count as *const AtomicUsize).cast_mut().cast(),
             exchange: Some(dummy_exchange),
@@ -661,7 +661,7 @@ mod catalog_device_recovery_integration_tests {
 
     use serde_json::{Value, json};
 
-    use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+    use crate::host::{HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
     use crate::{invoke_call, invoke_close, invoke_create_with_host};
 
     const DEVICE_JSON: &str = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
@@ -885,7 +885,7 @@ mod catalog_device_recovery_integration_tests {
             rejection_barrier,
         }));
         let callbacks = BxgHostCallbacks {
-            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<BxgHostCallbacks>(),
             context: context.cast(),
             exchange: Some(exchange),
@@ -981,7 +981,7 @@ mod multi_stream_media_proxy_tests {
 
     use serde_json::{Value, json};
 
-    use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+    use crate::host::{HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
     use crate::{invoke_call, invoke_close, invoke_create_with_host};
 
     const DEVICE_JSON: &str = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
@@ -1198,7 +1198,7 @@ mod multi_stream_media_proxy_tests {
             get_calls_b: AtomicUsize::new(0),
         }));
         let callbacks = BxgHostCallbacks {
-            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<BxgHostCallbacks>(),
             context: context.cast(),
             exchange: Some(media_exchange),

@@ -19,7 +19,7 @@ use core_runtime::protocol::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const BXG_HOST_CALLBACKS_ABI_VERSION: u32 = 1;
+pub(crate) const HOST_CALLBACKS_ABI_VERSION: u32 = 1;
 const MAX_CALLBACK_OUTPUT_BYTES: usize = 12 * 1024 * 1024;
 const MAX_SIGNING_OUTPUT_BYTES: usize = 512 * 1024;
 const MAX_CALLBACK_INPUT_BYTES: usize = 3 * 1024 * 1024;
@@ -119,7 +119,7 @@ unsafe impl Sync for CallbackHost {}
 
 impl CallbackHost {
     pub fn new(callbacks: BxgHostCallbacks) -> Result<Arc<Self>, CoreError> {
-        if callbacks.abi_version != BXG_HOST_CALLBACKS_ABI_VERSION
+        if callbacks.abi_version != HOST_CALLBACKS_ABI_VERSION
             || callbacks.struct_size < std::mem::size_of::<BxgHostCallbacks>()
             || callbacks.exchange.is_none()
         {
@@ -1005,7 +1005,7 @@ mod callback_ownership_tests {
     fn close_callback_runs_once_for_explicit_close_and_final_drop() -> Result<(), CoreError> {
         let close_count = AtomicUsize::new(0);
         let callbacks = BxgHostCallbacks {
-            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<BxgHostCallbacks>(),
             context: &close_count as *const AtomicUsize as *mut c_void,
             exchange: Some(unused_json_callback),
@@ -1111,7 +1111,7 @@ mod callback_lifecycle_tests {
         });
         let context_pointer = (&*context as *const BlockingContext) as *mut c_void;
         let callbacks = BxgHostCallbacks {
-            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<BxgHostCallbacks>(),
             context: context_pointer,
             exchange: Some(blocking_exchange),
@@ -1243,7 +1243,7 @@ mod registration_encoder_fallback_tests {
         registration_encode: Option<BxgHostJsonCallback>,
     ) -> Result<Arc<CallbackHost>, CoreError> {
         CallbackHost::new(BxgHostCallbacks {
-            abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+            abi_version: HOST_CALLBACKS_ABI_VERSION,
             struct_size: std::mem::size_of::<BxgHostCallbacks>(),
             context: ptr::null_mut(),
             exchange: Some(unavailable_json),

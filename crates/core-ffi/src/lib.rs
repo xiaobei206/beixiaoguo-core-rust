@@ -11,7 +11,7 @@ pub mod ffi;
 pub(crate) mod host;
 #[cfg(test)]
 pub use host::{
-    BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback,
+    BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback,
 };
 
 mod client_ops;
