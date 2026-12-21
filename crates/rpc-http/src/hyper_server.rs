@@ -265,7 +265,12 @@ async fn handle_request(
                 return error_response(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large", false, &[]);
             }
             Err(_) => {
-                return error_response(StatusCode::REQUEST_TIMEOUT, "body_read_timeout", false, &[]);
+                return error_response(
+                    StatusCode::REQUEST_TIMEOUT,
+                    "body_read_timeout",
+                    false,
+                    &[],
+                );
             }
         };
         return handle_rpc(&runtime, &body);

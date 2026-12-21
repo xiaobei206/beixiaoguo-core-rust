@@ -1716,7 +1716,12 @@ async fn open_upstream_range_stream(
             continue;
         }
         let content_encoding = single_reqwest_header(response.headers(), "content-encoding")?
-            .map(|value| value.to_str().map(str::trim).map_err(|_| RpcError::InvalidRequest))
+            .map(|value| {
+                value
+                    .to_str()
+                    .map(str::trim)
+                    .map_err(|_| RpcError::InvalidRequest)
+            })
             .transpose()?;
         if content_encoding.is_some_and(|value| !value.eq_ignore_ascii_case("identity")) {
             return Err(RpcError::InvalidRequest);
@@ -2386,8 +2391,12 @@ mod tests {
         });
 
         barrier.wait();
-        let _ = register.join().map_err(|_| std::io::Error::other("register panicked"))?;
-        close.join().map_err(|_| std::io::Error::other("close panicked"))?;
+        let _ = register
+            .join()
+            .map_err(|_| std::io::Error::other("register panicked"))?;
+        close
+            .join()
+            .map_err(|_| std::io::Error::other("close panicked"))?;
 
         assert!(!manager.is_active());
         assert_eq!(manager.active_stream_count(), 0);

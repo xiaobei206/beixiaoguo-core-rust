@@ -633,10 +633,14 @@ fn create_client(
         })?
     };
     let defaults = ClientConfig::default();
-    let max_concurrent_operations =
-        normalize_concurrency(client_config.max_concurrent_operations, defaults.max_concurrent_operations);
-    let max_concurrent_requests =
-        normalize_concurrency(client_config.max_concurrent_requests, defaults.max_concurrent_requests);
+    let max_concurrent_operations = normalize_concurrency(
+        client_config.max_concurrent_operations,
+        defaults.max_concurrent_operations,
+    );
+    let max_concurrent_requests = normalize_concurrency(
+        client_config.max_concurrent_requests,
+        defaults.max_concurrent_requests,
+    );
     let connect_timeout = Duration::from_millis(normalize_timeout_ms(
         client_config.connect_timeout_ms,
         defaults.connect_timeout_ms,
@@ -1358,12 +1362,40 @@ mod tests {
     #[test]
     fn client_config_zero_values_use_defaults_while_nonzero_values_are_bounded() {
         let defaults = super::ClientConfig::default();
-        assert_eq!(super::normalize_concurrency(0, defaults.max_concurrent_operations), 64);
-        assert_eq!(super::normalize_concurrency(0, defaults.max_concurrent_requests), 64);
-        assert_eq!(super::normalize_timeout_ms(0, defaults.connect_timeout_ms, 500, 60_000), 5_000);
-        assert_eq!(super::normalize_timeout_ms(0, defaults.request_timeout_ms, 1_000, super::MAX_TIMEOUT_MS), 15_000);
-        assert_eq!(super::normalize_concurrency(99, defaults.max_concurrent_operations), 64);
-        assert_eq!(super::normalize_timeout_ms(50, defaults.request_timeout_ms, 1_000, super::MAX_TIMEOUT_MS), 1_000);
+        assert_eq!(
+            super::normalize_concurrency(0, defaults.max_concurrent_operations),
+            64
+        );
+        assert_eq!(
+            super::normalize_concurrency(0, defaults.max_concurrent_requests),
+            64
+        );
+        assert_eq!(
+            super::normalize_timeout_ms(0, defaults.connect_timeout_ms, 500, 60_000),
+            5_000
+        );
+        assert_eq!(
+            super::normalize_timeout_ms(
+                0,
+                defaults.request_timeout_ms,
+                1_000,
+                super::MAX_TIMEOUT_MS
+            ),
+            15_000
+        );
+        assert_eq!(
+            super::normalize_concurrency(99, defaults.max_concurrent_operations),
+            64
+        );
+        assert_eq!(
+            super::normalize_timeout_ms(
+                50,
+                defaults.request_timeout_ms,
+                1_000,
+                super::MAX_TIMEOUT_MS
+            ),
+            1_000
+        );
     }
 
     fn assert_uuid_v4(value: &str) {

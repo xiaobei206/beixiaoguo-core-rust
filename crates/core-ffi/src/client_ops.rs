@@ -2543,7 +2543,9 @@ mod mobile_argument_tests {
             "Content-Type".to_owned(),
             "application/json; charset=UTF-8".to_owned(),
         );
-        request.headers.insert("x-ss-stub".to_owned(), "synthetic-body-md5".to_owned());
+        request
+            .headers
+            .insert("x-ss-stub".to_owned(), "synthetic-body-md5".to_owned());
 
         let signed = core_playback::V103LegacySigner::sign_legacy_playback(
             &signer,
@@ -2553,7 +2555,10 @@ mod mobile_argument_tests {
         )?;
         assert!(signed.url.contains("ts=1800000000"));
         assert!(signed.url.contains("_rticket=1800000000000"));
-        assert_eq!(signed.signing, core_playback::PlaybackSigningMode::PreSigned);
+        assert_eq!(
+            signed.signing,
+            core_playback::PlaybackSigningMode::PreSigned
+        );
         assert_eq!(
             signed.headers.get("Content-Type").map(String::as_str),
             Some("application/json; charset=UTF-8")
@@ -2563,7 +2568,10 @@ mod mobile_argument_tests {
             Some("synthetic-body-md5")
         );
         assert!(
-            signed.headers.keys().any(|name| name.eq_ignore_ascii_case("x-gorgon")),
+            signed
+                .headers
+                .keys()
+                .any(|name| name.eq_ignore_ascii_case("x-gorgon")),
             "builtin Legacy signature headers should be attached"
         );
         Ok(())
