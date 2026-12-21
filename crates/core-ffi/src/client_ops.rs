@@ -509,6 +509,12 @@ impl Client {
     }
 
     fn maybe_require_host(&self) -> ApiResult<Option<std::sync::Arc<CallbackHost>>> {
+        if self.host.is_none() && self.transport.native_transport().is_none() {
+            return Err(ApiError::new(
+                "capability_unavailable",
+                "Network operations require a configured host adapter or native transport.",
+            ));
+        }
         Ok(self.host.clone())
     }
 
