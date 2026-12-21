@@ -622,7 +622,16 @@ mod tests {
     {
         let invalid = [0xff_u8];
         let response =
-            unsafe { bxg_client_create_json(invalid.as_ptr(), invalid.len(), std::ptr::null(), 0) };
+            unsafe {
+                bxg_client_create_json(
+                    invalid.as_ptr(),
+                    invalid.len(),
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                )
+            };
         assert!(!response.is_null());
         let text = unsafe { CStr::from_ptr(response) }.to_str()?;
         let envelope: Value = serde_json::from_str(text)?;

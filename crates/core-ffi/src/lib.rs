@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::host::{CallbackHost, CallbackRoundTripper};
+use crate::host::{BxgHostCallbacks, CallbackHost, CallbackRoundTripper};
 use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
 use core_playback::{CancellationToken as PlaybackCancellationToken, PlaybackIdentityCache};
 use core_runtime::{CoreRuntime, RuntimeLimits};
@@ -614,7 +614,8 @@ fn create_client(
     };
     let max_concurrent_operations = client_config.max_concurrent_operations.clamp(1, 64);
     let max_concurrent_requests = client_config.max_concurrent_requests.clamp(1, 64);
-    let connect_timeout = Duration::from_millis(client_config.connect_timeout_ms.clamp(500, 60_000));
+    let connect_timeout =
+        Duration::from_millis(client_config.connect_timeout_ms.clamp(500, 60_000));
     let initial_timeout_ms = client_config.request_timeout_ms.clamp(1_000, MAX_TIMEOUT_MS);
 
     let input_device: DeviceDescriptor = serde_json::from_str(device_json).map_err(|_| {
@@ -652,26 +653,17 @@ fn create_client(
             Some(host),
             Arc::clone(&timeout_ms),
         )),
-        None => {
-            #[cfg(test)]
-            {
-                Arc::new(CallbackRoundTripper::new(None, Arc::clone(&timeout_ms)))
-            }
-            #[cfg(not(test))]
-            {
-                Arc::new(
-                    CallbackRoundTripper::new_native(
-                        Arc::clone(&timeout_ms),
-                        core_runtime::native_http::NativeHttpConfig {
-                            connect_timeout,
-                            proxy_url: client_config.proxy_url.clone(),
-                            ..core_runtime::native_http::NativeHttpConfig::default()
-                        },
-                    )
-                    .map_err(api_error_from_core)?,
-                )
-            }
-        }
+        None => Arc::new(
+            CallbackRoundTripper::new_native(
+                Arc::clone(&timeout_ms),
+                core_runtime::native_http::NativeHttpConfig {
+                    connect_timeout,
+                    proxy_url: client_config.proxy_url.clone(),
+                    ..core_runtime::native_http::NativeHttpConfig::default()
+                },
+            )
+            .map_err(api_error_from_core)?,
+        ),
     };
     let config = CoreConfig {
         request_timeout_ms: initial_timeout_ms as i64,
