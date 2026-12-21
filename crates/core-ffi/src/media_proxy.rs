@@ -6,17 +6,23 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use core_media::mp4_cenc_stream::{CencMp4Index, CencMp4Reader};
+use bytes::Bytes;
+use core_media::mp4_cenc_stream::{CencMp4Index, CencMp4Reader, CencStreamTransform};
+use futures_util::{Stream, StreamExt};
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RoundTripper, TransportLimits,
 };
 use core_runtime::{OperationContext, Runtime, RuntimeLimits};
-use rpc_http::{MediaHandle, MediaMetadata, MediaSource, RpcError, RpcServer, RpcServerOptions};
+use rpc_http::{
+    AsyncMediaHandle, ByteRange, MediaByteStream, MediaHandle, MediaMetadata, MediaSource,
+    MediaStreamFuture, RpcError, RpcServer, RpcServerOptions,
+};
 use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
@@ -31,7 +37,7 @@ const MAX_HEAD_BODY_BYTES: usize = 4096;
 const MAX_TIMEOUT_MS: u64 = 300_000;
 const MAX_CACHED_CENC_KEYS: usize = 128;
 const MAX_METADATA_RANGE_CACHE_BYTES: usize = 2 * 1024 * 1024;
-const MAX_METADATA_RANGE_CACHE_END: u64 = 2 * 1024 * 1024;
+const STREAM_CHUNK_IDLE_TIMEOUT_MS: u64 = 30_000;
 
 #[derive(Default)]
 struct RangeCache {
@@ -96,10 +102,19 @@ impl RangeCache {
         (output, covered)
     }
 
+    fn get_contiguous_prefix(&mut self, start: u64, end: u64) -> Option<Vec<u8>> {
+        if start > end {
+            return None;
+        }
+        let cache_end = end.min(start.saturating_add(MAX_METADATA_RANGE_CACHE_BYTES as u64 - 1));
+        let (bytes, covered) = self.get_overlapping(start, cache_end);
+        let prefix_len = covered.iter().take_while(|covered| **covered).count();
+        (prefix_len > 0).then(|| bytes[..prefix_len].to_vec())
+    }
+
     fn insert(&mut self, start: u64, end: u64, value: Vec<u8>) {
         let expected = end.saturating_sub(start).saturating_add(1);
         if start > end
-            || end >= MAX_METADATA_RANGE_CACHE_END
             || expected != value.len() as u64
             || value.len() > RANGE_CHUNK_BYTES
             || value.len() > MAX_METADATA_RANGE_CACHE_BYTES
@@ -136,6 +151,7 @@ struct ProxyDiagnosticState {
     sample_count: usize,
     subsample_count: usize,
     clear_bytes: u64,
+    streamed_bytes: u64,
     encrypted_bytes: u64,
     max_sample_size: u64,
     max_subsamples_per_sample: usize,
@@ -243,6 +259,22 @@ impl MediaSource for MultiStreamMediaSource {
             .map(|entry| Arc::clone(&entry.source))
             .ok_or(RpcError::NotFound)?;
         source.open(media_id, context)
+    }
+
+    fn open_stream(
+        self: Arc<Self>,
+        media_id: &str,
+        range: ByteRange,
+        context: &OperationContext,
+    ) -> MediaStreamFuture {
+        let source = lock_unpoison(&self.registry)
+            .streams
+            .get(media_id)
+            .map(|entry| Arc::clone(&entry.source));
+        match source {
+            Some(source) => source.open_stream(media_id, range, context),
+            None => Box::pin(async { Err(RpcError::NotFound) }),
+        }
     }
 }
 
@@ -506,10 +538,9 @@ impl MediaProxyManager {
         if !valid_upstream_https_url(upstream_url) {
             return Err(MediaProxyError::InvalidUrl);
         }
-        let (local_address, capability) = {
-            let mut state = lock_unpoison(&self.session);
-            self.ensure_server_locked(&mut state)?
-        };
+        // Preserve the session -> registry lock order until the stream is visible.
+        let mut session_state = lock_unpoison(&self.session);
+        let (local_address, capability) = self.ensure_server_locked(&mut session_state)?;
         let cenc_key = self.resolve_cenc_key(upstream_url);
         let mut registry = lock_unpoison(&self.registry);
         if registry.streams.contains_key(MEDIA_ID) {
@@ -572,6 +603,8 @@ impl MediaProxyManager {
         registry.lru_order.retain(|id| id != MEDIA_ID);
         registry.lru_order.push_back(MEDIA_ID.to_owned());
         registry.last_stream_id = Some(MEDIA_ID.to_owned());
+        drop(registry);
+        drop(session_state);
         Ok(MediaProxyInfo {
             url: format!("http://{local_address}/v1/media/{MEDIA_ID}"),
             capability,
@@ -675,7 +708,8 @@ fn format_diagnostics(diagnostic: &ProxyDiagnosticState, cache: &RangeCache) -> 
         "source_length_bytes": diagnostic.source_length, "content_type": diagnostic.content_type,
         "cenc_key_registered": diagnostic.cenc_key_registered, "cenc_index_ready": diagnostic.cenc_index_ready,
         "sample_count": diagnostic.sample_count, "subsample_count": diagnostic.subsample_count,
-        "clear_bytes": diagnostic.clear_bytes, "encrypted_bytes": diagnostic.encrypted_bytes,
+        "clear_bytes": diagnostic.clear_bytes, "streamed_bytes": diagnostic.streamed_bytes,
+        "encrypted_bytes": diagnostic.encrypted_bytes,
         "max_sample_size": diagnostic.max_sample_size, "max_subsamples_per_sample": diagnostic.max_subsamples_per_sample,
         "metadata_patch_count": diagnostic.metadata_patch_count, "first_sample_offset": diagnostic.first_sample_offset,
         "first_sample_size": diagnostic.first_sample_size, "last_range_start": diagnostic.last_range_start,
@@ -955,6 +989,7 @@ impl HostMediaSource {
             position: 0,
             range_cache: Arc::clone(&self.range_cache),
             diagnostics: Arc::clone(&self.diagnostics),
+            cache_writes: true,
         };
         let built = if has_cenc_key {
             CencMp4Index::build(probe_reader)
@@ -1065,6 +1100,7 @@ impl MediaSource for HostMediaSource {
             position: 0,
             range_cache: Arc::clone(&self.range_cache),
             diagnostics: Arc::clone(&self.diagnostics),
+            cache_writes: false,
         };
         let is_mp4 = is_mp4_media(&metadata);
         let (reader, content_type) = match (self.cenc_key.as_ref(), metadata.cenc_index) {
@@ -1112,7 +1148,288 @@ impl MediaSource for HostMediaSource {
             content_type,
         })
     }
+
+    fn open_stream(
+        self: Arc<Self>,
+        _media_id: &str,
+        range: ByteRange,
+        context: &OperationContext,
+    ) -> MediaStreamFuture {
+        let Some(native) = self.transport.native_transport().cloned() else {
+            return Box::pin(async { Ok(None) });
+        };
+        let source = Arc::clone(&self);
+        let context = context.clone();
+        Box::pin(async move {
+            let source_for_probe = Arc::clone(&source);
+            let context_for_probe = context.clone();
+            let metadata = tokio::task::spawn_blocking(move || {
+                source_for_probe.probe_and_index(&context_for_probe)
+            })
+            .await
+            .map_err(|_| RpcError::Io(io::Error::other("media index worker failed")))??;
+
+            if context.is_cancelled() || source.stream_cancel.is_cancelled() || native.is_closed() {
+                return Err(RpcError::Cancelled);
+            }
+            if let Some(index) = metadata.cenc_index.as_ref() {
+                if index.has_protected_tracks() && source.cenc_key.is_none() {
+                    return Err(RpcError::InvalidRequest);
+                }
+            } else if is_mp4_media(&metadata) {
+                return Err(RpcError::InvalidRequest);
+            }
+
+            let content_type = if metadata.cenc_index.is_some()
+                && metadata.content_type == "application/octet-stream"
+            {
+                "video/mp4".to_owned()
+            } else {
+                metadata.content_type.clone()
+            };
+            let transform = match metadata.cenc_index.clone() {
+                Some(index) => Some(
+                    CencStreamTransform::new(index, source.cenc_key.as_deref(), range.start)
+                        .map_err(|_| RpcError::InvalidRequest)?,
+                ),
+                None => None,
+            };
+            {
+                let mut diagnostic = lock_unpoison(&source.diagnostics);
+                diagnostic.stage = "stream_open_async".to_owned();
+                diagnostic.source_length = metadata.length;
+                diagnostic.content_type = content_type.clone();
+            }
+
+            let prefix = lock_unpoison(&source.range_cache)
+                .get_contiguous_prefix(range.start, range.end_inclusive);
+            let prefix_len = prefix.as_ref().map_or(0, |value| value.len() as u64);
+            let tail_start = range.start.checked_add(prefix_len)
+                .ok_or(RpcError::InvalidRequest)?;
+            let mut upstream = None;
+            if tail_start <= range.end_inclusive {
+                let timeout_ms = source.timeout_ms.load(Ordering::Acquire).clamp(1, MAX_TIMEOUT_MS);
+                let response = open_upstream_range_stream(
+                    Arc::clone(&native),
+                    metadata.resolved_url.clone(),
+                    range,
+                    tail_start,
+                    metadata.length,
+                    Duration::from_millis(timeout_ms),
+                    context.cancellation_token().clone(),
+                    source.stream_cancel.clone(),
+                )
+                .await?;
+                upstream = Some(Box::pin(response.bytes_stream()) as Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>);
+            }
+
+            let state = NativeMediaStreamState {
+                upstream,
+                prefix: prefix.map(Bytes::from),
+                remaining: range.length(),
+                transform,
+                cancellation: context.cancellation_token().clone(),
+                stream_cancel: source.stream_cancel.clone(),
+                close_token: native.close_token(),
+                diagnostics: Arc::clone(&source.diagnostics),
+                chunk_idle_timeout: Duration::from_millis(STREAM_CHUNK_IDLE_TIMEOUT_MS),
+                done: false,
+            };
+            let stream: MediaByteStream = Box::pin(futures_util::stream::unfold(
+                state,
+                |mut state| async move {
+                    if state.done {
+                        return None;
+                    }
+                    loop {
+                        if state.remaining == 0 {
+                            if state.upstream.is_none() {
+                                state.done = true;
+                                return None;
+                            }
+                            match next_upstream_chunk(&mut state).await {
+                                None => {
+                                    state.done = true;
+                                    return None;
+                                }
+                                Some(Err(error)) => {
+                                    state.done = true;
+                                    return Some((Err(error), state));
+                                }
+                                Some(Ok(bytes)) if bytes.is_empty() => continue,
+                                Some(Ok(_)) => {
+                                    state.done = true;
+                                    return Some((Err(io::Error::new(
+                                        io::ErrorKind::InvalidData,
+                                        "upstream media stream exceeded requested range",
+                                    )), state));
+                                }
+                            }
+                        }
+                        let from_cache = state.prefix.is_some();
+                        let next = if let Some(prefix) = state.prefix.take() {
+                            Some(Ok(prefix))
+                        } else {
+                            next_upstream_chunk(&mut state).await
+                        };
+                        let Some(next) = next else {
+                            state.done = true;
+                            return Some((Err(io::Error::new(
+                                io::ErrorKind::UnexpectedEof,
+                                "upstream media stream ended before requested range completed",
+                            )), state));
+                        };
+                        let mut bytes = match next {
+                            Ok(bytes) => bytes,
+                            Err(error) => {
+                                state.done = true;
+                                return Some((Err(error), state));
+                            }
+                        };
+                        if bytes.is_empty() {
+                            continue;
+                        }
+                        if bytes.len() as u64 > state.remaining {
+                            state.done = true;
+                            return Some((Err(io::Error::new(
+                                io::ErrorKind::InvalidData,
+                                "upstream media stream exceeded requested range",
+                            )), state));
+                        }
+                        state.remaining -= bytes.len() as u64;
+                        if !from_cache {
+                            let mut diagnostic = lock_unpoison(&state.diagnostics);
+                            diagnostic.streamed_bytes = diagnostic.streamed_bytes
+                                .saturating_add(bytes.len() as u64);
+                        }
+                        if let Some(transform) = state.transform.as_mut() {
+                            let mut writable = bytes.to_vec();
+                            if let Err(error) = transform.transform_chunk(&mut writable) {
+                                state.done = true;
+                                return Some((Err(error), state));
+                            }
+                            bytes = Bytes::from(writable);
+                        }
+                        return Some((Ok(bytes), state));
+                    }
+                },
+            ));
+            Ok(Some(AsyncMediaHandle {
+                stream,
+                content_type,
+            }))
+        })
+    }
 }
+
+struct NativeMediaStreamState {
+    upstream: Option<Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>>,
+    prefix: Option<Bytes>,
+    remaining: u64,
+    transform: Option<CencStreamTransform>,
+    cancellation: CancellationToken,
+    stream_cancel: CancellationToken,
+    close_token: CancellationToken,
+    diagnostics: Arc<Mutex<ProxyDiagnosticState>>,
+    chunk_idle_timeout: Duration,
+    done: bool,
+}
+
+async fn next_upstream_chunk(state: &mut NativeMediaStreamState) -> Option<io::Result<Bytes>> {
+    let cancellation = state.cancellation.clone();
+    let stream_cancel = state.stream_cancel.clone();
+    let close_token = state.close_token.clone();
+    let timeout = state.chunk_idle_timeout;
+    let Some(upstream) = state.upstream.as_mut() else {
+        return None;
+    };
+    tokio::select! {
+        _ = cancellation.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"))),
+        _ = stream_cancel.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "media stream unregistered"))),
+        _ = close_token.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "native transport closed"))),
+        result = tokio::time::timeout(timeout, upstream.as_mut().next()) => match result {
+            Err(_) => Some(Err(io::Error::new(io::ErrorKind::TimedOut, "upstream media chunk idle timeout"))),
+            Ok(None) => None,
+            Ok(Some(Ok(bytes))) => Some(Ok(bytes)),
+            Ok(Some(Err(_))) => Some(Err(io::Error::other("upstream media stream failed"))),
+        }
+    }
+}
+
+async fn open_upstream_range_stream(
+    native: Arc<core_runtime::native_http::NativeHttpTransport>,
+    initial_url: String,
+    range: ByteRange,
+    tail_start: u64,
+    media_length: u64,
+    header_timeout: Duration,
+    cancellation: CancellationToken,
+    stream_cancel: CancellationToken,
+) -> Result<reqwest::Response, RpcError> {
+    let client = native.media_client()
+        .map_err(|_| RpcError::Cancelled)?;
+    let close_token = native.close_token();
+    let expected_length = range.end_inclusive.saturating_sub(tail_start).saturating_add(1);
+    let mut current_url = initial_url;
+    for hop in 0..=5 {
+        if cancellation.is_cancelled() || stream_cancel.is_cancelled() || close_token.is_cancelled() {
+            return Err(RpcError::Cancelled);
+        }
+        let builder = client
+            .get(&current_url)
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
+            .header(reqwest::header::RANGE, format!("bytes={tail_start}-{}", range.end_inclusive));
+        let response = tokio::select! {
+            _ = cancellation.cancelled() => return Err(RpcError::Cancelled),
+            _ = stream_cancel.cancelled() => return Err(RpcError::Cancelled),
+            _ = close_token.cancelled() => return Err(RpcError::Cancelled),
+            result = tokio::time::timeout(header_timeout, builder.send()) => match result {
+                Err(_) => return Err(RpcError::Io(io::Error::new(io::ErrorKind::TimedOut, "upstream media response headers timed out"))),
+                Ok(Err(_)) => return Err(RpcError::Io(io::Error::other("upstream media connection failed"))),
+                Ok(Ok(response)) => response,
+            },
+        };
+        if matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+            if hop == 5 {
+                return Err(RpcError::InvalidRequest);
+            }
+            let location = response.headers().get(reqwest::header::LOCATION)
+                .and_then(|value| value.to_str().ok())
+                .ok_or(RpcError::InvalidRequest)?;
+            current_url = resolve_https_redirect(&current_url, location).ok_or(RpcError::InvalidRequest)?;
+            continue;
+        }
+        let content_encoding = response.headers().get(reqwest::header::CONTENT_ENCODING)
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim);
+        if content_encoding.is_some_and(|value| !value.eq_ignore_ascii_case("identity")) {
+            return Err(RpcError::InvalidRequest);
+        }
+        match response.status().as_u16() {
+            206 => {
+                let raw = response.headers().get(reqwest::header::CONTENT_RANGE)
+                    .and_then(|value| value.to_str().ok());
+                let actual = parse_content_range(raw)?;
+                if actual != (tail_start, range.end_inclusive, media_length) {
+                    return Err(RpcError::InvalidRequest);
+                }
+            }
+            200 if tail_start == 0 && range.start == 0
+                && range.end_inclusive.saturating_add(1) == media_length => {}
+            _ => return Err(RpcError::InvalidRequest),
+        }
+        if let Some(value) = response.headers().get(reqwest::header::CONTENT_LENGTH) {
+            let declared = value.to_str().ok().and_then(|value| value.trim().parse::<u64>().ok())
+                .ok_or(RpcError::InvalidRequest)?;
+            if declared != expected_length {
+                return Err(RpcError::InvalidRequest);
+            }
+        }
+        return Ok(response);
+    }
+    Err(RpcError::InvalidRequest)
+}
+
 
 enum ProxyMediaReader<R> {
     Range(R),
@@ -1175,9 +1492,27 @@ fn exchange_following_https_redirects(
             max_redirects: 0,
         };
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-        let response = transport
-            .round_trip(&request, cancellation, deadline, limits)
-            .map_err(|_| RpcError::Io(io::Error::other("upstream media exchange failed")))?;
+        let response = if let Ok(runtime) = core_runtime::native_http::shared_runtime() {
+            let combined = CancellationToken::default();
+            let stop_watcher = CancellationToken::default();
+            let combined_for_watcher = combined.clone();
+            let request_cancel = cancellation.clone();
+            let stream_cancel_watch = stream_cancel.clone();
+            let stop_watch = stop_watcher.clone();
+            runtime.spawn(async move {
+                tokio::select! {
+                    _ = request_cancel.cancelled() => combined_for_watcher.cancel(),
+                    _ = stream_cancel_watch.cancelled() => combined_for_watcher.cancel(),
+                    _ = stop_watch.cancelled() => {}
+                }
+            });
+            let result = transport.round_trip(&request, &combined, deadline, limits);
+            stop_watcher.cancel();
+            result
+        } else {
+            transport.round_trip(&request, cancellation, deadline, limits)
+        }
+        .map_err(|_| RpcError::Io(io::Error::other("upstream media exchange failed")))?;
         if cancellation.is_cancelled() || stream_cancel.is_cancelled() {
             return Err(RpcError::Cancelled);
         }
@@ -1292,6 +1627,7 @@ struct HostRangeReader {
     range_cache: Arc<Mutex<RangeCache>>,
     diagnostics: Arc<Mutex<ProxyDiagnosticState>>,
     stream_cancel: CancellationToken,
+    cache_writes: bool,
 }
 
 impl HostRangeReader {
@@ -1307,10 +1643,6 @@ impl HostRangeReader {
                 io::ErrorKind::Interrupted,
                 "media request cancelled",
             ));
-        }
-
-        if end >= MAX_METADATA_RANGE_CACHE_END {
-            return self.fetch_uncached(start, end);
         }
 
         let (mut output, covered) = lock_unpoison(&self.range_cache).get_overlapping(start, end);
@@ -1338,7 +1670,9 @@ impl HostRangeReader {
             let gap = self.fetch_uncached(gap_start, gap_end)?;
             let destination = &mut output[gap_start_offset..=gap_end_offset];
             destination.copy_from_slice(&gap);
-            lock_unpoison(&self.range_cache).insert(gap_start, gap_end, gap);
+            if self.cache_writes {
+                lock_unpoison(&self.range_cache).insert(gap_start, gap_end, gap);
+            }
         }
         Ok(output)
     }
@@ -1425,8 +1759,8 @@ impl HostRangeReader {
         {
             let mut diagnostic = lock_unpoison(&self.diagnostics);
             diagnostic.stage = "range_received".to_owned();
-            diagnostic.clear_bytes = diagnostic
-                .clear_bytes
+            diagnostic.streamed_bytes = diagnostic
+                .streamed_bytes
                 .saturating_add(response.body.len() as u64);
         }
         Ok(response.body)

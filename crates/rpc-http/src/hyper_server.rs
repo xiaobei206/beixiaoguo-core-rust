@@ -9,7 +9,9 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -25,15 +27,44 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use serde_json::{Value, json};
+use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 use super::{
-    ByteRange, MediaSource, RangeError, RpcError, RpcServer, RpcServerOptions,
+    ByteRange, MediaByteStream, MediaSource, RangeError, RpcError, RpcServer, RpcServerOptions,
     authorize_host_and_origin, constant_time_eq, encode_hex, has_valid_capability,
     parse_single_range, safe_content_type, valid_media_id,
 };
 
 type ResponseBody = UnsyncBoxBody<Bytes, io::Error>;
+const MAX_HYPER_CONNECTIONS: usize = 64;
+
+/// Dropping a response body promptly cancels its operation and releases its lease.
+struct CancelOnDropStream {
+    inner: MediaByteStream,
+    context: OperationContext,
+    _lease: OperationLease,
+}
+
+impl futures_util::Stream for CancelOnDropStream {
+    type Item = Result<Frame<Bytes>, io::Error>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        match this.inner.as_mut().poll_next(cx) {
+            Poll::Ready(Some(Ok(bytes))) => Poll::Ready(Some(Ok(Frame::data(bytes)))),
+            Poll::Ready(Some(Err(error))) => Poll::Ready(Some(Err(error))),
+            Poll::Ready(None) => Poll::Ready(None),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl Drop for CancelOnDropStream {
+    fn drop(&mut self) {
+        self.context.cancellation_token().cancel();
+    }
+}
 
 impl RpcServer {
     /// Run the Hyper HTTP/1.1 server until the supplied stop flag becomes true.
@@ -54,6 +85,7 @@ impl RpcServer {
         tokio_runtime.block_on(async move {
             let listener =
                 tokio::net::TcpListener::from_std(standard_listener).map_err(RpcError::Io)?;
+            let connection_slots = Arc::new(Semaphore::new(MAX_HYPER_CONNECTIONS));
             let mut connections = JoinSet::new();
             let mut accept_error = None;
             loop {
@@ -63,10 +95,15 @@ impl RpcServer {
                     }
                     accepted = listener.accept() => match accepted {
                         Ok((socket, _peer)) => {
+                            let Ok(connection_permit) = Arc::clone(&connection_slots).try_acquire_owned() else {
+                                drop(socket);
+                                continue;
+                            };
                             let source = Arc::clone(&media_source);
                             let connection_runtime = runtime.clone();
                             let connection_options = options.clone();
                             connections.spawn(async move {
+                                let _connection_permit = connection_permit;
                                 let service = service_fn(move |request| {
                                     let source = Arc::clone(&source);
                                     let runtime = connection_runtime.clone();
@@ -96,15 +133,12 @@ impl RpcServer {
                                         Ok::<_, Infallible>(response)
                                     }
                                 });
-                                if let Err(error) = http1::Builder::new()
+                                let _ = http1::Builder::new()
                                     .timer(TokioTimer::new())
                                     .keep_alive(true)
                                     .header_read_timeout(Duration::from_secs(15))
                                     .serve_connection(TokioIo::new(socket), service)
-                                    .await
-                                {
-                                    eprintln!("[bxg-hyper] HTTP/1.1 connection error: {error}");
-                                }
+                                    .await;
                             });
                         }
                         Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
@@ -114,9 +148,7 @@ impl RpcServer {
                         }
                     },
                     joined = connections.join_next(), if !connections.is_empty() => {
-                        if let Some(Err(error)) = joined {
-                            eprintln!("[bxg-hyper] connection task terminated abnormally: {error}");
-                        }
+                        let _ = joined;
                     }
                 }
             }
@@ -328,39 +360,23 @@ async fn serve_media(
 ) -> Response<ResponseBody> {
     let is_head = method == Method::HEAD;
     let requested_range = headers.get("range").cloned();
-    let (length, content_type, media) = if is_head {
-        let source_for_metadata = Arc::clone(&source);
-        let context_for_metadata = context.clone();
-        let metadata = match tokio::task::spawn_blocking(move || {
-            source_for_metadata.metadata(&media_id, &context_for_metadata)
-        })
-        .await
-        {
-            Ok(Ok(metadata)) => metadata,
-            Ok(Err(RpcError::NotFound)) => {
-                return error_response(StatusCode::NOT_FOUND, "media_not_found", true, &[]);
-            }
-            Ok(Err(RpcError::Cancelled)) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
-            _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", true, &[]),
-        };
-        (metadata.length, metadata.content_type, None)
-    } else {
-        let source_for_open = Arc::clone(&source);
-        let context_for_open = context.clone();
-        let media = match tokio::task::spawn_blocking(move || {
-            source_for_open.open(&media_id, &context_for_open)
-        })
-        .await
-        {
-            Ok(Ok(media)) => media,
-            Ok(Err(RpcError::NotFound)) => {
-                return error_response(StatusCode::NOT_FOUND, "media_not_found", false, &[]);
-            }
-            Ok(Err(RpcError::Cancelled)) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
-            _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]),
-        };
-        (media.length, media.content_type.clone(), Some(media))
+    let source_for_metadata = Arc::clone(&source);
+    let context_for_metadata = context.clone();
+    let media_id_for_metadata = media_id.clone();
+    let metadata = match tokio::task::spawn_blocking(move || {
+        source_for_metadata.metadata(&media_id_for_metadata, &context_for_metadata)
+    })
+    .await
+    {
+        Ok(Ok(metadata)) => metadata,
+        Ok(Err(RpcError::NotFound)) => {
+            return error_response(StatusCode::NOT_FOUND, "media_not_found", is_head, &[]);
+        }
+        Ok(Err(RpcError::Cancelled)) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
+        _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", is_head, &[]),
     };
+    let length = metadata.length;
+    let content_type = metadata.content_type;
 
     let requested = match parse_single_range(requested_range.as_deref(), length) {
         Ok(range) => range,
@@ -398,7 +414,7 @@ async fn serve_media(
     }
     let content_type = safe_content_type(&content_type);
 
-    if is_head {
+    if is_head || content_length == 0 {
         return response_with_body(
             status,
             &content_type,
@@ -408,8 +424,46 @@ async fn serve_media(
         );
     }
 
-    let Some(media) = media else {
-        return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]);
+    // Prefer native async streaming; it never parks a blocking worker for body I/O.
+    match Arc::clone(&source).open_stream(&media_id, selected, &context).await {
+        Ok(Some(async_handle)) => {
+            let final_content_type = safe_content_type(&async_handle.content_type);
+            let guarded = CancelOnDropStream {
+                inner: async_handle.stream,
+                context,
+                _lease: lease,
+            };
+            return response_with_body(
+                status,
+                &final_content_type,
+                content_length,
+                &extra,
+                StreamBody::new(guarded).boxed_unsync(),
+            );
+        }
+        Ok(None) => {}
+        Err(RpcError::NotFound) => {
+            return error_response(StatusCode::NOT_FOUND, "media_not_found", false, &[]);
+        }
+        Err(RpcError::Cancelled) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
+        Err(_) => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]),
+    }
+
+    // Compatibility fallback for seekable test/host sources.
+    let source_for_open = Arc::clone(&source);
+    let context_for_open = context.clone();
+    let media_id_for_open = media_id.clone();
+    let media = match tokio::task::spawn_blocking(move || {
+        source_for_open.open(&media_id_for_open, &context_for_open)
+    })
+    .await
+    {
+        Ok(Ok(media)) => media,
+        Ok(Err(RpcError::NotFound)) => {
+            return error_response(StatusCode::NOT_FOUND, "media_not_found", false, &[]);
+        }
+        Ok(Err(RpcError::Cancelled)) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
+        _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]),
     };
     let reader = media.reader;
     let reader = match tokio::task::spawn_blocking(move || {
@@ -422,11 +476,10 @@ async fn serve_media(
         _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]),
     };
 
-    let (sender, receiver) = tokio::sync::mpsc::channel::<Result<Frame<Bytes>, io::Error>>(8);
+    let (sender, receiver) = tokio::sync::mpsc::channel::<io::Result<Bytes>>(8);
     let chunk_bytes = options.io_chunk_bytes.clamp(1, 256 * 1024);
-    let body_context = context;
+    let body_context = context.clone();
     tokio::task::spawn_blocking(move || {
-        let _operation_lease = lease;
         let mut reader = reader;
         let mut remaining = content_length;
         let mut buffer = vec![0_u8; chunk_bytes];
@@ -449,24 +502,27 @@ async fn serve_media(
                     return;
                 }
             };
-            if sender
-                .blocking_send(Ok(Frame::data(Bytes::copy_from_slice(&buffer[..read]))))
-                .is_err()
-            {
+            if sender.blocking_send(Ok(Bytes::copy_from_slice(&buffer[..read]))).is_err() {
                 return;
             }
             remaining = remaining.saturating_sub(read as u64);
         }
     });
-    let stream = futures_util::stream::unfold(receiver, |mut receiver| async move {
-        receiver.recv().await.map(|frame| (frame, receiver))
-    });
+    let stream: MediaByteStream = Box::pin(futures_util::stream::unfold(
+        receiver,
+        |mut receiver| async move { receiver.recv().await.map(|chunk| (chunk, receiver)) },
+    ));
+    let guarded = CancelOnDropStream {
+        inner: stream,
+        context,
+        _lease: lease,
+    };
     response_with_body(
         status,
         &content_type,
         content_length,
         &extra,
-        StreamBody::new(stream).boxed_unsync(),
+        StreamBody::new(guarded).boxed_unsync(),
     )
 }
 

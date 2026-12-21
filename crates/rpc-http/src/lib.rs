@@ -10,15 +10,19 @@ mod hyper_server;
 
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
+use std::future::Future;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use bytes::Bytes;
 use core_runtime::{OperationContext, Runtime, RuntimeError, RuntimeStats};
+use futures_util::Stream;
 use serde_json::{Value, json};
 
 const DEFAULT_MAX_HEADER_BYTES: usize = 16 * 1024;
@@ -40,6 +44,17 @@ pub struct MediaHandle {
     pub length: u64,
     pub content_type: String,
 }
+
+/// A byte-preserving native streaming response body.
+pub type MediaByteStream = Pin<Box<dyn Stream<Item = io::Result<Bytes>> + Send + 'static>>;
+
+pub struct AsyncMediaHandle {
+    pub stream: MediaByteStream,
+    pub content_type: String,
+}
+
+pub type MediaStreamFuture =
+    Pin<Box<dyn Future<Output = Result<Option<AsyncMediaHandle>, RpcError>> + Send + 'static>>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MediaMetadata {
@@ -68,6 +83,17 @@ pub trait MediaSource: Send + Sync {
     /// Receives the owning request context so blocking source adapters can
     /// cooperatively stop before opening or fetching a media resource.
     fn open(&self, media_id: &str, context: &OperationContext) -> Result<MediaHandle, RpcError>;
+
+    /// Optional native streaming path. The Arc receiver lets an owned async body
+    /// outlive request dispatch; Ok(None) preserves the legacy seekable adapter.
+    fn open_stream(
+        self: Arc<Self>,
+        _media_id: &str,
+        _range: ByteRange,
+        _context: &OperationContext,
+    ) -> MediaStreamFuture {
+        Box::pin(async { Ok(None) })
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
