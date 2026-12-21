@@ -11,6 +11,13 @@ description = "Loopback-only bounded HTTP RPC and streaming media Range server."
 core-runtime = { path = "../core-runtime" }
 getrandom.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
+hyper-util.workspace = true
+hyper.workspace = true
+http-body-util.workspace = true
+http.workspace = true
+futures-util.workspace = true
+bytes.workspace = true
 
 [lints]
 workspace = true

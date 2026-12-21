@@ -6,6 +6,8 @@
 
 #![forbid(unsafe_code)]
 
+mod hyper_server;
+
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Read, Seek, SeekFrom, Write};
