@@ -2207,16 +2207,16 @@ mod range_cache_tests {
 #[allow(clippy::unwrap_used)]
 mod native_stream_integration_tests {
     use super::{
-        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, MediaSource, ProxyDiagnosticState,
-        RANGE_CHUNK_BYTES, RangeCache,
+        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, MediaSource, ProxyDiagnosticState, RpcServer,
+        RpcServerOptions, RANGE_CHUNK_BYTES, RangeCache,
     };
     use core_media::{AES_BLOCK_BYTES, CencCipher};
     use core_runtime::native_http::NativeHttpConfig;
     use core_runtime::protocol::CancellationToken;
     use core_runtime::{OperationContext, Runtime, RuntimeLimits};
     use futures_util::StreamExt;
-    use std::io::{Read, Write};
-    use std::net::{TcpListener, TcpStream};
+    use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::net::{SocketAddr, TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::thread;
@@ -2238,6 +2238,69 @@ mod native_stream_integration_tests {
             );
         }
         String::from_utf8(head).unwrap()
+    }
+
+    fn read_proxy_response_head(stream: &mut BufReader<TcpStream>) -> io::Result<String> {
+        let mut head = String::new();
+        loop {
+            let mut line = String::new();
+            if stream.read_line(&mut line)? == 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "proxy closed before response headers completed",
+                ));
+            }
+            head.push_str(&line);
+            if line == "\r\n" {
+                return Ok(head);
+            }
+        }
+    }
+
+    fn request_proxy_range(
+        address: SocketAddr,
+        capability: &str,
+        start: u64,
+        end_inclusive: u64,
+    ) -> (String, Vec<u8>) {
+        let socket = TcpStream::connect(address).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let mut client = BufReader::new(socket);
+        write!(
+            client.get_mut(),
+            "GET /v1/media/stream HTTP/1.1\r\nHost: localhost:{}\r\nX-BXG-Capability: {}\r\nRange: bytes={}-{}\r\nConnection: close\r\n\r\n",
+            address.port(),
+            capability,
+            start,
+            end_inclusive
+        )
+        .unwrap();
+        client.get_mut().flush().unwrap();
+
+        let head = read_proxy_response_head(&mut client).unwrap();
+        assert!(
+            head.starts_with("HTTP/1.1 206 Partial Content"),
+            "unexpected proxy response: {head}"
+        );
+        let content_length = head
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("content-length")
+                    .then(|| value.trim().parse::<usize>().ok())
+                    .flatten()
+            })
+            .expect("proxy response must include Content-Length");
+        assert_eq!(
+            content_length as u64,
+            end_inclusive - start + 1,
+            "unexpected proxy Content-Length: {head}"
+        );
+        let mut body = vec![0_u8; content_length];
+        client.read_exact(&mut body).unwrap();
+        (head, body)
     }
 
     fn parse_range(head: &str) -> (u64, u64) {
@@ -2534,65 +2597,63 @@ mod native_stream_integration_tests {
 
         let url = format!("http://{address}/synthetic-cenc.mp4");
         let (source, runtime, lease) = make_source_with_key(url, Some(key));
-        let context = lease.context();
-        let metadata = source.metadata("stream", &context).unwrap();
-        assert_eq!(metadata.length, total_length as u64);
-        assert_eq!(metadata.content_type, "video/mp4");
 
-        let stream_runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .build()
-            .unwrap();
-        let full_output = stream_runtime.block_on(async {
-            let handle = Arc::clone(&source)
-                .open_stream(
-                    "stream",
-                    ByteRange {
-                        start: 0,
-                        end_inclusive: total_length as u64 - 1,
-                    },
-                    &context,
-                )
-                .await
-                .unwrap()
-                .unwrap();
-            let mut output = Vec::with_capacity(total_length);
-            let mut stream = handle.stream;
-            while let Some(chunk) = stream.next().await {
-                output.extend_from_slice(&chunk.unwrap());
-            }
-            output
+        // Exercise the real player-facing Hyper endpoint, not only the source
+        // adapter: metadata/indexing, upstream streaming, CENC transform and
+        // the HTTP Range response must agree on absolute byte offsets.
+        let proxy_server =
+            RpcServer::bind("127.0.0.1:0".parse().unwrap(), RpcServerOptions::default()).unwrap();
+        let proxy_address = proxy_server.local_addr().unwrap();
+        let capability = proxy_server.capability_for_native_host();
+        let proxy_runtime = Runtime::new(RuntimeLimits::default(), 8).unwrap();
+        let proxy_runtime_for_assert = proxy_runtime.clone();
+        let proxy_runtime_for_worker = proxy_runtime.clone();
+        let proxy_source: Arc<dyn MediaSource> = source.clone();
+        let (proxy_stop_tx, proxy_stop_rx) = tokio::sync::oneshot::channel();
+        let proxy_worker = thread::spawn(move || {
+            proxy_server.serve_until_hyper(
+                proxy_runtime_for_worker,
+                proxy_source,
+                proxy_stop_rx,
+            )
         });
+
+        let (full_head, full_output) = request_proxy_range(
+            proxy_address,
+            &capability,
+            0,
+            total_length as u64 - 1,
+        );
+        assert!(
+            full_head.to_ascii_lowercase().contains(&format!(
+                "content-range: bytes 0-{}/{}",
+                total_length as u64 - 1,
+                total_length
+            )),
+            "full-stream Content-Range mismatch: {full_head}"
+        );
         assert_eq!(full_output, expected, "moov_at_end={moov_at_end}");
 
         let seek_start = u64::try_from(sample_offset + 700_123).unwrap();
         let seek_end = seek_start + 300_000 - 1;
-        let seek_output = stream_runtime.block_on(async {
-            let handle = Arc::clone(&source)
-                .open_stream(
-                    "stream",
-                    ByteRange {
-                        start: seek_start,
-                        end_inclusive: seek_end,
-                    },
-                    &context,
-                )
-                .await
-                .unwrap()
-                .unwrap();
-            let mut output = Vec::new();
-            let mut stream = handle.stream;
-            while let Some(chunk) = stream.next().await {
-                output.extend_from_slice(&chunk.unwrap());
-            }
-            output
-        });
+        let (seek_head, seek_output) =
+            request_proxy_range(proxy_address, &capability, seek_start, seek_end);
+        assert!(
+            seek_head.to_ascii_lowercase().contains(&format!(
+                "content-range: bytes {seek_start}-{seek_end}/{total_length}"
+            )),
+            "middle-seek Content-Range mismatch: {seek_head}"
+        );
         assert_eq!(
             seek_output,
             expected[seek_start as usize..=seek_end as usize],
             "middle seek must decrypt bytes at their absolute media offsets; moov_at_end={moov_at_end}"
         );
+
+        let _ = proxy_stop_tx.send(());
+        proxy_worker.join().unwrap().unwrap();
+        assert_eq!(proxy_runtime_for_assert.active_operations(), 0);
+        let _ = proxy_runtime_for_assert.close(Duration::from_secs(1));
 
         stop.store(true, Ordering::Release);
         let ranges = server.join().unwrap();
