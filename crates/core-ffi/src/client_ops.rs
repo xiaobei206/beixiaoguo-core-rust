@@ -453,10 +453,14 @@ impl Client {
 
     fn start_media_proxy(&self, args: &Value) -> ApiResult<Value> {
         let upstream_url = Self::required_string(args, "url")?;
-        let host = self.require_host()?;
+        self.maybe_require_host()?;
         let info = self
             .media_proxy
-            .start(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
+            .start(
+                &upstream_url,
+                std::sync::Arc::clone(&self.transport),
+                std::sync::Arc::clone(&self.timeout_ms),
+            )
             .map_err(|error| ApiError::new(error.code(), error.message()))?;
         Ok(json!({
             "url": info.url,
@@ -481,10 +485,14 @@ impl Client {
 
     fn register_media_proxy_stream(&self, args: &Value) -> ApiResult<Value> {
         let upstream_url = Self::required_string(args, "url")?;
-        let host = self.require_host()?;
+        self.maybe_require_host()?;
         let info = self
             .media_proxy
-            .register_stream(&upstream_url, host, std::sync::Arc::clone(&self.timeout_ms))
+            .register_stream(
+                &upstream_url,
+                std::sync::Arc::clone(&self.transport),
+                std::sync::Arc::clone(&self.timeout_ms),
+            )
             .map_err(|error| ApiError::new(error.code(), error.message()))?;
         Ok(json!({ "stream_id": info.stream_id, "url": info.url,
             "headers": { "X-BXG-Capability": info.capability }, "active": true,
@@ -500,13 +508,20 @@ impl Client {
         )
     }
 
-    fn require_host(&self) -> ApiResult<std::sync::Arc<CallbackHost>> {
-        self.host.clone().ok_or_else(|| {
-            ApiError::new(
-                "capability_unavailable",
-                "Network operations require the host HTTP exchange adapter.",
-            )
-        })
+    fn maybe_require_host(&self) -> ApiResult<Option<std::sync::Arc<CallbackHost>>> {
+        #[cfg(test)]
+        {
+            self.host.clone().map(Some).ok_or_else(|| {
+                ApiError::new(
+                    "capability_unavailable",
+                    "Network operations require a configured test host adapter.",
+                )
+            })
+        }
+        #[cfg(not(test))]
+        {
+            Ok(None)
+        }
     }
 
     pub(super) fn profile_snapshot(&self) -> ApiResult<DeviceProfile> {
@@ -627,7 +642,7 @@ impl Client {
     }
 
     fn unsigned_request(&self, request: &HttpRequest) -> ApiResult<HttpResponse> {
-        self.require_host()?;
+        self.maybe_require_host()?;
         self.runtime
             .execute(request, RedirectPolicy::Deny)
             .map_err(api_error_from_core)
@@ -638,7 +653,7 @@ impl Client {
         profile: &DeviceProfile,
         request: &HttpRequest,
     ) -> ApiResult<HttpResponse> {
-        self.require_host()?;
+        self.maybe_require_host()?;
         let family = V103Signer::<CallbackSignatureBackend>::family_for_request(
             &request.method,
             &request.url,
@@ -690,7 +705,7 @@ impl Client {
         force: bool,
         allow_heartbeat: bool,
     ) -> ApiResult<DeviceProfile> {
-        let host = self.require_host()?;
+        let host = self.maybe_require_host()?;
         let now_ms = Self::timestamp_ms()?;
         let now_ms_u = u64::try_from(now_ms)
             .map_err(|_| ApiError::new("clock_invalid", "The system clock is invalid."))?;
@@ -826,7 +841,7 @@ impl Client {
         &self,
         rejected: &DeviceProfile,
     ) -> ApiResult<DeviceProfile> {
-        let host = self.require_host()?;
+        let host = self.maybe_require_host()?;
         let candidate = super::new_anonymous_profile(rejected.device.clone())?;
         let registration_time = Self::timestamp_ms()?;
         let device_protocol =
@@ -1824,11 +1839,8 @@ impl Client {
                     ),
                 })?;
         let runtime_context = runtime_lease.context();
-        let host = self.require_host()?;
-        let round_tripper = std::sync::Arc::new(super::CallbackRoundTripper::new(
-            Some(host),
-            std::sync::Arc::clone(&self.timeout_ms),
-        ));
+        self.maybe_require_host()?;
+        let round_tripper = std::sync::Arc::clone(&self.transport);
         let signer = V103Signer::new(CallbackSignatureBackend::with_builtin(
             self.host.clone(),
             std::sync::Arc::clone(&self.builtin_signer),
@@ -2065,11 +2077,13 @@ impl Client {
         // synchronous same-client re-entry is rejected instead of mutating this profile.
         let _lifecycle = self.lock_lifecycle_transition()?;
         let original = self.profile_snapshot()?;
-        let host = self.require_host()?;
+        let host = self.maybe_require_host()?;
         self.cancel_active_playback();
         self.runtime.runtime().cancel_all();
         self.runtime.runtime().cancel_prefetch();
-        host.cancel_all();
+        if let Some(host) = &host {
+            host.cancel_all();
+        }
         self.playback_identity_cache.invalidate();
 
         let mut candidate = super::new_anonymous_profile(original.device.clone())?;
@@ -2214,7 +2228,7 @@ impl Client {
                 "Series IDs JSON must be an array of strings.",
             )
         })?;
-        let host = self.require_host()?;
+        let host = self.maybe_require_host()?;
         let profile = self.profile_snapshot()?;
         let timestamp = Self::request_clock()?.0;
         let protocol = V103CatalogProtocol::default();

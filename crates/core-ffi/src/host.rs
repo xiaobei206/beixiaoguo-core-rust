@@ -388,6 +388,7 @@ fn callback_error(code: i32, operation: &'static str) -> CoreError {
 #[derive(Clone)]
 pub struct CallbackRoundTripper {
     host: Option<Arc<CallbackHost>>,
+    native: Option<Arc<core_runtime::native_http::NativeHttpTransport>>,
     closed: Arc<AtomicBool>,
     timeout_ms: Arc<AtomicU64>,
 }
@@ -396,8 +397,30 @@ impl CallbackRoundTripper {
     pub fn new(host: Option<Arc<CallbackHost>>, timeout_ms: Arc<AtomicU64>) -> Self {
         Self {
             host,
+            native: None,
             closed: Arc::new(AtomicBool::new(false)),
             timeout_ms,
+        }
+    }
+
+    /// Creates the production transport with Rust-owned HTTP networking.
+    pub fn new_native(
+        timeout_ms: Arc<AtomicU64>,
+        config: core_runtime::native_http::NativeHttpConfig,
+    ) -> Result<Self, CoreError> {
+        let native = core_runtime::native_http::NativeHttpTransport::new(config)?;
+        Ok(Self {
+            host: None,
+            native: Some(Arc::new(native)),
+            closed: Arc::new(AtomicBool::new(false)),
+            timeout_ms,
+        })
+    }
+
+    pub fn reset_native_pool(&self) -> Result<(), CoreError> {
+        match &self.native {
+            Some(native) => native.reset_pool(),
+            None => Ok(()),
         }
     }
 }
@@ -432,12 +455,12 @@ struct HostRegistrationStubResponse {
 /// configured callback are never masked by the built-in fallback.
 #[derive(Clone)]
 pub struct CallbackRegistrationEncoder {
-    host: Arc<CallbackHost>,
+    host: Option<Arc<CallbackHost>>,
 }
 
 impl CallbackRegistrationEncoder {
-    pub fn new(host: Arc<CallbackHost>) -> Self {
-        Self { host }
+    pub fn new(host: impl Into<Option<Arc<CallbackHost>>>) -> Self {
+        Self { host: host.into() }
     }
 
     fn encode_body(
@@ -453,7 +476,10 @@ impl CallbackRegistrationEncoder {
         };
         let source = serde_json::to_string(&input)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration.serialize"))?;
-        let response = self.host.encode_registration(&ascii_json(&source))?;
+        let host = self.host.as_ref().ok_or_else(|| {
+            CoreError::new(ErrorCode::ProtocolUnavailable, "host.registration_encode")
+        })?;
+        let response = host.encode_registration(&ascii_json(&source))?;
         let parsed: HostRegistrationEncodeResponse =
             serde_json::from_str(&response).map_err(|_| {
                 CoreError::new(ErrorCode::DeviceRegistration, "host.registration.response")
@@ -476,7 +502,7 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         profile: &DeviceProfile,
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
-        if self.host.registration_encode.is_none() {
+        if self.host.as_ref().is_none_or(|host| host.registration_encode.is_none()) {
             return V103RegistrationEnvelopeEncoder
                 .encode_registration(profile, generated_at_unix_ms);
         }
@@ -493,7 +519,7 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         profile: &DeviceProfile,
         generated_at_unix_ms: i64,
     ) -> Result<Vec<u8>, CoreError> {
-        if self.host.registration_encode.is_none() {
+        if self.host.as_ref().is_none_or(|host| host.registration_encode.is_none()) {
             return V103RegistrationEnvelopeEncoder.encode_heartbeat(profile, generated_at_unix_ms);
         }
         match self.encode_body("encode_heartbeat", profile, generated_at_unix_ms) {
@@ -505,7 +531,7 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
     }
 
     fn x_ss_stub(&self, body: &[u8]) -> Result<String, CoreError> {
-        if self.host.registration_encode.is_none() {
+        if self.host.as_ref().is_none_or(|host| host.registration_encode.is_none()) {
             return V103RegistrationEnvelopeEncoder.x_ss_stub(body);
         }
         let body_base64 = base64_encode(body);
@@ -515,7 +541,10 @@ impl RegistrationEnvelopeEncoder for CallbackRegistrationEncoder {
         };
         let source = serde_json::to_string(&input)
             .map_err(|_| CoreError::new(ErrorCode::Protocol, "host.registration_stub.serialize"))?;
-        let response = match self.host.encode_registration(&ascii_json(&source)) {
+        let host = self.host.as_ref().ok_or_else(|| {
+            CoreError::new(ErrorCode::ProtocolUnavailable, "host.registration_encode")
+        })?;
+        let response = match host.encode_registration(&ascii_json(&source)) {
             Err(error) if error.op() == "host.registration_encode.unavailable" => {
                 return V103RegistrationEnvelopeEncoder.x_ss_stub(body);
             }
@@ -580,6 +609,9 @@ impl RoundTripper for CallbackRoundTripper {
         }
         if self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, "host.exchange.closed"));
+        }
+        if let Some(native) = &self.native {
+            return native.round_trip(request, cancellation, deadline, limits);
         }
         let host = self
             .host
@@ -663,6 +695,9 @@ impl RoundTripper for CallbackRoundTripper {
 impl ManagedRoundTripper for CallbackRoundTripper {
     fn close(&self) {
         if !self.closed.swap(true, Ordering::AcqRel) {
+            if let Some(native) = &self.native {
+                native.close();
+            }
             if let Some(host) = &self.host {
                 host.close();
             }

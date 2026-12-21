@@ -78,6 +78,8 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "SetOperationTimeoutMillis",
     "Cancel",
     "CancelPlayback",
+    "ResetNetworkPool",
+    "PrewarmMediaProxyStream",
     "Close",
     "StartMediaProxy",
     "StopMediaProxy",
@@ -140,6 +142,7 @@ struct Client {
     device: DeviceDescriptor,
     profile: Mutex<Option<DeviceProfile>>,
     runtime: CoreRuntime<CallbackRoundTripper>,
+    transport: Arc<CallbackRoundTripper>,
     host: Option<Arc<CallbackHost>>,
     builtin_signer: Arc<core_runtime::protocol::V103BuiltinSignatureBackend>,
     media_proxy: media_proxy::MediaProxyManager,
@@ -381,6 +384,10 @@ impl Client {
                 self.cancel_active_playback();
                 Ok(Value::String(String::new()))
             }
+            "ResetNetworkPool" => {
+                self.transport.reset_native_pool().map_err(api_error_from_core)?;
+                Ok(Value::String(String::new()))
+            }
             "ResetProfile" => {
                 let _lifecycle = self.lock_lifecycle_transition()?;
                 self.cancel_active_playback();
@@ -603,15 +610,35 @@ fn create_client(
     };
 
     let timeout_ms = Arc::new(AtomicU64::new(DEFAULT_TIMEOUT_MS));
-    let transport = Arc::new(CallbackRoundTripper::new(
-        host.clone(),
-        Arc::clone(&timeout_ms),
-    ));
+    let transport = match host.clone() {
+        Some(host) => Arc::new(CallbackRoundTripper::new(Some(host), Arc::clone(&timeout_ms))),
+        None => {
+            #[cfg(test)]
+            {
+                Arc::new(CallbackRoundTripper::new(None, Arc::clone(&timeout_ms)))
+            }
+            #[cfg(not(test))]
+            {
+                Arc::new(
+                    CallbackRoundTripper::new_native(
+                        Arc::clone(&timeout_ms),
+                        core_runtime::native_http::NativeHttpConfig::default(),
+                    )
+                    .map_err(api_error_from_core)?,
+                )
+            }
+        }
+    };
     let config = CoreConfig {
         request_timeout_ms: MAX_TIMEOUT_MS as i64,
+        max_concurrent_requests: 64,
         ..CoreConfig::default()
     };
-    let runtime = CoreRuntime::new(transport, config, RuntimeLimits::default())
+    let runtime_limits = RuntimeLimits {
+        max_concurrent_operations: 64,
+        ..RuntimeLimits::default()
+    };
+    let runtime = CoreRuntime::new(Arc::clone(&transport), config, runtime_limits)
         .map_err(api_error_from_core)?;
     let handle = allocate_handle()?;
     let playback_identity_cache = PlaybackIdentityCache::new(Duration::from_secs(15 * 60))
@@ -629,6 +656,7 @@ fn create_client(
         device: client_device,
         profile: Mutex::new(profile),
         runtime,
+        transport,
         host,
         builtin_signer: Arc::new(core_runtime::protocol::V103BuiltinSignatureBackend::new()),
         media_proxy: media_proxy::MediaProxyManager::default(),

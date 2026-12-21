@@ -367,7 +367,7 @@ impl MediaProxyManager {
 
     fn build_host_source(
         upstream_url: &str,
-        host: Arc<super::host::CallbackHost>,
+        transport: Arc<super::host::CallbackRoundTripper>,
         timeout_ms: Arc<AtomicU64>,
         cenc_key: Option<Zeroizing<[u8; 16]>>,
         stream_cancel: CancellationToken,
@@ -378,10 +378,7 @@ impl MediaProxyManager {
             ..ProxyDiagnosticState::default()
         }));
         Arc::new(HostMediaSource {
-            transport: Arc::new(super::host::CallbackRoundTripper::new(
-                Some(host),
-                Arc::clone(&timeout_ms),
-            )),
+            transport,
             upstream_url: upstream_url.to_owned(),
             timeout_ms,
             cenc_key,
@@ -396,7 +393,7 @@ impl MediaProxyManager {
     pub(crate) fn register_stream(
         &self,
         upstream_url: &str,
-        host: Arc<super::host::CallbackHost>,
+        transport: Arc<super::host::CallbackRoundTripper>,
         timeout_ms: Arc<AtomicU64>,
     ) -> Result<MediaProxyStreamInfo, MediaProxyError> {
         if !valid_upstream_https_url(upstream_url) {
@@ -454,7 +451,7 @@ impl MediaProxyManager {
         let stream_cancel = CancellationToken::default();
         let source = Self::build_host_source(
             upstream_url,
-            host,
+            transport,
             timeout_ms,
             cenc_key,
             stream_cancel.clone(),
@@ -504,7 +501,7 @@ impl MediaProxyManager {
     pub(crate) fn start(
         &self,
         upstream_url: &str,
-        host: Arc<super::host::CallbackHost>,
+        transport: Arc<super::host::CallbackRoundTripper>,
         timeout_ms: Arc<AtomicU64>,
     ) -> Result<MediaProxyInfo, MediaProxyError> {
         if !valid_upstream_https_url(upstream_url) {
@@ -557,7 +554,7 @@ impl MediaProxyManager {
         let stream_cancel = CancellationToken::default();
         let source = Self::build_host_source(
             upstream_url,
-            host,
+            transport,
             timeout_ms,
             cenc_key,
             stream_cancel.clone(),
