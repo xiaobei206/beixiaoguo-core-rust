@@ -74,15 +74,6 @@ impl NativeHttpTransport {
         Ok(guard.clone())
     }
 
-    /// Creates a one-shot, byte-exact media client. Its owner is tied to the
-    /// response stream so dropping an abandoned stream also drops this pool.
-    pub fn media_client_for_stream(&self) -> Result<reqwest::Client, CoreError> {
-        if self.closed.load(Ordering::Acquire) {
-            return Err(CoreError::new(ErrorCode::Canceled, "native_http.closed"));
-        }
-        build_reqwest_client(&self.config, false)
-    }
-
     /// Media client for byte-exact range streaming (no transparent decompression).
     pub fn media_client(&self) -> Result<reqwest::Client, CoreError> {
         if self.closed.load(Ordering::Acquire) {
@@ -122,114 +113,30 @@ impl NativeHttpTransport {
         Ok(())
     }
 
-    pub fn is_closed(&self) -> bool {
-        self.closed.load(Ordering::Acquire)
-    }
-
-    fn run_sync<F>(&self, future: F) -> Result<F::Output, CoreError>
-    where
-        F: std::future::Future + Send + 'static,
-        F::Output: Send + 'static,
-    {
-        match tokio::runtime::Handle::try_current() {
-            Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
-                Ok(tokio::task::block_in_place(|| {
-                    self.runtime.block_on(future)
-                }))
-            }
-            Ok(_) => {
-                // A CurrentThread host cannot call block_in_place. Drive the future on
-                // the shared runtime and wait for its result without panicking.
-                let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-                self.runtime.spawn(async move {
-                    let _ = sender.send(future.await);
-                });
-                receiver
-                    .recv()
-                    .map_err(|_| CoreError::new(ErrorCode::Canceled, "native_http.runtime_stopped"))
-            }
-            Err(_) => Ok(self.runtime.block_on(future)),
-        }
-    }
-}
-
-pub fn shared_runtime() -> Result<Arc<tokio::runtime::Runtime>, CoreError> {
-    if let Some(runtime) = SHARED_RUNTIME.get() {
-        return Ok(Arc::clone(runtime));
-    }
-
-    let runtime = Arc::new(
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(3)
-            .enable_all()
-            .thread_name("bxg-tokio")
-            .build()
-            .map_err(|_| CoreError::new(ErrorCode::Transport, "native_http.runtime"))?,
-    );
-
-    match SHARED_RUNTIME.set(Arc::clone(&runtime)) {
-        Ok(()) => Ok(runtime),
-        Err(_) => SHARED_RUNTIME
-            .get()
-            .cloned()
-            .ok_or_else(|| CoreError::new(ErrorCode::Transport, "native_http.runtime_race")),
-    }
-}
-
-fn build_reqwest_client(
-    config: &NativeHttpConfig,
-    auto_decompress: bool,
-) -> Result<reqwest::Client, CoreError> {
-    let mut builder = reqwest::Client::builder()
-        .redirect(Policy::none())
-        .connect_timeout(config.connect_timeout)
-        .pool_idle_timeout(config.pool_idle_timeout)
-        // Media streams are one-shot Range transactions: never leave an
-        // abandoned partial response attached to a reusable idle pool.
-        .pool_max_idle_per_host(if auto_decompress {
-            config.pool_max_idle_per_host
-        } else {
-            0
-        })
-        .tcp_nodelay(true)
-        .tcp_keepalive(config.tcp_keepalive)
-        .http2_adaptive_window(true)
-        .gzip(auto_decompress)
-        .brotli(auto_decompress);
-
-    if let Some(proxy_url) = config
-        .proxy_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        let proxy = reqwest::Proxy::all(proxy_url)
-            .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "native_http.proxy_url"))?;
-        builder = builder.proxy(proxy);
-    } else {
-        // Let Android VPN, system routes and the active network decide egress;
-        // do not silently pick up desktop HTTP_PROXY environment variables.
-        builder = builder.no_proxy();
-    }
-
-    builder
-        .build()
-        .map_err(|_| CoreError::new(ErrorCode::Transport, "native_http.build"))
-}
-
-impl RoundTripper for NativeHttpTransport {
-    fn round_trip(
+    /// Runs bounded byte-exact metadata/index requests using the shared media client.
+    /// Transparent decompression stays disabled, just like the async body stream.
+    pub fn round_trip_media(
         &self,
         request: &HttpRequest,
         cancel: &CancellationToken,
         deadline: Instant,
         limits: TransportLimits,
     ) -> Result<HttpResponse, CoreError> {
-        if cancel.is_cancelled() || self.closed.load(Ordering::Acquire) {
+        self.round_trip_with_client(self.media_client()?, request, cancel, deadline, limits)
+    }
+
+    fn round_trip_with_client(
+        &self,
+        client: reqwest::Client,
+        request: &HttpRequest,
+        cancel: &CancellationToken,
+        deadline: Instant,
+        limits: TransportLimits,
+    ) -> Result<HttpResponse, CoreError> {
+if cancel.is_cancelled() || self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, "native_http.execute"));
         }
 
-        let client = self.client()?;
         let method = reqwest::Method::from_bytes(request.method.as_bytes())
             .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "native_http.method"))?;
 
@@ -315,8 +222,119 @@ impl RoundTripper for NativeHttpTransport {
             })
         })?
     }
+
+    pub fn is_closed(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
+    }
+
+    fn run_sync<F>(&self, future: F) -> Result<F::Output, CoreError>
+    where
+        F: std::future::Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+                Ok(tokio::task::block_in_place(|| {
+                    self.runtime.block_on(future)
+                }))
+            }
+            Ok(_) => {
+                // A CurrentThread host cannot call block_in_place. Drive the future on
+                // the shared runtime and wait for its result without panicking.
+                let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+                self.runtime.spawn(async move {
+                    let _ = sender.send(future.await);
+                });
+                receiver
+                    .recv()
+                    .map_err(|_| CoreError::new(ErrorCode::Canceled, "native_http.runtime_stopped"))
+            }
+            Err(_) => Ok(self.runtime.block_on(future)),
+        }
+    }
 }
 
+pub fn shared_runtime() -> Result<Arc<tokio::runtime::Runtime>, CoreError> {
+    if let Some(runtime) = SHARED_RUNTIME.get() {
+        return Ok(Arc::clone(runtime));
+    }
+
+    let runtime = Arc::new(
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(3)
+            .enable_all()
+            .thread_name("bxg-tokio")
+            .build()
+            .map_err(|_| CoreError::new(ErrorCode::Transport, "native_http.runtime"))?,
+    );
+
+    match SHARED_RUNTIME.set(Arc::clone(&runtime)) {
+        Ok(()) => Ok(runtime),
+        Err(_) => SHARED_RUNTIME
+            .get()
+            .cloned()
+            .ok_or_else(|| CoreError::new(ErrorCode::Transport, "native_http.runtime_race")),
+    }
+}
+
+fn build_reqwest_client(
+    config: &NativeHttpConfig,
+    auto_decompress: bool,
+) -> Result<reqwest::Client, CoreError> {
+    let mut builder = reqwest::Client::builder()
+        .redirect(Policy::none())
+        .connect_timeout(config.connect_timeout)
+        .pool_idle_timeout(config.pool_idle_timeout)
+        // Media streams are one-shot Range transactions: never leave an
+        // abandoned partial response attached to a reusable idle pool.
+        .pool_max_idle_per_host(if auto_decompress {
+            config.pool_max_idle_per_host
+        } else {
+            0
+        })
+        .tcp_nodelay(true)
+        .tcp_keepalive(config.tcp_keepalive)
+        .http2_adaptive_window(true)
+        .gzip(auto_decompress)
+        .brotli(auto_decompress);
+
+    if !auto_decompress {
+        // Media uses one shared byte-exact client. Keep abandoned bodies from
+        // tying up multiplexed HTTP/2 connections while idle pooling stays disabled.
+        builder = builder.http1_only();
+    }
+
+    if let Some(proxy_url) = config
+        .proxy_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        let proxy = reqwest::Proxy::all(proxy_url)
+            .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "native_http.proxy_url"))?;
+        builder = builder.proxy(proxy);
+    } else {
+        // Let Android VPN, system routes and the active network decide egress;
+        // do not silently pick up desktop HTTP_PROXY environment variables.
+        builder = builder.no_proxy();
+    }
+
+    builder
+        .build()
+        .map_err(|_| CoreError::new(ErrorCode::Transport, "native_http.build"))
+}
+
+impl RoundTripper for NativeHttpTransport {
+    fn round_trip(
+        &self,
+        request: &HttpRequest,
+        cancel: &CancellationToken,
+        deadline: Instant,
+        limits: TransportLimits,
+    ) -> Result<HttpResponse, CoreError> {
+        self.round_trip_with_client(self.client()?, request, cancel, deadline, limits)
+    }
+}
 impl ManagedRoundTripper for NativeHttpTransport {
     fn close(&self) {
         self.closed.store(true, Ordering::Release);
@@ -382,6 +400,47 @@ mod tests {
         server.join().unwrap();
         transport.close();
         assert!(transport.is_closed());
+    }
+
+    #[test]
+    fn native_media_round_trip_keeps_encoded_body_raw() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 4096];
+            let _ = stream.read(&mut request).unwrap();
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Encoding: gzip\r\nConnection: close\r\n\r\nraw",
+                )
+                .unwrap();
+        });
+
+        let transport = NativeHttpTransport::new(NativeHttpConfig::default()).unwrap();
+        let request = HttpRequest {
+            method: "GET".to_owned(),
+            url: format!("http://{address}/raw-media"),
+            headers: vec![("Accept-Encoding".to_owned(), "identity".to_owned())],
+            body: None,
+            signed: false,
+        };
+        let response = transport
+            .round_trip_media(
+                &request,
+                &CancellationToken::default(),
+                Instant::now() + Duration::from_secs(3),
+                TransportLimits::default(),
+            )
+            .unwrap();
+
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"raw");
+        assert!(response.headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("content-encoding") && value.eq_ignore_ascii_case("gzip")
+        }));
+        server.join().unwrap();
+        transport.close();
     }
 
     #[test]
