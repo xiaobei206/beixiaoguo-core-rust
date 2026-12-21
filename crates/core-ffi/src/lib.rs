@@ -1405,7 +1405,9 @@ mod tests {
     #[test]
     fn native_client_transport_round_trips_against_local_http_server()
     -> Result<(), Box<dyn std::error::Error>> {
-        use core_runtime::protocol::{CancellationToken, HttpRequest, RoundTripper, TransportLimits};
+        use core_runtime::protocol::{
+            CancellationToken, HttpRequest, RoundTripper, TransportLimits,
+        };
         use std::io::{Read, Write};
         use std::net::TcpListener;
 
@@ -1442,7 +1444,9 @@ mod tests {
         assert_eq!(response.status, 200);
         assert_eq!(response.final_url, request.url);
         assert_eq!(response.body, b"ok");
-        server.join().map_err(|_| std::io::Error::other("local HTTP server panicked"))??;
+        server
+            .join()
+            .map_err(|_| std::io::Error::other("local HTTP server panicked"))??;
         super::invoke_close(handle, 1_000)?;
         Ok(())
     }
