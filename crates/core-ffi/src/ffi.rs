@@ -661,7 +661,7 @@ mod catalog_device_recovery_integration_tests {
 
     use serde_json::{Value, json};
 
-    use crate::host::{HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+    use crate::host::{BxgHostCallbacks, HOST_CALLBACKS_ABI_VERSION};
     use crate::{invoke_call, invoke_close, invoke_create_with_host};
 
     const DEVICE_JSON: &str = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
@@ -981,7 +981,7 @@ mod multi_stream_media_proxy_tests {
 
     use serde_json::{Value, json};
 
-    use crate::host::{HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+    use crate::host::{BxgHostCallbacks, HOST_CALLBACKS_ABI_VERSION};
     use crate::{invoke_call, invoke_close, invoke_create_with_host};
 
     const DEVICE_JSON: &str = r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;

@@ -1637,7 +1637,7 @@ mod tests {
     mod lifecycle_callback_regressions {
         use super::valid_device_json;
         use crate::{
-            HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, TestDispatchHook, invoke_call,
+            BxgHostCallbacks, HOST_CALLBACKS_ABI_VERSION, TestDispatchHook, invoke_call,
             invoke_close, invoke_create, invoke_create_with_host, lock_unpoison, lookup_client,
         };
         use serde_json::{Value, json};
