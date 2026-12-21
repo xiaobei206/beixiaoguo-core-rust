@@ -1410,6 +1410,7 @@ mod tests {
         };
         use std::io::{Read, Write};
         use std::net::TcpListener;
+        use std::time::{Duration, Instant};
 
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
