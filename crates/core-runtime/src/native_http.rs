@@ -431,4 +431,3 @@ mod tests {
         transport.close();
     }
 }
-
