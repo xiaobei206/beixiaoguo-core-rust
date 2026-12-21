@@ -133,7 +133,7 @@ impl NativeHttpTransport {
         deadline: Instant,
         limits: TransportLimits,
     ) -> Result<HttpResponse, CoreError> {
-if cancel.is_cancelled() || self.closed.load(Ordering::Acquire) {
+        if cancel.is_cancelled() || self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, "native_http.execute"));
         }
 
