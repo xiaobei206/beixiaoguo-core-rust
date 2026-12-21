@@ -2089,6 +2089,27 @@ mod range_cache_tests {
         assert!(cache.bytes <= MAX_METADATA_RANGE_CACHE_BYTES);
     }
     #[test]
+    fn contiguous_prefix_reuses_tail_metadata_without_offset_cutoff() {
+        let mut cache = RangeCache::default();
+        let start = 4 * 1024 * 1024u64;
+        cache.insert(start, start + 3, vec![1, 2, 3, 4]);
+        cache.insert(start + 4, start + 7, vec![5, 6, 7, 8]);
+
+        assert_eq!(
+            cache.get_contiguous_prefix(start, start + 7),
+            Some(vec![1, 2, 3, 4, 5, 6, 7, 8])
+        );
+        assert_eq!(
+            cache.get_contiguous_prefix(start + 2, start + 5),
+            Some(vec![3, 4, 5, 6])
+        );
+        assert_eq!(
+            cache.get_contiguous_prefix(start, start + 10),
+            Some(vec![1, 2, 3, 4, 5, 6, 7, 8])
+        );
+    }
+
+    #[test]
     fn cenc_key_cache_keeps_128_entries_and_evicts_the_oldest() {
         let manager = MediaProxyManager::default();
         for index in 0u16..129 {
