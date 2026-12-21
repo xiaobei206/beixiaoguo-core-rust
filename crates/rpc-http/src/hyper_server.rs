@@ -52,8 +52,8 @@ impl RpcServer {
         let capability = self.capability;
 
         tokio_runtime.block_on(async move {
-            let listener = tokio::net::TcpListener::from_std(standard_listener)
-                .map_err(RpcError::Io)?;
+            let listener =
+                tokio::net::TcpListener::from_std(standard_listener).map_err(RpcError::Io)?;
             let mut connections = JoinSet::new();
             let mut accept_error = None;
             loop {
@@ -133,7 +133,7 @@ async fn handle_request(
     options: RpcServerOptions,
     capability: [u8; 32],
     bind_address: SocketAddr,
-)-> Response<ResponseBody> {
+) -> Response<ResponseBody> {
     let context = lease.context();
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
@@ -702,7 +702,6 @@ mod tests {
         }
     }
 
- 
     #[test]
     fn duplicate_non_security_headers_are_tolerated_but_single_value_headers_are_rejected() {
         let mut headers = HeaderMap::new();
