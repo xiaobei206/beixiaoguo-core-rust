@@ -1388,6 +1388,26 @@ async fn next_upstream_chunk(state: &mut NativeMediaStreamState) -> Option<io::R
     let cancellation = state.cancellation.clone();
     let stream_cancel = state.stream_cancel.clone();
     let close_token = state.close_token.clone();
+    // Give cancellation deterministic priority over already-buffered Reqwest chunks.
+    // select! may otherwise choose a ready body chunk when both branches are ready.
+    if cancellation.is_cancelled() {
+        return Some(Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "media request cancelled",
+        )));
+    }
+    if stream_cancel.is_cancelled() {
+        return Some(Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "media stream unregistered",
+        )));
+    }
+    if close_token.is_cancelled() {
+        return Some(Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "native transport closed",
+        )));
+    }
     let timeout = state.chunk_idle_timeout;
     let upstream = state.upstream.as_mut()?;
     let mut upstream_stream = upstream.as_mut();
