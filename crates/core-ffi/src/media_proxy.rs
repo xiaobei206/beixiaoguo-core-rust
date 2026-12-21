@@ -2456,7 +2456,8 @@ mod native_stream_integration_tests {
         let (source, runtime, lease) = make_source(url);
         let context = lease.context();
         source.metadata("stream", &context).unwrap();
-        let runtime_current_thread = tokio::runtime::Builder::new_current_thread()
+        let runtime_current_thread = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
             .enable_all()
             .build()
             .unwrap();
