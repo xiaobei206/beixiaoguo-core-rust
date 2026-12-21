@@ -1227,7 +1227,10 @@ impl MediaSource for HostMediaSource {
                     },
                 )
                 .await?;
-                upstream = Some(Box::pin(response.bytes_stream()) as UpstreamByteStream);
+                upstream = Some(Box::pin(ClientBoundMediaStream {
+                    inner: Box::pin(response.response.bytes_stream()),
+                    _client: response._client,
+                }) as UpstreamByteStream);
             }
 
             let state = NativeMediaStreamState {
@@ -1346,6 +1349,28 @@ impl MediaSource for HostMediaSource {
 
 type UpstreamByteStream = Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>;
 
+struct ClientBoundMediaStream {
+    inner: Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>,
+    _client: reqwest::Client,
+}
+
+impl Stream for ClientBoundMediaStream {
+    type Item = Result<Bytes, reqwest::Error>;
+
+    fn poll_next(
+        self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        this.inner.as_mut().poll_next(cx)
+    }
+}
+
+struct UpstreamRangeResponse {
+    response: reqwest::Response,
+    _client: reqwest::Client,
+}
+
 struct NativeMediaStreamState {
     upstream: Option<UpstreamByteStream>,
     prefix: Option<Bytes>,
@@ -1403,7 +1428,11 @@ async fn open_upstream_range_stream(
         cancellation,
         stream_cancel,
     } = request;
-    let client = native.media_client().map_err(|_| RpcError::Cancelled)?;
+    // Each body owns its own no-idle-pool client. Dropping a cancelled body
+    // releases both the response stream and its connection-pool owner immediately.
+    let client = native
+        .media_client_for_stream()
+        .map_err(|_| RpcError::Cancelled)?;
     let close_token = native.close_token();
     let expected_length = range
         .end_inclusive
@@ -1480,7 +1509,10 @@ async fn open_upstream_range_stream(
                 return Err(RpcError::InvalidRequest);
             }
         }
-        return Ok(response);
+        return Ok(UpstreamRangeResponse {
+            response,
+            _client: client,
+        });
     }
     Err(RpcError::InvalidRequest)
 }

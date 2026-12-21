@@ -74,6 +74,15 @@ impl NativeHttpTransport {
         Ok(guard.clone())
     }
 
+    /// Creates a one-shot, byte-exact media client. Its owner is tied to the
+    /// response stream so dropping an abandoned stream also drops this pool.
+    pub fn media_client_for_stream(&self) -> Result<reqwest::Client, CoreError> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(CoreError::new(ErrorCode::Canceled, "native_http.closed"));
+        }
+        build_reqwest_client(&self.config, false)
+    }
+
     /// Media client for byte-exact range streaming (no transparent decompression).
     pub fn media_client(&self) -> Result<reqwest::Client, CoreError> {
         if self.closed.load(Ordering::Acquire) {
