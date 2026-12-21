@@ -1464,7 +1464,6 @@ async fn open_upstream_range_stream(
     Err(RpcError::InvalidRequest)
 }
 
-
 enum ProxyMediaReader<R> {
     Range(R),
     Cenc(Box<CencMp4Reader<R>>),

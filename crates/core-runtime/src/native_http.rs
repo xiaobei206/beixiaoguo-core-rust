@@ -340,9 +340,7 @@ mod tests {
             let mut request = [0_u8; 4096];
             let _ = stream.read(&mut request).unwrap();
             stream
-                .write_all(
-                    b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
-                )
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
                 .unwrap();
         });
 
