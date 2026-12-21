@@ -810,10 +810,7 @@ fn upstream_open_error_code(error: &RpcError) -> &'static str {
     }
 }
 
-fn record_media_stream_io_error(
-    diagnostics: &Arc<Mutex<ProxyDiagnosticState>>,
-    error: &io::Error,
-) {
+fn record_media_stream_io_error(diagnostics: &Arc<Mutex<ProxyDiagnosticState>>, error: &io::Error) {
     let code = match error.kind() {
         io::ErrorKind::Interrupted => return,
         io::ErrorKind::TimedOut => "upstream_chunk_idle_timeout",
@@ -1329,19 +1326,17 @@ impl MediaSource for HostMediaSource {
                 metadata.content_type.clone()
             };
             let transform = match metadata.cenc_index.clone() {
-                Some(index) => match CencStreamTransform::new(
-                    index,
-                    source.cenc_key.as_deref(),
-                    range.start,
-                ) {
-                    Ok(transform) => Some(transform),
-                    Err(_) => {
-                        record_media_stream_error(
-                            &source.diagnostics,
-                            "stream_rejected",
-                            "cenc_transform_init_failed",
-                        );
-                        return Err(RpcError::InvalidRequest);
+                Some(index) => {
+                    match CencStreamTransform::new(index, source.cenc_key.as_deref(), range.start) {
+                        Ok(transform) => Some(transform),
+                        Err(_) => {
+                            record_media_stream_error(
+                                &source.diagnostics,
+                                "stream_rejected",
+                                "cenc_transform_init_failed",
+                            );
+                            return Err(RpcError::InvalidRequest);
+                        }
                     }
                 },
                 None => None,
