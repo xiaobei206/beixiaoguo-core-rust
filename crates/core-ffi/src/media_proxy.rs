@@ -2224,6 +2224,27 @@ mod native_stream_integration_tests {
         stream.flush().unwrap();
     }
 
+    fn send_partial_range_response(
+        stream: &mut TcpStream,
+        media: &[u8],
+        start: u64,
+        end: u64,
+        partial_bytes: usize,
+    ) {
+        let total = media.len() as u64;
+        assert!(start <= end && end < total);
+        let length = end - start + 1;
+        let head = format!(
+            "HTTP/1.1 206 Partial Content\r\nContent-Length: {length}\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        let start = usize::try_from(start).unwrap();
+        let end = usize::try_from(end).unwrap();
+        let sent_end = end.min(start.saturating_add(partial_bytes).saturating_sub(1));
+        stream.write_all(&media[start..=sent_end]).unwrap();
+        stream.flush().unwrap();
+    }
+
     fn make_source(url: String) -> (Arc<HostMediaSource>, Runtime, core_runtime::OperationLease) {
         let timeout_ms = Arc::new(AtomicU64::new(15_000));
         let transport = Arc::new(
@@ -2383,9 +2404,24 @@ mod native_stream_integration_tests {
             let media_head = read_request_head(&mut media_socket);
             let (start, end) = parse_range(&media_head);
             ranges.push(format!("bytes={start}-{end}"));
-            send_range_response(&mut media_socket, &server_media, start, end, false);
+            send_partial_range_response(
+                &mut media_socket,
+                &server_media,
+                start,
+                end,
+                64 * 1024,
+            );
             let mut probe = [0_u8; 1];
-            let client_closed = matches!(media_socket.read(&mut probe), Ok(0));
+            let client_closed = match media_socket.read(&mut probe) {
+                Ok(0) => true,
+                Err(error) => matches!(
+                    error.kind(),
+                    std::io::ErrorKind::ConnectionReset
+                        | std::io::ErrorKind::BrokenPipe
+                        | std::io::ErrorKind::UnexpectedEof
+                ),
+                Ok(_) => false,
+            };
             (ranges, client_closed)
         });
 
@@ -2420,6 +2456,11 @@ mod native_stream_integration_tests {
             .unwrap()
             .unwrap();
         assert_eq!(cached_prefix.len(), RANGE_CHUNK_BYTES);
+        let first_upstream_chunk = runtime_current_thread
+            .block_on(response_stream.next())
+            .unwrap()
+            .unwrap();
+        assert!(!first_upstream_chunk.is_empty());
         cancellation.cancel();
         let chunk_error = runtime_current_thread
             .block_on(response_stream.next())
