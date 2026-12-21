@@ -96,11 +96,14 @@ impl RpcServer {
                                         Ok::<_, Infallible>(response)
                                     }
                                 });
-                                let _ = http1::Builder::new()
+                                if let Err(error) = http1::Builder::new()
                                     .keep_alive(true)
                                     .header_read_timeout(Duration::from_secs(15))
                                     .serve_connection(TokioIo::new(socket), service)
-                                    .await;
+                                    .await
+                                {
+                                    eprintln!("[bxg-hyper] HTTP/1.1 connection error: {error}");
+                                }
                             });
                         }
                         Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
@@ -110,7 +113,9 @@ impl RpcServer {
                         }
                     },
                     joined = connections.join_next(), if !connections.is_empty() => {
-                        let _ = joined;
+                        if let Some(Err(error)) = joined {
+                            eprintln!("[bxg-hyper] connection task terminated abnormally: {error}");
+                        }
                     }
                 }
             }

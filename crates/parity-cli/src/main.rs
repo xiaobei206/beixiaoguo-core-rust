@@ -1,6 +1,6 @@
 //! Fixture-driven M1-M8 compatibility verification.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
@@ -1704,7 +1704,7 @@ mod tests {
         ] {
             let header = format!("-----BEGIN {label}-----");
             let escaped_header = header.replace('-', r"\u002d");
-            let fixture = format!(r#"{{"key":"{}\nsynthetic-marker-only"}}"#, escaped_header);
+            let fixture = format!(r#"{{"key":"{escaped_header}\nsynthetic-marker-only"}}"#);
             assert!(
                 fixture_has_obvious_secret_marker(&fixture),
                 "JSON-escaped private-key label was not detected: {label}"
@@ -1716,7 +1716,7 @@ mod tests {
                 "nested JSON-escaped private-key label was not detected: {label}"
             );
 
-            let key_fixture = format!(r#"{{"{}":"synthetic-marker-only"}}"#, escaped_header);
+            let key_fixture = format!(r#"{{"{escaped_header}":"synthetic-marker-only"}}"#);
             assert!(
                 fixture_has_obvious_secret_marker(&key_fixture),
                 "JSON-escaped private-key object key was not detected: {label}"
@@ -1726,7 +1726,7 @@ mod tests {
         for label in ["PUBLIC KEY", "CERTIFICATE"] {
             let header = format!("-----BEGIN {label}-----");
             let escaped_header = header.replace('-', r"\u002d");
-            let fixture = format!(r#"{{"key":"{}\\nsynthetic-control"}}"#, escaped_header);
+            let fixture = format!(r#"{{"key":"{escaped_header}\\nsynthetic-control"}}"#);
             assert!(
                 !fixture_has_obvious_secret_marker(&fixture),
                 "escaped non-private PEM control was unexpectedly rejected: {label}"
