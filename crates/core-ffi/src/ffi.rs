@@ -27,9 +27,7 @@ unsafe fn read_input(
     max_bytes: usize,
 ) -> Result<String, String> {
     if length > max_bytes {
-        return Err(format!(
-            "{label} exceeds the {max_bytes}-byte limit."
-        ));
+        return Err(format!("{label} exceeds the {max_bytes}-byte limit."));
     }
     if length == 0 {
         return Ok(String::new());
@@ -1154,6 +1152,7 @@ mod multi_stream_media_proxy_tests {
             .strip_prefix("http://")
             .ok_or("expected http://")?;
         let (address, path) = rest.split_once('/').ok_or("missing path")?;
+        let request_range = range.unwrap_or("full");
         let socket = TcpStream::connect(address)?;
         socket.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
         let mut stream = BufReader::new(socket);
@@ -1170,8 +1169,16 @@ mod multi_stream_media_proxy_tests {
         let mut head = String::new();
         loop {
             let mut line = String::new();
-            if stream.read_line(&mut line)? == 0 {
-                return Err("connection closed before HTTP response headers".into());
+            let read = stream.read_line(&mut line).map_err(|error| {
+                std::io::Error::new(
+                    error.kind(),
+                    format!("read response headers failed for {path} range={request_range}: {error}"),
+                )
+            })?;
+            if read == 0 {
+                return Err(format!(
+                    "connection closed before response headers for {path} range={request_range}"
+                ).into());
             }
             let is_end = line == "\r\n";
             head.push_str(&line);
@@ -1201,7 +1208,23 @@ mod multi_stream_media_proxy_tests {
             return Err("HTTP test response exceeds body limit".into());
         }
         let mut body = vec![0; content_length];
-        stream.read_exact(&mut body)?;
+        let mut received = 0usize;
+        while received < content_length {
+            let result = stream.read(&mut body[received..]);
+            match result {
+                Ok(0) => {
+                    return Err(format!(
+                        "early EOF for {path} range={request_range} status={status}: expected {content_length} bytes, received {received}; headers={head:?}"
+                    ).into());
+                }
+                Ok(count) => received += count,
+                Err(error) => {
+                    return Err(format!(
+                        "read body failed for {path} range={request_range} status={status}: expected {content_length} bytes, received {received}; error={error}; headers={head:?}"
+                    ).into());
+                }
+            }
+        }
         Ok((status, body))
     }
 
@@ -1278,10 +1301,12 @@ mod multi_stream_media_proxy_tests {
         let cap_a = Arc::clone(&capability);
         let cap_b = Arc::clone(&capability);
         let thread_a = std::thread::spawn(move || {
-            fetch_http(&url_a, &cap_a, None).map_err(|error| error.to_string())
+            fetch_http(&url_a, &cap_a, None)
+                .map_err(|error| format!("full stream {url_a}: {error}"))
         });
         let thread_b = std::thread::spawn(move || {
-            fetch_http(&url_b, &cap_b, Some("bytes=1024-4095")).map_err(|error| error.to_string())
+            fetch_http(&url_b, &cap_b, Some("bytes=1024-4095"))
+                .map_err(|error| format!("ranged stream {url_b}: {error}"))
         });
         let (status_a, body_a) = thread_a
             .join()
