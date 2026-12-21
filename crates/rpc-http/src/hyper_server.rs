@@ -753,8 +753,9 @@ mod tests {
         client.get_mut().flush()?;
         let head = read_response_head(&mut client)?;
         assert!(head.contains("HTTP/1.1 206 Partial Content"));
-        assert!(head.contains("Content-Length: 4"));
-        assert!(head.contains("Content-Range: bytes 2-5/10"));
+        let normalized_head = head.to_ascii_lowercase();
+        assert!(normalized_head.contains("content-length: 4"));
+        assert!(normalized_head.contains("content-range: bytes 2-5/10"));
 
         for (range, expected) in [
             ("bytes=0-1", b"ab".as_slice()),
@@ -773,8 +774,10 @@ mod tests {
             let length = response
                 .lines()
                 .find_map(|line| {
-                    line.strip_prefix("Content-Length: ")
-                        .and_then(|value| value.trim().parse::<usize>().ok())
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().ok())
+                        .flatten()
                 })
                 .ok_or_else(|| io::Error::other("missing response length"))?;
             assert_eq!(length, expected.len());
