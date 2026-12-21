@@ -2190,13 +2190,13 @@ mod native_stream_integration_tests {
         ByteRange, HostMediaSource, MAX_TIMEOUT_MS, MediaSource, ProxyDiagnosticState,
         RANGE_CHUNK_BYTES, RangeCache,
     };
+    use core_media::{AES_BLOCK_BYTES, CencCipher};
     use core_runtime::native_http::NativeHttpConfig;
     use core_runtime::protocol::CancellationToken;
     use core_runtime::{OperationContext, Runtime, RuntimeLimits};
     use futures_util::StreamExt;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
-    use core_media::{CencCipher, AES_BLOCK_BYTES};
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::thread;
@@ -2283,7 +2283,7 @@ mod native_stream_integration_tests {
         make_source_with_key(url, None)
     }
 
-fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         let mut result = Vec::with_capacity(payload.len() + 8);
         result.extend_from_slice(&u32::try_from(payload.len() + 8).unwrap().to_be_bytes());
         result.extend_from_slice(kind);
@@ -2351,7 +2351,9 @@ fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         senc_payload.extend_from_slice(&1u16.to_be_bytes());
         senc_payload.extend_from_slice(&u16::try_from(CLEAR_BYTES).unwrap().to_be_bytes());
         senc_payload.extend_from_slice(
-            &u32::try_from(sample_len - CLEAR_BYTES).unwrap().to_be_bytes(),
+            &u32::try_from(sample_len - CLEAR_BYTES)
+                .unwrap()
+                .to_be_bytes(),
         );
         let senc = native_cenc_full_box(b"senc", 0x2, &senc_payload);
 
@@ -2421,12 +2423,7 @@ fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         (encrypted_file, expected_clear_file, sample_offset)
     }
 
-    fn send_native_cenc_range_response(
-        stream: &mut TcpStream,
-        media: &[u8],
-        start: u64,
-        end: u64,
-    ) {
+    fn send_native_cenc_range_response(stream: &mut TcpStream, media: &[u8], start: u64, end: u64) {
         let total = media.len() as u64;
         assert!(start <= end && end < total);
         let length = end - start + 1;
@@ -2452,7 +2449,9 @@ fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         while !stop.load(Ordering::Acquire) {
             match accept_until(&listener, Instant::now() + Duration::from_millis(40)).unwrap() {
                 Some((mut socket, _)) => {
-                    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                    socket
+                        .set_read_timeout(Some(Duration::from_secs(5)))
+                        .unwrap();
                     let head = read_request_head(&mut socket);
                     let (start, end) = parse_range(&head);
                     ranges.push((start, end));
@@ -2510,9 +2509,9 @@ fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         let address = listener.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let _stop_on_drop = StopNativeCencServer(Arc::clone(&stop));
-        let server = thread::spawn(move || {
-            serve_native_cenc_ranges(listener, encrypted_file, stop)
-        });
+        let server_stop = Arc::clone(&stop);
+        let server =
+            thread::spawn(move || serve_native_cenc_ranges(listener, encrypted_file, server_stop));
 
         let url = format!("http://{address}/synthetic-cenc.mp4");
         let (source, runtime, lease) = make_source_with_key(url, Some(key));
@@ -2582,7 +2581,8 @@ fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         assert_eq!(
             ranges
                 .iter()
-                .filter(|(start, end)| *start == RANGE_CHUNK_BYTES as u64 && *end == total_length as u64 - 1)
+                .filter(|(start, end)| *start == RANGE_CHUNK_BYTES as u64
+                    && *end == total_length as u64 - 1)
                 .count(),
             1,
             "the full stream must use one continuous body Range GET; moov_at_end={moov_at_end}"
@@ -2611,8 +2611,6 @@ fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
         assert_native_cenc_layout(false);
         assert_native_cenc_layout(true);
     }
-
-
 
     fn accept_until(
         listener: &TcpListener,
