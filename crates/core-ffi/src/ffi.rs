@@ -973,7 +973,7 @@ mod catalog_device_recovery_integration_tests {
 #[cfg(test)]
 mod multi_stream_media_proxy_tests {
     use std::ffi::c_void;
-    use std::io::{Read, Write};
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpStream;
     use std::slice;
     use std::sync::Arc;
@@ -1155,7 +1155,9 @@ mod multi_stream_media_proxy_tests {
             .strip_prefix("http://")
             .ok_or("expected http://")?;
         let (address, path) = rest.split_once('/').ok_or("missing path")?;
-        let mut stream = TcpStream::connect(address)?;
+        let socket = TcpStream::connect(address)?;
+        socket.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+        let mut stream = BufReader::new(socket);
         let mut request = format!(
             "GET /{path} HTTP/1.1\r\nHost: {address}\r\nX-BXG-Capability: {capability}\r\nConnection: close\r\n"
         );
@@ -1163,20 +1165,45 @@ mod multi_stream_media_proxy_tests {
             request.push_str(&format!("Range: {range}\r\n"));
         }
         request.push_str("\r\n");
-        stream.write_all(request.as_bytes())?;
-        let mut raw = Vec::new();
-        stream.read_to_end(&mut raw)?;
-        let separator = raw
-            .windows(4)
-            .position(|window| window == b"\r\n\r\n")
-            .ok_or("missing HTTP header separator")?;
-        let headers = std::str::from_utf8(&raw[..separator])?;
-        let status = headers
-            .split_whitespace()
-            .nth(1)
+        stream.get_mut().write_all(request.as_bytes())?;
+        stream.get_mut().flush()?;
+
+        let mut head = String::new();
+        loop {
+            let mut line = String::new();
+            if stream.read_line(&mut line)? == 0 {
+                return Err("connection closed before HTTP response headers".into());
+            }
+            let is_end = line == "\r\n";
+            head.push_str(&line);
+            if is_end {
+                break;
+            }
+            if head.len() > 32 * 1024 {
+                return Err("HTTP response headers exceed test limit".into());
+            }
+        }
+        let status = head
+            .lines()
+            .next()
+            .and_then(|line| line.split_whitespace().nth(1))
             .and_then(|value| value.parse::<u16>().ok())
             .ok_or("missing HTTP status")?;
-        Ok((status, raw[separator + 4..].to_vec()))
+        let content_length = head
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                name.eq_ignore_ascii_case("content-length")
+                    .then(|| value.trim().parse::<usize>().ok())
+                    .flatten()
+            })
+            .ok_or("missing HTTP Content-Length")?;
+        if content_length > 2 * 1024 * 1024 {
+            return Err("HTTP test response exceeds body limit".into());
+        }
+        let mut body = vec![0; content_length];
+        stream.read_exact(&mut body)?;
+        Ok((status, body))
     }
 
     #[test]

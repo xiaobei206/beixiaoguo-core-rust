@@ -446,7 +446,7 @@ fn allowed_host(value: &str, bind_address: SocketAddr) -> bool {
 
 fn allowed_origin(value: &str, bind_address: SocketAddr) -> bool {
     value.eq_ignore_ascii_case(&format!("http://localhost:{}", bind_address.port()))
-        || value.eq_ignore_ascii_case(&format!("http://{}", bind_address))
+        || value.eq_ignore_ascii_case(&format!("http://{bind_address}"))
 }
 
 fn request_origin_is_allowed(
@@ -826,8 +826,7 @@ fn serve_media(
                     416,
                     "range_not_satisfiable",
                     Some(format!(
-                        "Accept-Ranges: bytes\r\nContent-Range: bytes */{}\r\n",
-                        length
+                        "Accept-Ranges: bytes\r\nContent-Range: bytes */{length}\r\n"
                     )),
                 )?;
                 return Ok(());
@@ -973,7 +972,7 @@ fn write_error_with_body(
     extra_header: Option<String>,
     send_body: bool,
 ) -> Result<(), RpcError> {
-    let body = format!("{{\"error\":\"{}\"}}", code);
+    let body = format!("{{\"error\":\"{code}\"}}");
     write_response_head(
         stream,
         status,
@@ -1015,8 +1014,7 @@ fn write_response_head(
     };
     write!(
         stream,
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n",
-        status, reason, content_type, content_length
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {content_length}\r\nConnection: close\r\n"
     )?;
     if let Some(header) = extra_header {
         stream.write_all(header.as_bytes())?;

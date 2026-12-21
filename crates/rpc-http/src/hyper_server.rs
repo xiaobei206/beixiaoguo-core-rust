@@ -585,7 +585,7 @@ fn error_response(
     head_only: bool,
     extra: &[(&str, String)],
 ) -> Response<ResponseBody> {
-    let bytes = format!("{{\"error\":\"{}\"}}", code).into_bytes();
+    let bytes = format!("{{\"error\":\"{code}\"}}").into_bytes();
     let length = bytes.len() as u64;
     let body = if head_only {
         full_body(Bytes::new())
