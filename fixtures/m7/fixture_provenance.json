@@ -5,7 +5,7 @@
     {
       "path": "abi_contract.json",
       "origin": "hand-authored-synthetic",
-      "sha256": "02744ebe49ed22774c18ff9ef2eb5e43d6e43f5fa9e22bfb46ad6c7408ccc746",
+      "sha256": "19fb17e64a2cc5ccab10aade8396566a51b83b9b5cfe1bcfa0f7411138bf997f",
       "purpose": "Pins public mobile operation names and ABI input/timeout bounds without production identifiers or copied upstream test data.",
       "authored_from": [
         "docs/GO_API_INVENTORY.md §5",
@@ -15,7 +15,7 @@
     {
       "path": "version_manifest.json",
       "origin": "hand-authored-synthetic",
-      "sha256": "ccdb33e8a00a71e4f486d360aa0a845ebb8ee14429f6746c99a190650cc29be8",
+      "sha256": "27f52fc4a8e95539a7d989ed280c2dbd56ac48a73a8118abd030048f23214ea1",
       "purpose": "Exercises manifest schema, ABI range, unique platform/architecture targets, HTTPS URL, lowercase digest, and bounded nonzero asset size; URLs and digests are placeholders, not release artifacts.",
       "authored_from": [
         "crates/core-ffi/src/lib.rs validate_update_manifest",

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "core_version": "0.1.0",
-  "minimum_abi_version": 1,
-  "maximum_abi_version": 1,
+  "minimum_abi_version": 2,
+  "maximum_abi_version": 2,
   "assets": [
     {
       "platform": "android",

@@ -1486,6 +1486,7 @@ mod tests {
             "SetOperationTimeoutMillis",
             "Cancel",
             "CancelPlayback",
+            "ResetNetworkPool",
             "Close",
             "StartMediaProxy",
             "StopMediaProxy",
@@ -1572,7 +1573,7 @@ mod tests {
     fn update_asset_verification_compares_hash_size_target_version_and_abi() {
         let manifest = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
         let hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        let valid = verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 1);
+        let valid = verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 2);
         assert!(
             valid
                 .as_ref()
@@ -1582,21 +1583,21 @@ mod tests {
 
         let wrong_hash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         assert!(
-            verify_update_asset(manifest, "android", "arm64-v8a", wrong_hash, 42, "0.1.0", 1)
+            verify_update_asset(manifest, "android", "arm64-v8a", wrong_hash, 42, "0.1.0", 2)
                 .is_err()
         );
         assert!(
-            verify_update_asset(manifest, "android", "arm64-v8a", hash, 41, "0.1.0", 1).is_err()
+            verify_update_asset(manifest, "android", "arm64-v8a", hash, 41, "0.1.0", 2).is_err()
         );
-        assert!(verify_update_asset(manifest, "ios", "x86_64", hash, 42, "0.1.0", 1).is_err());
+        assert!(verify_update_asset(manifest, "ios", "x86_64", hash, 42, "0.1.0", 2).is_err());
         assert!(
-            verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 1).is_err()
+            verify_update_asset(manifest, "android", "arm64-device", hash, 42, "0.1.0", 2).is_err()
         );
         assert!(
             verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.2.0", 1).is_err()
         );
         assert!(
-            verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 2).is_err()
+            verify_update_asset(manifest, "android", "arm64-v8a", hash, 42, "0.1.0", 1).is_err()
         );
         assert!(
             verify_update_asset(
@@ -1606,7 +1607,7 @@ mod tests {
                 "not-a-digest",
                 42,
                 "0.1.0",
-                1
+                2
             )
             .is_err()
         );
@@ -1616,7 +1617,7 @@ mod tests {
     fn update_manifest_rejects_incompatible_abi_and_bad_digests() {
         let valid = r#"{"schema_version":1,"core_version":"0.1.0","minimum_abi_version":1,"maximum_abi_version":1,"assets":[{"platform":"android","architecture":"arm64-v8a","url":"https://updates.example.invalid/a.aar","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size_bytes":42}]}"#;
         assert!(validate_update_manifest(valid).is_ok());
-        let bad = valid.replace("\"minimum_abi_version\":1", "\"minimum_abi_version\":2");
+        let bad = valid.replace("\"minimum_abi_version\":2", "\"minimum_abi_version\":3");
         assert!(validate_update_manifest(&bad).is_err());
         let bad_digest = valid.replace(
             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

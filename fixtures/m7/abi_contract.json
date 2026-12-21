@@ -1,6 +1,6 @@
 {
   "fixture_kind": "synthetic-contract",
-  "abi_version": 1,
+  "abi_version": 2,
   "max_input_bytes": 65536,
   "profile_max_bytes": 65536,
   "timeout_min_ms": 1000,
@@ -35,6 +35,7 @@
     "ProfileJSON",
     "SetOperationTimeoutMillis",
     "Cancel",
-    "Close"
+    "Close",
+    "ResetNetworkPool"
   ]
 }
