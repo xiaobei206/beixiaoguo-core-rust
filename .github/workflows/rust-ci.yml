@@ -91,12 +91,12 @@ jobs:
         if: steps.workspace.outputs.ready == 'false'
         run: echo "Seed documentation committed. Rust workspace bootstrap is the first M0 work item."
 
-  msrv-1-85:
-    name: Rust 1.85 MSRV build and tests
+  msrv-1-88:
+    name: Rust 1.88 MSRV build and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: dtolnay/rust-toolchain@1.88.0
       - uses: Swatinem/rust-cache@v2
       - name: Resolve V2 dependency lock on migration branch
         if: github.ref == 'refs/heads/v2-native-streaming'
