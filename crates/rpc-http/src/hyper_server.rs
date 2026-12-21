@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use std::convert::Infallible;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -159,15 +159,32 @@ async fn handle_request(
         || path.contains('\\')
         || !(method == Method::GET || method == Method::HEAD || method == Method::POST)
     {
-        return error_response(StatusCode::BAD_REQUEST, "bad_request", method == Method::HEAD, &[]);
+        return error_response(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            method == Method::HEAD,
+            &[],
+        );
     }
 
     let headers = match collect_headers(request.headers()) {
         Ok(headers) => headers,
-        Err(()) => return error_response(StatusCode::BAD_REQUEST, "bad_request", method == Method::HEAD, &[]),
+        Err(()) => {
+            return error_response(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                method == Method::HEAD,
+                &[],
+            );
+        }
     };
     if !authorize_host_and_origin(&headers, bind_address) {
-        return error_response(StatusCode::FORBIDDEN, "forbidden_host_or_origin", method == Method::HEAD, &[]);
+        return error_response(
+            StatusCode::FORBIDDEN,
+            "forbidden_host_or_origin",
+            method == Method::HEAD,
+            &[],
+        );
     }
 
     if (method == Method::GET || method == Method::HEAD) && path == "/healthz" {
@@ -176,14 +193,21 @@ async fn handle_request(
 
     let is_media = path.starts_with("/v1/media/");
     let has_path_token = is_media
-        && path.strip_prefix("/v1/media/").is_some_and(|tail| tail.contains('/'));
+        && path
+            .strip_prefix("/v1/media/")
+            .is_some_and(|tail| tail.contains('/'));
     let valid_capability = if has_path_token {
         media_path_capability(&path, &capability).is_some()
     } else {
         has_valid_capability(&headers, &capability)
     };
     if !valid_capability {
-        return error_response(StatusCode::UNAUTHORIZED, "capability_required", method == Method::HEAD, &[]);
+        return error_response(
+            StatusCode::UNAUTHORIZED,
+            "capability_required",
+            method == Method::HEAD,
+            &[],
+        );
     }
 
     if method == Method::POST && path == "/v1/rpc" {
@@ -195,7 +219,12 @@ async fn handle_request(
             .and_then(|value| value.split(';').next())
             .is_some_and(|value| value.trim().eq_ignore_ascii_case("application/json"));
         if !is_json {
-            return error_response(StatusCode::UNSUPPORTED_MEDIA_TYPE, "application_json_required", false, &[]);
+            return error_response(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "application_json_required",
+                false,
+                &[],
+            );
         }
         if headers
             .get("content-length")
@@ -204,24 +233,52 @@ async fn handle_request(
         {
             return error_response(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large", false, &[]);
         }
-        let body = match Limited::new(request.into_body(), options.max_body_bytes).collect().await {
+        let body = match Limited::new(request.into_body(), options.max_body_bytes)
+            .collect()
+            .await
+        {
             Ok(collected) => collected.to_bytes(),
-            Err(_) => return error_response(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large", false, &[]),
+            Err(_) => {
+                return error_response(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large", false, &[]);
+            }
         };
         return handle_rpc(&runtime, &body);
     }
 
     if (method == Method::GET || method == Method::HEAD) && is_media {
         let Some(media_id) = media_path_id(&path) else {
-            return error_response(StatusCode::BAD_REQUEST, "invalid_media_id", method == Method::HEAD, &[]);
+            return error_response(
+                StatusCode::BAD_REQUEST,
+                "invalid_media_id",
+                method == Method::HEAD,
+                &[],
+            );
         };
         if !valid_media_id(media_id) {
-            return error_response(StatusCode::BAD_REQUEST, "invalid_media_id", method == Method::HEAD, &[]);
+            return error_response(
+                StatusCode::BAD_REQUEST,
+                "invalid_media_id",
+                method == Method::HEAD,
+                &[],
+            );
         }
-        return serve_media(&method, media_id.to_owned(), headers, context, source, options).await;
+        return serve_media(
+            &method,
+            media_id.to_owned(),
+            headers,
+            context,
+            source,
+            options,
+        )
+        .await;
     }
 
-    error_response(StatusCode::NOT_FOUND, "not_found", method == Method::HEAD, &[])
+    error_response(
+        StatusCode::NOT_FOUND,
+        "not_found",
+        method == Method::HEAD,
+        &[],
+    )
 }
 
 fn collect_headers(headers: &HeaderMap<HeaderValue>) -> Result<HashMap<String, String>, ()> {
@@ -270,9 +327,13 @@ async fn serve_media(
         let context_for_metadata = context.clone();
         let metadata = match tokio::task::spawn_blocking(move || {
             source_for_metadata.metadata(&media_id, &context_for_metadata)
-        }).await {
+        })
+        .await
+        {
             Ok(Ok(metadata)) => metadata,
-            Ok(Err(RpcError::NotFound)) => return error_response(StatusCode::NOT_FOUND, "media_not_found", true, &[]),
+            Ok(Err(RpcError::NotFound)) => {
+                return error_response(StatusCode::NOT_FOUND, "media_not_found", true, &[]);
+            }
             Ok(Err(RpcError::Cancelled)) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
             _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", true, &[]),
         };
@@ -282,9 +343,13 @@ async fn serve_media(
         let context_for_open = context.clone();
         let media = match tokio::task::spawn_blocking(move || {
             source_for_open.open(&media_id, &context_for_open)
-        }).await {
+        })
+        .await
+        {
             Ok(Ok(media)) => media,
-            Ok(Err(RpcError::NotFound)) => return error_response(StatusCode::NOT_FOUND, "media_not_found", false, &[]),
+            Ok(Err(RpcError::NotFound)) => {
+                return error_response(StatusCode::NOT_FOUND, "media_not_found", false, &[]);
+            }
             Ok(Err(RpcError::Cancelled)) => return empty_response(StatusCode::SERVICE_UNAVAILABLE),
             _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]),
         };
@@ -293,7 +358,9 @@ async fn serve_media(
 
     let requested = match parse_single_range(requested_range.as_deref(), length) {
         Ok(range) => range,
-        Err(RangeError::Malformed) => return error_response(StatusCode::BAD_REQUEST, "malformed_range", is_head, &[]),
+        Err(RangeError::Malformed) => {
+            return error_response(StatusCode::BAD_REQUEST, "malformed_range", is_head, &[]);
+        }
         Err(RangeError::Unsatisfiable) => {
             return error_response(
                 StatusCode::RANGE_NOT_SATISFIABLE,
@@ -311,10 +378,17 @@ async fn serve_media(
         end_inclusive: length.saturating_sub(1),
     });
     let content_length = if length == 0 { 0 } else { selected.length() };
-    let status = if requested.is_some() { StatusCode::PARTIAL_CONTENT } else { StatusCode::OK };
+    let status = if requested.is_some() {
+        StatusCode::PARTIAL_CONTENT
+    } else {
+        StatusCode::OK
+    };
     let mut extra = vec![("accept-ranges", "bytes".to_owned())];
     if let Some(range) = requested {
-        extra.push(("content-range", format!("bytes {}-{}/{}", range.start, range.end_inclusive, length)));
+        extra.push((
+            "content-range",
+            format!("bytes {}-{}/{}", range.start, range.end_inclusive, length),
+        ));
     }
     let content_type = safe_content_type(&content_type);
 
@@ -335,7 +409,9 @@ async fn serve_media(
     let reader = match tokio::task::spawn_blocking(move || {
         let mut reader = reader;
         reader.seek(SeekFrom::Start(selected.start)).map(|_| reader)
-    }).await {
+    })
+    .await
+    {
         Ok(Ok(reader)) => reader,
         _ => return error_response(StatusCode::BAD_GATEWAY, "media_unavailable", false, &[]),
     };
@@ -366,7 +442,10 @@ async fn serve_media(
                     return;
                 }
             };
-            if sender.blocking_send(Ok(Frame::data(Bytes::copy_from_slice(&buffer[..read])))).is_err() {
+            if sender
+                .blocking_send(Ok(Frame::data(Bytes::copy_from_slice(&buffer[..read]))))
+                .is_err()
+            {
                 return;
             }
             remaining = remaining.saturating_sub(read as u64);
@@ -395,50 +474,107 @@ fn handle_rpc(runtime: &Runtime, body: &[u8]) -> Response<ResponseBody> {
     match method {
         "runtime.stats" => {
             let stats = runtime.stats();
-            json_response(StatusCode::OK, json!({
-                "closed": stats.closed,
-                "active_operations": stats.active_operations,
-                "max_concurrent_operations": stats.max_concurrent_operations,
-                "cache": { "entries": stats.cache.entries, "bytes": stats.cache.bytes },
-                "prefetch": {
-                    "queued": stats.prefetch.queued,
-                    "in_flight": stats.prefetch.in_flight,
-                    "reserved_bytes": stats.prefetch.reserved_bytes
-                }
-            }), false)
+            json_response(
+                StatusCode::OK,
+                json!({
+                    "closed": stats.closed,
+                    "active_operations": stats.active_operations,
+                    "max_concurrent_operations": stats.max_concurrent_operations,
+                    "cache": { "entries": stats.cache.entries, "bytes": stats.cache.bytes },
+                    "prefetch": {
+                        "queued": stats.prefetch.queued,
+                        "in_flight": stats.prefetch.in_flight,
+                        "reserved_bytes": stats.prefetch.reserved_bytes
+                    }
+                }),
+                false,
+            )
         }
         "prefetch.enqueue" => {
             let Some(key) = value.get("key").and_then(Value::as_str) else {
                 return error_response(StatusCode::BAD_REQUEST, "missing_prefetch_key", false, &[]);
             };
             let Some(estimated_bytes) = value.get("estimated_bytes").and_then(Value::as_u64) else {
-                return error_response(StatusCode::BAD_REQUEST, "invalid_prefetch_size", false, &[]);
+                return error_response(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_prefetch_size",
+                    false,
+                    &[],
+                );
             };
-            let Some(priority) = value.get("priority").and_then(Value::as_i64).and_then(|n| i32::try_from(n).ok()) else {
-                return error_response(StatusCode::BAD_REQUEST, "invalid_prefetch_priority", false, &[]);
+            let Some(priority) = value
+                .get("priority")
+                .and_then(Value::as_i64)
+                .and_then(|n| i32::try_from(n).ok())
+            else {
+                return error_response(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_prefetch_priority",
+                    false,
+                    &[],
+                );
             };
-            match runtime.enqueue_prefetch(PrefetchRequest { key: key.to_owned(), estimated_bytes, priority }) {
-                Ok(PrefetchEnqueue::Queued) => json_response(StatusCode::ACCEPTED, json!({"queued": true}), false),
-                Ok(PrefetchEnqueue::AlreadyOutstanding) => json_response(StatusCode::OK, json!({"queued": false, "duplicate": true}), false),
-                Err(RuntimeError::PrefetchQueueFull) => error_response(StatusCode::TOO_MANY_REQUESTS, "prefetch_queue_full", false, &[]),
-                Err(RuntimeError::Closed) => error_response(StatusCode::SERVICE_UNAVAILABLE, "runtime_closed", false, &[]),
-                Err(_) => error_response(StatusCode::BAD_REQUEST, "invalid_prefetch_request", false, &[]),
+            match runtime.enqueue_prefetch(PrefetchRequest {
+                key: key.to_owned(),
+                estimated_bytes,
+                priority,
+            }) {
+                Ok(PrefetchEnqueue::Queued) => {
+                    json_response(StatusCode::ACCEPTED, json!({"queued": true}), false)
+                }
+                Ok(PrefetchEnqueue::AlreadyOutstanding) => json_response(
+                    StatusCode::OK,
+                    json!({"queued": false, "duplicate": true}),
+                    false,
+                ),
+                Err(RuntimeError::PrefetchQueueFull) => error_response(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "prefetch_queue_full",
+                    false,
+                    &[],
+                ),
+                Err(RuntimeError::Closed) => error_response(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "runtime_closed",
+                    false,
+                    &[],
+                ),
+                Err(_) => error_response(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_prefetch_request",
+                    false,
+                    &[],
+                ),
             }
         }
         "prefetch.complete" => {
             let Some(key) = value.get("key").and_then(Value::as_str) else {
                 return error_response(StatusCode::BAD_REQUEST, "missing_prefetch_key", false, &[]);
             };
-            json_response(StatusCode::OK, json!({"completed": runtime.complete_prefetch(key)}), false)
+            json_response(
+                StatusCode::OK,
+                json!({"completed": runtime.complete_prefetch(key)}),
+                false,
+            )
         }
-        _ => error_response(StatusCode::NOT_IMPLEMENTED, "unsupported_rpc_method", false, &[]),
+        _ => error_response(
+            StatusCode::NOT_IMPLEMENTED,
+            "unsupported_rpc_method",
+            false,
+            &[],
+        ),
     }
 }
 
 fn json_response(status: StatusCode, value: Value, head_only: bool) -> Response<ResponseBody> {
-    let bytes = serde_json::to_vec(&value).unwrap_or_else(|_| b"{\"error\":\"internal_error\"}".to_vec());
+    let bytes =
+        serde_json::to_vec(&value).unwrap_or_else(|_| b"{\"error\":\"internal_error\"}".to_vec());
     let length = bytes.len() as u64;
-    let body = if head_only { full_body(Bytes::new()) } else { full_body(Bytes::from(bytes)) };
+    let body = if head_only {
+        full_body(Bytes::new())
+    } else {
+        full_body(Bytes::from(bytes))
+    };
     response_with_body(status, "application/json", length, &[], body)
 }
 
@@ -450,16 +586,28 @@ fn error_response(
 ) -> Response<ResponseBody> {
     let bytes = format!("{{\"error\":\"{}\"}}", code).into_bytes();
     let length = bytes.len() as u64;
-    let body = if head_only { full_body(Bytes::new()) } else { full_body(Bytes::from(bytes)) };
+    let body = if head_only {
+        full_body(Bytes::new())
+    } else {
+        full_body(Bytes::from(bytes))
+    };
     response_with_body(status, "application/json", length, extra, body)
 }
 
 fn empty_response(status: StatusCode) -> Response<ResponseBody> {
-    response_with_body(status, "application/octet-stream", 0, &[], full_body(Bytes::new()))
+    response_with_body(
+        status,
+        "application/octet-stream",
+        0,
+        &[],
+        full_body(Bytes::new()),
+    )
 }
 
 fn full_body(bytes: Bytes) -> ResponseBody {
-    Full::new(bytes).map_err(|never| match never {}).boxed_unsync()
+    Full::new(bytes)
+        .map_err(|never| match never {})
+        .boxed_unsync()
 }
 
 fn response_with_body(
@@ -477,7 +625,9 @@ fn response_with_body(
     if let Ok(value) = HeaderValue::from_str(&content_length.to_string()) {
         response.headers_mut().insert(CONTENT_LENGTH, value);
     }
-    response.headers_mut().insert(CONNECTION, HeaderValue::from_static("keep-alive"));
+    response
+        .headers_mut()
+        .insert(CONNECTION, HeaderValue::from_static("keep-alive"));
     for (name, value) in extra {
         if let (Ok(name), Ok(value)) = (
             HeaderName::from_bytes(name.as_bytes()),
@@ -488,7 +638,6 @@ fn response_with_body(
     }
     response
 }
-
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -557,12 +706,9 @@ mod tests {
     }
 
     #[test]
-    fn hyper_reuses_keep_alive_connection_for_head_and_multiple_ranges(
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let server = RpcServer::bind(
-            "127.0.0.1:0".parse()?,
-            RpcServerOptions::default(),
-        )?;
+    fn hyper_reuses_keep_alive_connection_for_head_and_multiple_ranges()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let server = RpcServer::bind("127.0.0.1:0".parse()?, RpcServerOptions::default())?;
         let address = server.local_addr()?;
         let capability = server.capability_for_native_host();
         let runtime = Runtime::new(
