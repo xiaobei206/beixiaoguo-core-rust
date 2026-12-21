@@ -16,9 +16,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 class BeixiaoguoClientSmokeTest {
     @Test
     fun testPackagedJniAndRustCoreLifecycle() {
-        assertEquals(1L, BeixiaoguoClient.ABI_VERSION)
+        assertEquals(2L, BeixiaoguoClient.ABI_VERSION)
         val client = BeixiaoguoClient.newClient(DEVICE_JSON)
         try {
+            client.resetNetworkPool()
             val profile = JSONObject(client.profileJSON())
             assertEquals(1, profile.optInt("schema_version"))
             assertEquals("Synthetic", profile.getJSONObject("device").optString("brand"))

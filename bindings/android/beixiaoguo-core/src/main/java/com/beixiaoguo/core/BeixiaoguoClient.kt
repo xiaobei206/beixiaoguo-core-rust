@@ -18,17 +18,7 @@ private class JniClientBridge : ClientBridge {
         native.nativeClose(handle, graceMillis)
 }
 
-/**
- * Supplies platform-owned HTTP, signing and registration-envelope operations.
- * Implementations must be thread-safe because native worker threads may invoke callbacks concurrently.
- */
-interface BeixiaoguoHostCallbacks {
-    fun exchange(requestJSON: String): String
-    fun sign(signingJSON: String): String? = null
-    fun registrationEncode(encodingJSON: String): String? = null
-    fun cancelAll()
-    fun close()
-}
+
 
 class BeixiaoguoClient internal constructor(
     private var handle: Long,
@@ -40,16 +30,16 @@ class BeixiaoguoClient internal constructor(
     private var closing = false
 
     companion object {
-        const val ABI_VERSION: Long = 1L
+        const val ABI_VERSION: Long = 2L
 
         @JvmStatic
         @JvmOverloads
         fun newClient(
             deviceJSON: String,
             profileJSON: String = "",
-            hostCallbacks: BeixiaoguoHostCallbacks? = null
+            configJSON: String = ""
         ): BeixiaoguoClient {
-            val result = unwrapEnvelope(bridgeCreate(deviceJSON, profileJSON, hostCallbacks))
+            val result = unwrapEnvelope(bridgeCreate(deviceJSON, profileJSON, configJSON))
             val handle = JSONObject(result).optLong("handle", 0L)
             if (handle <= 0L) {
                 throw CoreException("invalid_handle", "Core returned an invalid client handle.")
@@ -60,8 +50,8 @@ class BeixiaoguoClient internal constructor(
         private fun bridgeCreate(
             deviceJSON: String,
             profileJSON: String,
-            hostCallbacks: BeixiaoguoHostCallbacks?
-        ): String = NativeBridge.instance.nativeCreate(deviceJSON, profileJSON, hostCallbacks)
+            configJSON: String
+        ): String = NativeBridge.instance.nativeCreate(deviceJSON, profileJSON, configJSON)
 
         private fun unwrapEnvelope(raw: String): String {
             val envelope = try {
@@ -234,6 +224,11 @@ class BeixiaoguoClient internal constructor(
     /** Cancels active playback resolution without aborting independent catalog requests. */
     fun cancelPlayback() {
         call("CancelPlayback")
+    }
+
+    /** Rebuilds the native HTTP connection pool after a network interface change. */
+    fun resetNetworkPool() {
+        call("ResetNetworkPool")
     }
 
     override fun close() {

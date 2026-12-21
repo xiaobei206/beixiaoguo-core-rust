@@ -44,119 +44,8 @@ public struct BeixiaoguoCoreError: Error, CustomStringConvertible {
 }
 
 
-public struct BeixiaoguoHostCallbacks {
-    public let exchange: (String) throws -> String
-    public let sign: ((String) throws -> String)?
-    public let registrationEncode: ((String) throws -> String)?
-    public let cancelAll: () -> Void
-    public let close: () -> Void
-
-    public init(
-        exchange: @escaping (String) throws -> String,
-        sign: ((String) throws -> String)? = nil,
-        registrationEncode: ((String) throws -> String)? = nil,
-        cancelAll: @escaping () -> Void = {},
-        close: @escaping () -> Void = {}
-    ) {
-        self.exchange = exchange
-        self.sign = sign
-        self.registrationEncode = registrationEncode
-        self.cancelAll = cancelAll
-        self.close = close
-    }
-}
-
-private final class SwiftHostContext {
-    let callbacks: BeixiaoguoHostCallbacks
-    init(_ callbacks: BeixiaoguoHostCallbacks) { self.callbacks = callbacks }
-}
-
-private func swiftHostContext(_ opaque: UnsafeMutableRawPointer?) -> SwiftHostContext? {
-    guard let opaque else { return nil }
-    return Unmanaged<SwiftHostContext>.fromOpaque(opaque).takeUnretainedValue()
-}
-
-private func swiftInvokeHostJSON(
-    _ opaque: UnsafeMutableRawPointer?,
-    _ input: UnsafePointer<UInt8>?,
-    _ inputLength: Int,
-    _ output: UnsafeMutablePointer<UInt8>?,
-    _ outputCapacity: Int,
-    _ outputLength: UnsafeMutablePointer<Int>?,
-    _ invoke: (SwiftHostContext, String) throws -> String
-) -> Int32 {
-    guard let context = swiftHostContext(opaque),
-          let input, inputLength >= 0, inputLength <= 3 * 1024 * 1024,
-          let output, let outputLength, outputCapacity > 0,
-          outputCapacity <= 12 * 1024 * 1024 else { return 4 }
-    let inputBytes = UnsafeBufferPointer(start: input, count: inputLength)
-    guard let json = String(bytes: inputBytes, encoding: .utf8) else { return 6 }
-    do {
-        let result = try invoke(context, json)
-        let bytes = Array(result.utf8)
-        guard bytes.count <= outputCapacity, bytes.count <= 12 * 1024 * 1024 else { return 4 }
-        if !bytes.isEmpty {
-            bytes.withUnsafeBufferPointer { source in
-                if let base = source.baseAddress {
-                    output.update(from: base, count: bytes.count)
-                }
-            }
-        }
-        outputLength.pointee = bytes.count
-        return 0
-    } catch {
-        return 6
-    }
-}
-
-@_cdecl("bxg_swift_host_exchange")
-private func bxgSwiftHostExchange(
-    _ context: UnsafeMutableRawPointer?, _ input: UnsafePointer<UInt8>?, _ inputLength: Int,
-    _ output: UnsafeMutablePointer<UInt8>?, _ outputCapacity: Int,
-    _ outputLength: UnsafeMutablePointer<Int>?
-) -> Int32 {
-    swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) {
-        try $0.callbacks.exchange($1)
-    }
-}
-@_cdecl("bxg_swift_host_sign")
-private func bxgSwiftHostSign(
-    _ context: UnsafeMutableRawPointer?, _ input: UnsafePointer<UInt8>?, _ inputLength: Int,
-    _ output: UnsafeMutablePointer<UInt8>?, _ outputCapacity: Int,
-    _ outputLength: UnsafeMutablePointer<Int>?
-) -> Int32 {
-    swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) {
-        guard let sign = $0.callbacks.sign else {
-            throw BeixiaoguoCoreError(code: "signer_unavailable", message: "No host signing override is configured.")
-        }
-        return try sign($1)
-    }
-}
-@_cdecl("bxg_swift_host_registration")
-private func bxgSwiftHostRegistration(
-    _ context: UnsafeMutableRawPointer?, _ input: UnsafePointer<UInt8>?, _ inputLength: Int,
-    _ output: UnsafeMutablePointer<UInt8>?, _ outputCapacity: Int,
-    _ outputLength: UnsafeMutablePointer<Int>?
-) -> Int32 {
-    guard let hostContext = swiftHostContext(context) else { return 6 }
-    guard let registrationEncode = hostContext.callbacks.registrationEncode else { return 1 }
-    return swiftInvokeHostJSON(context, input, inputLength, output, outputCapacity, outputLength) { _, inputJSON in
-        try registrationEncode(inputJSON)
-    }
-}
-@_cdecl("bxg_swift_host_cancel")
-private func bxgSwiftHostCancel(_ opaque: UnsafeMutableRawPointer?) {
-    swiftHostContext(opaque)?.callbacks.cancelAll()
-}
-@_cdecl("bxg_swift_host_close")
-private func bxgSwiftHostClose(_ opaque: UnsafeMutableRawPointer?) {
-    guard let opaque else { return }
-    let context = Unmanaged<SwiftHostContext>.fromOpaque(opaque).takeRetainedValue()
-    context.callbacks.close()
-}
-
 public final class BeixiaoguoClient {
-    public static let abiVersion: UInt32 = 1
+    public static let abiVersion: UInt32 = 2
     private let condition = NSCondition()
     private let bridge: ClientBridge
     private var handle: UInt64 = 0
@@ -166,39 +55,19 @@ public final class BeixiaoguoClient {
     public convenience init(
         deviceJSON: String,
         profileJSON: String = "",
-        hostCallbacks: BeixiaoguoHostCallbacks? = nil
+        configJSON: String = ""
     ) throws {
         let encodedDevice = Array(deviceJSON.utf8)
         let encodedProfile = Array(profileJSON.utf8)
-        let raw: UnsafeMutablePointer<CChar>?
-        if let hostCallbacks {
-            let context = SwiftHostContext(hostCallbacks)
-            let opaque = Unmanaged.passRetained(context).toOpaque()
-            var callbacks = BxgHostCallbacks(
-                abi_version: UInt32(BXG_HOST_CALLBACKS_ABI_VERSION),
-                struct_size: MemoryLayout<BxgHostCallbacks>.size,
-                context: opaque,
-                exchange: bxgSwiftHostExchange,
-                sign: hostCallbacks.sign == nil ? nil : bxgSwiftHostSign,
-                registration_encode: hostCallbacks.registrationEncode == nil ? nil : bxgSwiftHostRegistration,
-                cancel_all: bxgSwiftHostCancel,
-                close: bxgSwiftHostClose
-            )
-            raw = encodedDevice.withUnsafeBufferPointer { device in
-                encodedProfile.withUnsafeBufferPointer { profile in
-                    withUnsafePointer(to: &callbacks) { callbackPointer in
-                        bxg_client_create_json_with_host(
-                            device.baseAddress, device.count,
-                            profile.baseAddress, profile.count,
-                            callbackPointer
-                        )
-                    }
-                }
-            }
-        } else {
-            raw = encodedDevice.withUnsafeBufferPointer { device in
-                encodedProfile.withUnsafeBufferPointer { profile in
-                    bxg_client_create_json(device.baseAddress, device.count, profile.baseAddress, profile.count)
+        let encodedConfig = Array(configJSON.utf8)
+        let raw = encodedDevice.withUnsafeBufferPointer { device in
+            encodedProfile.withUnsafeBufferPointer { profile in
+                encodedConfig.withUnsafeBufferPointer { config in
+                    bxg_client_create_json(
+                        device.baseAddress, device.count,
+                        profile.baseAddress, profile.count,
+                        config.baseAddress, config.count
+                    )
                 }
             }
         }
@@ -457,6 +326,8 @@ public final class BeixiaoguoClient {
     }
 
     public func cancel() throws { _ = try call("Cancel") }
+    public func cancelPlayback() throws { _ = try call("CancelPlayback") }
+    public func resetNetworkPool() throws { _ = try call("ResetNetworkPool") }
 
     public func close(graceMillis: UInt32 = 5_000) throws {
         let effectiveGraceMillis = min(graceMillis, 30_000)

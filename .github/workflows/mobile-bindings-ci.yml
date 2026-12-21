@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.88.0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -217,28 +217,11 @@ jobs:
           MERGED_RULES="$MAPPING_DIR/configuration.txt"
           test -s "$MAPPING_FILE"
           test -s "$MERGED_RULES"
-          grep -Fq -- 'com.beixiaoguo.core.BeixiaoguoHostCallbacks' "$MERGED_RULES"
-          grep -Fq -- 'exchange(java.lang.String)' "$MERGED_RULES"
-          grep -Fq -- 'sign(java.lang.String)' "$MERGED_RULES"
-          grep -Fq -- 'registrationEncode(java.lang.String)' "$MERGED_RULES"
-          grep -Fq -- 'cancelAll()' "$MERGED_RULES"
-          grep -Fq -- 'close()' "$MERGED_RULES"
-          # The target APK is the class-loader boundary for AndroidJUnitRunner's
-          # Kotlin-based AppComponentFactoryRegistry; ensure its required runtime survived R8.
-          grep -Fq -- 'kotlin.jvm.internal.**' "$MERGED_RULES"
-          grep -Fq -- 'kotlin.jvm.functions.**' "$MERGED_RULES"
-          grep -Fq -- 'kotlin.**' "$MERGED_RULES"
-          grep -Fq -- 'kotlin.jvm.internal.Intrinsics -> kotlin.jvm.internal.Intrinsics:' "$MAPPING_FILE"
-          grep -Fq -- 'kotlin.LazyKt -> kotlin.LazyKt:' "$MAPPING_FILE"
-          # Kotlin call sites use the companion singleton field even with @JvmStatic APIs.
-          # Kotlin callers reference the public Companion field. R8 mapping files may omit
-          # identity-mapped members, so check the merged keep rule here and let the real
-          # instrumentation against the minified Release target prove the field is retained.
+          grep -Fq -- 'com.beixiaoguo.core.NativeBridge' "$MERGED_RULES"
+          grep -Fq -- 'com.beixiaoguo.core.BeixiaoguoClient' "$MERGED_RULES"
           grep -Fq -- 'BeixiaoguoClient$Companion' "$MERGED_RULES"
           grep -Fq -- 'public static final com.beixiaoguo.core.BeixiaoguoClient$Companion Companion;' "$MERGED_RULES"
           grep -Fq -- 'BeixiaoguoClient$Companion -> ' "$MAPPING_FILE"
-          grep -F 'MinifiedReleaseHostCallbacks' "$MAPPING_FILE"
-          grep -n -A8 -B2 'BeixiaoguoHostCallbacks' "$MERGED_RULES"
           grep -n -A3 -B2 'BeixiaoguoClient$Companion' "$MERGED_RULES"
 
           INSTRUMENTATION_LINE="$(timeout 15s adb -s "$ADB_SERIAL" shell pm list instrumentation | tr -d '\r' | grep 'target=com.beixiaoguo.core.releaseaar.smoke' | head -n 1)"
@@ -276,7 +259,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.88.0
       - name: Install pinned header generator
         run: cargo install cbindgen --version 0.28.0 --locked
       - name: Verify generated C header symbols

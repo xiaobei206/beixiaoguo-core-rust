@@ -4,7 +4,7 @@ internal class NativeBridge {
     external fun nativeCreate(
         deviceJson: String,
         profileJson: String,
-        hostCallbacks: BeixiaoguoHostCallbacks?
+        configJson: String
     ): String
     external fun nativeCall(handle: Long, operation: String, argumentsJson: String): String
     external fun nativeClose(handle: Long, graceMillis: Int): String
