@@ -1,15 +1,15 @@
 //! Narrow C-ABI boundary and mobile lifecycle facade.
 //!
-//! Construction is local and inert. Network operations require host-owned HTTP exchange;
-//! signing and registration/heartbeat encoding use built-in Rust implementations with
-//! optional host overrides. Missing required exchange capability fails explicitly.
+//! Construction is local and inert. Production networking is handled by the Rust
+//! Reqwest transport; callback adapters remain test-only compatibility scaffolding.
 
 #![deny(unsafe_code)]
 
 pub mod ffi;
 
 #[allow(unsafe_code)]
-pub mod host;
+pub(crate) mod host;
+#[cfg(test)]
 pub use host::{
     BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback,
 };
@@ -32,7 +32,7 @@ use core_runtime::{CoreRuntime, RuntimeLimits};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-const ABI_VERSION: u32 = 1;
+const ABI_VERSION: u32 = 2;
 const MAX_INPUT_BYTES: usize = 64 * 1024;
 const MAX_OPERATION_INPUT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_TIMEOUT_MS: u64 = 300_000;
@@ -79,7 +79,6 @@ const PUBLIC_OPERATIONS: &[&str] = &[
     "Cancel",
     "CancelPlayback",
     "ResetNetworkPool",
-    "PrewarmMediaProxyStream",
     "Close",
     "StartMediaProxy",
     "StopMediaProxy",
@@ -135,6 +134,29 @@ impl Drop for LifecycleTransitionGuard<'_> {
         ACTIVE_LIFECYCLE_LOCKS.with(|active| {
             active.borrow_mut().remove(&self.client_key);
         });
+    }
+}
+
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default)]
+struct ClientConfig {
+    max_concurrent_operations: usize,
+    max_concurrent_requests: usize,
+    connect_timeout_ms: u64,
+    request_timeout_ms: u64,
+    proxy_url: Option<String>,
+}
+
+impl Default for ClientConfig {
+    fn default() -> Self {
+        Self {
+            max_concurrent_operations: 64,
+            max_concurrent_requests: 64,
+            connect_timeout_ms: 5_000,
+            request_timeout_ms: DEFAULT_TIMEOUT_MS,
+            proxy_url: None,
+        }
     }
 }
 
@@ -563,6 +585,7 @@ fn lookup_client(handle: u64) -> ApiResult<Arc<Client>> {
 fn create_client(
     device_json: &str,
     profile_json: &str,
+    config_json: &str,
     callbacks: Option<BxgHostCallbacks>,
 ) -> ApiResult<Value> {
     // Own a valid host context before parsing the profile so failed client
@@ -575,12 +598,24 @@ fn create_client(
     if device_json.is_empty()
         || device_json.len() > MAX_INPUT_BYTES
         || profile_json.len() > MAX_INPUT_BYTES
+        || config_json.len() > MAX_INPUT_BYTES
     {
         return Err(ApiError::new(
             "invalid_argument",
-            "Device/profile JSON is empty or exceeds the input limit.",
+            "Device/profile/config JSON is empty or exceeds the input limit.",
         ));
     }
+    let client_config: ClientConfig = if config_json.trim().is_empty() {
+        ClientConfig::default()
+    } else {
+        serde_json::from_str(config_json).map_err(|_| {
+            ApiError::new("invalid_argument", "configJSON must be a valid JSON object.")
+        })?
+    };
+    let max_concurrent_operations = client_config.max_concurrent_operations.clamp(1, 64);
+    let max_concurrent_requests = client_config.max_concurrent_requests.clamp(1, 64);
+    let connect_timeout = Duration::from_millis(client_config.connect_timeout_ms.clamp(500, 60_000));
+    let initial_timeout_ms = client_config.request_timeout_ms.clamp(1_000, MAX_TIMEOUT_MS);
 
     let input_device: DeviceDescriptor = serde_json::from_str(device_json).map_err(|_| {
         ApiError::new(
@@ -611,7 +646,7 @@ fn create_client(
         Some(profile)
     };
 
-    let timeout_ms = Arc::new(AtomicU64::new(DEFAULT_TIMEOUT_MS));
+    let timeout_ms = Arc::new(AtomicU64::new(initial_timeout_ms));
     let transport = match host.clone() {
         Some(host) => Arc::new(CallbackRoundTripper::new(
             Some(host),
@@ -627,7 +662,11 @@ fn create_client(
                 Arc::new(
                     CallbackRoundTripper::new_native(
                         Arc::clone(&timeout_ms),
-                        core_runtime::native_http::NativeHttpConfig::default(),
+                        core_runtime::native_http::NativeHttpConfig {
+                            connect_timeout,
+                            proxy_url: client_config.proxy_url.clone(),
+                            ..core_runtime::native_http::NativeHttpConfig::default()
+                        },
                     )
                     .map_err(api_error_from_core)?,
                 )
@@ -635,12 +674,12 @@ fn create_client(
         }
     };
     let config = CoreConfig {
-        request_timeout_ms: MAX_TIMEOUT_MS as i64,
-        max_concurrent_requests: 64,
+        request_timeout_ms: initial_timeout_ms as i64,
+        max_concurrent_requests: max_concurrent_requests as i64,
         ..CoreConfig::default()
     };
     let runtime_limits = RuntimeLimits {
-        max_concurrent_operations: 64,
+        max_concurrent_operations,
         ..RuntimeLimits::default()
     };
     let runtime = CoreRuntime::new(Arc::clone(&transport), config, runtime_limits)
@@ -1220,15 +1259,24 @@ fn api_error_from_core(error: CoreError) -> ApiError {
 }
 
 pub(crate) fn invoke_create(device_json: &str, profile_json: &str) -> ApiResult<Value> {
-    create_client(device_json, profile_json, None)
+    create_client(device_json, profile_json, "", None)
 }
 
+pub(crate) fn invoke_create_with_config(
+    device_json: &str,
+    profile_json: &str,
+    config_json: &str,
+) -> ApiResult<Value> {
+    create_client(device_json, profile_json, config_json, None)
+}
+
+#[cfg(test)]
 pub(crate) fn invoke_create_with_host(
     device_json: &str,
     profile_json: &str,
     callbacks: BxgHostCallbacks,
 ) -> ApiResult<Value> {
-    create_client(device_json, profile_json, Some(callbacks))
+    create_client(device_json, profile_json, "", Some(callbacks))
 }
 
 pub(crate) fn invoke_call(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value> {

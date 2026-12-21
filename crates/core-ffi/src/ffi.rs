@@ -11,11 +11,14 @@ use std::slice;
 
 use serde_json::Value;
 
+#[cfg(test)]
 use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
 use crate::{
-    input_limit, invoke_call, invoke_close, invoke_create, invoke_create_with_host,
-    invoke_panic_response, invoke_response, operation_input_limit,
+    input_limit, invoke_call, invoke_close, invoke_create_with_config, invoke_panic_response,
+    invoke_response, operation_input_limit,
 };
+#[cfg(test)]
+use crate::invoke_create_with_host;
 
 unsafe fn read_input(
     pointer: *const u8,
@@ -73,6 +76,8 @@ pub unsafe extern "C" fn bxg_client_create_json(
     device_json_len: usize,
     profile_json: *const u8,
     profile_json_len: usize,
+    config_json: *const u8,
+    config_json_len: usize,
 ) -> *mut c_char {
     guarded(|| {
         let device =
@@ -81,7 +86,10 @@ pub unsafe extern "C" fn bxg_client_create_json(
         let profile =
             unsafe { read_input(profile_json, profile_json_len, "profileJSON", input_limit()) }
                 .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
-        invoke_create(&device, &profile)
+        let config =
+            unsafe { read_input(config_json, config_json_len, "configJSON", input_limit()) }
+                .map_err(|message| crate::ApiError::new("invalid_argument", &message))?;
+        invoke_create_with_config(&device, &profile, &config)
     })
 }
 
@@ -90,6 +98,7 @@ pub unsafe extern "C" fn bxg_client_create_json(
 /// `callbacks` must point to an initialized, correctly aligned `BxgHostCallbacks`
 /// value readable for this call. Its opaque context must remain alive and thread-safe
 /// until the client's close callback returns.
+#[cfg(test)]
 fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
     if callbacks.abi_version == BXG_HOST_CALLBACKS_ABI_VERSION
         && callbacks.struct_size >= std::mem::size_of::<BxgHostCallbacks>()
@@ -112,6 +121,7 @@ fn close_unaccepted_host_context(callbacks: &BxgHostCallbacks) {
 /// function, its context ownership transfers to Core for this create
 /// attempt. Core invokes `close` exactly once on rejected input or after client
 /// shutdown. A structurally invalid callback table remains caller-owned.
+#[cfg(test)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn bxg_client_create_json_with_host(
     device_json: *const u8,
@@ -319,7 +329,9 @@ mod tests {
     fn c_abi_create_call_close_and_allocator_contract() -> Result<(), Box<dyn std::error::Error>> {
         let device = br#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
         let created =
-            unsafe { bxg_client_create_json(device.as_ptr(), device.len(), std::ptr::null(), 0) };
+            unsafe { bxg_client_create_json(
+                device.as_ptr(), device.len(), std::ptr::null(), 0, std::ptr::null(), 0
+            ) };
         assert!(!created.is_null());
         let created_text = unsafe { CStr::from_ptr(created) }.to_str()?;
         let created_json: Value = serde_json::from_str(created_text)?;
@@ -365,7 +377,9 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let device = br#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
         let created = raw_ffi_envelope(unsafe {
-            bxg_client_create_json(device.as_ptr(), device.len(), std::ptr::null(), 0)
+            bxg_client_create_json(
+                device.as_ptr(), device.len(), std::ptr::null(), 0, std::ptr::null(), 0
+            )
         })
         .map_err(std::io::Error::other)?;
         assert_eq!(created["ok"].as_bool(), Some(true));
