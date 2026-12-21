@@ -175,7 +175,13 @@ fn build_reqwest_client(
         .redirect(Policy::none())
         .connect_timeout(config.connect_timeout)
         .pool_idle_timeout(config.pool_idle_timeout)
-        .pool_max_idle_per_host(config.pool_max_idle_per_host)
+        // Media streams are one-shot Range transactions: never leave an
+        // abandoned partial response attached to a reusable idle pool.
+        .pool_max_idle_per_host(if auto_decompress {
+            config.pool_max_idle_per_host
+        } else {
+            0
+        })
         .tcp_nodelay(true)
         .tcp_keepalive(config.tcp_keepalive)
         .http2_adaptive_window(true)

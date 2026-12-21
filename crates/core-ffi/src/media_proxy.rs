@@ -1418,6 +1418,7 @@ async fn open_upstream_range_stream(
         let builder = client
             .get(&current_url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity")
+            .header(reqwest::header::CONNECTION, "close")
             .header(
                 reqwest::header::RANGE,
                 format!("bytes={tail_start}-{}", range.end_inclusive),
