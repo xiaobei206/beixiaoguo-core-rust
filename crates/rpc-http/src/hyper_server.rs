@@ -487,3 +487,145 @@ fn response_with_body(
     }
     response
 }
+
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader, Cursor, Read, Write};
+    use std::net::TcpStream;
+    use std::sync::atomic::AtomicBool;
+    use std::thread;
+
+    struct SmallSource;
+
+    impl MediaSource for SmallSource {
+        fn open(
+            &self,
+            media_id: &str,
+            context: &OperationContext,
+        ) -> Result<super::super::MediaHandle, RpcError> {
+            if context.is_cancelled() {
+                return Err(RpcError::Cancelled);
+            }
+            if media_id != "clip" {
+                return Err(RpcError::NotFound);
+            }
+            Ok(super::super::MediaHandle {
+                reader: Box::new(Cursor::new(b"abcdefghij".to_vec())),
+                length: 10,
+                content_type: "video/mp4".to_owned(),
+            })
+        }
+
+        fn metadata(
+            &self,
+            media_id: &str,
+            context: &OperationContext,
+        ) -> Result<super::super::MediaMetadata, RpcError> {
+            if context.is_cancelled() {
+                return Err(RpcError::Cancelled);
+            }
+            if media_id != "clip" {
+                return Err(RpcError::NotFound);
+            }
+            Ok(super::super::MediaMetadata {
+                length: 10,
+                content_type: "video/mp4".to_owned(),
+            })
+        }
+    }
+
+    fn read_response_head(stream: &mut BufReader<TcpStream>) -> io::Result<String> {
+        let mut head = String::new();
+        loop {
+            let mut line = String::new();
+            stream.read_line(&mut line)?;
+            if line.is_empty() {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "response ended before headers",
+                ));
+            }
+            head.push_str(&line);
+            if line == "\r\n" {
+                return Ok(head);
+            }
+        }
+    }
+
+    #[test]
+    fn hyper_reuses_keep_alive_connection_for_head_and_multiple_ranges(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let server = RpcServer::bind(
+            "127.0.0.1:0".parse()?,
+            RpcServerOptions::default(),
+        )?;
+        let address = server.local_addr()?;
+        let capability = server.capability_for_native_host();
+        let runtime = Runtime::new(
+            core_runtime::RuntimeLimits {
+                max_concurrent_operations: 4,
+                ..Default::default()
+            },
+            8,
+        )?;
+        let runtime_for_assert = runtime.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_for_server = Arc::clone(&stop);
+        let worker = thread::spawn(move || {
+            let source: Arc<dyn MediaSource> = Arc::new(SmallSource);
+            server.serve_until_hyper(runtime, source, &stop_for_server)
+        });
+
+        let socket = TcpStream::connect(address)?;
+        socket.set_read_timeout(Some(Duration::from_secs(2)))?;
+        let mut client = BufReader::new(socket);
+        write!(
+            client.get_mut(),
+            "HEAD /v1/media/clip HTTP/1.1\r\nHost: localhost:{}\r\nX-BXG-Capability: {}\r\nRange: bytes=2-5\r\n\r\n",
+            address.port(),
+            capability
+        )?;
+        client.get_mut().flush()?;
+        let head = read_response_head(&mut client)?;
+        assert!(head.contains("HTTP/1.1 206 Partial Content"));
+        assert!(head.contains("Content-Length: 4"));
+        assert!(head.contains("Content-Range: bytes 2-5/10"));
+
+        for (range, expected) in [
+            ("bytes=0-1", b"ab".as_slice()),
+            ("bytes=8-9", b"ij".as_slice()),
+        ] {
+            write!(
+                client.get_mut(),
+                "GET /v1/media/clip HTTP/1.1\r\nHost: localhost:{}\r\nX-BXG-Capability: {}\r\nRange: {}\r\n\r\n",
+                address.port(),
+                capability,
+                range
+            )?;
+            client.get_mut().flush()?;
+            let response = read_response_head(&mut client)?;
+            assert!(response.contains("HTTP/1.1 206 Partial Content"));
+            let length = response
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix("Content-Length: ")
+                        .and_then(|value| value.trim().parse::<usize>().ok())
+                })
+                .ok_or_else(|| io::Error::other("missing response length"))?;
+            assert_eq!(length, expected.len());
+            let mut body = vec![0_u8; length];
+            client.read_exact(&mut body)?;
+            assert_eq!(body, expected);
+        }
+
+        stop.store(true, Ordering::Release);
+        worker
+            .join()
+            .map_err(|_| io::Error::other("Hyper worker panicked"))??;
+        assert_eq!(runtime_for_assert.active_operations(), 0);
+        Ok(())
+    }
+}
