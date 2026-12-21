@@ -1731,7 +1731,7 @@ fn decode_standard_base64(input: &str) -> Result<Vec<u8>, PlaybackError> {
         let b = base64_digit(chunk[1]).ok_or(PlaybackError::InvalidKeyMaterial)?;
         let c_pad = chunk[2] == b'=';
         let d_pad = chunk[3] == b'=';
-        if c_pad && (!d_pad || !final_chunk) || d_pad && !final_chunk {
+        if c_pad && !d_pad || d_pad && !final_chunk {
             return Err(PlaybackError::InvalidKeyMaterial);
         }
         let c = if c_pad {
