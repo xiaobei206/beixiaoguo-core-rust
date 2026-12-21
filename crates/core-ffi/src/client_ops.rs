@@ -509,19 +509,7 @@ impl Client {
     }
 
     fn maybe_require_host(&self) -> ApiResult<Option<std::sync::Arc<CallbackHost>>> {
-        #[cfg(test)]
-        {
-            self.host.clone().map(Some).ok_or_else(|| {
-                ApiError::new(
-                    "capability_unavailable",
-                    "Network operations require a configured test host adapter.",
-                )
-            })
-        }
-        #[cfg(not(test))]
-        {
-            Ok(None)
-        }
+        Ok(self.host.clone())
     }
 
     pub(super) fn profile_snapshot(&self) -> ApiResult<DeviceProfile> {
@@ -2518,6 +2506,68 @@ impl SeriesBatchDeviceLifecycleHost for Client {
 #[cfg(test)]
 mod mobile_argument_tests {
     use super::*;
+
+    #[test]
+    fn ffi_legacy_signer_signs_video_model_route_and_preserves_post_headers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let metadata = V103DeviceMetadata {
+            device_id: "1234567890123456".to_owned(),
+            install_id: "1234567890123456".to_owned(),
+            cdid: "01234567-89ab-4cde-8fab-0123456789ab".to_owned(),
+            open_udid: "0123456789abcdef".to_owned(),
+            client_udid: "0123456789abcdef".to_owned(),
+            egdi: "0123456789abcdef".to_owned(),
+            brand: "Synthetic".to_owned(),
+            model: "Model-X".to_owned(),
+            channel: "demo".to_owned(),
+            os_version: "17".to_owned(),
+            os_api: 35,
+            build: "BUILD.123".to_owned(),
+            resolution: "2400*1080".to_owned(),
+            dpi: 420,
+            ..V103DeviceMetadata::default()
+        };
+        let signer = FfiV103LegacySigner {
+            signer: V103Signer::new(CallbackSignatureBackend::with_builtin(
+                None,
+                std::sync::Arc::new(core_runtime::protocol::V103BuiltinSignatureBackend::new()),
+            )),
+        };
+        let mut request = core_playback::PlaybackRequest::new(
+            "POST",
+            "https://api.example.invalid/novel/player/video_model/v1/?aid=8662&_rticket=1800000000000",
+            core_playback::PlaybackSigningMode::PreSigned,
+        );
+        request.body = br#"{"video_id":"episode-3"}"#.to_vec();
+        request.headers.insert(
+            "Content-Type".to_owned(),
+            "application/json; charset=UTF-8".to_owned(),
+        );
+        request.headers.insert("x-ss-stub".to_owned(), "synthetic-body-md5".to_owned());
+
+        let signed = core_playback::V103LegacySigner::sign_legacy_playback(
+            &signer,
+            request,
+            &metadata,
+            1_800_000_000_000,
+        )?;
+        assert!(signed.url.contains("ts=1800000000"));
+        assert!(signed.url.contains("_rticket=1800000000000"));
+        assert_eq!(signed.signing, core_playback::PlaybackSigningMode::PreSigned);
+        assert_eq!(
+            signed.headers.get("Content-Type").map(String::as_str),
+            Some("application/json; charset=UTF-8")
+        );
+        assert_eq!(
+            signed.headers.get("x-ss-stub").map(String::as_str),
+            Some("synthetic-body-md5")
+        );
+        assert!(
+            signed.headers.keys().any(|name| name.eq_ignore_ascii_case("x-gorgon")),
+            "builtin Legacy signature headers should be attached"
+        );
+        Ok(())
+    }
 
     #[test]
     fn wrappers_accept_the_documented_camel_case_argument_keys() {

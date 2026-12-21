@@ -392,6 +392,15 @@ impl<P: V103PlaybackProfile> PlaybackProtocol<P> for V103PlaybackProtocol<'_> {
         let mut raw = raw;
         raw.body = body;
         raw.headers = v5_headers(metadata, now_unix_millis, false);
+        raw.headers.insert(
+            "Content-Type".to_owned(),
+            "application/json; charset=UTF-8".to_owned(),
+        );
+        let stub = Md5::digest(&raw.body)
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect::<String>();
+        raw.headers.insert("x-ss-stub".to_owned(), stub);
         let signed = signer.sign_legacy_playback(raw, metadata, now_unix_millis)?;
         if signed.method != "POST"
             || signed.signing != PlaybackSigningMode::PreSigned
@@ -1191,6 +1200,15 @@ mod tests {
         )?;
         assert_eq!(request.signing, PlaybackSigningMode::PreSigned);
         assert!(request.url.contains("signature=synthetic"));
+        assert_eq!(
+            request.headers.get("Content-Type").map(String::as_str),
+            Some("application/json; charset=UTF-8")
+        );
+        let expected_stub = Md5::digest(&request.body)
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect::<String>();
+        assert_eq!(request.headers.get("x-ss-stub"), Some(&expected_stub));
         Ok(())
     }
 

@@ -237,6 +237,7 @@ pub(crate) enum MediaProxyError {
     InvalidUrl,
     AlreadyRunning,
     Startup,
+    Closed,
 }
 impl MediaProxyError {
     pub(crate) fn code(&self) -> &'static str {
@@ -244,6 +245,7 @@ impl MediaProxyError {
             Self::InvalidUrl => "invalid_argument",
             Self::AlreadyRunning => "already_running",
             Self::Startup => "media_proxy_start_failed",
+            Self::Closed => "client_closed",
         }
     }
     pub(crate) fn message(&self) -> &'static str {
@@ -253,6 +255,7 @@ impl MediaProxyError {
             }
             Self::AlreadyRunning => "A media proxy is already active for this client.",
             Self::Startup => "The media proxy could not be started.",
+            Self::Closed => "The media proxy is closed and cannot be restarted.",
         }
     }
 }
@@ -264,6 +267,9 @@ pub(crate) struct MediaProxyInfo {
 
 #[derive(Default)]
 pub(crate) struct MediaProxyManager {
+    // Lifecycle admission gate. Start/register/key registration keep it held until
+    // their mutations are complete; close marks it permanently closed.
+    closed: Mutex<bool>,
     session: Mutex<Option<ProxySession>>,
     registry: Arc<Mutex<StreamRegistry>>,
     cenc_keys: Mutex<VecDeque<CencKeyEntry>>,
@@ -356,6 +362,10 @@ impl MediaProxyManager {
         source_urls: Vec<String>,
         key: Zeroizing<[u8; 16]>,
     ) -> usize {
+        let _closed = lock_unpoison(&self.closed);
+        if *_closed {
+            return 0;
+        }
         let mut accepted = source_urls
             .into_iter()
             .filter(|url| valid_upstream_https_url(url))
@@ -386,6 +396,16 @@ impl MediaProxyManager {
         lock_unpoison(&self.cenc_keys).clear();
     }
 
+    /// Irreversibly closes the manager, drains the listener/streams, and clears keys.
+    pub(crate) fn close(&self) {
+        {
+            let mut closed = lock_unpoison(&self.closed);
+            *closed = true;
+        }
+        let _ = self.stop();
+        self.clear_all_cenc_keys();
+    }
+
     fn resolve_cenc_key(&self, upstream_url: &str) -> Option<Zeroizing<[u8; 16]>> {
         let mut cache = lock_unpoison(&self.cenc_keys);
         let pos = cache.iter().position(|entry| entry.url == upstream_url)?;
@@ -396,6 +416,10 @@ impl MediaProxyManager {
     }
 
     pub(crate) fn has_cenc_key_for_url(&self, upstream_url: &str) -> bool {
+        let closed = lock_unpoison(&self.closed);
+        if *closed {
+            return false;
+        }
         lock_unpoison(&self.cenc_keys)
             .iter()
             .any(|entry| entry.url == upstream_url)
@@ -497,6 +521,10 @@ impl MediaProxyManager {
         transport: Arc<super::host::CallbackRoundTripper>,
         timeout_ms: Arc<AtomicU64>,
     ) -> Result<MediaProxyStreamInfo, MediaProxyError> {
+        let _closed = lock_unpoison(&self.closed);
+        if *_closed {
+            return Err(MediaProxyError::Closed);
+        }
         if !valid_upstream_https_url(upstream_url) {
             return Err(MediaProxyError::InvalidUrl);
         }
@@ -605,6 +633,10 @@ impl MediaProxyManager {
         transport: Arc<super::host::CallbackRoundTripper>,
         timeout_ms: Arc<AtomicU64>,
     ) -> Result<MediaProxyInfo, MediaProxyError> {
+        let _closed = lock_unpoison(&self.closed);
+        if *_closed {
+            return Err(MediaProxyError::Closed);
+        }
         if !valid_upstream_https_url(upstream_url) {
             return Err(MediaProxyError::InvalidUrl);
         }
@@ -798,6 +830,18 @@ fn record_media_stream_error(
     let mut diagnostic = lock_unpoison(diagnostics);
     diagnostic.stage = stage.to_owned();
     diagnostic.last_error = code.to_owned();
+}
+
+fn record_media_stream_error_if_empty(
+    diagnostics: &Arc<Mutex<ProxyDiagnosticState>>,
+    stage: &'static str,
+    code: &'static str,
+) {
+    let mut diagnostic = lock_unpoison(diagnostics);
+    if diagnostic.last_error.is_empty() {
+        diagnostic.stage = stage.to_owned();
+        diagnostic.last_error = code.to_owned();
+    }
 }
 
 fn upstream_open_error_code(error: &RpcError) -> &'static str {
@@ -1279,7 +1323,7 @@ impl MediaSource for HostMediaSource {
                 Ok(Ok(metadata)) => metadata,
                 Ok(Err(error)) => {
                     if !matches!(error, RpcError::Cancelled) {
-                        record_media_stream_error(
+                        record_media_stream_error_if_empty(
                             &source.diagnostics,
                             "stream_probe_failed",
                             upstream_open_error_code(&error),
@@ -1288,7 +1332,7 @@ impl MediaSource for HostMediaSource {
                     return Err(error);
                 }
                 Err(_) => {
-                    record_media_stream_error(
+                    record_media_stream_error_if_empty(
                         &source.diagnostics,
                         "stream_probe_failed",
                         "media_index_worker_failed",
@@ -1663,29 +1707,25 @@ async fn open_upstream_range_stream(
             if hop == 5 {
                 return Err(RpcError::InvalidRequest);
             }
-            let location = response
-                .headers()
-                .get(reqwest::header::LOCATION)
-                .and_then(|value| value.to_str().ok())
-                .ok_or(RpcError::InvalidRequest)?;
+            let location = single_reqwest_header(response.headers(), "location")?
+                .ok_or(RpcError::InvalidRequest)?
+                .to_str()
+                .map_err(|_| RpcError::InvalidRequest)?;
             current_url =
                 resolve_https_redirect(&current_url, location).ok_or(RpcError::InvalidRequest)?;
             continue;
         }
-        let content_encoding = response
-            .headers()
-            .get(reqwest::header::CONTENT_ENCODING)
-            .and_then(|value| value.to_str().ok())
-            .map(str::trim);
+        let content_encoding = single_reqwest_header(response.headers(), "content-encoding")?
+            .map(|value| value.to_str().map(str::trim).map_err(|_| RpcError::InvalidRequest))
+            .transpose()?;
         if content_encoding.is_some_and(|value| !value.eq_ignore_ascii_case("identity")) {
             return Err(RpcError::InvalidRequest);
         }
         match response.status().as_u16() {
             206 => {
-                let raw = response
-                    .headers()
-                    .get(reqwest::header::CONTENT_RANGE)
-                    .and_then(|value| value.to_str().ok());
+                let raw = single_reqwest_header(response.headers(), "content-range")?
+                    .map(|value| value.to_str().map_err(|_| RpcError::InvalidRequest))
+                    .transpose()?;
                 let actual = parse_content_range(raw)?;
                 if actual != (tail_start, range.end_inclusive, media_length) {
                     return Err(RpcError::InvalidRequest);
@@ -1696,7 +1736,7 @@ async fn open_upstream_range_stream(
                 && range.end_inclusive.saturating_add(1) == media_length => {}
             _ => return Err(RpcError::InvalidRequest),
         }
-        if let Some(value) = response.headers().get(reqwest::header::CONTENT_LENGTH) {
+        if let Some(value) = single_reqwest_header(response.headers(), "content-length")? {
             let declared = value
                 .to_str()
                 .ok()
@@ -1801,7 +1841,21 @@ fn exchange_following_https_redirects(
                 None => transport.round_trip(&request, cancellation, deadline, limits),
             }
         }
-        .map_err(|_| RpcError::Io(io::Error::other("upstream media exchange failed")))?;
+        .map_err(|error| {
+            if cancellation.is_cancelled()
+                || stream_cancel.is_cancelled()
+                || error.code().as_str() == core_model::ErrorCode::Canceled
+            {
+                RpcError::Cancelled
+            } else if error.code().as_str() == core_model::ErrorCode::Timeout {
+                RpcError::Io(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "upstream media exchange timed out",
+                ))
+            } else {
+                RpcError::Io(io::Error::other("upstream media exchange failed"))
+            }
+        })?;
         if cancellation.is_cancelled() || stream_cancel.is_cancelled() {
             return Err(RpcError::Cancelled);
         }
@@ -2102,6 +2156,18 @@ impl Seek for HostRangeReader {
     }
 }
 
+fn single_reqwest_header<'a>(
+    headers: &'a reqwest::header::HeaderMap,
+    name: &str,
+) -> Result<Option<&'a reqwest::header::HeaderValue>, RpcError> {
+    let mut values = headers.get_all(name).iter();
+    let first = values.next();
+    if values.next().is_some() {
+        return Err(RpcError::InvalidRequest);
+    }
+    Ok(first)
+}
+
 fn single_header<'a>(
     headers: &'a [(String, String)],
     name: &str,
@@ -2209,7 +2275,11 @@ fn valid_upstream_https_url(url: &str) -> bool {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{MediaProxyManager, parse_content_range, valid_upstream_https_url};
+    use super::{
+        MediaProxyError, MediaProxyManager, parse_content_range, single_reqwest_header,
+        valid_upstream_https_url,
+    };
+    use reqwest::header::{HeaderMap, HeaderValue};
     use zeroize::Zeroizing;
 
     #[test]
@@ -2273,6 +2343,85 @@ mod tests {
                 .resolve_cenc_key("https://media.example.invalid/ep1_720.mp4?token=three")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn close_is_irreversible_and_races_cannot_resurrect_proxy_or_cenc_keys()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::sync::atomic::AtomicU64;
+        use std::sync::{Arc, Barrier};
+
+        let manager = Arc::new(MediaProxyManager::default());
+        let url = "https://media.example.invalid/episode.mp4?token=one".to_owned();
+        assert_eq!(
+            manager.register_cenc_key(vec![url.clone()], Zeroizing::new([0x5a; 16])),
+            1
+        );
+        let timeout_ms = Arc::new(AtomicU64::new(15_000));
+        let transport = Arc::new(crate::host::CallbackRoundTripper::new_native(
+            Arc::clone(&timeout_ms),
+            core_runtime::native_http::NativeHttpConfig::default(),
+        )?);
+        let barrier = Arc::new(Barrier::new(3));
+
+        let registering_manager = Arc::clone(&manager);
+        let registering_transport = Arc::clone(&transport);
+        let registering_timeout = Arc::clone(&timeout_ms);
+        let registering_barrier = Arc::clone(&barrier);
+        let registering_url = url.clone();
+        let register = std::thread::spawn(move || {
+            registering_barrier.wait();
+            registering_manager.register_stream(
+                &registering_url,
+                registering_transport,
+                registering_timeout,
+            )
+        });
+
+        let closing_manager = Arc::clone(&manager);
+        let closing_barrier = Arc::clone(&barrier);
+        let close = std::thread::spawn(move || {
+            closing_barrier.wait();
+            closing_manager.close();
+        });
+
+        barrier.wait();
+        let _ = register.join().map_err(|_| std::io::Error::other("register panicked"))?;
+        close.join().map_err(|_| std::io::Error::other("close panicked"))?;
+
+        assert!(!manager.is_active());
+        assert_eq!(manager.active_stream_count(), 0);
+        assert!(!manager.has_cenc_key_for_url(&url));
+        assert_eq!(
+            manager.register_cenc_key(vec![url.clone()], Zeroizing::new([0x11; 16])),
+            0
+        );
+        assert!(matches!(
+            manager.start(&url, Arc::clone(&transport), Arc::clone(&timeout_ms)),
+            Err(MediaProxyError::Closed)
+        ));
+        assert!(matches!(
+            manager.register_stream(&url, transport, timeout_ms),
+            Err(MediaProxyError::Closed)
+        ));
+        assert!(!manager.is_active());
+        assert!(!manager.has_cenc_key_for_url(&url));
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_duplicate_upstream_range_headers() {
+        let mut headers = HeaderMap::new();
+        headers.append("content-range", HeaderValue::from_static("bytes 0-9/10"));
+        assert_eq!(
+            single_reqwest_header(&headers, "content-range")
+                .ok()
+                .flatten()
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes 0-9/10")
+        );
+        headers.append("content-range", HeaderValue::from_static("bytes 0-8/10"));
+        assert!(single_reqwest_header(&headers, "content-range").is_err());
     }
 
     #[test]

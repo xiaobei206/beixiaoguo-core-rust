@@ -87,17 +87,52 @@ The collector is evidence generation, not a license validator or legal approval.
 
 ## 8. Two-phase immutable bundle review and publish-only authorization
 
-The previous tag-triggered design captured authorization from `main` before the final Android/iOS and license evidence existed. That ordering is retired. A tag push no longer builds or publishes anything. The supported lifecycle separates bundle generation from authorization and publication:
+### Current implementation status
 
-1. **Build the exact release candidate.** An authorized operator dispatches `.github/workflows/release.yml` from `main` with `mode=build-candidate`, an exact 40-character `source_sha`, and the intended semantic `release_tag`. The workflow requires the dispatched ref to be `refs/heads/main`, the selected source SHA to equal the dispatched main SHA, and main not to move before the build starts. It builds the exact source SHA, including Android AAR, iOS 15 XCFramework, generated C header, SDK documentation, Cargo/Gradle/toolchain/license evidence and SPDX SBOM. The assembly job adds `release-build-provenance.txt`, checks the exact 20-file asset set, computes `SHA256SUMS.txt`, and uploads the `release-candidate-bundle` artifact. It creates no maintainer approval, license disposition, tag, GitHub Release or public asset.
-2. **Record the exact-bundle owner disposition.** After the build run completes, the maintainer records schema-version-2 `docs/RELEASE_LICENSE_DISPOSITION.json` on `main` with status `OWNER_ACCEPTED_UNVERIFIED`, bound to the source SHA, tag, build run ID, artifact ID, GitHub artifact digest, bundle-manifest SHA-256 and each required evidence-file SHA-256. The record explicitly states that this is not an independent review; no per-row reviews or exceptions are fabricated. The maintainer separately records `docs/RELEASE_RIGHTS_APPROVAL.md` on protected `main`, binding the exact source SHA, tag, owner, scope and risk-acceptance evidence. The publish-only job reads the four CLOSED gate fields from that authorization snapshot and binds its SHA and inventory hash into ephemeral authorization provenance. The general gate disposition does not replace approval of the exact source/tag/artifact for each specific release.
-3. **Publish-only from the authorization snapshot.** After a matching tag points to the exact source SHA and the per-release owner authorization is present on protected `main`, an operator dispatches `mode=publish-only` from `main`, supplying the same source SHA/tag and original build run/artifact IDs. This job verifies the successful exact-source build run and artifact digest, downloads that immutable artifact, validates the tag/source binding, and confirms the release workflow and packaging/validator scripts have not drifted. The gate inventory is read from the authorization snapshot on `main`; its four gate fields are CLOSED by owner risk acceptance, while verification remains UNVERIFIED.
-4. **Fail-closed validation and byte-for-byte publication.** Immediately before upload, the publish-only job reads the current `main` approval/disposition snapshot, verifies branch protection, captures approval/disposition/protection/main/bundle hashes, and validates the bundle without modifying it. Changes to approval, disposition, main SHA, protection policy, artifact digest, manifest, evidence files, tag or source SHA reject publication. Independent per-row review and exception coverage are required only for the independent-review disposition; `OWNER_ACCEPTED_UNVERIFIED` instead requires the explicit owner decision and exact evidence hashes. The job publishes the already-authorized bundle and then verifies the actual Release asset set and every SHA-256 against the immutable bundle.
+The current `.github/workflows/release.yml` is **not** yet the documented two-phase
+immutable-bundle workflow. It uses the legacy single-run artifact jobs and does not
+implement the `mode=build-candidate` / `mode=publish-only` inputs, the required
+20-file bundle manifest, or a publish-only authorization snapshot. To fail closed,
+the `publish-release` job is explicitly disabled and every executable release job
+is restricted to `refs/heads/main`. The workflow may run quality checks and build
+CI artifacts from main, but it must not create a tag or GitHub Release. This branch
+does not claim that the full two-phase workflow has been implemented or validated.
 
-The Actions artifact is retained for 90 days. If it expires, the build must be repeated and the owner must record a new disposition bound to the new run/artifact/manifest; an older disposition cannot be reused. PR and branch-push bundles remain test evidence only: the publisher requires a successful manual build from `main` at the exact source SHA.
+### Required acceptance contract before publishing is re-enabled
 
-The file inside the candidate bundle is `release-build-provenance.txt`. It records source SHA, package version, build run/event/ref/SHA and immutable workflow/validator blob IDs, with no approval hashes because per-release authorization occurs after build. The separate authorization provenance is generated on the publish runner after the owner disposition is committed and never changes the immutable candidate artifact.
+1. **Build the exact release candidate.** A build-candidate dispatch must originate
+   from `main`, name an exact 40-character source SHA and semantic release tag, require
+   that source SHA to equal the dispatched main SHA, and confirm main has not moved
+   before build start. The candidate must include Android AAR, iOS 15 XCFramework,
+   C header, SDK documentation, Cargo/Gradle/toolchain/license evidence and SPDX SBOM.
+   An assembly step must require the exact declared asset set, add source/run provenance,
+   calculate `SHA256SUMS.txt`, and upload a non-publishing immutable candidate artifact.
+   It must create no tag, approval, GitHub Release or public assets.
 
+2. **Record the exact-bundle owner disposition.** After successful build, the owner
+   disposition must bind source SHA, tag, build run ID, artifact ID/digest, bundle
+   manifest SHA-256 and every required evidence-file SHA-256. The owner must separately
+   record the per-release approval on protected `main`, binding the exact source SHA,
+   tag, scope and reviewable authorization evidence. An overall risk disposition is
+   not a substitute for approval of a particular source/tag/artifact.
+
+3. **Publish-only from the authorization snapshot.** A separate publish-only dispatch
+   must originate from `main`, reference the same source SHA/tag and original build
+   run/artifact IDs, verify the successful source-bound build and artifact digest, and
+   read the authorization snapshot from main. The validator and workflow itself must
+   be checked for drift before publication.
+
+4. **Fail-closed validation and byte-for-byte publication.** Immediately before upload,
+   validate the current main approval/disposition snapshot, branch protection, source
+   SHA, tag, artifact digest, manifest, evidence files and validator identity. Reject
+   any mismatch and publish the already-authorized bundle without modification. Then
+   download the actual Release assets and compare the exact asset set and every SHA-256
+   against the immutable bundle. Expired artifacts require a new build and new
+   source/run/artifact-bound disposition.
+
+Until these acceptance requirements are implemented and tested on the exact candidate,
+the release workflow must remain non-publishing. A green Rust/mobile CI does not by
+itself authorize a tag or publication.
 ## 9. Version-2 authorization contract and owner risk disposition
 
 The release authorization validator is `bindings/scripts/validate-release-authorization.py`; synthetic non-publishing end-to-end tests are in `bindings/scripts/test-release-authorization.py`. The schema-version-2 disposition may record an independent review (`APPROVED`) or owner risk acceptance (`OWNER_ACCEPTED_UNVERIFIED`). Both paths bind the exact source/tag and immutable artifact evidence; the owner path does not claim per-component review.

@@ -162,6 +162,22 @@ impl Default for ClientConfig {
     }
 }
 
+fn normalize_concurrency(value: usize, default: usize) -> usize {
+    if value == 0 {
+        default
+    } else {
+        value.clamp(1, 64)
+    }
+}
+
+fn normalize_timeout_ms(value: u64, default: u64, min: u64, max: u64) -> u64 {
+    if value == 0 {
+        default
+    } else {
+        value.clamp(min, max)
+    }
+}
+
 struct Client {
     device: DeviceDescriptor,
     profile: Mutex<Option<DeviceProfile>>,
@@ -616,13 +632,23 @@ fn create_client(
             )
         })?
     };
-    let max_concurrent_operations = client_config.max_concurrent_operations.clamp(1, 64);
-    let max_concurrent_requests = client_config.max_concurrent_requests.clamp(1, 64);
-    let connect_timeout =
-        Duration::from_millis(client_config.connect_timeout_ms.clamp(500, 60_000));
-    let initial_timeout_ms = client_config
-        .request_timeout_ms
-        .clamp(1_000, MAX_TIMEOUT_MS);
+    let defaults = ClientConfig::default();
+    let max_concurrent_operations =
+        normalize_concurrency(client_config.max_concurrent_operations, defaults.max_concurrent_operations);
+    let max_concurrent_requests =
+        normalize_concurrency(client_config.max_concurrent_requests, defaults.max_concurrent_requests);
+    let connect_timeout = Duration::from_millis(normalize_timeout_ms(
+        client_config.connect_timeout_ms,
+        defaults.connect_timeout_ms,
+        500,
+        60_000,
+    ));
+    let initial_timeout_ms = normalize_timeout_ms(
+        client_config.request_timeout_ms,
+        defaults.request_timeout_ms,
+        1_000,
+        MAX_TIMEOUT_MS,
+    );
 
     let input_device: DeviceDescriptor = serde_json::from_str(device_json).map_err(|_| {
         ApiError::new(
@@ -777,8 +803,7 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
     client.call_gate.stop_admission();
     client.closed.store(true, Ordering::Release);
     client.playback_identity_cache.close();
-    let _ = client.media_proxy.stop();
-    client.media_proxy.clear_all_cenc_keys();
+    client.media_proxy.close();
     client.cancel_active_playback();
     // Signal Core-owned work first; never let foreign lifecycle callbacks delay
     // cancellation of Rust operations or the start of the shared Close deadline.
@@ -790,6 +815,8 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
 
     let remaining = deadline.saturating_duration_since(Instant::now());
     if !client.call_gate.wait_for_drain(remaining) {
+        // Reassert shutdown after admitted operations stop, including the timeout path.
+        client.media_proxy.close();
         // Still close Core's transport/runtime and notify the host even when a
         // previously admitted C-ABI caller outlives the grace deadline.
         let _ = client.runtime.close(Duration::ZERO);
@@ -803,7 +830,8 @@ fn close_client(handle: u64, grace_ms: u32) -> ApiResult<Value> {
         ));
     }
     // The handle is closed to new calls and the C-ABI call gate has drained.
-    // Clear retained profile state before any subsequent close step can time out.
+    // Re-clear listeners, streams and CENC material after all in-flight operations.
+    client.media_proxy.close();
     *lock_unpoison(&client.profile) = None;
     let remaining = deadline.saturating_duration_since(Instant::now());
     if !client.runtime.close(remaining) {
@@ -1325,6 +1353,17 @@ mod tests {
     use serde_json::{Value, json};
     fn valid_device_json() -> &'static str {
         r#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#
+    }
+
+    #[test]
+    fn client_config_zero_values_use_defaults_while_nonzero_values_are_bounded() {
+        let defaults = super::ClientConfig::default();
+        assert_eq!(super::normalize_concurrency(0, defaults.max_concurrent_operations), 64);
+        assert_eq!(super::normalize_concurrency(0, defaults.max_concurrent_requests), 64);
+        assert_eq!(super::normalize_timeout_ms(0, defaults.connect_timeout_ms, 500, 60_000), 5_000);
+        assert_eq!(super::normalize_timeout_ms(0, defaults.request_timeout_ms, 1_000, super::MAX_TIMEOUT_MS), 15_000);
+        assert_eq!(super::normalize_concurrency(99, defaults.max_concurrent_operations), 64);
+        assert_eq!(super::normalize_timeout_ms(50, defaults.request_timeout_ms, 1_000, super::MAX_TIMEOUT_MS), 1_000);
     }
 
     fn assert_uuid_v4(value: &str) {

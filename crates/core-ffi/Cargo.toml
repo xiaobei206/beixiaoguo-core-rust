@@ -23,9 +23,6 @@ zeroize = "=1.9.2"
 bytes.workspace = true
 futures-util.workspace = true
 http.workspace = true
-http-body-util.workspace = true
-hyper.workspace = true
-hyper-util.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
 

@@ -21,21 +21,22 @@ that existed at the M8 base. Their origin revision records when they entered
 this repository, not independent proof of authorship, copyright ownership,
 source rights or permission to redistribute.
 
-Each git_blob_sha1 is the standard Git blob object ID for exact-byte identity.
-The verifier recomputes those IDs, checks the complete path set, rejects
-symlinks and oversized files, checks provenance records, scans for obvious
-secret markers/non-reserved URLs, and executes the existing M1–M7 semantic
-fixture verifiers. Blob IDs detect byte drift; they are not signatures,
-provenance certificates or proof of legal rights.
+The current `fixture_manifest.json` does not pin per-file `git_blob_sha1`
+values. Its verifier checks the declared path set, rejects symlinks and
+oversized files, checks provenance records, scans for obvious secret
+markers/non-reserved URLs, and executes the existing M1–M7 semantic fixture
+verifiers. These checks are not exact-byte Git-object pins, signatures,
+provenance certificates or proof of legal rights. The workspace MSRV is
+Rust 1.88.0; release/CI toolchains must stay aligned with that declaration.
 
 New guest-cookie cases in guest_cookie_cases.json are synthetic
 input/expected-behaviour pairs for the M6 accepted follow-up; they contain no
 live cookies. M8 itself and these new files are intentionally outside the
 m1–m7 manifest to avoid self-reference.
 
-This mechanism establishes reproducible fixture identity and basic static
-guardrails only. It does not prove that every historical fixture was originally
-authored independently, decide third-party rights, test live upstream behaviour,
-or substitute for independent Auditor review. PM-FIXTURE-029 and the
-AUD-M0-002 pre-public-release source-rights gate remain open until evidence is
-independently accepted.
+This mechanism establishes a manifest path-set contract and basic static
+guardrails only. It does not prove exact-byte fixture identity, that every
+historical fixture was originally authored independently, third-party rights,
+live upstream behaviour, or substitute for independent Auditor review. The
+repository's release-rights disposition is OWNER-ACCEPTED UNVERIFIED; that
+disposition does not claim independent review or establish redistribution rights.

@@ -254,13 +254,18 @@ async fn handle_request(
         {
             return error_response(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large", false, &[]);
         }
-        let body = match Limited::new(request.into_body(), options.max_body_bytes)
-            .collect()
-            .await
+        let body = match tokio::time::timeout(
+            options.read_timeout,
+            Limited::new(request.into_body(), options.max_body_bytes).collect(),
+        )
+        .await
         {
-            Ok(collected) => collected.to_bytes(),
-            Err(_) => {
+            Ok(Ok(collected)) => collected.to_bytes(),
+            Ok(Err(_)) => {
                 return error_response(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large", false, &[]);
+            }
+            Err(_) => {
+                return error_response(StatusCode::REQUEST_TIMEOUT, "body_read_timeout", false, &[]);
             }
         };
         return handle_rpc(&runtime, &body);

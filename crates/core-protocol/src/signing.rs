@@ -79,6 +79,14 @@ pub fn classify_signing_family(method: &str, url: &str) -> Option<SigningFamily>
         return None;
     }
 
+    if method == "POST" && path == "/novel/player/video_model/v1/" {
+        return Some(if query_has_key(&query_pairs, "ts") {
+            SigningFamily::Legacy
+        } else {
+            SigningFamily::PlaybackV5
+        });
+    }
+
     if method == "POST"
         && (path == "/novel/player/video_detail/v1/"
             || path == "/novel/player/multi_video_detail/player/v1")
@@ -637,6 +645,24 @@ mod tests {
                 "https://api.example.invalid/novel/player/album_detail/v1/?aid=8662&ts=1796382733&_rticket=1796382733456"
             ),
             Some(SigningFamily::Legacy)
+        );
+    }
+
+    #[test]
+    fn video_model_post_uses_legacy_family_only_after_ts_is_added() {
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/player/video_model/v1/?aid=8662&ts=1796382733&_rticket=1796382733456"
+            ),
+            Some(SigningFamily::Legacy)
+        );
+        assert_eq!(
+            classify_signing_family(
+                "POST",
+                "https://api.example.invalid/novel/player/video_model/v1/?aid=8662&_rticket=1796382733456"
+            ),
+            Some(SigningFamily::PlaybackV5)
         );
     }
 
