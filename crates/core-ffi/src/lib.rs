@@ -385,7 +385,9 @@ impl Client {
                 Ok(Value::String(String::new()))
             }
             "ResetNetworkPool" => {
-                self.transport.reset_native_pool().map_err(api_error_from_core)?;
+                self.transport
+                    .reset_native_pool()
+                    .map_err(api_error_from_core)?;
                 Ok(Value::String(String::new()))
             }
             "ResetProfile" => {
@@ -611,7 +613,10 @@ fn create_client(
 
     let timeout_ms = Arc::new(AtomicU64::new(DEFAULT_TIMEOUT_MS));
     let transport = match host.clone() {
-        Some(host) => Arc::new(CallbackRoundTripper::new(Some(host), Arc::clone(&timeout_ms))),
+        Some(host) => Arc::new(CallbackRoundTripper::new(
+            Some(host),
+            Arc::clone(&timeout_ms),
+        )),
         None => {
             #[cfg(test)]
             {
