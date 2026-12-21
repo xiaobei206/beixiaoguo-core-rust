@@ -2290,9 +2290,7 @@ mod native_stream_integration_tests {
             // A split 512 KiB body reader would issue more Range GETs. Watch briefly
             // after consuming the full stream so such requests are visible to the test.
             let extra_deadline = Instant::now() + Duration::from_millis(200);
-            while let Some((mut socket, _)) =
-                accept_until(&listener, extra_deadline).unwrap()
-            {
+            while let Some((mut socket, _)) = accept_until(&listener, extra_deadline).unwrap() {
                 socket
                     .set_read_timeout(Some(Duration::from_secs(3)))
                     .unwrap();
@@ -2410,8 +2408,13 @@ mod native_stream_integration_tests {
                 .unwrap()
                 .stream
         });
-        cancellation.cancel();
         let mut response_stream = response_stream;
+        let cached_prefix = runtime_current_thread
+            .block_on(response_stream.next())
+            .unwrap()
+            .unwrap();
+        assert_eq!(cached_prefix.len(), RANGE_CHUNK_BYTES);
+        cancellation.cancel();
         let chunk_error = runtime_current_thread
             .block_on(response_stream.next())
             .unwrap()
