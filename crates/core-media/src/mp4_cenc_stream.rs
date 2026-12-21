@@ -327,9 +327,9 @@ impl CencStreamTransform {
         let patch_cursor = index.metadata_patches.partition_point(|patch| {
             patch.offset.saturating_add(patch.bytes.len() as u64) <= start_offset
         });
-        let sample_cursor = index.samples.partition_point(|sample| {
-            sample.offset.saturating_add(sample.size) <= start_offset
-        });
+        let sample_cursor = index
+            .samples
+            .partition_point(|sample| sample.offset.saturating_add(sample.size) <= start_offset);
         Ok(Self {
             index,
             key: key.map(|value| Zeroizing::new(*value)),
@@ -379,9 +379,10 @@ impl CencStreamTransform {
                 .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "patch output end"))?;
             let patch_start = usize::try_from(overlap_start - patch.offset)
                 .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "patch input offset"))?;
-            let patch_end = usize::try_from(overlap_end - patch.offset)
+            let patch_src_end = usize::try_from(overlap_end - patch.offset)
                 .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "patch input end"))?;
-            bytes[output_start..output_end].copy_from_slice(&patch.bytes[patch_start..patch_end]);
+            bytes[output_start..output_end]
+                .copy_from_slice(&patch.bytes[patch_start..patch_src_end]);
             if patch_end <= end {
                 self.patch_cursor += 1;
             } else {
@@ -404,8 +405,9 @@ impl CencStreamTransform {
             let overlap_start = sample.offset.max(start);
             let overlap_end = sample_end.min(end);
             if overlap_start < overlap_end {
-                let output_start = usize::try_from(overlap_start - start)
-                    .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "sample output offset"))?;
+                let output_start = usize::try_from(overlap_start - start).map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidData, "sample output offset")
+                })?;
                 let output_end = usize::try_from(overlap_end - start)
                     .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "sample output end"))?;
                 decrypt_sample_overlap(
@@ -528,20 +530,25 @@ fn decrypt_sample_overlap(
     for subsample in &sample.encryption.subsamples {
         let clear_end = sample_cursor
             .checked_add(u64::from(subsample.clear_bytes))
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "subsample offset overflow"))?;
+            .ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "subsample offset overflow")
+            })?;
         let encrypted_end = clear_end
             .checked_add(u64::from(subsample.encrypted_bytes))
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "subsample end overflow"))?;
         let overlap_start = relative_start.max(clear_end);
         let overlap_end = relative_end.min(encrypted_end);
         if overlap_start < overlap_end {
-            let output_start = usize::try_from(overlap_start - relative_start)
-                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow"))?;
+            let output_start = usize::try_from(overlap_start - relative_start).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "buffer offset overflow")
+            })?;
             let output_end = usize::try_from(overlap_end - relative_start)
                 .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "buffer end overflow"))?;
             let cipher_offset = cipher_cursor
                 .checked_add(overlap_start - clear_end)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "cipher offset overflow"))?;
+                .ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "cipher offset overflow")
+                })?;
             cipher
                 .apply_at_iso23001_7(cipher_offset, &mut bytes[output_start..output_end])
                 .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -2916,8 +2923,7 @@ mod tests {
         Ok(())
     }
 }
-
-
+ 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod stream_transform_tests {
@@ -2965,6 +2971,10 @@ mod stream_transform_tests {
             has_protected_tracks: false,
         });
         let mut transform = CencStreamTransform::new(index, None, 0).unwrap();
-        assert!(transform.transform_chunk(b"12345".to_vec().as_mut_slice()).is_err());
+        assert!(
+            transform
+                .transform_chunk(b"12345".to_vec().as_mut_slice())
+                .is_err()
+        );
     }
 }
