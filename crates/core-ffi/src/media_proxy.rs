@@ -2144,8 +2144,6 @@ mod range_cache_tests {
     }
 }
 
-
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod native_stream_integration_tests {
@@ -2174,7 +2172,10 @@ mod native_stream_integration_tests {
             if head.windows(4).any(|window| window == b"\r\n\r\n") {
                 break;
             }
-            assert!(head.len() < 16 * 1024, "request headers exceeded test limit");
+            assert!(
+                head.len() < 16 * 1024,
+                "request headers exceeded test limit"
+            );
         }
         String::from_utf8(head).unwrap()
     }
@@ -2245,17 +2246,17 @@ mod native_stream_integration_tests {
     fn accept_until(
         listener: &TcpListener,
         deadline: Instant,
-    ) -> Option<(TcpStream, std::net::SocketAddr)> {
+    ) -> std::io::Result<Option<(TcpStream, std::net::SocketAddr)>> {
         loop {
             match listener.accept() {
-                Ok(value) => return Some(value),
+                Ok(value) => return Ok(Some(value)),
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     if Instant::now() >= deadline {
-                        return None;
+                        return Ok(None);
                     }
                     thread::sleep(Duration::from_millis(5));
                 }
-                Err(error) => panic!("test listener failed: {error}"),
+                Err(error) => return Err(error),
             }
         }
     }
@@ -2275,7 +2276,7 @@ mod native_stream_integration_tests {
             let mut ranges = Vec::new();
             let deadline = Instant::now() + Duration::from_secs(5);
             while ranges.len() < 2 {
-                let Some((mut socket, _)) = accept_until(&listener, deadline) else {
+                let Some((mut socket, _)) = accept_until(&listener, deadline).unwrap() else {
                     break;
                 };
                 socket
@@ -2289,7 +2290,9 @@ mod native_stream_integration_tests {
             // A split 512 KiB body reader would issue more Range GETs. Watch briefly
             // after consuming the full stream so such requests are visible to the test.
             let extra_deadline = Instant::now() + Duration::from_millis(200);
-            while let Some((mut socket, _)) = accept_until(&listener, extra_deadline) {
+            while let Some((mut socket, _)) =
+                accept_until(&listener, extra_deadline).unwrap()
+            {
                 socket
                     .set_read_timeout(Some(Duration::from_secs(3)))
                     .unwrap();
@@ -2359,7 +2362,7 @@ mod native_stream_integration_tests {
         let server = thread::spawn(move || {
             let mut ranges = Vec::new();
             let deadline = Instant::now() + Duration::from_secs(5);
-            let (mut metadata_socket, _) = accept_until(&listener, deadline).unwrap();
+            let (mut metadata_socket, _) = accept_until(&listener, deadline).unwrap().unwrap();
             metadata_socket
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
@@ -2369,7 +2372,7 @@ mod native_stream_integration_tests {
             send_range_response(&mut metadata_socket, &server_media, start, end, true);
             drop(metadata_socket);
 
-            let (mut media_socket, _) = accept_until(&listener, deadline).unwrap();
+            let (mut media_socket, _) = accept_until(&listener, deadline).unwrap().unwrap();
             media_socket
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
@@ -2418,7 +2421,10 @@ mod native_stream_integration_tests {
         drop(lease);
         let (ranges, client_closed) = server.join().unwrap();
         assert_eq!(ranges.len(), 2);
-        assert!(client_closed, "cancel must close the in-flight upstream body");
+        assert!(
+            client_closed,
+            "cancel must close the in-flight upstream body"
+        );
         let _ = runtime.close(Duration::from_secs(1));
         stream_cancel.cancel();
     }

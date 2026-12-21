@@ -880,5 +880,4 @@ mod tests {
         assert_eq!(runtime.active_operations(), 0);
         assert!(runtime.begin_operation().is_ok());
     }
-
 }
