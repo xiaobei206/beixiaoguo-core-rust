@@ -1299,8 +1299,8 @@ impl MediaSource for HostMediaSource {
                         state.remaining -= bytes.len() as u64;
                         if !from_cache {
                             let mut diagnostic = lock_unpoison(&state.diagnostics);
-                            diagnostic.streamed_bytes = diagnostic.streamed_bytes
-                                .saturating_add(bytes.len() as u64);
+                            diagnostic.streamed_bytes =
+                                diagnostic.streamed_bytes.saturating_add(bytes.len() as u64);
                         }
                         if let Some(transform) = state.transform.as_mut() {
                             let mut writable = bytes.to_vec();
@@ -1343,7 +1343,8 @@ async fn next_upstream_chunk(state: &mut NativeMediaStreamState) -> Option<io::R
     let Some(upstream) = state.upstream.as_mut() else {
         return None;
     };
-    let next_chunk = upstream.as_mut().next();
+    let mut upstream_stream = upstream.as_mut();
+    let next_chunk = upstream_stream.next();
     tokio::select! {
         _ = cancellation.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "media request cancelled"))),
         _ = stream_cancel.cancelled() => Some(Err(io::Error::new(io::ErrorKind::Interrupted, "media stream unregistered"))),
@@ -1367,19 +1368,25 @@ async fn open_upstream_range_stream(
     cancellation: CancellationToken,
     stream_cancel: CancellationToken,
 ) -> Result<reqwest::Response, RpcError> {
-    let client = native.media_client()
-        .map_err(|_| RpcError::Cancelled)?;
+    let client = native.media_client().map_err(|_| RpcError::Cancelled)?;
     let close_token = native.close_token();
-    let expected_length = range.end_inclusive.saturating_sub(tail_start).saturating_add(1);
+    let expected_length = range
+        .end_inclusive
+        .saturating_sub(tail_start)
+        .saturating_add(1);
     let mut current_url = initial_url;
     for hop in 0..=5 {
-        if cancellation.is_cancelled() || stream_cancel.is_cancelled() || close_token.is_cancelled() {
+        if cancellation.is_cancelled() || stream_cancel.is_cancelled() || close_token.is_cancelled()
+        {
             return Err(RpcError::Cancelled);
         }
         let builder = client
             .get(&current_url)
             .header(reqwest::header::ACCEPT_ENCODING, "identity")
-            .header(reqwest::header::RANGE, format!("bytes={tail_start}-{}", range.end_inclusive));
+            .header(
+                reqwest::header::RANGE,
+                format!("bytes={tail_start}-{}", range.end_inclusive),
+            );
         let response = tokio::select! {
             _ = cancellation.cancelled() => return Err(RpcError::Cancelled),
             _ = stream_cancel.cancelled() => return Err(RpcError::Cancelled),
@@ -1394,13 +1401,18 @@ async fn open_upstream_range_stream(
             if hop == 5 {
                 return Err(RpcError::InvalidRequest);
             }
-            let location = response.headers().get(reqwest::header::LOCATION)
+            let location = response
+                .headers()
+                .get(reqwest::header::LOCATION)
                 .and_then(|value| value.to_str().ok())
                 .ok_or(RpcError::InvalidRequest)?;
-            current_url = resolve_https_redirect(&current_url, location).ok_or(RpcError::InvalidRequest)?;
+            current_url =
+                resolve_https_redirect(&current_url, location).ok_or(RpcError::InvalidRequest)?;
             continue;
         }
-        let content_encoding = response.headers().get(reqwest::header::CONTENT_ENCODING)
+        let content_encoding = response
+            .headers()
+            .get(reqwest::header::CONTENT_ENCODING)
             .and_then(|value| value.to_str().ok())
             .map(str::trim);
         if content_encoding.is_some_and(|value| !value.eq_ignore_ascii_case("identity")) {
