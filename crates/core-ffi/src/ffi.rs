@@ -1172,13 +1172,16 @@ mod multi_stream_media_proxy_tests {
             let read = stream.read_line(&mut line).map_err(|error| {
                 std::io::Error::new(
                     error.kind(),
-                    format!("read response headers failed for {path} range={request_range}: {error}"),
+                    format!(
+                        "read response headers failed for {path} range={request_range}: {error}"
+                    ),
                 )
             })?;
             if read == 0 {
                 return Err(format!(
                     "connection closed before response headers for {path} range={request_range}"
-                ).into());
+                )
+                .into());
             }
             let is_end = line == "\r\n";
             head.push_str(&line);
