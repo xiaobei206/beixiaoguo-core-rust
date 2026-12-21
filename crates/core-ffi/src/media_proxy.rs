@@ -1216,17 +1216,18 @@ impl MediaSource for HostMediaSource {
                     .clamp(1, MAX_TIMEOUT_MS);
                 let response = open_upstream_range_stream(
                     Arc::clone(&native),
-                    metadata.resolved_url.clone(),
-                    range,
-                    tail_start,
-                    metadata.length,
-                    Duration::from_millis(timeout_ms),
-                    context.cancellation_token().clone(),
-                    source.stream_cancel.clone(),
+                    UpstreamRangeRequest {
+                        initial_url: metadata.resolved_url.clone(),
+                        range,
+                        tail_start,
+                        media_length: metadata.length,
+                        header_timeout: Duration::from_millis(timeout_ms),
+                        cancellation: context.cancellation_token().clone(),
+                        stream_cancel: source.stream_cancel.clone(),
+                    },
                 )
                 .await?;
-                upstream = Some(Box::pin(response.bytes_stream())
-                    as Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>);
+                upstream = Some(Box::pin(response.bytes_stream()) as UpstreamByteStream);
             }
 
             let state = NativeMediaStreamState {
@@ -1337,8 +1338,10 @@ impl MediaSource for HostMediaSource {
     }
 }
 
+type UpstreamByteStream = Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>;
+
 struct NativeMediaStreamState {
-    upstream: Option<Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>>,
+    upstream: Option<UpstreamByteStream>,
     prefix: Option<Bytes>,
     remaining: u64,
     transform: Option<CencStreamTransform>,
@@ -1355,9 +1358,7 @@ async fn next_upstream_chunk(state: &mut NativeMediaStreamState) -> Option<io::R
     let stream_cancel = state.stream_cancel.clone();
     let close_token = state.close_token.clone();
     let timeout = state.chunk_idle_timeout;
-    let Some(upstream) = state.upstream.as_mut() else {
-        return None;
-    };
+    let upstream = state.upstream.as_mut()?;
     let mut upstream_stream = upstream.as_mut();
     let next_chunk = upstream_stream.next();
     tokio::select! {
@@ -1373,8 +1374,7 @@ async fn next_upstream_chunk(state: &mut NativeMediaStreamState) -> Option<io::R
     }
 }
 
-async fn open_upstream_range_stream(
-    native: Arc<core_runtime::native_http::NativeHttpTransport>,
+struct UpstreamRangeRequest {
     initial_url: String,
     range: ByteRange,
     tail_start: u64,
@@ -1382,7 +1382,21 @@ async fn open_upstream_range_stream(
     header_timeout: Duration,
     cancellation: CancellationToken,
     stream_cancel: CancellationToken,
+}
+
+async fn open_upstream_range_stream(
+    native: Arc<core_runtime::native_http::NativeHttpTransport>,
+    request: UpstreamRangeRequest,
 ) -> Result<reqwest::Response, RpcError> {
+    let UpstreamRangeRequest {
+        initial_url,
+        range,
+        tail_start,
+        media_length,
+        header_timeout,
+        cancellation,
+        stream_cancel,
+    } = request;
     let client = native.media_client().map_err(|_| RpcError::Cancelled)?;
     let close_token = native.close_token();
     let expected_length = range
