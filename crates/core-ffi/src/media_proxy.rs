@@ -1418,7 +1418,7 @@ struct UpstreamRangeRequest {
 async fn open_upstream_range_stream(
     native: Arc<core_runtime::native_http::NativeHttpTransport>,
     request: UpstreamRangeRequest,
-) -> Result<reqwest::Response, RpcError> {
+) -> Result<UpstreamRangeResponse, RpcError> {
     let UpstreamRangeRequest {
         initial_url,
         range,
