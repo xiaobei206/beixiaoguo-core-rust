@@ -1077,7 +1077,8 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn request_timeout_can_be_increased_after_client_creation() -> Result<(), Box<dyn std::error::Error>> {
+    fn request_timeout_can_be_increased_after_client_creation()
+    -> Result<(), Box<dyn std::error::Error>> {
         let fake = Arc::new(Fake(
             AtomicUsize::new(0),
             response("https://api.example.invalid/v1"),
@@ -1091,5 +1092,4 @@ mod tests {
         assert_eq!(client.limits().request_timeout_ms, 60_000);
         Ok(())
     }
-
 }
