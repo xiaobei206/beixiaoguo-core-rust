@@ -289,6 +289,7 @@ fn map_reqwest_error(error: reqwest::Error) -> CoreError {
 mod tests {
     use super::{NativeHttpConfig, NativeHttpTransport};
     use core_protocol::{CancellationToken, HttpRequest, RoundTripper, TransportLimits};
+    use crate::ManagedRoundTripper;
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::time::{Duration, Instant};
