@@ -352,9 +352,7 @@ impl MediaProxyManager {
         });
         let worker = thread::Builder::new()
             .name("bxg-media-proxy".to_owned())
-            .spawn(move || {
-                worker_server.serve_until_hyper(worker_runtime, source, stop_receiver)
-            })
+            .spawn(move || worker_server.serve_until_hyper(worker_runtime, source, stop_receiver))
             .map_err(|_| MediaProxyError::Startup)?;
         *state = Some(ProxySession {
             local_address,
