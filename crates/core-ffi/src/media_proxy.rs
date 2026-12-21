@@ -1338,7 +1338,7 @@ impl MediaSource for HostMediaSource {
                             return Err(RpcError::InvalidRequest);
                         }
                     }
-                },
+                }
                 None => None,
             };
             {
