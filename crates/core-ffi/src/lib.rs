@@ -604,6 +604,7 @@ fn create_client(
     profile_json: &str,
     config_json: &str,
     callbacks: Option<BxgHostCallbacks>,
+    use_native_transport: bool,
 ) -> ApiResult<Value> {
     // Own a valid host context before parsing the profile so failed client
     // construction still releases the platform adapter exactly once.
@@ -689,7 +690,7 @@ fn create_client(
             Some(host),
             Arc::clone(&timeout_ms),
         )),
-        None => Arc::new(
+        None if use_native_transport => Arc::new(
             CallbackRoundTripper::new_native(
                 Arc::clone(&timeout_ms),
                 core_runtime::native_http::NativeHttpConfig {
@@ -700,6 +701,7 @@ fn create_client(
             )
             .map_err(api_error_from_core)?,
         ),
+        None => Arc::new(CallbackRoundTripper::new(None, Arc::clone(&timeout_ms))),
     };
     let config = CoreConfig {
         request_timeout_ms: initial_timeout_ms as i64,
@@ -1288,9 +1290,11 @@ fn api_error_from_core(error: CoreError) -> ApiError {
     }
 }
 
+/// Explicit no-transport constructor for tests that verify unavailable-backend behavior.
+/// Production creation and native-transport tests use `invoke_create_with_config`.
 #[cfg(test)]
 pub(crate) fn invoke_create(device_json: &str, profile_json: &str) -> ApiResult<Value> {
-    create_client(device_json, profile_json, "", None)
+    create_client(device_json, profile_json, "", None, false)
 }
 
 pub(crate) fn invoke_create_with_config(
@@ -1298,7 +1302,7 @@ pub(crate) fn invoke_create_with_config(
     profile_json: &str,
     config_json: &str,
 ) -> ApiResult<Value> {
-    create_client(device_json, profile_json, config_json, None)
+    create_client(device_json, profile_json, config_json, None, true)
 }
 
 #[cfg(test)]
@@ -1307,7 +1311,7 @@ pub(crate) fn invoke_create_with_host(
     profile_json: &str,
     callbacks: BxgHostCallbacks,
 ) -> ApiResult<Value> {
-    create_client(device_json, profile_json, "", Some(callbacks))
+    create_client(device_json, profile_json, "", Some(callbacks), true)
 }
 
 pub(crate) fn invoke_call(handle: u64, operation: &str, args_json: &str) -> ApiResult<Value> {
@@ -1396,6 +1400,51 @@ mod tests {
             ),
             1_000
         );
+    }
+
+    #[test]
+    fn native_client_transport_round_trips_against_local_http_server()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use core_runtime::protocol::{CancellationToken, HttpRequest, RoundTripper, TransportLimits};
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
+        let server = std::thread::spawn(move || -> std::io::Result<()> {
+            let (mut socket, _) = listener.accept()?;
+            let mut request = [0_u8; 4096];
+            let _ = socket.read(&mut request)?;
+            socket.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            )?;
+            Ok(())
+        });
+
+        let created = super::invoke_create_with_config(valid_device_json(), "", "{}")?;
+        let handle = created["handle"].as_u64().ok_or("missing handle")?;
+        let client = super::lookup_client(handle)?;
+        assert!(client.transport.native_transport().is_some());
+
+        let request = HttpRequest {
+            method: "GET".to_owned(),
+            url: format!("http://{address}/client-native-transport"),
+            headers: Vec::new(),
+            body: None,
+            signed: false,
+        };
+        let response = client.transport.round_trip(
+            &request,
+            &CancellationToken::default(),
+            Instant::now() + Duration::from_secs(3),
+            TransportLimits::default(),
+        )?;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.final_url, request.url);
+        assert_eq!(response.body, b"ok");
+        server.join().map_err(|_| std::io::Error::other("local HTTP server panicked"))??;
+        super::invoke_close(handle, 1_000)?;
+        Ok(())
     }
 
     fn assert_uuid_v4(value: &str) {
