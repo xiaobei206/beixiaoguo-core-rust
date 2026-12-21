@@ -2404,13 +2404,7 @@ mod native_stream_integration_tests {
             let media_head = read_request_head(&mut media_socket);
             let (start, end) = parse_range(&media_head);
             ranges.push(format!("bytes={start}-{end}"));
-            send_partial_range_response(
-                &mut media_socket,
-                &server_media,
-                start,
-                end,
-                64 * 1024,
-            );
+            send_partial_range_response(&mut media_socket, &server_media, start, end, 64 * 1024);
             let mut probe = [0_u8; 1];
             let client_closed = match media_socket.read(&mut probe) {
                 Ok(0) => true,
