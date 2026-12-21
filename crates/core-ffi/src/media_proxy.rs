@@ -107,9 +107,79 @@ impl RangeCache {
             return None;
         }
         let cache_end = end.min(start.saturating_add(MAX_METADATA_RANGE_CACHE_BYTES as u64 - 1));
-        let (bytes, covered) = self.get_overlapping(start, cache_end);
-        let prefix_len = covered.iter().take_while(|covered| **covered).count();
-        (prefix_len > 0).then(|| bytes[..prefix_len].to_vec())
+        let cache_length = usize::try_from(cache_end - start + 1).unwrap_or_default();
+
+        // Find covered intervals first. A middle-range cache miss returns without
+        // allocating the old 2 MiB byte buffer plus its 2 MiB coverage bitmap.
+        let mut covered_end: Option<u64> = None;
+        loop {
+            let cursor = match covered_end {
+                Some(previous) if previous >= cache_end => break,
+                Some(previous) => previous.saturating_add(1),
+                None => start,
+            };
+            let mut furthest = covered_end;
+            for &(entry_start, entry_end) in self.entries.keys() {
+                if entry_start <= cursor && entry_end >= cursor {
+                    let clipped_end = entry_end.min(cache_end);
+                    if furthest.is_none_or(|current| clipped_end > current) {
+                        furthest = Some(clipped_end);
+                    }
+                }
+            }
+            if furthest == covered_end {
+                break;
+            }
+            covered_end = furthest;
+        }
+
+        let Some(prefix_end) = covered_end else {
+            self.misses = self.misses.saturating_add(1);
+            return None;
+        };
+        let prefix_len = usize::try_from(prefix_end - start + 1).unwrap_or_default();
+        if prefix_len == 0 {
+            self.misses = self.misses.saturating_add(1);
+            return None;
+        }
+
+        self.covered_bytes = self.covered_bytes.saturating_add(prefix_len as u64);
+        if prefix_len == cache_length {
+            self.hits = self.hits.saturating_add(1);
+        } else {
+            self.partial_hits = self.partial_hits.saturating_add(1);
+        }
+
+        let mut output = vec![0_u8; prefix_len];
+        let mut touched = Vec::new();
+        for key in self.order.iter().copied() {
+            let Some(value) = self.entries.get(&key) else {
+                continue;
+            };
+            let overlap_start = key.0.max(start);
+            let overlap_end = key.1.min(prefix_end);
+            if overlap_start > overlap_end {
+                continue;
+            }
+            let destination_start = usize::try_from(overlap_start - start).unwrap_or(prefix_len);
+            let source_start = usize::try_from(overlap_start - key.0).unwrap_or(value.len());
+            let copy_len = usize::try_from(overlap_end - overlap_start + 1).unwrap_or_default();
+            if let (Some(destination_end), Some(source_end)) = (
+                destination_start.checked_add(copy_len),
+                source_start.checked_add(copy_len),
+            ) {
+                if destination_end <= output.len() && source_end <= value.len() {
+                    output[destination_start..destination_end]
+                        .copy_from_slice(&value[source_start..source_end]);
+                    touched.push(key);
+                }
+            }
+        }
+        for key in touched {
+            self.order.retain(|candidate| *candidate != key);
+            self.order.push_back(key);
+        }
+        Some(output)
     }
 
     fn insert(&mut self, start: u64, end: u64, value: Vec<u8>) {
@@ -720,6 +790,40 @@ fn format_diagnostics(diagnostic: &ProxyDiagnosticState, cache: &RangeCache) -> 
     })
 }
 
+fn record_media_stream_error(
+    diagnostics: &Arc<Mutex<ProxyDiagnosticState>>,
+    stage: &'static str,
+    code: &'static str,
+) {
+    let mut diagnostic = lock_unpoison(diagnostics);
+    diagnostic.stage = stage.to_owned();
+    diagnostic.last_error = code.to_owned();
+}
+
+fn upstream_open_error_code(error: &RpcError) -> &'static str {
+    match error {
+        RpcError::Cancelled => "stream_cancelled",
+        RpcError::InvalidRequest => "upstream_response_rejected",
+        RpcError::Io(error) if error.kind() == io::ErrorKind::TimedOut => "upstream_header_timeout",
+        RpcError::Io(_) => "upstream_connection_failed",
+        _ => "upstream_open_failed",
+    }
+}
+
+fn record_media_stream_io_error(
+    diagnostics: &Arc<Mutex<ProxyDiagnosticState>>,
+    error: &io::Error,
+) {
+    let code = match error.kind() {
+        io::ErrorKind::Interrupted => return,
+        io::ErrorKind::TimedOut => "upstream_chunk_idle_timeout",
+        io::ErrorKind::UnexpectedEof => "upstream_range_early_eof",
+        io::ErrorKind::InvalidData => "upstream_range_invalid_data",
+        _ => "upstream_chunk_read_failed",
+    };
+    record_media_stream_error(diagnostics, "stream_read_failed", code);
+}
+
 fn lock_unpoison<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     match lock.lock() {
         Ok(guard) => guard,
@@ -1158,25 +1262,62 @@ impl MediaSource for HostMediaSource {
         let Some(native) = self.transport.native_transport().cloned() else {
             return Box::pin(async { Ok(None) });
         };
+        {
+            let mut diagnostic = lock_unpoison(&self.diagnostics);
+            diagnostic.stage = "stream_open_async".to_owned();
+            diagnostic.last_error.clear();
+            diagnostic.last_range_start = Some(range.start);
+            diagnostic.last_range_end = Some(range.end_inclusive);
+        }
         let source = Arc::clone(&self);
         let context = context.clone();
         Box::pin(async move {
             let source_for_probe = Arc::clone(&source);
             let context_for_probe = context.clone();
-            let metadata = tokio::task::spawn_blocking(move || {
+            let metadata = match tokio::task::spawn_blocking(move || {
                 source_for_probe.probe_and_index(&context_for_probe)
             })
             .await
-            .map_err(|_| RpcError::Io(io::Error::other("media index worker failed")))??;
+            {
+                Ok(Ok(metadata)) => metadata,
+                Ok(Err(error)) => {
+                    if !matches!(error, RpcError::Cancelled) {
+                        record_media_stream_error(
+                            &source.diagnostics,
+                            "stream_probe_failed",
+                            upstream_open_error_code(&error),
+                        );
+                    }
+                    return Err(error);
+                }
+                Err(_) => {
+                    record_media_stream_error(
+                        &source.diagnostics,
+                        "stream_probe_failed",
+                        "media_index_worker_failed",
+                    );
+                    return Err(RpcError::Io(io::Error::other("media index worker failed")));
+                }
+            };
 
             if context.is_cancelled() || source.stream_cancel.is_cancelled() || native.is_closed() {
                 return Err(RpcError::Cancelled);
             }
             if let Some(index) = metadata.cenc_index.as_ref() {
                 if index.has_protected_tracks() && source.cenc_key.is_none() {
+                    record_media_stream_error(
+                        &source.diagnostics,
+                        "stream_rejected",
+                        "cenc_key_missing",
+                    );
                     return Err(RpcError::InvalidRequest);
                 }
             } else if is_mp4_media(&metadata) {
+                record_media_stream_error(
+                    &source.diagnostics,
+                    "stream_rejected",
+                    "cenc_index_unavailable",
+                );
                 return Err(RpcError::InvalidRequest);
             }
 
@@ -1188,10 +1329,21 @@ impl MediaSource for HostMediaSource {
                 metadata.content_type.clone()
             };
             let transform = match metadata.cenc_index.clone() {
-                Some(index) => Some(
-                    CencStreamTransform::new(index, source.cenc_key.as_deref(), range.start)
-                        .map_err(|_| RpcError::InvalidRequest)?,
-                ),
+                Some(index) => match CencStreamTransform::new(
+                    index,
+                    source.cenc_key.as_deref(),
+                    range.start,
+                ) {
+                    Ok(transform) => Some(transform),
+                    Err(_) => {
+                        record_media_stream_error(
+                            &source.diagnostics,
+                            "stream_rejected",
+                            "cenc_transform_init_failed",
+                        );
+                        return Err(RpcError::InvalidRequest);
+                    }
+                },
                 None => None,
             };
             {
@@ -1199,6 +1351,8 @@ impl MediaSource for HostMediaSource {
                 diagnostic.stage = "stream_open_async".to_owned();
                 diagnostic.source_length = metadata.length;
                 diagnostic.content_type = content_type.clone();
+                diagnostic.last_range_start = Some(range.start);
+                diagnostic.last_range_end = Some(range.end_inclusive);
             }
 
             let prefix = lock_unpoison(&source.range_cache)
@@ -1214,7 +1368,7 @@ impl MediaSource for HostMediaSource {
                     .timeout_ms
                     .load(Ordering::Acquire)
                     .clamp(1, MAX_TIMEOUT_MS);
-                let response = open_upstream_range_stream(
+                let response = match open_upstream_range_stream(
                     Arc::clone(&native),
                     UpstreamRangeRequest {
                         initial_url: metadata.resolved_url.clone(),
@@ -1226,7 +1380,20 @@ impl MediaSource for HostMediaSource {
                         stream_cancel: source.stream_cancel.clone(),
                     },
                 )
-                .await?;
+                .await
+                {
+                    Ok(response) => response,
+                    Err(error) => {
+                        if !matches!(error, RpcError::Cancelled) {
+                            record_media_stream_error(
+                                &source.diagnostics,
+                                "stream_open_failed",
+                                upstream_open_error_code(&error),
+                            );
+                        }
+                        return Err(error);
+                    }
+                };
                 upstream = Some(Box::pin(ClientBoundMediaStream {
                     inner: Box::pin(response.response.bytes_stream()),
                     _client: response._client,
@@ -1263,6 +1430,7 @@ impl MediaSource for HostMediaSource {
                                     return None;
                                 }
                                 Some(Err(error)) => {
+                                    record_media_stream_io_error(&state.diagnostics, &error);
                                     state.done = true;
                                     drop(state.upstream.take());
                                     return Some((Err(error), state));
@@ -1288,6 +1456,11 @@ impl MediaSource for HostMediaSource {
                             next_upstream_chunk(&mut state).await
                         };
                         let Some(next) = next else {
+                            record_media_stream_error(
+                                &state.diagnostics,
+                                "stream_read_failed",
+                                "upstream_range_early_eof",
+                            );
                             state.done = true;
                             drop(state.upstream.take());
                             return Some((
@@ -1301,6 +1474,7 @@ impl MediaSource for HostMediaSource {
                         let mut bytes = match next {
                             Ok(bytes) => bytes,
                             Err(error) => {
+                                record_media_stream_io_error(&state.diagnostics, &error);
                                 state.done = true;
                                 drop(state.upstream.take());
                                 return Some((Err(error), state));
@@ -1310,6 +1484,11 @@ impl MediaSource for HostMediaSource {
                             continue;
                         }
                         if bytes.len() as u64 > state.remaining {
+                            record_media_stream_error(
+                                &state.diagnostics,
+                                "stream_read_failed",
+                                "upstream_range_exceeded",
+                            );
                             state.done = true;
                             drop(state.upstream.take());
                             return Some((
@@ -1329,6 +1508,11 @@ impl MediaSource for HostMediaSource {
                         if let Some(transform) = state.transform.as_mut() {
                             let mut writable = bytes.to_vec();
                             if let Err(error) = transform.transform_chunk(&mut writable) {
+                                record_media_stream_error(
+                                    &state.diagnostics,
+                                    "stream_transform_failed",
+                                    "cenc_transform_chunk_failed",
+                                );
                                 state.done = true;
                                 drop(state.upstream.take());
                                 return Some((Err(error), state));
@@ -1448,11 +1632,9 @@ async fn open_upstream_range_stream(
         cancellation,
         stream_cancel,
     } = request;
-    // Each body owns its own no-idle-pool client. Dropping a cancelled body
-    // releases both the response stream and its connection-pool owner immediately.
-    let client = native
-        .media_client_for_stream()
-        .map_err(|_| RpcError::Cancelled)?;
+    // Reuse the prebuilt byte-exact media client. HTTP/1-only, Connection: close,
+    // and zero idle pooling keep an abandoned Range body from pinning a multiplexed stream.
+    let client = native.media_client().map_err(|_| RpcError::Cancelled)?;
     let close_token = native.close_token();
     let expected_length = range
         .end_inclusive
@@ -1612,15 +1794,26 @@ fn exchange_following_https_redirects(
                     _ = stop_watch.cancelled() => {}
                 }
             });
-            let result = transport.round_trip(&request, &combined, deadline, limits);
+            let result = match transport.native_transport() {
+                Some(native) => native.round_trip_media(&request, &combined, deadline, limits),
+                None => transport.round_trip(&request, &combined, deadline, limits),
+            };
             stop_watcher.cancel();
             result
         } else {
-            transport.round_trip(&request, cancellation, deadline, limits)
+            match transport.native_transport() {
+                Some(native) => native.round_trip_media(&request, cancellation, deadline, limits),
+                None => transport.round_trip(&request, cancellation, deadline, limits),
+            }
         }
         .map_err(|_| RpcError::Io(io::Error::other("upstream media exchange failed")))?;
         if cancellation.is_cancelled() || stream_cancel.is_cancelled() {
             return Err(RpcError::Cancelled);
+        }
+        if single_header(&response.headers, "content-encoding")?
+            .is_some_and(|value| !value.trim().eq_ignore_ascii_case("identity"))
+        {
+            return Err(RpcError::InvalidRequest);
         }
         if response.final_url != request.url {
             return Err(RpcError::InvalidRequest);
@@ -2180,6 +2373,8 @@ mod range_cache_tests {
             cache.get_contiguous_prefix(start, start + 10),
             Some(vec![1, 2, 3, 4, 5, 6, 7, 8])
         );
+        assert_eq!(cache.get_contiguous_prefix(start + 100, start + 110), None);
+        assert_eq!(cache.misses, 1);
     }
 
     #[test]
@@ -2641,6 +2836,12 @@ mod native_stream_integration_tests {
             expected[seek_start as usize..=seek_end as usize],
             "middle seek must decrypt bytes at their absolute media offsets; moov_at_end={moov_at_end}"
         );
+        {
+            let diagnostic = super::lock_unpoison(&source.diagnostics);
+            assert_eq!(diagnostic.last_range_start, Some(seek_start));
+            assert_eq!(diagnostic.last_range_end, Some(seek_end));
+            assert!(diagnostic.last_error.is_empty());
+        }
 
         let _ = proxy_stop_tx.send(());
         proxy_worker.join().unwrap().unwrap();
