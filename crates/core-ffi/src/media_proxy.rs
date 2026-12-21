@@ -14,11 +14,11 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use core_media::mp4_cenc_stream::{CencMp4Index, CencMp4Reader, CencStreamTransform};
-use futures_util::{Stream, StreamExt};
 use core_runtime::protocol::{
     CancellationToken, HttpRequest, HttpResponse, RoundTripper, TransportLimits,
 };
 use core_runtime::{OperationContext, Runtime, RuntimeLimits};
+use futures_util::{Stream, StreamExt};
 use rpc_http::{
     AsyncMediaHandle, ByteRange, MediaByteStream, MediaHandle, MediaMetadata, MediaSource,
     MediaStreamFuture, RpcError, RpcServer, RpcServerOptions,
@@ -1204,11 +1204,16 @@ impl MediaSource for HostMediaSource {
             let prefix = lock_unpoison(&source.range_cache)
                 .get_contiguous_prefix(range.start, range.end_inclusive);
             let prefix_len = prefix.as_ref().map_or(0, |value| value.len() as u64);
-            let tail_start = range.start.checked_add(prefix_len)
+            let tail_start = range
+                .start
+                .checked_add(prefix_len)
                 .ok_or(RpcError::InvalidRequest)?;
             let mut upstream = None;
             if tail_start <= range.end_inclusive {
-                let timeout_ms = source.timeout_ms.load(Ordering::Acquire).clamp(1, MAX_TIMEOUT_MS);
+                let timeout_ms = source
+                    .timeout_ms
+                    .load(Ordering::Acquire)
+                    .clamp(1, MAX_TIMEOUT_MS);
                 let response = open_upstream_range_stream(
                     Arc::clone(&native),
                     metadata.resolved_url.clone(),
@@ -1220,7 +1225,8 @@ impl MediaSource for HostMediaSource {
                     source.stream_cancel.clone(),
                 )
                 .await?;
-                upstream = Some(Box::pin(response.bytes_stream()) as Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>);
+                upstream = Some(Box::pin(response.bytes_stream())
+                    as Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>);
             }
 
             let state = NativeMediaStreamState {
@@ -1259,10 +1265,13 @@ impl MediaSource for HostMediaSource {
                                 Some(Ok(bytes)) if bytes.is_empty() => continue,
                                 Some(Ok(_)) => {
                                     state.done = true;
-                                    return Some((Err(io::Error::new(
-                                        io::ErrorKind::InvalidData,
-                                        "upstream media stream exceeded requested range",
-                                    )), state));
+                                    return Some((
+                                        Err(io::Error::new(
+                                            io::ErrorKind::InvalidData,
+                                            "upstream media stream exceeded requested range",
+                                        )),
+                                        state,
+                                    ));
                                 }
                             }
                         }
@@ -1274,10 +1283,13 @@ impl MediaSource for HostMediaSource {
                         };
                         let Some(next) = next else {
                             state.done = true;
-                            return Some((Err(io::Error::new(
-                                io::ErrorKind::UnexpectedEof,
-                                "upstream media stream ended before requested range completed",
-                            )), state));
+                            return Some((
+                                Err(io::Error::new(
+                                    io::ErrorKind::UnexpectedEof,
+                                    "upstream media stream ended before requested range completed",
+                                )),
+                                state,
+                            ));
                         };
                         let mut bytes = match next {
                             Ok(bytes) => bytes,
@@ -1291,10 +1303,13 @@ impl MediaSource for HostMediaSource {
                         }
                         if bytes.len() as u64 > state.remaining {
                             state.done = true;
-                            return Some((Err(io::Error::new(
-                                io::ErrorKind::InvalidData,
-                                "upstream media stream exceeded requested range",
-                            )), state));
+                            return Some((
+                                Err(io::Error::new(
+                                    io::ErrorKind::InvalidData,
+                                    "upstream media stream exceeded requested range",
+                                )),
+                                state,
+                            ));
                         }
                         state.remaining -= bytes.len() as u64;
                         if !from_cache {

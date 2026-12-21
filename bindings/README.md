@@ -1,99 +1,35 @@
-# Mobile bindings (M7)
+# Mobile bindings (ABI v2)
 
-The Android AAR and iOS 15 XCFramework wrap the same versioned C ABI. The plain
-constructor remains available for local profile/config inspection; network-backed
-operations require a host HTTP exchange adapter. Signing and registration/heartbeat
-encoding use built-in Rust V103 implementations unless a host override is supplied.
-Core does not fabricate catalog, device, or playback success.
+The Android AAR and iOS 15 XCFramework wrap the same versioned C ABI. ABI v2 owns
+ordinary HTTP networking in Rust through Tokio/Reqwest; applications no longer
+need to provide an HTTP exchange callback. Signing and registration/heartbeat
+encoding use the built-in Rust V103 implementations. The optional `configJSON`
+constructor argument controls bounded networking and runtime settings.
 
-## Host adapter contract
+Supported `configJSON` fields are `max_concurrent_operations`,
+`max_concurrent_requests`, `connect_timeout_ms`, `request_timeout_ms`, and
+`proxy_url`. Omitted fields use defaults. A supplied proxy URL configures the
+native Reqwest clients; without one, the clients do not inherit desktop
+`HTTP_PROXY` environment variables. `SetOperationTimeoutMillis` updates the
+live Core HTTP timeout, while `ResetNetworkPool` rebuilds both API and media
+connection pools after a network-interface change.
 
-BxgHostCallbacks ABI version 1 carries five callback slots: exchange is required;
-sign and registration_encode are optional overrides for the built-in Rust V103
-signing backend and registration/heartbeat encoder. cancel_all and close are
-lifecycle notifications. Each JSON callback receives UTF-8 JSON bytes plus
-bounded input/output lengths and returns a status code: 0 success, 1 unavailable,
-2 timeout, 3 canceled, 4 size limit or 5 redirect rejected; other nonzero values
-indicate transport/signing failure. Callback output is JSON, not a final catalog or
-playback result.
+The loopback-only Hyper media proxy keeps HTTP/1.1 connections alive and streams
+native Reqwest response chunks directly to the player. Its media client disables
+transparent decompression so upstream Range offsets remain byte-exact. When a
+response body is dropped (for example, a player seek or connection close), the
+request operation is cancelled and its runtime lease is released. Callback
+transport code remains compatibility/test scaffolding, not the normal ABI v2
+network path.
 
-The exchange callback accepts a low-level request object emitted by Core
-(method, URL, headers, base64 request body, timeout and redirect/resource limits)
-and returns the response status, final URL, headers and base64 response body. The
-sign callback receives the typed signing-family/input object and returns the URL
-and headers required by that request. The registration callback handles the Core
-registration/heartbeat envelope-encoding requests. See crates/core-ffi/src/host.rs
-for the exact serialized fields and validation limits; do not infer fields from this
-overview or replace these callbacks with mock success.
-
-Callback implementations must be thread-safe: Core may invoke request callbacks
-concurrently from native operation threads. Inputs/outputs are size-limited and
-redirect limits are enforced by Core. The lifecycle notifications `cancel_all`
-and `close` run asynchronously on a dedicated native worker, not inline on the
-Close caller; Core-owned operation and prefetch cancellation is signaled before
-`cancel_all` is queued. The worker processes lifecycle notifications in order,
-and invokes `close` exactly once after all already-admitted request callbacks and
-earlier lifecycle notifications finish.
-
-Close uses one shared grace deadline for admitted C-ABI calls, runtime operations
-and host lifecycle notifications. If a callback is still running when that
-deadline expires, Close returns `close_timeout`; the callback may finish later.
-Core retains the opaque host context until the `close` callback itself returns,
-including when Close already returned a timeout. When the callback table has the
-correct ABI version and size, ownership of its context transfers to Core for the
-create attempt; Core invokes `close` exactly once if construction fails or when
-the client closes. A structurally invalid callback table is not accepted and
-remains the caller's responsibility.
-
-Device lifecycle transitions are non-reentrant per client. If a host callback
-synchronously re-enters the same client with an operation that needs registration,
-activation, reset or profile replacement, Core rejects that nested transition
-immediately with `concurrency_limit`; it does not wait on the in-progress
-transition mutex. The host must handle this bounded rejection rather than
-synchronously waiting for the nested operation to succeed.
-
-## Kotlin
-
-Implement BeixiaoguoHostCallbacks with the application's authorized HTTP exchange
-transport. Supply sign and registration-envelope encoding closures only when the app
-needs to override the built-in Rust V103 implementations, then pass the adapter:
-
-    val client = BeixiaoguoClient.newClient(
-        deviceJSON = deviceJson,
-        profileJSON = profileJson,
-        hostCallbacks = hostAdapter
-    )
-
-The Kotlin adapter methods can be reached from native worker threads, so they must
-not depend on UI-thread-only state. Exceptions are returned to Core as a transport
-or signing failure; do not return a success-shaped response after an adapter error.
-
-## Swift
-
-Pass a BeixiaoguoHostCallbacks value when constructing the client:
-
-    let client = try BeixiaoguoClient(
-        deviceJSON: deviceJson,
-        profileJSON: profileJson,
-        hostCallbacks: BeixiaoguoHostCallbacks(
-            exchange: { requestJSON in try transport.exchange(requestJSON) },
-            sign: { signingJSON in try signer.sign(signingJSON) },
-            registrationEncode: { valueJSON in try registrationEncoder.encode(valueJSON) }
-        )
-    )
-
-The closures may be called concurrently and must preserve the callback JSON contract.
-The adapter is owned by the client until Core invokes its close closure.
-Independent callers that need registration/activation/revalidation are serialized
-and reuse a completed lifecycle result; synchronous same-client re-entry from a
-host callback returns `concurrency_limit` rather than deadlocking. As in Kotlin,
-the host callback implementations must come from the application's authorized
-implementation—not from copied Go implementation code or production credentials
-embedded in this SDK.
+Both bindings expose `cancelPlayback()` and `resetNetworkPool()`. The former
+cancels active playback resolution without aborting unrelated catalog requests;
+the latter rebuilds native HTTP pools. Core reports explicit errors rather than
+fabricating catalog or playback success.
 
 ## Protected MP4 playback proxy (PR #13 integration)
 
-When the native host opts into the media proxy, Core returns a loopback-only URL and capability to its native caller. The proxy performs bounded upstream Range reads and streams the selected protected source through the Rust CENC reader; media bytes are not persisted to disk. The per-URL AES-128 key cache is bounded to 32 entries, uses zeroizing key storage and is cleared on client shutdown. Key material is not returned through ordinary JSON/FFI data.
+When the native host opts into the media proxy, Core returns a loopback-only URL and capability to its native caller. The proxy uses a single native asynchronous upstream body stream per playback Range (apart from bounded metadata/index probes), applies the length-preserving CENC transform as chunks arrive, and does not persist media bytes to disk. The per-URL AES-128 key cache is bounded to 128 entries, uses zeroizing key storage and is cleared on client shutdown. Key material is not returned through ordinary JSON/FFI data.
 
 The supported decryption scope is ISO CENC AES-CTR `cenc` for implemented classic MP4 and fragmented MP4 layouts, including supported `senc` or paired CENC `saiz/saio` auxiliary metadata. `cbcs/cens`, `seig` overrides, constant-IV and unsupported layouts are not claimed; they fail closed. CI uses synthetic samples and emulator/simulator smoke tests. It does not establish playback of a real protected service sample or audiovisual/performance acceptance on a physical phone.
 

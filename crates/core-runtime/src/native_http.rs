@@ -388,4 +388,47 @@ mod tests {
         );
         assert!(result.is_err());
     }
+    #[test]
+    fn native_http_round_trip_is_safe_inside_current_thread_runtime() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 4096];
+            let _ = stream.read(&mut request).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\nConnection: close\\r\\n\\r\\nok")
+                .unwrap();
+        });
+
+        let transport = NativeHttpTransport::new(NativeHttpConfig::default()).unwrap();
+        let request = HttpRequest {
+            method: "GET".to_owned(),
+            url: format!("http://{address}/current-thread"),
+            headers: Vec::new(),
+            body: None,
+            signed: false,
+        };
+        let current_thread = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let response = current_thread.block_on(async {
+            transport.round_trip(
+                &request,
+                &CancellationToken::default(),
+                Instant::now() + Duration::from_secs(3),
+                TransportLimits::default(),
+            )
+        });
+        assert_eq!(response.unwrap().body, b"ok");
+        server.join().unwrap();
+
+        let _api_client = transport.client().unwrap();
+        let _media_client = transport.media_client().unwrap();
+        transport.reset_pool().unwrap();
+        let _media_client_after_reset = transport.media_client().unwrap();
+        transport.close();
+    }
+
 }

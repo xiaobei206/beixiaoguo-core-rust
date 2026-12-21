@@ -1076,4 +1076,20 @@ mod tests {
         assert_eq!(fake.0.load(Ordering::Acquire), 0);
         Ok(())
     }
+    #[test]
+    fn request_timeout_can_be_increased_after_client_creation() -> Result<(), Box<dyn std::error::Error>> {
+        let fake = Arc::new(Fake(
+            AtomicUsize::new(0),
+            response("https://api.example.invalid/v1"),
+        ));
+        let client = HttpClient::new(Arc::clone(&fake), TransportLimits::default())?;
+        assert_eq!(
+            client.limits().request_timeout_ms,
+            TransportLimits::default().request_timeout_ms
+        );
+        client.set_request_timeout_ms(60_000)?;
+        assert_eq!(client.limits().request_timeout_ms, 60_000);
+        Ok(())
+    }
+
 }
