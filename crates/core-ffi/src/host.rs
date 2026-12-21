@@ -623,7 +623,17 @@ impl RoundTripper for CallbackRoundTripper {
             return Err(CoreError::new(ErrorCode::Canceled, "host.exchange.closed"));
         }
         if let Some(native) = &self.native {
-            return native.round_trip(request, cancellation, deadline, limits);
+            let configured_timeout =
+                Duration::from_millis(self.timeout_ms.load(Ordering::Acquire));
+            let configured_deadline = Instant::now()
+                .checked_add(configured_timeout)
+                .unwrap_or(deadline);
+            return native.round_trip(
+                request,
+                cancellation,
+                deadline.min(configured_deadline),
+                limits,
+            );
         }
         let host = self
             .host

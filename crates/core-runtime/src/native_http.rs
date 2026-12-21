@@ -108,7 +108,7 @@ impl NativeHttpTransport {
     }
 }
 
-fn shared_runtime() -> Result<Arc<TokioRuntime>, CoreError> {
+pub fn shared_runtime() -> Result<Arc<tokio::runtime::Runtime>, CoreError> {
     if let Some(runtime) = SHARED_RUNTIME.get() {
         return Ok(Arc::clone(runtime));
     }
@@ -271,9 +271,7 @@ impl ManagedRoundTripper for NativeHttpTransport {
 }
 
 async fn wait_cancelled(token: &CancellationToken) {
-    while !token.is_cancelled() {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    token.cancelled().await;
 }
 
 fn map_reqwest_error(error: reqwest::Error) -> CoreError {

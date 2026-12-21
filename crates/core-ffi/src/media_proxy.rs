@@ -6,7 +6,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -190,7 +190,7 @@ struct CencKeyEntry {
 struct ProxySession {
     local_address: SocketAddr,
     capability: String,
-    stop: Arc<AtomicBool>,
+    stop: tokio::sync::oneshot::Sender<()>,
     runtime: Runtime,
     worker: Option<JoinHandle<Result<(), RpcError>>>,
 }
@@ -321,7 +321,7 @@ impl MediaProxyManager {
             }
         }
         if let Some(stale) = state.take() {
-            stale.stop.store(true, Ordering::Release);
+            let _ = stale.stop.send(());
             stale.runtime.cancel_all();
             if let Some(worker) = stale.worker {
                 let _ = worker.join();
@@ -344,16 +344,17 @@ impl MediaProxyManager {
             ..RuntimeLimits::default()
         };
         let runtime = Runtime::new(runtime_limits, 8).map_err(|_| MediaProxyError::Startup)?;
-        let stop = Arc::new(AtomicBool::new(false));
+        let (stop, stop_receiver) = tokio::sync::oneshot::channel();
         let worker_server = Arc::clone(&server);
         let worker_runtime = runtime.clone();
-        let worker_stop = Arc::clone(&stop);
         let source: Arc<dyn MediaSource> = Arc::new(MultiStreamMediaSource {
             registry: Arc::clone(&self.registry),
         });
         let worker = thread::Builder::new()
             .name("bxg-media-proxy".to_owned())
-            .spawn(move || worker_server.serve_until_hyper(worker_runtime, source, &worker_stop))
+            .spawn(move || {
+                worker_server.serve_until_hyper(worker_runtime, source, stop_receiver)
+            })
             .map_err(|_| MediaProxyError::Startup)?;
         *state = Some(ProxySession {
             local_address,
@@ -597,12 +598,10 @@ impl MediaProxyManager {
         let Some(session) = session else {
             return had_streams;
         };
-        session.stop.store(true, Ordering::Release);
+        let _ = session.stop.send(());
         session.runtime.cancel_all();
         if let Some(worker) = session.worker {
-            if worker.is_finished() {
-                let _ = worker.join();
-            }
+            let _ = worker.join();
         }
         true
     }
@@ -659,7 +658,7 @@ impl MediaProxyManager {
             .is_some_and(JoinHandle::is_finished);
         if finished {
             if let Some(session) = state.take() {
-                session.stop.store(true, Ordering::Release);
+                let _ = session.stop.send(());
                 session.runtime.cancel_all();
                 if let Some(worker) = session.worker {
                     let _ = worker.join();

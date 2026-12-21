@@ -57,16 +57,46 @@ impl Default for TransportLimits {
     }
 }
 
-#[derive(Clone, Default)]
-pub struct CancellationToken(Arc<AtomicBool>);
+#[derive(Clone)]
+pub struct CancellationToken(Arc<CancellationState>);
+
+struct CancellationState {
+    cancelled: AtomicBool,
+    signal: tokio::sync::watch::Sender<bool>,
+}
+
+impl Default for CancellationToken {
+    fn default() -> Self {
+        let (signal, _receiver) = tokio::sync::watch::channel(false);
+        Self(Arc::new(CancellationState {
+            cancelled: AtomicBool::new(false),
+            signal,
+        }))
+    }
+}
 
 impl CancellationToken {
     pub fn cancel(&self) {
-        self.0.store(true, Ordering::Release);
+        if !self.0.cancelled.swap(true, Ordering::AcqRel) {
+            self.0.signal.send_replace(true);
+        }
     }
 
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.0.cancelled.load(Ordering::Acquire)
+    }
+
+    /// Waits for cancellation without timer polling.
+    pub async fn cancelled(&self) {
+        let mut receiver = self.0.signal.subscribe();
+        if *receiver.borrow() {
+            return;
+        }
+        while receiver.changed().await.is_ok() {
+            if *receiver.borrow() {
+                return;
+            }
+        }
     }
 }
 
