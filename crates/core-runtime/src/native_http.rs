@@ -1,8 +1,7 @@
-//! Native Tokio + Reqwest transport for synchronous Core HTTP exchanges.
+//! Native Tokio + Reqwest transport for API exchanges and async media streams.
 //!
-//! This adapter removes the production dependency on platform HTTP callbacks for
-//! ordinary API exchanges. It intentionally preserves the existing synchronous
-//! RoundTripper contract; media streaming will use a separate async body pipeline.
+//! API requests retain the synchronous RoundTripper contract. Media playback uses
+//! a separate client with transparent decompression disabled and no whole-body timeout.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
@@ -44,6 +43,7 @@ pub struct NativeHttpTransport {
     runtime: Arc<TokioRuntime>,
     config: NativeHttpConfig,
     client: RwLock<reqwest::Client>,
+    media_client: RwLock<reqwest::Client>,
     closed: AtomicBool,
     close_token: CancellationToken,
 }
@@ -51,11 +51,13 @@ pub struct NativeHttpTransport {
 impl NativeHttpTransport {
     pub fn new(config: NativeHttpConfig) -> Result<Self, CoreError> {
         let runtime = shared_runtime()?;
-        let client = build_reqwest_client(&config)?;
+        let client = build_reqwest_client(&config, true)?;
+        let media_client = build_reqwest_client(&config, false)?;
         Ok(Self {
             runtime,
             config,
             client: RwLock::new(client),
+            media_client: RwLock::new(media_client),
             closed: AtomicBool::new(false),
             close_token: CancellationToken::default(),
         })
@@ -72,22 +74,42 @@ impl NativeHttpTransport {
         Ok(guard.clone())
     }
 
-    /// Rebuild the client so subsequent requests use a fresh connection pool.
-    /// Requests already in flight are cooperatively cancelled only by their own
-    /// operation token or by closing this transport.
+    /// Media client for byte-exact range streaming (no transparent decompression).
+    pub fn media_client(&self) -> Result<reqwest::Client, CoreError> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(CoreError::new(ErrorCode::Canceled, "native_http.closed"));
+        }
+        let guard = match self.media_client.read() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        Ok(guard.clone())
+    }
+
+    pub fn close_token(&self) -> CancellationToken {
+        self.close_token.clone()
+    }
+
+    /// Rebuild both pools so subsequent API and media requests use fresh connections.
     pub fn reset_pool(&self) -> Result<(), CoreError> {
         if self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, "native_http.closed"));
         }
-        let fresh = build_reqwest_client(&self.config)?;
-        let mut guard = match self.client.write() {
+        let fresh_api = build_reqwest_client(&self.config, true)?;
+        let fresh_media = build_reqwest_client(&self.config, false)?;
+        let mut api_guard = match self.client.write() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let mut media_guard = match self.media_client.write() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
         if self.closed.load(Ordering::Acquire) {
             return Err(CoreError::new(ErrorCode::Canceled, "native_http.closed"));
         }
-        *guard = fresh;
+        *api_guard = fresh_api;
+        *media_guard = fresh_media;
         Ok(())
     }
 
@@ -95,15 +117,27 @@ impl NativeHttpTransport {
         self.closed.load(Ordering::Acquire)
     }
 
-    fn run_sync<F>(&self, future: F) -> F::Output
+    fn run_sync<F>(&self, future: F) -> Result<F::Output, CoreError>
     where
-        F: std::future::Future + Send,
-        F::Output: Send,
+        F: std::future::Future + Send + 'static,
+        F::Output: Send + 'static,
     {
-        if tokio::runtime::Handle::try_current().is_ok() {
-            tokio::task::block_in_place(|| self.runtime.block_on(future))
-        } else {
-            self.runtime.block_on(future)
+        match tokio::runtime::Handle::try_current() {
+            Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+                Ok(tokio::task::block_in_place(|| self.runtime.block_on(future)))
+            }
+            Ok(_) => {
+                // A CurrentThread host cannot call block_in_place. Drive the future on
+                // the shared runtime and wait for its result without panicking.
+                let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+                self.runtime.spawn(async move {
+                    let _ = sender.send(future.await);
+                });
+                receiver.recv().map_err(|_| {
+                    CoreError::new(ErrorCode::Canceled, "native_http.runtime_stopped")
+                })
+            }
+            Err(_) => Ok(self.runtime.block_on(future)),
         }
     }
 }
@@ -131,7 +165,10 @@ pub fn shared_runtime() -> Result<Arc<tokio::runtime::Runtime>, CoreError> {
     }
 }
 
-fn build_reqwest_client(config: &NativeHttpConfig) -> Result<reqwest::Client, CoreError> {
+fn build_reqwest_client(
+    config: &NativeHttpConfig,
+    auto_decompress: bool,
+) -> Result<reqwest::Client, CoreError> {
     let mut builder = reqwest::Client::builder()
         .redirect(Policy::none())
         .connect_timeout(config.connect_timeout)
@@ -140,8 +177,8 @@ fn build_reqwest_client(config: &NativeHttpConfig) -> Result<reqwest::Client, Co
         .tcp_nodelay(true)
         .tcp_keepalive(config.tcp_keepalive)
         .http2_adaptive_window(true)
-        .gzip(true)
-        .brotli(true);
+        .gzip(auto_decompress)
+        .brotli(auto_decompress);
 
     if let Some(proxy_url) = config
         .proxy_url
@@ -259,7 +296,7 @@ impl RoundTripper for NativeHttpTransport {
                 headers: response_headers,
                 body,
             })
-        })
+        })?
     }
 }
 

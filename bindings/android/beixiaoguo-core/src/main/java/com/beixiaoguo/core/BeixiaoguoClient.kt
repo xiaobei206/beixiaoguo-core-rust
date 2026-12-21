@@ -76,6 +76,12 @@ class BeixiaoguoClient internal constructor(
     }
 
     private fun call(operation: String, vararg values: Pair<String, Any?>): String {
+        val args = JSONObject()
+        values.forEach { (key, value) -> args.put(key, value ?: JSONObject.NULL) }
+        return callEncoded(operation, args.toString())
+    }
+
+    private fun callEncoded(operation: String, encodedArgs: String): String {
         val activeHandle = stateLock.run {
             lock()
             try {
@@ -89,9 +95,7 @@ class BeixiaoguoClient internal constructor(
             }
         }
         try {
-            val args = JSONObject()
-            values.forEach { (key, value) -> args.put(key, value ?: JSONObject.NULL) }
-            return unwrapEnvelope(bridge.call(activeHandle, operation, args.toString()))
+            return unwrapEnvelope(bridge.call(activeHandle, operation, encodedArgs))
         } finally {
             stateLock.lock()
             try {
@@ -104,18 +108,12 @@ class BeixiaoguoClient internal constructor(
     }
 
     private fun callRaw(operation: String, argumentsJSON: String): String {
-        val parsed = try {
+        try {
             JSONObject(argumentsJSON)
         } catch (_: Exception) {
             throw CoreException("invalid_argument", "Operation arguments must be a valid JSON object.")
         }
-        val values = mutableListOf<Pair<String, Any?>>()
-        val keys = parsed.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            values.add(key to parsed.get(key))
-        }
-        return call(operation, *values.toTypedArray())
+        return callEncoded(operation, argumentsJSON)
     }
 
     fun planDualSourceSearch(requestJSON: String): String =

@@ -3,7 +3,7 @@
 
 use std::sync::{
     Arc,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
 };
 use std::time::{Duration, Instant};
 
@@ -154,6 +154,7 @@ pub trait RoundTripper: Send + Sync {
 pub struct HttpClient<T: RoundTripper> {
     transport: Arc<T>,
     limits: TransportLimits,
+    request_timeout_ms: AtomicU64,
     active: AtomicUsize,
 }
 
@@ -171,12 +172,24 @@ impl<T: RoundTripper> HttpClient<T> {
         Ok(Self {
             transport,
             limits,
+            request_timeout_ms: AtomicU64::new(limits.request_timeout_ms),
             active: AtomicUsize::new(0),
         })
     }
 
     pub fn limits(&self) -> TransportLimits {
-        self.limits
+        TransportLimits {
+            request_timeout_ms: self.request_timeout_ms.load(Ordering::Acquire),
+            ..self.limits
+        }
+    }
+
+    pub fn set_request_timeout_ms(&self, timeout_ms: u64) -> Result<(), CoreError> {
+        if timeout_ms == 0 {
+            return Err(CoreError::new(ErrorCode::InvalidArgument, "transport.timeout"));
+        }
+        self.request_timeout_ms.store(timeout_ms, Ordering::Release);
+        Ok(())
     }
 
     pub fn execute(
@@ -201,8 +214,9 @@ impl<T: RoundTripper> HttpClient<T> {
             ));
         }
 
+        let effective_limits = self.limits();
         let deadline = Instant::now()
-            .checked_add(Duration::from_millis(self.limits.request_timeout_ms))
+            .checked_add(Duration::from_millis(effective_limits.request_timeout_ms))
             .ok_or_else(|| CoreError::new(ErrorCode::Timeout, "transport.deadline"))?;
         let mut current = request.clone();
         let mut redirects = 0usize;
@@ -228,7 +242,7 @@ impl<T: RoundTripper> HttpClient<T> {
                 let _slot = InFlight(&self.active);
                 budget.consume()?;
                 self.transport
-                    .round_trip(&current, cancel, deadline, self.limits)?
+                    .round_trip(&current, cancel, deadline, effective_limits)?
             };
 
             if cancel.is_cancelled() {

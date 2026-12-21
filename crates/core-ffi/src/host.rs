@@ -423,6 +423,12 @@ impl CallbackRoundTripper {
             None => Ok(()),
         }
     }
+
+    pub(crate) fn native_transport(
+        &self,
+    ) -> Option<&Arc<core_runtime::native_http::NativeHttpTransport>> {
+        self.native.as_ref()
+    }
 }
 
 #[derive(Serialize)]

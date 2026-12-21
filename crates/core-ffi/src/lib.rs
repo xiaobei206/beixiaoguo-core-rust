@@ -390,6 +390,9 @@ impl Client {
                             "Operation timeout must be between 1000 and 300000 milliseconds.",
                         )
                     })?;
+                self.runtime
+                    .set_request_timeout_ms(value as u64)
+                    .map_err(api_error_from_core)?;
                 self.timeout_ms.store(value as u64, Ordering::Release);
                 Ok(Value::String(String::new()))
             }
@@ -528,11 +531,7 @@ impl Client {
             }
             _ if PUBLIC_OPERATIONS.contains(&operation) => Err(ApiError::new(
                 "capability_unavailable",
-                if self.host.is_some() {
-                    "The public operation has no registered implementation in this Core build."
-                } else {
-                    "This operation requires a host HTTP/signing adapter; use the callback-enabled client constructor."
-                },
+                "The public operation has no registered implementation in this Core build.",
             )),
             _ => Err(ApiError::new(
                 "unknown_operation",

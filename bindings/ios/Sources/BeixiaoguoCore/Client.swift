@@ -148,6 +148,7 @@ public final class BeixiaoguoClient {
             )
         }
         guard let value = envelope["result"] else { return "" }
+        if value is NSNull { return "" }
         if let value = value as? String { return value }
         let result = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys])
         return String(data: result, encoding: .utf8) ?? ""
@@ -176,22 +177,7 @@ public final class BeixiaoguoClient {
         }
 
         let raw = try bridge.call(handle: activeHandle, operation: operation, argumentsJSON: argumentsJSON)
-        guard let data = raw.data(using: .utf8),
-              let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let ok = envelope["ok"] as? Bool else {
-            throw BeixiaoguoCoreError(code: "invalid_response", message: "Core returned a malformed response envelope.")
-        }
-        if !ok {
-            let error = envelope["error"] as? [String: Any]
-            throw BeixiaoguoCoreError(
-                code: error?["code"] as? String ?? "unknown_error",
-                message: error?["message"] as? String ?? "Core call failed."
-            )
-        }
-        guard let value = envelope["result"] else { return "" }
-        if let value = value as? String { return value }
-        let result = try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys])
-        return String(data: result, encoding: .utf8) ?? ""
+        return try Self.unwrapEnvelope(raw)
     }
 
     private func callRaw(_ operation: String, argumentsJSON: String) throws -> String {

@@ -1782,6 +1782,11 @@ impl<T: ManagedRoundTripper> CoreRuntime<T> {
         self.resolved_config
     }
 
+    /// Updates the live HTTP timeout without reconstructing the runtime.
+    pub fn set_request_timeout_ms(&self, timeout_ms: u64) -> Result<(), CoreError> {
+        self.http.set_request_timeout_ms(timeout_ms)
+    }
+
     pub fn begin_operation(&self) -> Result<CoreOperation<'_, T>, CoreError> {
         let lease = self
             .runtime
