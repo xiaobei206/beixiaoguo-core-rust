@@ -23,7 +23,7 @@ use http_body_util::{BodyExt, Full, Limited, StreamBody};
 use hyper::body::{Frame, Incoming};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
@@ -97,6 +97,7 @@ impl RpcServer {
                                     }
                                 });
                                 if let Err(error) = http1::Builder::new()
+                                    .timer(TokioTimer::new())
                                     .keep_alive(true)
                                     .header_read_timeout(Duration::from_secs(15))
                                     .serve_connection(TokioIo::new(socket), service)
