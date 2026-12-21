@@ -1261,11 +1261,13 @@ impl MediaSource for HostMediaSource {
                                 }
                                 Some(Err(error)) => {
                                     state.done = true;
+                                    drop(state.upstream.take());
                                     return Some((Err(error), state));
                                 }
                                 Some(Ok(bytes)) if bytes.is_empty() => continue,
                                 Some(Ok(_)) => {
                                     state.done = true;
+                                    drop(state.upstream.take());
                                     return Some((
                                         Err(io::Error::new(
                                             io::ErrorKind::InvalidData,
@@ -1284,6 +1286,7 @@ impl MediaSource for HostMediaSource {
                         };
                         let Some(next) = next else {
                             state.done = true;
+                            drop(state.upstream.take());
                             return Some((
                                 Err(io::Error::new(
                                     io::ErrorKind::UnexpectedEof,
@@ -1296,6 +1299,7 @@ impl MediaSource for HostMediaSource {
                             Ok(bytes) => bytes,
                             Err(error) => {
                                 state.done = true;
+                                drop(state.upstream.take());
                                 return Some((Err(error), state));
                             }
                         };
@@ -1304,6 +1308,7 @@ impl MediaSource for HostMediaSource {
                         }
                         if bytes.len() as u64 > state.remaining {
                             state.done = true;
+                            drop(state.upstream.take());
                             return Some((
                                 Err(io::Error::new(
                                     io::ErrorKind::InvalidData,
@@ -1322,6 +1327,7 @@ impl MediaSource for HostMediaSource {
                             let mut writable = bytes.to_vec();
                             if let Err(error) = transform.transform_chunk(&mut writable) {
                                 state.done = true;
+                                drop(state.upstream.take());
                                 return Some((Err(error), state));
                             }
                             bytes = Bytes::from(writable);
