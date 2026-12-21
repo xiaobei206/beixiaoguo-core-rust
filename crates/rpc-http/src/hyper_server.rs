@@ -10,12 +10,13 @@ use std::convert::Infallible;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
-use core_runtime::{OperationContext, PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError};
-use http::header::{CONNECTION, CONTENT_LENGTH, CONTENT_TYPE};
+use core_runtime::{
+    OperationContext, OperationLease, PrefetchEnqueue, PrefetchRequest, Runtime, RuntimeError,
+};
+use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, Request, Response, StatusCode};
 use http_body_util::combinators::UnsyncBoxBody;
 use http_body_util::{BodyExt, Full, Limited, StreamBody};
@@ -40,18 +41,13 @@ impl RpcServer {
         &self,
         runtime: Runtime,
         media_source: Arc<dyn MediaSource>,
-        stop: &AtomicBool,
+        mut stop: tokio::sync::oneshot::Receiver<()>,
     ) -> Result<(), RpcError> {
         let standard_listener = self.listener.try_clone()?;
         standard_listener.set_nonblocking(true)?;
         let bind_address = standard_listener.local_addr()?;
-        let worker_count = self.options.worker_count.clamp(2, 4);
-        let tokio_runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(worker_count)
-            .enable_all()
-            .thread_name("bxg-hyper")
-            .build()
-            .map_err(RpcError::Io)?;
+        let tokio_runtime = core_runtime::native_http::shared_runtime()
+            .map_err(|_| RpcError::Io(io::Error::other("shared Tokio runtime unavailable")))?;
         let options = self.options.clone();
         let capability = self.capability;
 
@@ -59,59 +55,50 @@ impl RpcServer {
             let listener = tokio::net::TcpListener::from_std(standard_listener)
                 .map_err(RpcError::Io)?;
             let mut connections = JoinSet::new();
-            let mut stop_tick = tokio::time::interval(Duration::from_millis(20));
             let mut accept_error = None;
             loop {
                 tokio::select! {
+                    _ = &mut stop => {
+                        break;
+                    }
                     accepted = listener.accept() => match accepted {
                         Ok((socket, _peer)) => {
-                            let lease = match runtime.begin_operation() {
-                                Ok(lease) => lease,
-                                Err(_) => {
-                                    connections.spawn(async move {
-                                        let service = service_fn(|_request: Request<Incoming>| async {
-                                            Ok::<_, Infallible>(error_response(
-                                                StatusCode::SERVICE_UNAVAILABLE,
-                                                "runtime_unavailable",
-                                                false,
-                                                &[],
-                                            ))
-                                        });
-                                        let _ = http1::Builder::new()
-                                            .keep_alive(false)
-                                            .serve_connection(TokioIo::new(socket), service)
-                                            .await;
-                                    });
-                                    continue;
-                                }
-                            };
-                            let context = lease.context();
                             let source = Arc::clone(&media_source);
                             let connection_runtime = runtime.clone();
                             let connection_options = options.clone();
                             connections.spawn(async move {
-                                let _lease = lease;
                                 let service = service_fn(move |request| {
-                                    let context = context.clone();
                                     let source = Arc::clone(&source);
                                     let runtime = connection_runtime.clone();
                                     let options = connection_options.clone();
                                     async move {
-                                        Ok::<_, Infallible>(
-                                            handle_request(
-                                                request,
-                                                context,
-                                                source,
-                                                runtime,
-                                                options,
-                                                capability,
-                                                bind_address,
-                                            ).await
+                                        let lease = match runtime.begin_operation() {
+                                            Ok(lease) => lease,
+                                            Err(_) => {
+                                                return Ok::<_, Infallible>(error_response(
+                                                    StatusCode::SERVICE_UNAVAILABLE,
+                                                    "runtime_unavailable",
+                                                    request.method() == Method::HEAD,
+                                                    &[],
+                                                ));
+                                            }
+                                        };
+                                        let response = handle_request(
+                                            request,
+                                            lease,
+                                            source,
+                                            runtime,
+                                            options,
+                                            capability,
+                                            bind_address,
                                         )
+                                        .await;
+                                        Ok::<_, Infallible>(response)
                                     }
                                 });
                                 let _ = http1::Builder::new()
                                     .keep_alive(true)
+                                    .header_read_timeout(Duration::from_secs(15))
                                     .serve_connection(TokioIo::new(socket), service)
                                     .await;
                             });
@@ -119,11 +106,6 @@ impl RpcServer {
                         Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                         Err(error) => {
                             accept_error = Some(error);
-                            break;
-                        }
-                    },
-                    _ = stop_tick.tick() => {
-                        if stop.load(Ordering::Acquire) {
                             break;
                         }
                     },
@@ -145,13 +127,14 @@ impl RpcServer {
 
 async fn handle_request(
     request: Request<Incoming>,
-    context: OperationContext,
+    lease: OperationLease,
     source: Arc<dyn MediaSource>,
     runtime: Runtime,
     options: RpcServerOptions,
     capability: [u8; 32],
     bind_address: SocketAddr,
-) -> Response<ResponseBody> {
+)-> Response<ResponseBody> {
+    let context = lease.context();
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
     if request.uri().query().is_some()
@@ -267,6 +250,7 @@ async fn handle_request(
             media_id.to_owned(),
             headers,
             context,
+            lease,
             source,
             options,
         )
@@ -282,13 +266,28 @@ async fn handle_request(
 }
 
 fn collect_headers(headers: &HeaderMap<HeaderValue>) -> Result<HashMap<String, String>, ()> {
+    const SINGLE_VALUE_HEADERS: &[&str] = &[
+        "host",
+        "origin",
+        "range",
+        "content-length",
+        "transfer-encoding",
+        "x-bxg-capability",
+    ];
     let mut result = HashMap::with_capacity(headers.len());
     for (name, value) in headers.iter() {
         let value = value.to_str().map_err(|_| ())?;
         let key = name.as_str().to_ascii_lowercase();
-        if result.insert(key, value.to_owned()).is_some() {
-            return Err(());
+        if result.contains_key(&key) {
+            if SINGLE_VALUE_HEADERS.contains(&key.as_str()) {
+                return Err(());
+            }
+            // These non-security-critical headers are not used by routing or
+            // protocol validation. Ignore duplicate values rather than rejecting
+            // otherwise valid requests from pooled media clients.
+            continue;
         }
+        result.insert(key, value.to_owned());
     }
     Ok(result)
 }
@@ -317,6 +316,7 @@ async fn serve_media(
     media_id: String,
     headers: HashMap<String, String>,
     context: OperationContext,
+    lease: OperationLease,
     source: Arc<dyn MediaSource>,
     options: RpcServerOptions,
 ) -> Response<ResponseBody> {
@@ -420,6 +420,7 @@ async fn serve_media(
     let chunk_bytes = options.io_chunk_bytes.clamp(1, 256 * 1024);
     let body_context = context;
     tokio::task::spawn_blocking(move || {
+        let _operation_lease = lease;
         let mut reader = reader;
         let mut remaining = content_length;
         let mut buffer = vec![0_u8; chunk_bytes];
@@ -625,9 +626,6 @@ fn response_with_body(
     if let Ok(value) = HeaderValue::from_str(&content_length.to_string()) {
         response.headers_mut().insert(CONTENT_LENGTH, value);
     }
-    response
-        .headers_mut()
-        .insert(CONNECTION, HeaderValue::from_static("keep-alive"));
     for (name, value) in extra {
         if let (Ok(name), Ok(value)) = (
             HeaderName::from_bytes(name.as_bytes()),
@@ -645,7 +643,6 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Cursor, Read, Write};
     use std::net::TcpStream;
-    use std::sync::atomic::AtomicBool;
     use std::thread;
 
     struct SmallSource;
@@ -705,6 +702,20 @@ mod tests {
         }
     }
 
+ 
+    #[test]
+    fn duplicate_non_security_headers_are_tolerated_but_single_value_headers_are_rejected() {
+        let mut headers = HeaderMap::new();
+        headers.append("accept", HeaderValue::from_static("video/*"));
+        headers.append("accept", HeaderValue::from_static("*/*"));
+        assert!(collect_headers(&headers).is_ok());
+
+        let mut conflicting_range = HeaderMap::new();
+        conflicting_range.append("range", HeaderValue::from_static("bytes=0-9"));
+        conflicting_range.append("range", HeaderValue::from_static("bytes=10-19"));
+        assert!(collect_headers(&conflicting_range).is_err());
+    }
+
     #[test]
     fn hyper_reuses_keep_alive_connection_for_head_and_multiple_ranges()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -719,11 +730,10 @@ mod tests {
             8,
         )?;
         let runtime_for_assert = runtime.clone();
-        let stop = Arc::new(AtomicBool::new(false));
-        let stop_for_server = Arc::clone(&stop);
+        let (stop_tx, stop_rx) = tokio::sync::oneshot::channel();
         let worker = thread::spawn(move || {
             let source: Arc<dyn MediaSource> = Arc::new(SmallSource);
-            server.serve_until_hyper(runtime, source, &stop_for_server)
+            server.serve_until_hyper(runtime, source, stop_rx)
         });
 
         let socket = TcpStream::connect(address)?;
@@ -768,7 +778,7 @@ mod tests {
             assert_eq!(body, expected);
         }
 
-        stop.store(true, Ordering::Release);
+        let _ = stop_tx.send(());
         worker
             .join()
             .map_err(|_| io::Error::other("Hyper worker panicked"))??;
