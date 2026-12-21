@@ -2196,7 +2196,8 @@ mod native_stream_integration_tests {
     use futures_util::StreamExt;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
-    use std::sync::atomic::AtomicU64;
+    use core_media::{CencCipher, AES_BLOCK_BYTES};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Arc, Mutex};
     use std::thread;
     use std::time::{Duration, Instant};
@@ -2279,6 +2280,202 @@ mod native_stream_integration_tests {
     }
 
     fn make_source(url: String) -> (Arc<HostMediaSource>, Runtime, core_runtime::OperationLease) {
+        make_source_with_key(url, None)
+    }
+
+fn native_cenc_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut result = Vec::with_capacity(payload.len() + 8);
+        result.extend_from_slice(&u32::try_from(payload.len() + 8).unwrap().to_be_bytes());
+        result.extend_from_slice(kind);
+        result.extend_from_slice(payload);
+        result
+    }
+
+    fn native_cenc_full_box(kind: &[u8; 4], flags: u32, payload: &[u8]) -> Vec<u8> {
+        let mut body = vec![
+            0,
+            ((flags >> 16) & 0xff) as u8,
+            ((flags >> 8) & 0xff) as u8,
+            (flags & 0xff) as u8,
+        ];
+        body.extend_from_slice(payload);
+        native_cenc_box(kind, &body)
+    }
+
+    fn replace_test_fourcc(bytes: &mut [u8], old: &[u8; 4], new: &[u8; 4]) {
+        let positions = bytes
+            .windows(4)
+            .enumerate()
+            .filter_map(|(index, value)| (value == old.as_slice()).then_some(index))
+            .collect::<Vec<_>>();
+        assert_eq!(positions.len(), 1, "expected one {old:?} FourCC");
+        let start = positions[0];
+        bytes[start..start + 4].copy_from_slice(new);
+    }
+
+    fn native_cenc_fixture(
+        sample_len: usize,
+        moov_at_end: bool,
+        key: &[u8; AES_BLOCK_BYTES],
+    ) -> (Vec<u8>, Vec<u8>, usize) {
+        const CLEAR_BYTES: usize = 16;
+        const IV: [u8; 8] = [0x31; 8];
+
+        let plain_sample = (0..sample_len)
+            .map(|offset| (offset % 251) as u8)
+            .collect::<Vec<_>>();
+        let mut encrypted_sample = plain_sample.clone();
+        CencCipher::new(key, &IV)
+            .unwrap()
+            .apply_at_iso23001_7(0, &mut encrypted_sample[CLEAR_BYTES..])
+            .unwrap();
+
+        let mut entry_payload = vec![0u8; 78];
+        let frma = native_cenc_box(b"frma", b"avc1");
+        let mut schm_payload = vec![0, 0, 0, 0];
+        schm_payload.extend_from_slice(b"cenc");
+        schm_payload.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+        let schm = native_cenc_box(b"schm", &schm_payload);
+        let mut tenc_payload = vec![0, 0, 0, 0, 0, 0, 1, 8];
+        tenc_payload.extend_from_slice(&[0x44; 16]);
+        let tenc = native_cenc_box(b"tenc", &tenc_payload);
+        let schi = native_cenc_box(b"schi", &tenc);
+        let mut sinf_payload = frma;
+        sinf_payload.extend_from_slice(&schm);
+        sinf_payload.extend_from_slice(&schi);
+        entry_payload.extend_from_slice(&native_cenc_box(b"sinf", &sinf_payload));
+        let entry = native_cenc_box(b"encv", &entry_payload);
+
+        let mut senc_payload = 1u32.to_be_bytes().to_vec();
+        senc_payload.extend_from_slice(&IV);
+        senc_payload.extend_from_slice(&1u16.to_be_bytes());
+        senc_payload.extend_from_slice(&u16::try_from(CLEAR_BYTES).unwrap().to_be_bytes());
+        senc_payload.extend_from_slice(
+            &u32::try_from(sample_len - CLEAR_BYTES).unwrap().to_be_bytes(),
+        );
+        let senc = native_cenc_full_box(b"senc", 0x2, &senc_payload);
+
+        let make_moov = |sample_offset: u32| {
+            let mut stsd_payload = 1u32.to_be_bytes().to_vec();
+            stsd_payload.extend_from_slice(&entry);
+            let stsd = native_cenc_full_box(b"stsd", 0, &stsd_payload);
+
+            let mut stsz_payload = 0u32.to_be_bytes().to_vec();
+            stsz_payload.extend_from_slice(&1u32.to_be_bytes());
+            stsz_payload.extend_from_slice(&u32::try_from(sample_len).unwrap().to_be_bytes());
+            let stsz = native_cenc_full_box(b"stsz", 0, &stsz_payload);
+
+            let mut stsc_payload = 1u32.to_be_bytes().to_vec();
+            stsc_payload.extend_from_slice(&1u32.to_be_bytes());
+            stsc_payload.extend_from_slice(&1u32.to_be_bytes());
+            stsc_payload.extend_from_slice(&1u32.to_be_bytes());
+            let stsc = native_cenc_full_box(b"stsc", 0, &stsc_payload);
+
+            let mut stco_payload = 1u32.to_be_bytes().to_vec();
+            stco_payload.extend_from_slice(&sample_offset.to_be_bytes());
+            let stco = native_cenc_full_box(b"stco", 0, &stco_payload);
+
+            let mut stbl_payload = stsd;
+            stbl_payload.extend_from_slice(&stsz);
+            stbl_payload.extend_from_slice(&stsc);
+            stbl_payload.extend_from_slice(&stco);
+            stbl_payload.extend_from_slice(&senc);
+            let stbl = native_cenc_box(b"stbl", &stbl_payload);
+            let minf = native_cenc_box(b"minf", &stbl);
+            let mdia = native_cenc_box(b"mdia", &minf);
+
+            let mut tkhd_payload = vec![0u8; 8];
+            tkhd_payload.extend_from_slice(&1u32.to_be_bytes());
+            tkhd_payload.extend_from_slice(&[0u8; 4]);
+            let tkhd = native_cenc_full_box(b"tkhd", 0, &tkhd_payload);
+            let mut trak_payload = tkhd;
+            trak_payload.extend_from_slice(&mdia);
+            native_cenc_box(b"moov", &native_cenc_box(b"trak", &trak_payload))
+        };
+
+        let prefix = native_cenc_box(b"pssh", &[0, 0, 0, 0]);
+        let initial_moov = make_moov(0);
+        let sample_offset = if moov_at_end {
+            prefix.len() + 8
+        } else {
+            prefix.len() + initial_moov.len() + 8
+        };
+        let moov = make_moov(u32::try_from(sample_offset).unwrap());
+        let mdat = native_cenc_box(b"mdat", &encrypted_sample);
+        let mut encrypted_file = prefix;
+        if moov_at_end {
+            encrypted_file.extend_from_slice(&mdat);
+            encrypted_file.extend_from_slice(&moov);
+        } else {
+            encrypted_file.extend_from_slice(&moov);
+            encrypted_file.extend_from_slice(&mdat);
+        }
+
+        let mut expected_clear_file = encrypted_file.clone();
+        expected_clear_file[sample_offset..sample_offset + sample_len]
+            .copy_from_slice(&plain_sample);
+        replace_test_fourcc(&mut expected_clear_file, b"encv", b"avc1");
+        replace_test_fourcc(&mut expected_clear_file, b"sinf", b"free");
+        replace_test_fourcc(&mut expected_clear_file, b"senc", b"free");
+        replace_test_fourcc(&mut expected_clear_file, b"pssh", b"free");
+        (encrypted_file, expected_clear_file, sample_offset)
+    }
+
+    fn send_native_cenc_range_response(
+        stream: &mut TcpStream,
+        media: &[u8],
+        start: u64,
+        end: u64,
+    ) {
+        let total = media.len() as u64;
+        assert!(start <= end && end < total);
+        let length = end - start + 1;
+        let head = format!(
+            "HTTP/1.1 206 Partial Content\r\nContent-Length: {length}\r\nContent-Range: bytes {start}-{end}/{total}\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        let start = usize::try_from(start).unwrap();
+        let end = usize::try_from(end).unwrap();
+        for chunk in media[start..=end].chunks(64 * 1024) {
+            stream.write_all(chunk).unwrap();
+        }
+        stream.flush().unwrap();
+    }
+
+    fn serve_native_cenc_ranges(
+        listener: TcpListener,
+        media: Vec<u8>,
+        stop: Arc<AtomicBool>,
+    ) -> Vec<(u64, u64)> {
+        listener.set_nonblocking(true).unwrap();
+        let mut ranges = Vec::new();
+        while !stop.load(Ordering::Acquire) {
+            match accept_until(&listener, Instant::now() + Duration::from_millis(40)).unwrap() {
+                Some((mut socket, _)) => {
+                    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                    let head = read_request_head(&mut socket);
+                    let (start, end) = parse_range(&head);
+                    ranges.push((start, end));
+                    send_native_cenc_range_response(&mut socket, &media, start, end);
+                }
+                None => {}
+            }
+        }
+        ranges
+    }
+
+    struct StopNativeCencServer(Arc<AtomicBool>);
+
+    impl Drop for StopNativeCencServer {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Release);
+        }
+    }
+
+    fn make_source_with_key(
+        url: String,
+        cenc_key: Option<[u8; AES_BLOCK_BYTES]>,
+    ) -> (Arc<HostMediaSource>, Runtime, core_runtime::OperationLease) {
         let timeout_ms = Arc::new(AtomicU64::new(15_000));
         let transport = Arc::new(
             super::super::host::CallbackRoundTripper::new_native(
@@ -2293,7 +2490,7 @@ mod native_stream_integration_tests {
             transport,
             upstream_url: url,
             timeout_ms: Arc::new(AtomicU64::new(MAX_TIMEOUT_MS.min(15_000))),
-            cenc_key: None,
+            cenc_key: cenc_key.map(zeroize::Zeroizing::new),
             stream_cancel: CancellationToken::default(),
             init_lock: Mutex::new(()),
             cached: Mutex::new(None),
@@ -2302,6 +2499,120 @@ mod native_stream_integration_tests {
         });
         (source, runtime, lease)
     }
+
+    fn assert_native_cenc_layout(moov_at_end: bool) {
+        let sample_len = 2 * 1024 * 1024 + 137;
+        let key = [0x21; AES_BLOCK_BYTES];
+        let (encrypted_file, expected, sample_offset) =
+            native_cenc_fixture(sample_len, moov_at_end, &key);
+        let total_length = encrypted_file.len();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let _stop_on_drop = StopNativeCencServer(Arc::clone(&stop));
+        let server = thread::spawn(move || {
+            serve_native_cenc_ranges(listener, encrypted_file, stop)
+        });
+
+        let url = format!("http://{address}/synthetic-cenc.mp4");
+        let (source, runtime, lease) = make_source_with_key(url, Some(key));
+        let context = lease.context();
+        let metadata = source.metadata("stream", &context).unwrap();
+        assert_eq!(metadata.length, total_length as u64);
+        assert_eq!(metadata.content_type, "video/mp4");
+
+        let stream_runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        let full_output = stream_runtime.block_on(async {
+            let handle = Arc::clone(&source)
+                .open_stream(
+                    "stream",
+                    ByteRange {
+                        start: 0,
+                        end_inclusive: total_length as u64 - 1,
+                    },
+                    &context,
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            let mut output = Vec::with_capacity(total_length);
+            let mut stream = handle.stream;
+            while let Some(chunk) = stream.next().await {
+                output.extend_from_slice(&chunk.unwrap());
+            }
+            output
+        });
+        assert_eq!(full_output, expected, "moov_at_end={moov_at_end}");
+
+        let seek_start = u64::try_from(sample_offset + 700_123).unwrap();
+        let seek_end = seek_start + 300_000 - 1;
+        let seek_output = stream_runtime.block_on(async {
+            let handle = Arc::clone(&source)
+                .open_stream(
+                    "stream",
+                    ByteRange {
+                        start: seek_start,
+                        end_inclusive: seek_end,
+                    },
+                    &context,
+                )
+                .await
+                .unwrap()
+                .unwrap();
+            let mut output = Vec::new();
+            let mut stream = handle.stream;
+            while let Some(chunk) = stream.next().await {
+                output.extend_from_slice(&chunk.unwrap());
+            }
+            output
+        });
+        assert_eq!(
+            seek_output,
+            expected[seek_start as usize..=seek_end as usize],
+            "middle seek must decrypt bytes at their absolute media offsets; moov_at_end={moov_at_end}"
+        );
+
+        stop.store(true, Ordering::Release);
+        let ranges = server.join().unwrap();
+        assert!(ranges.contains(&(0, RANGE_CHUNK_BYTES as u64 - 1)));
+        assert_eq!(
+            ranges
+                .iter()
+                .filter(|(start, end)| *start == RANGE_CHUNK_BYTES as u64 && *end == total_length as u64 - 1)
+                .count(),
+            1,
+            "the full stream must use one continuous body Range GET; moov_at_end={moov_at_end}"
+        );
+        assert_eq!(
+            ranges
+                .iter()
+                .filter(|(start, end)| *start == seek_start && *end == seek_end)
+                .count(),
+            1,
+            "an arbitrary middle seek must issue one exact Range GET; moov_at_end={moov_at_end}"
+        );
+        for (index, range) in ranges.iter().enumerate() {
+            assert!(
+                !ranges[..index].contains(range),
+                "metadata/index reads should reuse cached ranges rather than repeating an exact Range request; ranges={ranges:?}"
+            );
+        }
+
+        drop(lease);
+        let _ = runtime.close(Duration::from_secs(1));
+    }
+
+    #[test]
+    fn native_cenc_streaming_decrypts_head_and_tail_moov_with_middle_seek() {
+        assert_native_cenc_layout(false);
+        assert_native_cenc_layout(true);
+    }
+
+
 
     fn accept_until(
         listener: &TcpListener,
