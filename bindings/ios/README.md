@@ -14,8 +14,8 @@ analytics.
 
 ## ABI v2 networking and lifecycle
 
-Ordinary HTTP networking is Rust-owned through Tokio/Reqwest; an application
-`BeixiaoguoHostCallbacks` exchange adapter is not required. The optional
+Ordinary HTTP networking is owned by Rust through Tokio/Reqwest; the host
+application does not need to provide an HTTP exchange callback. The optional
 `configJSON` initializer argument supports `max_concurrent_operations`,
 `max_concurrent_requests`, `connect_timeout_ms`, `request_timeout_ms`, and
 `proxy_url`; omitted values use defaults.
