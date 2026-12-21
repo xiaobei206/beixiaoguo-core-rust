@@ -1,6 +1,8 @@
 name: Release Core SDK
 
 on:
+  push:
+    branches: [v2-native-streaming]
   workflow_dispatch:
     inputs:
       mode:
@@ -38,7 +40,7 @@ concurrency:
 
 jobs:
   verify:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'preflight-only' || (github.ref == 'refs/heads/main' && inputs.mode == 'build-candidate')) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'preflight-only' || (github.ref == 'refs/heads/main' && inputs.mode == 'build-candidate') }}
     name: Exact-source checks, parity, headers, docs and SBOM
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -70,9 +72,9 @@ jobs:
           components: rustfmt, clippy
 
       - name: Validate exact-source non-publishing preflight inputs
-        if: \${{ inputs.mode == 'preflight-only' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'preflight-only' }}
         env:
-          SOURCE_SHA: \${{ inputs.source_sha }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
