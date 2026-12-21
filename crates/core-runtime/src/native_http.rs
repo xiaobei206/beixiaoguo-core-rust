@@ -181,10 +181,12 @@ impl RoundTripper for NativeHttpTransport {
 
         let mut headers = HeaderMap::with_capacity(request.headers.len());
         for (name, value) in &request.headers {
-            let header_name = HeaderName::from_bytes(name.as_bytes())
-                .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "native_http.header_name"))?;
-            let header_value = HeaderValue::from_str(value)
-                .map_err(|_| CoreError::new(ErrorCode::InvalidArgument, "native_http.header_value"))?;
+            let header_name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| {
+                CoreError::new(ErrorCode::InvalidArgument, "native_http.header_name")
+            })?;
+            let header_value = HeaderValue::from_str(value).map_err(|_| {
+                CoreError::new(ErrorCode::InvalidArgument, "native_http.header_value")
+            })?;
             headers.append(header_name, header_value);
         }
 
@@ -200,7 +202,10 @@ impl RoundTripper for NativeHttpTransport {
         let close_cancel = self.close_token.clone();
 
         self.run_sync(async move {
-            let mut builder = client.request(method, &url).headers(headers).timeout(timeout);
+            let mut builder = client
+                .request(method, &url)
+                .headers(headers)
+                .timeout(timeout);
             if let Some(body) = body_bytes {
                 builder = builder.body(body);
             }
@@ -296,9 +301,9 @@ mod tests {
             let (mut stream, _) = listener.accept().unwrap();
             let mut request = [0_u8; 4096];
             let _ = stream.read(&mut request).unwrap();
-            stream.write_all(
-                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
-            ).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .unwrap();
         });
 
         let transport = NativeHttpTransport::new(NativeHttpConfig::default()).unwrap();
@@ -309,12 +314,14 @@ mod tests {
             body: None,
             signed: false,
         };
-        let response = transport.round_trip(
-            &request,
-            &CancellationToken::default(),
-            Instant::now() + Duration::from_secs(3),
-            TransportLimits::default(),
-        ).unwrap();
+        let response = transport
+            .round_trip(
+                &request,
+                &CancellationToken::default(),
+                Instant::now() + Duration::from_secs(3),
+                TransportLimits::default(),
+            )
+            .unwrap();
 
         assert_eq!(response.status, 200);
         assert_eq!(response.final_url, request.url);

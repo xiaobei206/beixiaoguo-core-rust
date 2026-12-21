@@ -69,9 +69,6 @@ jobs:
         run: cargo install cbindgen --version 0.28.0 --locked
       - name: Verify generated C header symbols
         run: bash bindings/scripts/verify-headers.sh
-      - name: Resolve V2 dependency lock on migration branch
-        if: github.ref == 'refs/heads/v2-native-streaming'
-        run: cargo update
       - name: Run native and M8 fixture contract tests
         run: |
           cargo test --locked -p core-ffi
@@ -284,9 +281,6 @@ jobs:
         run: cargo install cbindgen --version 0.28.0 --locked
       - name: Verify generated C header symbols
         run: bash bindings/scripts/verify-headers.sh
-      - name: Resolve V2 dependency lock on migration branch
-        if: github.ref == 'refs/heads/v2-native-streaming'
-        run: cargo update
       - name: Run native and M8 fixture contract tests
         run: |
           cargo test --locked -p core-ffi
