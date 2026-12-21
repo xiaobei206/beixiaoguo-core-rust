@@ -185,7 +185,8 @@ private func runNativeAbiSmoke() throws {
         throw BeixiaoguoCoreError(code: "abi_mismatch", message: "The simulator library reported an unexpected ABI version.")
     }
     let deviceJSON = #"{"brand":"Synthetic","model":"M7-Simulator","os_version":"15","os_api":35,"build":"M7-SMOKE","resolution":"2400*1080","dpi":420,"channel":"ci"}"#
-    let client = try BeixiaoguoClient(deviceJSON: deviceJSON)
+    let configJSON = #"{"max_concurrent_operations":64,"max_concurrent_requests":64,"connect_timeout_ms":1000,"request_timeout_ms":3000}"#
+    let client = try BeixiaoguoClient(deviceJSON: deviceJSON, configJSON: configJSON)
     let profileText = try client.profileJSON()
     guard let data = profileText.data(using: .utf8),
           let profile = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -194,6 +195,13 @@ private func runNativeAbiSmoke() throws {
           device["brand"] as? String == "Synthetic" else {
         throw BeixiaoguoCoreError(code: "profile_smoke", message: "ProfileJSON did not round-trip the synthetic profile.")
     }
+    try client.setOperationTimeoutMillis(60_000)
+    try client.resetNetworkPool()
+    let mediaStatus = try client.mediaProxyStatus()
+    guard !mediaStatus.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        throw BeixiaoguoCoreError(code: "media_status_smoke", message: "MediaProxyStatus returned an empty response.")
+    }
+    try client.cancelPlayback()
     try client.close(graceMillis: 5_000)
 }
 

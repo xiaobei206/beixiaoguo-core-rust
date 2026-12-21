@@ -1536,7 +1536,7 @@ fn verify_m8(directory: &Path) -> Result<(), Box<dyn Error>> {
     verify_m6(&fixture_root.join("m6"))?;
     verify_m7(&fixture_root.join("m7"))?;
     println!(
-        "M8 verification passed: M1-M7 semantic verifiers, {} Git-blob-pinned files, provenance/secret/URL scan, guest-cookie cases and Android API-24 package contract. Source-rights release gate remains separate.",
+        "M8 verification passed: M1-M7 semantic verifiers, {} manifest-listed fixture files, provenance/secret/URL scan, guest-cookie cases and Android API-24 package contract. Source-rights release gate remains separate.",
         entries.len()
     );
     Ok(())
