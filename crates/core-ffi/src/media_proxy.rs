@@ -2367,7 +2367,7 @@ mod tests {
             Arc::clone(&timeout_ms),
             core_runtime::native_http::NativeHttpConfig::default(),
         )?);
-        let barrier = Arc::new(Barrier::new(3));
+        let barrier = Arc::new(Barrier::new(4));
 
         let registering_manager = Arc::clone(&manager);
         let registering_transport = Arc::clone(&transport);
@@ -2383,6 +2383,14 @@ mod tests {
             )
         });
 
+        let key_manager = Arc::clone(&manager);
+        let key_barrier = Arc::clone(&barrier);
+        let key_url = url.clone();
+        let register_key = std::thread::spawn(move || {
+            key_barrier.wait();
+            key_manager.register_cenc_key(vec![key_url], Zeroizing::new([0x33; 16]))
+        });
+
         let closing_manager = Arc::clone(&manager);
         let closing_barrier = Arc::clone(&barrier);
         let close = std::thread::spawn(move || {
@@ -2393,7 +2401,10 @@ mod tests {
         barrier.wait();
         let _ = register
             .join()
-            .map_err(|_| std::io::Error::other("register panicked"))?;
+            .map_err(|_| std::io::Error::other("stream register panicked"))?;
+        let _ = register_key
+            .join()
+            .map_err(|_| std::io::Error::other("key register panicked"))?;
         close
             .join()
             .map_err(|_| std::io::Error::other("close panicked"))?;
