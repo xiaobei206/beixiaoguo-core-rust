@@ -2150,17 +2150,16 @@ mod range_cache_tests {
 #[allow(clippy::unwrap_used)]
 mod native_stream_integration_tests {
     use super::{
-        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, NativeMediaStreamState, ProxyDiagnosticState,
-        RANGE_CHUNK_BYTES, RangeCache, STREAM_CHUNK_IDLE_TIMEOUT_MS, UpstreamByteStream,
+        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, MediaSource, ProxyDiagnosticState,
+        RANGE_CHUNK_BYTES, RangeCache,
     };
-    use core_runtime::ManagedRoundTripper;
-    use core_runtime::native_http::{NativeHttpConfig, NativeHttpTransport};
+    use core_runtime::native_http::NativeHttpConfig;
     use core_runtime::protocol::CancellationToken;
     use core_runtime::{OperationContext, Runtime, RuntimeLimits};
     use futures_util::StreamExt;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::AtomicU64;
     use std::sync::{Arc, Mutex};
     use std::thread;
     use std::time::{Duration, Instant};
