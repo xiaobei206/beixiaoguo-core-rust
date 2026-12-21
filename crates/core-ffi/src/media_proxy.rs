@@ -2207,8 +2207,8 @@ mod range_cache_tests {
 #[allow(clippy::unwrap_used)]
 mod native_stream_integration_tests {
     use super::{
-        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, MediaSource, ProxyDiagnosticState, RpcServer,
-        RpcServerOptions, RANGE_CHUNK_BYTES, RangeCache,
+        ByteRange, HostMediaSource, MAX_TIMEOUT_MS, MediaSource, ProxyDiagnosticState,
+        RANGE_CHUNK_BYTES, RangeCache, RpcServer, RpcServerOptions,
     };
     use core_media::{AES_BLOCK_BYTES, CencCipher};
     use core_runtime::native_http::NativeHttpConfig;
@@ -2611,19 +2611,11 @@ mod native_stream_integration_tests {
         let proxy_source: Arc<dyn MediaSource> = source.clone();
         let (proxy_stop_tx, proxy_stop_rx) = tokio::sync::oneshot::channel();
         let proxy_worker = thread::spawn(move || {
-            proxy_server.serve_until_hyper(
-                proxy_runtime_for_worker,
-                proxy_source,
-                proxy_stop_rx,
-            )
+            proxy_server.serve_until_hyper(proxy_runtime_for_worker, proxy_source, proxy_stop_rx)
         });
 
-        let (full_head, full_output) = request_proxy_range(
-            proxy_address,
-            &capability,
-            0,
-            total_length as u64 - 1,
-        );
+        let (full_head, full_output) =
+            request_proxy_range(proxy_address, &capability, 0, total_length as u64 - 1);
         assert!(
             full_head.to_ascii_lowercase().contains(&format!(
                 "content-range: bytes 0-{}/{}",
