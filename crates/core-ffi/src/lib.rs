@@ -10,9 +10,10 @@ pub mod ffi;
 #[allow(unsafe_code)]
 pub(crate) mod host;
 #[cfg(test)]
-pub use host::{
-    BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback,
-};
+pub(crate) const HOST_CALLBACKS_ABI_VERSION: u32 = crate::host::HOST_CALLBACKS_ABI_VERSION;
+
+#[cfg(test)]
+pub use host::{BxgHostCallbacks, BxgHostJsonCallback, BxgHostVoidCallback};
 
 mod client_ops;
 mod media_proxy;
@@ -1636,7 +1637,7 @@ mod tests {
     mod lifecycle_callback_regressions {
         use super::valid_device_json;
         use crate::{
-            BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, TestDispatchHook, invoke_call,
+            HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks, TestDispatchHook, invoke_call,
             invoke_close, invoke_create, invoke_create_with_host, lock_unpoison, lookup_client,
         };
         use serde_json::{Value, json};
@@ -1740,7 +1741,7 @@ mod tests {
                 alive: Arc::clone(&alive),
             });
             let callbacks = BxgHostCallbacks {
-                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                abi_version: HOST_CALLBACKS_ABI_VERSION,
                 struct_size: std::mem::size_of::<BxgHostCallbacks>(),
                 context: Box::into_raw(context) as *mut c_void,
                 exchange: Some(unavailable_json),
@@ -1806,7 +1807,7 @@ mod tests {
                 alive: Arc::clone(&alive),
             });
             let callbacks = BxgHostCallbacks {
-                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                abi_version: HOST_CALLBACKS_ABI_VERSION,
                 struct_size: std::mem::size_of::<BxgHostCallbacks>(),
                 context: Box::into_raw(context) as *mut c_void,
                 exchange: Some(unavailable_json),
@@ -1894,7 +1895,7 @@ mod tests {
             });
             let context_ptr = Box::into_raw(context);
             let callbacks = BxgHostCallbacks {
-                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                abi_version: HOST_CALLBACKS_ABI_VERSION,
                 struct_size: std::mem::size_of::<BxgHostCallbacks>(),
                 context: context_ptr as *mut c_void,
                 exchange: Some(unavailable_json),
@@ -2133,7 +2134,7 @@ mod tests {
                 heartbeat_release: Mutex::new(heartbeat_release_rx),
             });
             let callbacks = BxgHostCallbacks {
-                abi_version: BXG_HOST_CALLBACKS_ABI_VERSION,
+                abi_version: HOST_CALLBACKS_ABI_VERSION,
                 struct_size: std::mem::size_of::<BxgHostCallbacks>(),
                 context: Box::into_raw(context) as *mut c_void,
                 exchange: Some(concurrent_lifecycle_exchange),
