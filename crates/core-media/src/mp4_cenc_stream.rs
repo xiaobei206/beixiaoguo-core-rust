@@ -2923,7 +2923,7 @@ mod tests {
         Ok(())
     }
 }
- 
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod stream_transform_tests {
