@@ -1157,7 +1157,7 @@ mod multi_stream_media_proxy_tests {
         let (address, path) = rest.split_once('/').ok_or("missing path")?;
         let mut stream = TcpStream::connect(address)?;
         let mut request = format!(
-            "GET /{path} HTTP/1.1\r\nHost: {address}\r\nX-BXG-Capability: {capability}\r\n"
+            "GET /{path} HTTP/1.1\r\nHost: {address}\r\nX-BXG-Capability: {capability}\r\nConnection: close\r\n"
         );
         if let Some(range) = range {
             request.push_str(&format!("Range: {range}\r\n"));
