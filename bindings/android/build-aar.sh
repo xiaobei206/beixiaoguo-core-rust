@@ -26,6 +26,14 @@ fi
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TOOLCHAIN/aarch64-linux-android24-clang"
 export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$TOOLCHAIN/x86_64-linux-android24-clang"
 
+# Native build scripts such as ring use cc-rs rather than Cargo's Rust linker.
+# Point each Android target explicitly at the NDK API-24 clang wrapper; the
+# generic <target>-clang alias is not shipped by the pinned NDK toolchain.
+export CC_aarch64_linux_android="$TOOLCHAIN/aarch64-linux-android24-clang"
+export CC_x86_64_linux_android="$TOOLCHAIN/x86_64-linux-android24-clang"
+export AR_aarch64_linux_android="$TOOLCHAIN/llvm-ar"
+export AR_x86_64_linux_android="$TOOLCHAIN/llvm-ar"
+
 cd "$ROOT"
 rustup target add aarch64-linux-android x86_64-linux-android
 cargo build --locked --release -p core-ffi --target aarch64-linux-android
