@@ -1005,9 +1005,9 @@ impl AesV3 {
             }
             add_con(&mut state, &self.keys[round * 4..round * 4 + 4], self.con2);
         }
-        for i in 0..4 {
-            for j in 0..4 {
-                state[i][j] ^= self.keys[4 + i][j];
+        for (i, row) in state.iter_mut().enumerate() {
+            for (j, cell) in row.iter_mut().enumerate() {
+                *cell ^= self.keys[4 + i][j];
             }
         }
         let mut out = [0u8; 16];
@@ -1107,18 +1107,18 @@ fn xor_bytes(a: &[u8], b: &[u8]) -> Vec<u8> {
 }
 
 fn add_con(state: &mut [[u8; 4]; 4], keys: &[[u8; 4]], con2: [usize; 4]) {
-    for i in 0..4 {
-        for j in 0..4 {
-            state[i][j] ^= keys[i][con2[j]];
+    for (i, row) in state.iter_mut().enumerate() {
+        for (j, cell) in row.iter_mut().enumerate() {
+            *cell ^= keys[i][con2[j]];
         }
     }
 }
 
 fn shift_con(state: &mut [[u8; 4]; 4], con2: [usize; 4]) {
     let old = *state;
-    for i in 0..4 {
-        for j in 0..4 {
-            state[i][j] = old[i][con2[j]];
+    for (row, old_row) in state.iter_mut().zip(old.iter()) {
+        for (cell, column) in row.iter_mut().zip(con2) {
+            *cell = old_row[column];
         }
     }
 }
