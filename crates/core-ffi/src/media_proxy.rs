@@ -2292,7 +2292,7 @@ mod native_stream_integration_tests {
                     .then(|| value.trim().parse::<usize>().ok())
                     .flatten()
             })
-            .expect("proxy response must include Content-Length");
+            .unwrap();
         assert_eq!(
             content_length as u64,
             end_inclusive - start + 1,
