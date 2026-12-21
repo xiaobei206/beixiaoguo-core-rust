@@ -1,4 +1,5 @@
 name: Mobile Bindings CI
+# V2 migration rerun: verify ABI v2 bindings after format and lock updates.
 
 on:
   push:
