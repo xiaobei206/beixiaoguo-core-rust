@@ -2309,7 +2309,13 @@ mod native_stream_integration_tests {
     ) -> std::io::Result<Option<(TcpStream, std::net::SocketAddr)>> {
         loop {
             match listener.accept() {
-                Ok(value) => return Ok(Some(value)),
+                Ok((mut stream, address)) => {
+                    // On some platforms, accepted sockets inherit O_NONBLOCK from
+                    // the listener. Restore blocking mode so read timeouts, not
+                    // WouldBlock races, govern the synthetic upstream server.
+                    stream.set_nonblocking(false)?;
+                    return Ok(Some((stream, address)));
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     if Instant::now() >= deadline {
                         return Ok(None);
