@@ -25,7 +25,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::host::{BxgHostCallbacks, CallbackHost, CallbackRoundTripper};
+#[cfg(not(test))]
+use crate::host::BxgHostCallbacks;
+use crate::host::{CallbackHost, CallbackRoundTripper};
 use core_model::{CoreConfig, CoreError, DeviceDescriptor, DeviceProfile, GoTime};
 use core_playback::{CancellationToken as PlaybackCancellationToken, PlaybackIdentityCache};
 use core_runtime::{CoreRuntime, RuntimeLimits};
@@ -136,7 +138,6 @@ impl Drop for LifecycleTransitionGuard<'_> {
         });
     }
 }
-
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
@@ -609,14 +610,19 @@ fn create_client(
         ClientConfig::default()
     } else {
         serde_json::from_str(config_json).map_err(|_| {
-            ApiError::new("invalid_argument", "configJSON must be a valid JSON object.")
+            ApiError::new(
+                "invalid_argument",
+                "configJSON must be a valid JSON object.",
+            )
         })?
     };
     let max_concurrent_operations = client_config.max_concurrent_operations.clamp(1, 64);
     let max_concurrent_requests = client_config.max_concurrent_requests.clamp(1, 64);
     let connect_timeout =
         Duration::from_millis(client_config.connect_timeout_ms.clamp(500, 60_000));
-    let initial_timeout_ms = client_config.request_timeout_ms.clamp(1_000, MAX_TIMEOUT_MS);
+    let initial_timeout_ms = client_config
+        .request_timeout_ms
+        .clamp(1_000, MAX_TIMEOUT_MS);
 
     let input_device: DeviceDescriptor = serde_json::from_str(device_json).map_err(|_| {
         ApiError::new(

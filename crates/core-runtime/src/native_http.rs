@@ -288,8 +288,8 @@ fn map_reqwest_error(error: reqwest::Error) -> CoreError {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::{NativeHttpConfig, NativeHttpTransport};
-    use core_protocol::{CancellationToken, HttpRequest, RoundTripper, TransportLimits};
     use crate::ManagedRoundTripper;
+    use core_protocol::{CancellationToken, HttpRequest, RoundTripper, TransportLimits};
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::time::{Duration, Instant};

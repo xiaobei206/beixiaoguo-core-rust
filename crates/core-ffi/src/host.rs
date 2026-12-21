@@ -941,11 +941,6 @@ fn base64_value(byte: u8) -> Option<u8> {
     }
 }
 
-/// Safe diagnostic metadata for tests; never contains callback context or credentials.
-pub fn callbacks_configured(host: &Option<Arc<CallbackHost>>) -> bool {
-    host.is_some()
-}
-
 #[cfg(test)]
 mod tests {
     use super::{ascii_json, base64_decode_bounded, base64_encode};

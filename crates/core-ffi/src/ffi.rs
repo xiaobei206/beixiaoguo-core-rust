@@ -13,12 +13,12 @@ use serde_json::Value;
 
 #[cfg(test)]
 use crate::host::{BXG_HOST_CALLBACKS_ABI_VERSION, BxgHostCallbacks};
+#[cfg(test)]
+use crate::invoke_create_with_host;
 use crate::{
     input_limit, invoke_call, invoke_close, invoke_create_with_config, invoke_panic_response,
     invoke_response, operation_input_limit,
 };
-#[cfg(test)]
-use crate::invoke_create_with_host;
 
 unsafe fn read_input(
     pointer: *const u8,
@@ -328,10 +328,16 @@ mod tests {
     #[test]
     fn c_abi_create_call_close_and_allocator_contract() -> Result<(), Box<dyn std::error::Error>> {
         let device = br#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
-        let created =
-            unsafe { bxg_client_create_json(
-                device.as_ptr(), device.len(), std::ptr::null(), 0, std::ptr::null(), 0
-            ) };
+        let created = unsafe {
+            bxg_client_create_json(
+                device.as_ptr(),
+                device.len(),
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
         assert!(!created.is_null());
         let created_text = unsafe { CStr::from_ptr(created) }.to_str()?;
         let created_json: Value = serde_json::from_str(created_text)?;
@@ -378,7 +384,12 @@ mod tests {
         let device = br#"{"brand":"Synthetic","model":"Model-X","os_version":"17","os_api":35,"build":"BUILD.123","resolution":"2400*1080","dpi":420,"channel":"demo"}"#;
         let created = raw_ffi_envelope(unsafe {
             bxg_client_create_json(
-                device.as_ptr(), device.len(), std::ptr::null(), 0, std::ptr::null(), 0
+                device.as_ptr(),
+                device.len(),
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
             )
         })
         .map_err(std::io::Error::other)?;
@@ -621,17 +632,16 @@ mod tests {
     fn c_abi_contains_invalid_utf8_instead_of_unwinding() -> Result<(), Box<dyn std::error::Error>>
     {
         let invalid = [0xff_u8];
-        let response =
-            unsafe {
-                bxg_client_create_json(
-                    invalid.as_ptr(),
-                    invalid.len(),
-                    std::ptr::null(),
-                    0,
-                    std::ptr::null(),
-                    0,
-                )
-            };
+        let response = unsafe {
+            bxg_client_create_json(
+                invalid.as_ptr(),
+                invalid.len(),
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
         assert!(!response.is_null());
         let text = unsafe { CStr::from_ptr(response) }.to_str()?;
         let envelope: Value = serde_json::from_str(text)?;
