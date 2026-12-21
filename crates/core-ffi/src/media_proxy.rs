@@ -2467,17 +2467,16 @@ mod native_stream_integration_tests {
         listener.set_nonblocking(true).unwrap();
         let mut ranges = Vec::new();
         while !stop.load(Ordering::Acquire) {
-            match accept_until(&listener, Instant::now() + Duration::from_millis(40)).unwrap() {
-                Some((mut socket, _)) => {
-                    socket
-                        .set_read_timeout(Some(Duration::from_secs(5)))
-                        .unwrap();
-                    let head = read_request_head(&mut socket);
-                    let (start, end) = parse_range(&head);
-                    ranges.push((start, end));
-                    send_native_cenc_range_response(&mut socket, &media, start, end);
-                }
-                None => {}
+            if let Some((mut socket, _)) =
+                accept_until(&listener, Instant::now() + Duration::from_millis(40)).unwrap()
+            {
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let head = read_request_head(&mut socket);
+                let (start, end) = parse_range(&head);
+                ranges.push((start, end));
+                send_native_cenc_range_response(&mut socket, &media, start, end);
             }
         }
         ranges
