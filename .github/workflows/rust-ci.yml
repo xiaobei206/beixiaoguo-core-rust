@@ -34,7 +34,7 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Workspace not created yet; M0 DEVELOPER must create it."
           fi
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.88.0
         if: steps.workspace.outputs.ready == 'true'
         with:
           components: rustfmt, clippy
