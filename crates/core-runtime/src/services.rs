@@ -436,11 +436,11 @@ fn is_public_unicast_ip(ip: IpAddr) -> bool {
                     octets[12], octets[13], octets[14], octets[15],
                 )));
             }
-            (segments[0] & 0xe000) == 0x2000
-                && !address.is_loopback()
-                && !address.is_unspecified()
-                && !address.is_multicast()
-                && !(segments[0] == 0x2001 && segments[1] == 0x0db8)
+            !((segments[0] & 0xe000) != 0x2000
+                || address.is_loopback()
+                || address.is_unspecified()
+                || address.is_multicast()
+                || (segments[0] == 0x2001 && segments[1] == 0x0db8))
                 && !(segments[0] == 0x2001 && segments[1] == 0x0000)
                 && segments[0] != 0x2002
         }
